@@ -1,0 +1,11 @@
+node_modules
+.grok
+.env
+.env.*
+!.env.example
+.vercel
+dist
+artifacts
+screenshots
+public/__grok
+*.log
