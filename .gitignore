@@ -9,3 +9,6 @@ artifacts
 screenshots
 public/__grok
 *.log
+.venv
+scripts/__pycache__/
+**/__pycache__/

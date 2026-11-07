@@ -1,59 +1,210 @@
 # Q-VITRN
 
-Q-VITRN is a public test desk. It lets a person seal a document, a batch of lines, or a small job, then lets anyone else check that seal later without trusting the person who made it.
+**Q-VITRN** is a public test desk. It helps a person **seal** a document, a batch of lines, or a small job, then lets anyone else **check** that seal later **without trusting** the person who made it.
 
-The seal is not a picture of a stamp. The desk hashes the text, checks a post-quantum signature, and writes a short record to a Hedera Testnet topic. The topic is a public log. Once a line is in that log, the operator cannot quietly take it back.
+The live desk is [qvitrn.vercel.app](https://qvitrn.vercel.app). The same build is also at [qvitrn-desk.vercel.app](https://qvitrn-desk.vercel.app). The source is this repository. The long manuals are under **Papers** in the left sidebar: the **Guidebook** (how to use every page) and the **Whitepaper** (the scientific explanation).
 
-The site is [qvitrn.vercel.app](https://qvitrn.vercel.app). The same build is also at [qvitrn-desk.vercel.app](https://qvitrn-desk.vercel.app). The source is this repository. The papers are under Papers in the left sidebar.
+This README is written for a non-technical reader first. Developer setup is at the end.
 
-## What a non-technical reader needs
+---
 
-Imagine a notebook in a library. You write one line: "this exact file existed, and this public key agreed, at this time." You do not write the file itself. Anyone can open the notebook later and see the line. They cannot see a private key, and they cannot edit an old line.
+## The idea in one picture
 
-That is the whole product. The hard part is making the agreement hard to forge, including by a future machine that can break today's ordinary signatures. The agreement used here is ML-DSA-65, a lattice signature published by NIST. The notebook is Hedera Consensus Service topic `0.0.11345042`. The small payment token is QVUSD, `0.0.11345194`. It is a test token. It is not a dollar.
+Imagine a **notebook in a public library**.
+
+1. You do **not** write your whole document into the notebook.
+2. You write a short line that means: **this exact text existed, and this public key agreed, at this place in the book**.
+3. Anyone can open the notebook later and see the line.
+4. Nobody can quietly erase Tuesday’s line and replace it on Friday without that change being obvious.
+
+That notebook, on this desk, is a **Hedera Testnet topic**: [`0.0.11345042`](https://hashscan.io/testnet/topic/0.0.11345042).
+
+The “short line” is mostly a **fingerprint** of your text (a **SHA-384 hash**) plus a few public fields. The strong agreement is a **post-quantum lattice signature** called **ML-DSA-65** (NIST FIPS 204). That signature is large, so the desk checks it off the ledger and stores the big bytes in a public file, then puts the short fingerprint on the topic.
+
+---
+
+## What problem this is trying to solve
+
+People already need to say:
+
+> “This file / measurement / job result was fixed at a moment, and a named key agreed.”
+
+Common solutions fail in ordinary ways:
+
+| Everyday approach | What goes wrong |
+| --- | --- |
+| Keep the file on a private server | The server can change the file **and** the log together |
+| Email a hash | Good fingerprint, but not a public ordered notebook strangers can re-read |
+| PDF / e-sign (usually RSA or ECDSA) | Useful today; a future large quantum computer is expected to break those schemes with Shor’s algorithm |
+| Put only a classical signature on a chain | You get public order, but the long-term agreement is still classical |
+
+**Q-VITRN’s narrow answer:**
+
+- Check a **lattice** signature for the job agreement.
+- Write a **short SHA-384 commitment** into a **public consensus log**.
+- Let strangers re-read the log on a **mirror** (HashScan / Hedera mirror node).
+
+It does **not** claim the log turns every sentence into a physical fact. The log preserves **what was written**.
+
+---
+
+## Why a blockchain (Hedera) is involved
+
+A website database can be edited when nobody is looking.
+
+A public consensus log gives strangers three properties a private row does not:
+
+1. **Order** — sequence 37 is after sequence 29.
+2. **Public copies** — many mirrors keep the line.
+3. **Hard-to-erase history** — the operator can add a new line; the operator cannot quietly rewrite an old sequence into a different one.
+
+That is the whole reason to use a chain here: a **public, ordered, hard-to-erase line**.
+
+Hedera’s own account keys are still classical today. This desk does **not** pretend otherwise. It uses the classical key to **pay fees**, and the lattice key to **agree about the job**.
+
+---
+
+## Why a post-quantum lattice seal matters
+
+Ordinary internet signatures (and Hedera account keys today) rely on mathematics that a **cryptographically relevant quantum computer** is expected to attack with **Shor’s algorithm**.
+
+Planning a public record as if that computer will never exist is a choice. This desk makes the other choice for the **job agreement**:
+
+- **ML-DSA-65** public key: **1,952** bytes
+- **ML-DSA-65** signature: **3,309** bytes
+- Hedera topic message chunk: **1,024** bytes
+
+So the desk:
+
+1. Verifies the large signature **off** the ledger.
+2. Stores the packed bytes in a **public file**.
+3. Writes the short fingerprint onto the **topic**.
+
+That is also why blockchain products that only “put ECDSA on chain” still have a long-term classical risk. A public order is not the same thing as a long-lived agreement.
+
+---
+
+## How the desk works (simple flow)
+
+```text
+Browser                         Desk server                      Hedera testnet
+-------                         -----------                      --------------
+Type document                   Verify ML-DSA-65                 File: big signature bytes
+Hash with SHA-384               Check payer auth (if paid)       Topic: short JSON commitment
+Cut/sign lattice key            Refuse bad signatures            Mirror: anyone can re-read
+Optional wallet payment sign    Pay topic/file fee as operator
+```
+
+**Two keys on purpose:**
+
+- **Lattice key** — signs the job. Meant to be the long-term agreement.
+- **ECDSA account key** — pays the fee / authorizes a paid job. Required by the network today. **Not** claimed quantum-safe.
+
+**Clerk vs author:**
+
+- A transaction id often starts with operator `0.0.10015230` — that is the **clerk** who paid the fee.
+- The **payee** field inside the topic message is the **author** named by the job.
+
+---
 
 ## What you can do on the site
 
-1. Open the desk and connect an account, or paste a testnet account id. Do not paste a private key into the page or into a chat.
-2. Stamp one document, or batch several lines. The page builds a hash in the browser.
+1. Open the desk and connect an account, **or paste a testnet account id**.  
+   **Never paste a private key or seed phrase** into the page or into a chat.
+2. **Stamp** one document, or **Batch** several lines. The page builds a hash in the browser.
 3. The desk checks the lattice signature, stores the large signature in a public file, and writes the short record to the topic.
-4. Someone else opens Check, pastes the same text, and sees whether that hash is on the topic.
-5. Consume marks a seal as used, so the same seal is not treated as fresh forever.
-6. Stages shows which of the ten parts are live and which are only partial.
+4. Someone else opens **Check**, pastes the same text, and sees whether that hash is on the topic.
+5. **Consume** marks a seal as used, so the same seal is not treated as fresh forever.
+6. **Stages** shows which of the ten parts are live and which are only partial.
+7. **Papers** opens the Guidebook and Whitepaper PDFs.
 
-A successful stamp shows a sequence number. The transaction id often starts with `0.0.10015230`. That is the operator account paying the topic fee. It is not proof that the operator replaced your account. The payee inside the message is the account you connected. Sequence 37 is an example: the payee is `0.0.11353312`, and the operator paid the fee. No token was minted for that stamp.
+A successful stamp shows a **sequence number**. If settlement says **no token was minted**, your QVUSD balance will not change. That is the current rule. **The stamp route does not mint.**
 
-## The ten stages, in plain words
+---
+
+## The ten stages (honest status)
 
 | Stage | Status | Plain meaning |
 | --- | --- | --- |
-| 1 Gateway | partial | A named account can authorize a payment. The server does not mint on its own. The operator key is still a server setting. |
-| 2 Rollup | live | Many hashes fold into one root. A proof shows one hash was in the set. |
-| 3 Notary | live | A real IBM `ibm_fez` job returned 53, 45, and 2 counts. The page does not claim this proves the chip. |
-| 4 Identity | live | A lattice public key is tied to an asset id. The secret key is never accepted. |
-| 5 Beacon | live | A public drand pulse is hashed onto the topic. It is not quantum randomness. |
-| 6 Auction | live | `0.0.11353344` sent 1 QVUSD to `0.0.10728892`. That key was never given to this desk. A missed reveal still does not take tokens. |
-| 7 Relay | partial | A transfer can be built here and signed elsewhere. The test signer was still this desk. |
-| 8 Sandbox | partial | A local Bell simulation and the IBM counts are shown side by side. They are different measurements. |
-| 9 Escrow | partial | A two-of-two account refused a one-key withdrawal. It was later opened because the second phrase was supplied here. |
-| 10 Fault | partial | An omitted leaf is named against a root. The 10000 QVUSD bond was not moved. |
+| 1 Gateway | **partial** | A named account can authorize a payment. The server does not mint on its own. The operator key is still a server setting. |
+| 2 Rollup | **live** | Many hashes fold into one root. A proof shows one hash was in the set. |
+| 3 Notary | **live** | A real IBM `ibm_fez` job returned counts **53 / 45 / 2**. The page does **not** claim this proves the chip. `provesHardware` is **false**. |
+| 4 Identity | **live** | A lattice public key is tied to an asset id. The secret key is never accepted. |
+| 5 Beacon | **live** | A public **drand** pulse is hashed onto the topic. It is **not** quantum randomness. `qrng` is **false**. |
+| 6 Auction | **live** | `0.0.11353344` sent 1 QVUSD to `0.0.10728892`. That key was never given to this desk. A missed reveal still does not take tokens. |
+| 7 Relay | **partial** | A transfer can be built here and signed elsewhere. The celebrated test signer was still this desk. |
+| 8 Sandbox | **partial** | A local Bell simulation and the IBM counts are shown side by side. They are **different** measurements. |
+| 9 Escrow | **partial** | A 2-of-2 cage [`0.0.11357853`](https://hashscan.io/testnet/account/0.0.11357853) holds 1 ℏ and waits for the user’s co-sign. |
+| 10 Fault | **partial** | An omitted leaf is named against a root. The **10000 QVUSD** bond was not moved. |
 
-Five are live. Five are partial. Partial is the correct word. Changing the label would be a lie.
+**Five are live. Five are partial.**  
+Partial is the correct word. Changing the label to look finished would be a lie.
 
-## Why a chain is involved
+A stage becomes live only when the testnet mirror shows the needed fact from a key **this desk has never held**, without overclaiming. A pasted private key does **not** count.
 
-A hash on your own website can be edited when nobody is looking. A signature in a PDF depends on a key that a large quantum computer is expected to be able to forge. Hedera's own account keys are still classical. The desk does not replace those keys. It checks a lattice signature off the ledger, then writes a SHA-384 commitment into a log that many mirrors keep. A stranger can re-read the log. That is the narrow reason to use a chain here: a public, ordered, hard-to-erase line.
+---
 
-## What this is not
+## Flags and limits you should remember
 
-This is not a quantum computer. The home page can run a small circuit on an ordinary machine. One job did run on IBM hardware. `provesHardware` is false, because a count list can be copied. This is not a dollar stablecoin. This is not a claim that nobody else has ever used a post-quantum signature near a ledger. HashPack currently blocks `https://qvitrn.vercel.app` as a malicious dApp. That block is inside HashPack. The account-id box still works.
+- `provesHardware` = **false**
+- `qrng` = **false**
+- Stamp route **does not mint**
+- QVUSD (`0.0.11345194`) is a **test token**, not a dollar
+- HashPack currently blocks `https://qvitrn.vercel.app` as a malicious dApp inside **its** list. Try the spare host, or use the account-id box.
+- Do not paste keys. If a key appears in chat, treat that account as **burned**.
+
+---
+
+## Glossary (short)
+
+- **Hash / fingerprint** — fixed-size digest of bytes. Change one letter, new digest.
+- **SHA-384** — the hash used for commitments here (96 hex characters).
+- **Signature** — proof a key agreed to bytes.
+- **ML-DSA-65** — lattice (post-quantum) signature checked by this desk.
+- **Topic** — public append-only log `0.0.11345042`.
+- **Sequence** — line number in that log.
+- **Operator** — fee payer account `0.0.10015230`.
+- **Payee** — account named inside the message.
+- **Mirror** — public read API / HashScan view of the ledger.
+- **Live / partial** — evidence labels, not marketing badges.
+
+---
 
 ## Where the record is
 
 - Topic: [0.0.11345042](https://hashscan.io/testnet/topic/0.0.11345042)
 - Token: [0.0.11345194](https://hashscan.io/testnet/token/0.0.11345194)
 - Operator: [0.0.10015230](https://hashscan.io/testnet/account/0.0.10015230)
-- Guidebook and whitepaper: the Papers page on the site, and `public/papers/` in this repo
+- Escrow cage (waiting for co-sign): [0.0.11357853](https://hashscan.io/testnet/account/0.0.11357853)
+- Bond vault: [0.0.11354662](https://hashscan.io/testnet/account/0.0.11354662)
+- Guidebook / whitepaper: site **Papers** page, and `public/papers/` in this repo
 - Stage notes: `docs/qvitrn/STAGES.md`
 
 Private keys do not belong in this repository. If one appears in a commit, treat it as burned.
+
+---
+
+## Developer setup (end)
+
+```bash
+npm install
+cp .env.example .env   # fill operator id/key and any optional keys locally; never commit secrets
+npm run typecheck
+npm run test
+npm run dev
+```
+
+Useful scripts:
+
+- `npm run build` — production build
+- `node scripts/build-papers.py` — rebuild Guidebook and Whitepaper PDFs (Python venv with reportlab)
+
+Papers build example:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install reportlab pypdf matplotlib
+.venv/bin/python scripts/build-papers.py
+```
+
+This project targets Hedera **testnet** only.

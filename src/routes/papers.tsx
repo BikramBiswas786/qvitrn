@@ -6,17 +6,12 @@ const docs = [
   {
     title: "Guidebook",
     file: "/papers/guidebook.pdf",
-    note: "What the desk is, why a public log matters, and how to use every page. Written so a first test does not need a developer.",
+    note: "A long, plain-language manual for every page and button: stamp, batch, rollup, check, consume, stages, fault, readiness, and a full testing walkthrough. Explains what the desk is doing, why a public log matters, and why blockchains need a lattice seal.",
   },
   {
     title: "Whitepaper",
     file: "/papers/whitepaper.pdf",
-    note: "The long explanation: hashes, lattice signatures, the topic, the ten stages, the hardware counts, and the limits. For a student or a developer.",
-  },
-  {
-    title: "Ledger",
-    file: "/papers/ledger.xlsx",
-    note: "Every topic message, the ten stages, the accounts, and the two IBM jobs. No private keys.",
+    note: "The scientific companion for students and developers: hashes, SHA-384, Merkle trees, classical signatures, Shor and Grover, lattices and ML-DSA (FIPS 204), Hedera HCS/HTS, all ten stages with evidence, threat model, limits, and references. About one hundred pages.",
   },
 ];
 
@@ -28,7 +23,8 @@ function Papers() {
       </Link>
       <h1 className="font-serif text-4xl">Papers</h1>
       <p className="text-base leading-relaxed text-muted">
-        Two documents and one spreadsheet. They describe the desk as it is. They are not a prospectus.
+        Two documents. They describe the desk as it is. They are not a prospectus. The roadmap brochure is not listed
+        here.
       </p>
       <ul className="flex flex-col gap-3">
         {docs.map((doc) => (
@@ -41,7 +37,7 @@ function Papers() {
               target="_blank"
               rel="noreferrer"
             >
-              {doc.file.endsWith(".xlsx") ? "Open the spreadsheet" : "Open the PDF"}
+              Open the PDF
             </a>
           </li>
         ))}

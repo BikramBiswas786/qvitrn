@@ -2,9 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 const papers = [
-  { to: "/papers", label: "Papers", note: "Guidebook and whitepaper" },
-  { href: "/papers/guidebook.pdf", label: "Guidebook", note: "Every page, and how to test it" },
-  { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "The full explanation" },
+  { to: "/papers", label: "Papers", note: "Guidebook and whitepaper only" },
+  { href: "/papers/guidebook.pdf", label: "Guidebook", note: "Full how-to for every page" },
+  { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "Long scientific explanation" },
   { href: "/papers/ledger.xlsx", label: "Ledger", note: "The topic, copied into a sheet" },
 ] as const;
 
