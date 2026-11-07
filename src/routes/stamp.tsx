@@ -236,7 +236,8 @@ function Stamp() {
       {receipt && receipt.status === "anchored" ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm">
-            Sequence {receipt.sequence ?? "—"}.{" "}
+            Sequence {receipt.sequence ?? "—"}. Payee {payee}. The link below is the operator paying the topic fee, not a
+            transfer to another wallet.{" "}
             <a className="underline decoration-line underline-offset-4" href={hashscanTx(receipt.transactionId)}>
               {receipt.transactionId}
             </a>

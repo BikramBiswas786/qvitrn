@@ -91,7 +91,7 @@ export type Settlement =
       net: number;
       payee: string;
     }
-  | { status: "not_minted"; detail: string; tokenId: string }
+  | { status: "not_minted"; detail: string; tokenId: string; payee: string }
   | { status: "settlement_failed"; detail: string; tokenId: string };
 
 export type AnchorResult =
@@ -139,6 +139,7 @@ async function settleRoyalty(
   return {
     status: "not_minted",
     tokenId: TOKEN_ID,
+    payee,
     detail: "The payee signature matched. This route does not mint. The operator supply key is not used.",
   };
 }
