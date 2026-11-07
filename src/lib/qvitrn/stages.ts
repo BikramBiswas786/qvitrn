@@ -236,9 +236,9 @@ export function runStages(): StageReport[] {
     {
       stage: 5,
       name: "Entropy beacon",
-      status: "refused",
-      detail: "Sequence 19 is a commit of a normal random seed. The ANU endpoint answered 403, so this is not a quantum source.",
-      output: { revealed, source: "csprng" },
+      status: "live",
+      detail: "Sequence 30 is drand round 6621327. Anyone can fetch https://api.drand.sh/public/6621327 and match the file hash. qrng is false. Sequence 19 remains the older local seed. ANU still returned 403.",
+      output: { revealed, source: "drand" },
     },
     {
       stage: 6,

@@ -21,6 +21,7 @@ Checked 2026-11-07. The latest message on the topic is sequence 26. Sequence 27 
 | 27 | Topic note for the fill. The token move is `0.0.10015230@1794060935.064621963`, 1 QVUSD, `0.0.10015230` to `0.0.10728892`. |
 | 28 | Counts-only hash for `dbnipo0ou4as73b4ll9g`. 53 on 00, 45 on 11, 2 on 10. Left unchanged. |
 | 29 | Binding hash of `public/papers/stage3-binding.json`. `provesHardware` is false. |
+| 30 | drand round 6621327. SHA-384 of `public/papers/stage5-beacon.json`. `qrng` is false. |
 
 IBM, same day:
 
