@@ -244,7 +244,7 @@ export function runStages(): StageReport[] {
       stage: 6,
       name: "Privacy matcher",
       status: "partial",
-      detail: "Sequence 27 is the topic note. The token move is CryptoTransfer 0.0.10015230@1794060935.064621963: 1 QVUSD of token 0.0.11345194, from 0.0.10015230 to 0.0.10728892. A topic message did not move the token. Both accounts are on this desk. A missing reveal is still a plan with ledgerSubmit false. The server sees the numbers after reveal.",
+      detail: "Sequence 27 moved 1 QVUSD from 0.0.10015230 to 0.0.10728892. Sequence 32 is a second desk test: 0.0.10721162 signed 0.0.10721162@1794072841.703790333 and sent 1 QVUSD to 0.0.10728892. Both keys are on this desk. 0.0.11132244 has not signed. A missing reveal is still ledgerSubmit false.",
       output: { matched: crossed.ok, size: crossed.ok ? crossed.size : 0 },
     },
     {
