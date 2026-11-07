@@ -32,13 +32,13 @@ A successful stamp shows a sequence number. The transaction id often starts with
 | 3 Notary | live | A real IBM `ibm_fez` job returned 53, 45, and 2 counts. The page does not claim this proves the chip. |
 | 4 Identity | live | A lattice public key is tied to an asset id. The secret key is never accepted. |
 | 5 Beacon | live | A public drand pulse is hashed onto the topic. It is not quantum randomness. |
-| 6 Auction | partial | Bids can be committed and revealed. A missed reveal does not take tokens. The last outside signer later handed over the phrase. |
+| 6 Auction | live | `0.0.11353344` sent 1 QVUSD to `0.0.10728892`. That key was never given to this desk. A missed reveal still does not take tokens. |
 | 7 Relay | partial | A transfer can be built here and signed elsewhere. The test signer was still this desk. |
 | 8 Sandbox | partial | A local Bell simulation and the IBM counts are shown side by side. They are different measurements. |
 | 9 Escrow | partial | A two-of-two account refused a one-key withdrawal. It was later opened because the second phrase was supplied here. |
 | 10 Fault | partial | An omitted leaf is named against a root. The 10000 QVUSD bond was not moved. |
 
-Four are live. Six are partial. Partial is the correct word. Changing the label would be a lie.
+Five are live. Five are partial. Partial is the correct word. Changing the label would be a lie.
 
 ## Why a chain is involved
 
