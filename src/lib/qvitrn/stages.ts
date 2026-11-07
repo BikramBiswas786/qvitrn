@@ -243,8 +243,8 @@ export function runStages(): StageReport[] {
     {
       stage: 6,
       name: "Privacy matcher",
-      status: "partial",
-      detail: "Sequence 36. 0.0.11132244 signed 0.0.11132244@1794074793.715858616 and sent 1 QVUSD to 0.0.10728892. The recovery phrase was supplied to this desk, so the key is no longer outside it. A missing reveal is still ledgerSubmit false.",
+      status: "live",
+      detail: "0.0.11353344 signed 0.0.11353344@1794078900.986761623 and sent 1 QVUSD to 0.0.10728892. The key was not on this desk. A missing reveal is still ledgerSubmit false.",
       output: { matched: crossed.ok, size: crossed.ok ? crossed.size : 0 },
     },
     {
