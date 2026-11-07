@@ -15,7 +15,7 @@ The suggested `QvitrnReferee` contract is not in this repo. It should not be add
 
 | Stage | Why it is partial | Who can change it |
 | --- | --- | --- |
-| 1 | The operator key is an environment variable. | Whoever creates a secp256k1 KMS key and stops pasting the raw key. |
+| 1 | The operator key is an environment variable. | Whoever creates a secp256k1 KMS key and stops pasting the raw key. AWS KMS `ECC_SECG_P256K1` only signs a SHA-256 digest. This SDK signs the transaction with SHA-384, so that signer would be rejected by the network. It is not wired in. |
 | 6 | A missed reveal does not take tokens. The test keys were pasted here. | A wallet whose private key is never pasted. The public auction route must stay unable to seize one. |
 | 7 | `0.0.10721162` signed the frozen transfer. Its key is on this desk. | Same as stage 6. |
 | 8 | The local Bell tape and the `ibm_fez` counts are different measurements. | Nobody. Signing the local tape does not make it the hardware tape. |
