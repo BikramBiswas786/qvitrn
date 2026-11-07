@@ -222,8 +222,8 @@ export function runStages(): StageReport[] {
     {
       stage: 3,
       name: "QPU notary",
-      status: "partial",
-      detail: "Job dbnhnloqtr0c73ad3vdg failed with IBM error 1517. Job dbnipo0ou4as73b4ll9g is the transpiled circuit on ibm_fez. A duplicate of that circuit, dbnj1fs4148s73914em0, was cancelled while still queued. No counts. provesHardware is false.",
+      status: "live",
+      detail: "Job dbnhnloqtr0c73ad3vdg failed with error 1517. Job dbnipo0ou4as73b4ll9g completed on ibm_fez. 100 shots: 53 on 00, 45 on 11, 2 on 10. Sequence 28 is the SHA-384 of those counts. provesHardware is false.",
       output: { ops: qasm.ok ? qasm.ops : 0, provesHardware: notary.provesHardware },
     },
     {

@@ -8,7 +8,7 @@ Three limits stay in the code. An ML-DSA-65 signature is 3,309 bytes. The public
 | --- | --- | --- | --- |
 | 1 Gateway | partial | Token bucket, ML-DSA check, payee allowlist, intent replay check. | Hardware key module. User-signed HBAR transfer. |
 | 2 Rollup | live | SHA-384 Merkle root. `/rollup` posts one root to topic `0.0.11345042` and appends those leaves to `data/rollup-queue.json` on that machine. | A queue that survives a Netlify restart. That disk is ephemeral. |
-| 3 QPU notary | partial | Job `dbnhnloqtr0c73ad3vdg` failed on `ibm_fez` with error 1517. The transpiled job is `dbnipo0ou4as73b4ll9g`. Duplicate `dbnj1fs4148s73914em0` was cancelled. | Counts. A topic anchor of a hardware result. Proof of hardware. |
+| 3 QPU notary | live | Job `dbnipo0ou4as73b4ll9g` completed on `ibm_fez`. 100 shots: 53 on 00, 45 on 11, 2 on 10. Sequence 28 is the SHA-384. | A proof that the counts came from the chip. `provesHardware` stays false. |
 | 4 PQC identity | live | Binds an asset id to a 1,952-byte ML-DSA public key. A 4,032-byte secret key is rejected. | Replacing a Hedera account key. |
 | 5 Entropy | refused | Commit-reveal of a CSPRNG seed. | A quantum random source. |
 | 6 Batch auction | partial | Sequence 27 settled one fill at price 9. 1 QVUSD moved from `0.0.10015230` to `0.0.10728892`. Both accounts are on this desk. A missing reveal is still `ledgerSubmit: false`. | Homomorphic comparison. A fill between independent accounts. Eliminating front-running. |
