@@ -6,17 +6,12 @@ const docs = [
   {
     title: "Guidebook",
     file: "/papers/guidebook.pdf",
-    note: "How to stamp, batch, check, and consume. The text stays in the browser.",
+    note: "What the desk is, why a public log matters, and how to use every page. Written so a first test does not need a developer.",
   },
   {
     title: "Whitepaper",
     file: "/papers/whitepaper.pdf",
-    note: "Why a lattice seal on a public log. What this is not.",
-  },
-  {
-    title: "Roadmap",
-    file: "/papers/roadmap.pdf",
-    note: "What is built, what is next if a payer appears, and what is not on the list.",
+    note: "The long explanation: hashes, lattice signatures, the topic, the ten stages, the hardware counts, and the limits. For a student or a developer.",
   },
   {
     title: "Ledger",
@@ -33,7 +28,7 @@ function Papers() {
       </Link>
       <h1 className="font-serif text-4xl">Papers</h1>
       <p className="text-base leading-relaxed text-muted">
-        Four documents. Three are PDFs. The fourth is the spreadsheet of the testnet record. They describe the desk as it is. They are not a prospectus.
+        Two documents and one spreadsheet. They describe the desk as it is. They are not a prospectus.
       </p>
       <ul className="flex flex-col gap-3">
         {docs.map((doc) => (
