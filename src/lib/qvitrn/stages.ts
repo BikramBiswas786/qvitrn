@@ -244,7 +244,7 @@ export function runStages(): StageReport[] {
       stage: 6,
       name: "Privacy matcher",
       status: "partial",
-      detail: "Sequence 27 moved 1 QVUSD from 0.0.10015230 to 0.0.10728892. Sequence 32 is a second desk test: 0.0.10721162 signed 0.0.10721162@1794072841.703790333 and sent 1 QVUSD to 0.0.10728892. Both keys are on this desk. 0.0.11132244 has not signed. A missing reveal is still ledgerSubmit false.",
+      detail: "Sequence 36. 0.0.11132244 signed 0.0.11132244@1794074793.715858616 and sent 1 QVUSD to 0.0.10728892. The recovery phrase was supplied to this desk, so the key is no longer outside it. A missing reveal is still ledgerSubmit false.",
       output: { matched: crossed.ok, size: crossed.ok ? crossed.size : 0 },
     },
     {
@@ -265,7 +265,7 @@ export function runStages(): StageReport[] {
       stage: 9,
       name: "Work escrow",
       status: "partial",
-      detail: "Escrow 0.0.11354201 was paid by keys on this desk. Account 0.0.11356894 holds 1 HBAR under a 2-of-2 with 0.0.11132244. A withdrawal signed only by the operator, 0.0.10015230@1794073608.585317619, returned INVALID_SIGNATURE. Sequence 35.",
+      detail: "Account 0.0.11356894 was a 2-of-2 with 0.0.11132244. Both keys signed 0.0.10015230@1794074795.596441006 and the 1 HBAR returned to 0.0.11132244. Sequence 36. The wallet phrase was supplied here, so this desk held both keys.",
       output: { released: released.state, refunded: refunded.state },
     },
     {
