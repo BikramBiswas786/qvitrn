@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ML_DSA_65 } from "./constants";
 import { FAILED_JOB, IBM_BACKEND, IBM_FEZ_BASIS, IBM_TRACKED_JOB_ID, readIbmJob, type IbmJobView } from "./ibm.server";
 
@@ -77,6 +78,32 @@ async function writeSql(row: StoredJob): Promise<string | null> {
   }
 }
 
+const STAGE3_BINDING_TEXT =
+  '{"backend":"ibm_fez","circuitHash":"6e3dc155242c3c0225640ba2fd1610f9da024c325a878cab4f96d74713865ba496fdc4bc5818c83fd799233879908c81","counts":{"00":53,"10":2,"11":45},"ibmFinishedAt":"2026-11-07T14:40:12.281828","jobId":"dbnipo0ou4as73b4ll9g","shots":100}\n';
+
+const STAGE3_SEQUENCE_29 =
+  "085761513697908cf9298f0e6e53d3024209c6c619b13642afe1a9fcadadd5197f76c3b34d0f2cdcf1ca345fe8f252d6";
+
+function publishedBinding() {
+  const sha384 = createHash("sha384").update(STAGE3_BINDING_TEXT).digest("hex");
+  return {
+    sequence: 29,
+    priorSequence: 28,
+    provesHardware: false as const,
+    sha384,
+    matchesSequence29: sha384 === STAGE3_SEQUENCE_29,
+    binding: JSON.parse(STAGE3_BINDING_TEXT) as {
+      backend: string;
+      circuitHash: string;
+      counts: Record<string, number>;
+      ibmFinishedAt: string;
+      jobId: string;
+      shots: number;
+    },
+    source: "Bundled copy of public/papers/stage3-binding.json. Not a live poll and not a hardware proof.",
+  };
+}
+
 export async function refreshStoredJob() {
   const live = await readIbmJob();
   const row = recordFrom(live);
@@ -93,6 +120,7 @@ export async function refreshStoredJob() {
     live,
     failed: FAILED_JOB,
     limits: QPU_LIMITS,
+    published: publishedBinding(),
     durable,
   };
 }
