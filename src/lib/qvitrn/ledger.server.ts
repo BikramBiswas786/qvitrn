@@ -91,6 +91,7 @@ export type Settlement =
       net: number;
       payee: string;
     }
+  | { status: "not_minted"; detail: string; tokenId: string }
   | { status: "settlement_failed"; detail: string; tokenId: string };
 
 export type AnchorResult =
@@ -135,46 +136,11 @@ async function settleRoyalty(
       payee,
     };
   }
-  try {
-    const minted = await new sdk.TokenMintTransaction()
-      .setTokenId(TOKEN_ID)
-      .setAmount(grossMicroUsd)
-      .setMaxTransactionFee(new sdk.Hbar(5))
-      .execute(client);
-    const mintReceipt = await minted.getReceipt(client);
-    if (mintReceipt.status.toString() !== "SUCCESS") {
-      return { status: "settlement_failed", detail: mintReceipt.status.toString(), tokenId: TOKEN_ID };
-    }
-    let transferTx: string | null = null;
-    if (netMicroUsd > 0) {
-      const moved = await new sdk.TransferTransaction()
-        .addTokenTransfer(TOKEN_ID, sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID), -netMicroUsd)
-        .addTokenTransfer(TOKEN_ID, sdk.AccountId.fromString(payee), netMicroUsd)
-        .setMaxTransactionFee(new sdk.Hbar(5))
-        .execute(client);
-      const transferReceipt = await moved.getReceipt(client);
-      if (transferReceipt.status.toString() !== "SUCCESS") {
-        return {
-          status: "settlement_failed",
-          detail: `minted then transfer ${transferReceipt.status.toString()}`,
-          tokenId: TOKEN_ID,
-        };
-      }
-      transferTx = moved.transactionId.toString();
-    }
-    return {
-      status: "settled",
-      tokenId: TOKEN_ID,
-      mintTx: minted.transactionId.toString(),
-      transferTx,
-      gross: grossMicroUsd,
-      fee: feeMicroUsd,
-      net: netMicroUsd,
-      payee,
-    };
-  } catch (err) {
-    return { status: "settlement_failed", detail: scrub(err), tokenId: TOKEN_ID };
-  }
+  return {
+    status: "not_minted",
+    tokenId: TOKEN_ID,
+    detail: "The payee signature matched. This route does not mint. The operator supply key is not used.",
+  };
 }
 
 export async function submitAnchor(input: {

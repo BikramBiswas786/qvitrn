@@ -22,6 +22,7 @@ Checked 2026-11-07. The latest message on the topic is sequence 26. Sequence 27 
 | 28 | Counts-only hash for `dbnipo0ou4as73b4ll9g`. 53 on 00, 45 on 11, 2 on 10. Left unchanged. |
 | 29 | Binding hash of `public/papers/stage3-binding.json`. `provesHardware` is false. |
 | 30 | drand round 6621327. SHA-384 of `public/papers/stage5-beacon.json`. `qrng` is false. |
+| 31 | Payer-signed transfer of 1 QVUSD, `0.0.10729772` to `0.0.10728892`. Not a mint. Supply key is 2-of-2. One-key mint was `INVALID_SIGNATURE`. `kms` is false. |
 
 IBM, same day:
 

@@ -1,27 +1,21 @@
-# Fixing the six partial stages
+# Stage 1
 
-Stage 1 is the only one changed in this pass. It is still partial. A paid stamp can no longer mint QVUSD unless the payee's own ECDSA key signs the exact mint. The operator key is still an environment variable.
+The three gaps, and what happened to each.
 
-## Stage 1 — Gateway
+## The portal could mint alone
 
-What already ran: the allowlist, the hourly cap, and the ML-DSA-65 check on the document. Sequence 15 is that record. The ML-DSA key is generated in the browser. It is not the Hedera account key, so it never authorized the mint.
+The supply key and the admin key were the operator's single ECDSA key. They are now a 2-of-2 list: `0.0.10015230` and `0.0.10729772`. A mint signed only by the operator, transaction `0.0.10015230@1794071859.591295012`, came back `INVALID_SIGNATURE`. The portal cannot mint, and it cannot put the old key back, unless both keys sign.
 
-What changed: `submitJob` refuses a paid job before it writes to the topic when `payerSignatureHex` is missing or does not recover to the compressed key on the mirror. The message is `q-vitrn/transfer@1`, the account, the gross micro-USD, and the nonce. The wallet signs it with `personal_sign`. The check uses the account key type `ECDSA_SECP256K1`. Operator `0.0.10015230` is that type. An ED25519 account is refused. A post-quantum key cannot be a Hedera account key.
+This is not two independent parties. Both keys are known to this desk.
 
-What is still open:
+## A paid movement had not been signed by the payer
 
-1. The supply key remains with the operator. This route will not mint without the signature. A different route, or the operator at the Hedera portal, still can.
-2. The operator private key is still an environment variable. A KMS signer is the next step, and it has to be an ECDSA secp256k1 signer. There is no KMS on this account, so none was added.
-3. No paid stamp has been sent through the new gate yet. Until one receipt shows a signature that matches the payee, the stage stays partial.
+`0.0.10729772` signed a transfer of 1 QVUSD to `0.0.10728892`. The signature recovered to that account's mirror key. The transfer is `0.0.10729772@1794071856.470966729`. No mint was involved. The balances moved from 1113050 to 1113049, and from 11 to 12. Sequence 31 is the note.
 
-How to try it: open `/stamp`, connect the payee with MetaMask, cut the lattice key, sign the hash, then press "Sign the mint" and stamp. If the mint signature is missing, the server returns "The payee has not signed the mint. Nothing was minted."
+The website route no longer mints. A paid stamp still has to carry the payee's `personal_sign`, and even then the route only anchors. It does not create tokens.
 
-## The other five
+## The operator key is still an environment variable
 
-| Stage | The one change that would make it live | Why it is not in this pass |
-| --- | --- | --- |
-| 6 Auction | An independent account locks margin, and a missed reveal moves that margin under a key the desk does not hold alone. | Both accounts in the existing fill are on this desk. `ledgerSubmit` stays false. |
-| 7 Relay | The client signs from a wallet this desk cannot open. | The 2-of-3 keys were generated here. |
-| 8 Sandbox | A circuit result the desk did not compute, with the local simulator shown beside it. | The Bell numbers are still the local simulator. No credential is minted for them. |
-| 9 Escrow | The client and the worker sign the release from their own wallets. | Escrow `0.0.11354201` paid, and all three keys are on this desk. |
-| 10 Fault | A second party submits a full SHA-384 leaf the operator signed and then omitted. The bond moves only if that proof fails. | Sequence 24 is 16 hex characters. Vault `0.0.11354662` still holds 10000 QVUSD. A contract cannot read the mirror by itself. |
+This one is not fixed. There is no cloud KMS on this account. AWS KMS can hold a secp256k1 key (`ECC_SECG_P256K1`) and sign a 32-byte hash without returning the key. That is the actual next step, and it needs an AWS account. A config file would not remove the key.
+
+Until that exists, stage 1 stays partial. The topic note says `kms: false`.

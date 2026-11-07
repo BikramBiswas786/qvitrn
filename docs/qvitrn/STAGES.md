@@ -6,7 +6,7 @@ Three limits stay in the code. An ML-DSA-65 signature is 3,309 bytes. The public
 
 | Stage | Status | What the function does | What it does not do |
 | --- | --- | --- | --- |
-| 1 Gateway | partial | A paid stamp is refused unless the payee's ECDSA key signs the mint. The operator key is still an environment variable. The supply key can still mint outside this route. | A hardware key module. A mint the operator cannot perform alone. |
+| 1 Gateway | partial | [Sequence 31](https://hashscan.io/testnet/transaction/0.0.10015230-1794071861-944521508). Payer-signed transfer [0.0.10729772@1794071856.470966729](https://hashscan.io/testnet/transaction/0.0.10729772-1794071856-470966729). Supply and admin keys are 2-of-2. A one-key mint returned `INVALID_SIGNATURE`. The operator key is still an environment variable. | A KMS the server cannot read. A second key held by someone else. |
 | 2 Rollup | live | SHA-384 Merkle root. `/rollup` posts one root to topic `0.0.11345042` and appends those leaves to `data/rollup-queue.json` on that machine. | A queue that survives a Netlify restart. That disk is ephemeral. |
 | 3 QPU notary | live | Job `dbnipo0ou4as73b4ll9g` completed on `ibm_fez`. 100 shots: 53 on 00, 45 on 11, 2 on 10. [Sequence 28](https://hashscan.io/testnet/topic/0.0.11345042) hashes only the counts. [Sequence 29](https://hashscan.io/testnet/transaction/0.0.10015230-1794070537-544990764) hashes [stage3-binding.json](https://qvitrn.vercel.app/papers/stage3-binding.json). `provesHardware` is false. | A trap check. A proof the chip produced the shots. |
 | 4 PQC identity | live | Binds an asset id to a 1,952-byte ML-DSA public key. A 4,032-byte secret key is rejected. | Replacing a Hedera account key. |

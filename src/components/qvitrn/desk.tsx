@@ -546,6 +546,8 @@ function ReceiptCard({ receipt }: { receipt: AnchorData }) {
               </a>
             ) : null}
           </div>
+        ) : receipt.settlement.status === "not_minted" ? (
+          <p className="mt-3 text-sm">Anchor stands. No token was minted. {receipt.settlement.detail}</p>
         ) : (
           <p className="mt-3 text-sm text-seal-ink">Anchor stands. Settlement failed: {receipt.settlement.detail}</p>
         )}

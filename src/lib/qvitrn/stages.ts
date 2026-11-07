@@ -209,7 +209,7 @@ export function runStages(): StageReport[] {
       stage: 1,
       name: "Gateway",
       status: authorized.ok && first && second && !third ? "partial" : "refused",
-      detail: "The allowlist and the hourly cap are enforced on a seal. A paid stamp is now refused unless the payee's ECDSA key signs the mint. The operator key is still an environment variable, and the supply key can still mint outside this route.",
+      detail: "Sequence 31 records a 1 QVUSD transfer 0.0.10729772@1794071856.470966729. The payer signed it. The route does not mint. The supply key is now 2-of-2, and a mint with only the operator key returned INVALID_SIGNATURE. Both keys are still known here. The operator key is still an environment variable.",
       output: { allowed: String(first && second && !third), signed: authorized.ok },
     },
     {
