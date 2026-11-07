@@ -10,7 +10,10 @@ export const Route = createFileRoute("/api/verify")({
         }
         const { readVerified } = await import("@/lib/qvitrn/ledger.server");
         const result = await readVerified(sequence);
-        return Response.json(result, { status: result.ok ? 200 : 404 });
+        if (!result.ok) return Response.json(result, { status: 404 });
+        const { checkStage5Beacon } = await import("@/lib/qvitrn/stage5-beacon.server");
+        const beacon = await checkStage5Beacon(result.anchor);
+        return Response.json(beacon ? { ...result, beacon } : result);
       },
       POST: async ({ request }) => {
         let body: { sequence?: unknown; leaf?: unknown; proof?: unknown };
