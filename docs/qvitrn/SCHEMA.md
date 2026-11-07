@@ -16,7 +16,7 @@ A caller-supplied payload. Signed bytes, same rules, keys:
 
 `schema`, `tool`, `payeeAccountId`, `computeUnits`, `rateMicroUsd`, `purpose`, `nonce`, `payloadSha384`.
 
-`payloadSha384` is the lowercase SHA-384 of the bytes the caller keeps. The open endpoint rejects a gross above 1000000 micro-USD. The payee must be on the allowlist. A repeated intent hash is rejected. A signing key that already settled to a different payee in the latest 100 messages is rejected. One key may settle 3 times an hour.
+`payloadSha384` is the lowercase SHA-384 of the bytes the caller keeps. The open endpoint rejects a gross above 1000000 micro-USD. The payee must be a testnet account. A repeated intent hash is rejected. A signing key that already settled to a different payee in the latest 100 messages is rejected. One key may settle 3 times an hour.
 
 ## Anchor `q-vitrn/anchor@1`
 
@@ -38,4 +38,4 @@ Not enforced. One operator cannot be a mesh. The message is `{ "v": "q-vitrn/att
 
 ## Settlement
 
-QVUSD decimals are 0. One token is one micro-USD. Mint and transfer run only after the topic receipt status is SUCCESS. The payee must be allowlisted. Default allowlist: `0.0.11132244`, `0.0.10729772`, `0.0.10728892`, `0.0.10721162`, `0.0.10012977`. Override with `HEDERA_PAYEE_ALLOWLIST`.
+QVUSD decimals are 0. One token is one micro-USD. A paid stamp anchors and does not mint. Any testnet account can be the payee. Set `HEDERA_PAYEE_ALLOWLIST` only to restrict that.

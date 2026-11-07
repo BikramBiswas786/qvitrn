@@ -1,4 +1,4 @@
-import { DEFAULT_PAYEE_ALLOWLIST, OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
+import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import { prepareJob, prepareSigned, type Prepared } from "./prepare";
 import type { Royalty } from "./royalty";
 import { buildMerkle, verifyMerkle } from "./merkle";
@@ -180,9 +180,9 @@ const HOUR_CAP = 60;
 const PAYEE_CAP = 30;
 const PK_CAP = 3;
 
-function allowlist(): string[] {
+function allowlist(): string[] | null {
   const raw = process.env.HEDERA_PAYEE_ALLOWLIST;
-  if (raw === undefined) return [...DEFAULT_PAYEE_ALLOWLIST];
+  if (raw === undefined || raw.trim() === "" || raw.trim() === "*") return null;
   return raw
     .split(",")
     .map((item) => item.trim())
@@ -191,8 +191,8 @@ function allowlist(): string[] {
 
 async function guardPublish(input: { payee: string; intentHash?: string; pk?: string }): Promise<string | null> {
   const allowed = allowlist();
-  if (!allowed.includes(input.payee)) {
-    return "That payee is not allowlisted. A new key cannot mint to itself.";
+  if (allowed && !allowed.includes(input.payee)) {
+    return "That payee is not on the operator allowlist.";
   }
   try {
     const account = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${OPERATOR_ID}`);
