@@ -191,9 +191,21 @@ export async function submitJob(input: {
   job: unknown;
   publicKeyHex: string;
   signatureHex: string;
+  payerSignatureHex?: string;
 }): Promise<AnchorResult> {
   const prepared = prepareJob(input);
   if (!prepared.ok) return { status: "rejected", detail: prepared.detail };
+  if (prepared.prepared.royalty.grossMicroUsd > 0) {
+    const nonce = typeof (input.job as { nonce?: unknown })?.nonce === "string" ? (input.job as { nonce: string }).nonce : "";
+    const { assertPayerSigned } = await import("./payer.server");
+    const gate = await assertPayerSigned({
+      accountId: prepared.prepared.payeeAccountId,
+      grossMicroUsd: prepared.prepared.royalty.grossMicroUsd,
+      nonce,
+      signatureHex: input.payerSignatureHex ?? "",
+    });
+    if (!gate.ok) return { status: "rejected", detail: gate.detail };
+  }
   return publish(prepared.prepared);
 }
 

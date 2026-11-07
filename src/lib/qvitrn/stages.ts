@@ -209,7 +209,7 @@ export function runStages(): StageReport[] {
       stage: 1,
       name: "Gateway",
       status: authorized.ok && first && second && !third ? "partial" : "refused",
-      detail: "The allowlist and the hourly cap are enforced on a seal. Sequence 15 records that. The operator key is still an environment variable.",
+      detail: "The allowlist and the hourly cap are enforced on a seal. A paid stamp is now refused unless the payee's ECDSA key signs the mint. The operator key is still an environment variable, and the supply key can still mint outside this route.",
       output: { allowed: String(first && second && !third), signed: authorized.ok },
     },
     {

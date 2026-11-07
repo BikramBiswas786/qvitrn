@@ -24,6 +24,7 @@
     "@electric-sql/pglite": "^0.5.4",
     "@hiero-ledger/sdk": "^2.90.1",
     "@hookform/resolvers": "^5.7.0",
+    "@noble/curves": "^1.9.1",
     "@noble/hashes": "^2.4.0",
     "@noble/post-quantum": "^0.7.1",
     "@radix-ui/react-accordion": "^1.2.12",

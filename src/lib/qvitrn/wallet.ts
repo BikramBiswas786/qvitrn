@@ -45,6 +45,18 @@ async function firstAddress(provider: RequestProvider | undefined): Promise<stri
   return accounts?.find((item) => EVM_RE.test(item)) ?? null;
 }
 
+export async function signPayment(message: string): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const list = await announced();
+  const match = list.find((item) => /metamask|hashpack/.test(label(item.info)));
+  const provider = match?.provider ?? (window as Window & { ethereum?: RequestProvider }).ethereum;
+  if (!provider?.request) return null;
+  const account = await firstAddress(provider);
+  if (!account) return null;
+  const signature = await provider.request({ method: "personal_sign", params: [message, account] });
+  return typeof signature === "string" ? signature : null;
+}
+
 export async function tryMetaMask(): Promise<string | null> {
   if (typeof window === "undefined") return null;
   const list = await announced();

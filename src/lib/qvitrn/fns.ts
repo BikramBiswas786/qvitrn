@@ -20,10 +20,13 @@ export const anchorTrace = createServerFn({ method: "POST" })
   });
 
 export const anchorJob = createServerFn({ method: "POST" })
-  .validator((data: { job: unknown; publicKeyHex: string; signatureHex: string }) => {
+  .validator((data: { job: unknown; publicKeyHex: string; signatureHex: string; payerSignatureHex?: string }) => {
     if (!data || typeof data !== "object") throw new Error("Missing envelope.");
     if (typeof data.publicKeyHex !== "string" || typeof data.signatureHex !== "string") {
       throw new Error("Missing lattice material.");
+    }
+    if (data.payerSignatureHex !== undefined && typeof data.payerSignatureHex !== "string") {
+      throw new Error("The payment signature is not a string.");
     }
     return data;
   })
