@@ -6,6 +6,7 @@ import { sha384Hex } from "./hash";
 import { fromHex } from "./bytes";
 import { runCircuit } from "./circuit";
 import { canonicalJobBytes, MAX_JOB_GROSS, parseJob } from "./job";
+import { ML_DSA_65 } from "./constants";
 
 export type Prepared = {
   payeeAccountId: string;
@@ -14,7 +15,19 @@ export type Prepared = {
   anchorBytes: number;
   intentHash: string;
   fingerprint: string;
+  pkCommitment: string;
+  message: Uint8Array;
+  publicKey: Uint8Array;
+  signature: Uint8Array;
 };
+
+function rejectSecret(publicKeyHex: string): string | null {
+  const hex = publicKeyHex.replace(/^0x/, "");
+  if (hex.length === ML_DSA_65.secretKeyBytes * 2) {
+    return "The server does not accept a secret key. Send the public key and the signature.";
+  }
+  return null;
+}
 
 export function prepareSigned(input: {
   intent: unknown;
@@ -23,6 +36,8 @@ export function prepareSigned(input: {
 }): { ok: true; prepared: Prepared } | { ok: false; detail: string } {
   const parsed = parseIntent(input.intent);
   if (!parsed.ok) return parsed;
+  const secret = rejectSecret(input.publicKeyHex);
+  if (secret) return { ok: false, detail: secret };
   const royalty = quoteRoyalty(parsed.intent.computeUnits, parsed.intent.rateMicroUsd);
   if (!royalty.ok) return royalty;
   const fresh = runCircuit(parsed.intent.circuit);
@@ -66,6 +81,10 @@ export function prepareSigned(input: {
       anchorBytes: anchor.bytes,
       intentHash: sha384Hex(message),
       fingerprint: sha384Hex(publicKey),
+      pkCommitment: commitmentOf(rosterDocument(publicKey)),
+      message,
+      publicKey,
+      signature,
     },
   };
 }
@@ -77,6 +96,8 @@ export function prepareJob(input: {
 }): { ok: true; prepared: Prepared } | { ok: false; detail: string } {
   const parsed = parseJob(input.job);
   if (!parsed.ok) return parsed;
+  const secret = rejectSecret(input.publicKeyHex);
+  if (secret) return { ok: false, detail: secret };
   const royalty = quoteRoyalty(parsed.job.computeUnits, parsed.job.rateMicroUsd);
   if (!royalty.ok) return royalty;
   if (royalty.grossMicroUsd > MAX_JOB_GROSS) {
@@ -120,6 +141,10 @@ export function prepareJob(input: {
       anchorBytes: anchor.bytes,
       intentHash: sha384Hex(message),
       fingerprint: sha384Hex(publicKey),
+      pkCommitment: commitmentOf(rosterDocument(publicKey)),
+      message,
+      publicKey,
+      signature,
     },
   };
 }

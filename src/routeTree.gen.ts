@@ -10,13 +10,44 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BatchRouteImport } from './routes/batch'
+import { Route as BooksRouteImport } from './routes/books'
 import { Route as BuildRouteImport } from './routes/build'
+import { Route as CardRouteImport } from './routes/card'
+import { Route as CheckRouteImport } from './routes/check'
+import { Route as ConsumeRouteImport } from './routes/consume'
+import { Route as FaultRouteImport } from './routes/fault'
+import { Route as FieldRouteImport } from './routes/field'
 import { Route as MethodRouteImport } from './routes/method'
+import { Route as OfferRouteImport } from './routes/offer'
+import { Route as PapersRouteImport } from './routes/papers'
+import { Route as PathRouteImport } from './routes/path'
+import { Route as ReadyRouteImport } from './routes/ready'
+import { Route as RollupRouteImport } from './routes/rollup'
+import { Route as ServicesRouteImport } from './routes/services'
+import { Route as StagesRouteImport } from './routes/stages'
+import { Route as StampRouteImport } from './routes/stamp'
+import { Route as StarstreamRouteImport } from './routes/starstream'
+import { Route as TimelineRouteImport } from './routes/timeline'
+import { Route as WhyRouteImport } from './routes/why'
+import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
+import { Route as ApiQpuRouteImport } from './routes/api/qpu'
+import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BatchRoute = BatchRouteImport.update({
+  id: '/batch',
+  path: '/batch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BooksRoute = BooksRouteImport.update({
+  id: '/books',
+  path: '/books',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuildRoute = BuildRouteImport.update({
@@ -24,9 +55,94 @@ const BuildRoute = BuildRouteImport.update({
   path: '/build',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CardRoute = CardRouteImport.update({
+  id: '/card',
+  path: '/card',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckRoute = CheckRouteImport.update({
+  id: '/check',
+  path: '/check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConsumeRoute = ConsumeRouteImport.update({
+  id: '/consume',
+  path: '/consume',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaultRoute = FaultRouteImport.update({
+  id: '/fault',
+  path: '/fault',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FieldRoute = FieldRouteImport.update({
+  id: '/field',
+  path: '/field',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MethodRoute = MethodRouteImport.update({
   id: '/method',
   path: '/method',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OfferRoute = OfferRouteImport.update({
+  id: '/offer',
+  path: '/offer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PapersRoute = PapersRouteImport.update({
+  id: '/papers',
+  path: '/papers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PathRoute = PathRouteImport.update({
+  id: '/path',
+  path: '/path',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReadyRoute = ReadyRouteImport.update({
+  id: '/ready',
+  path: '/ready',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RollupRoute = RollupRouteImport.update({
+  id: '/rollup',
+  path: '/rollup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesRoute = ServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StagesRoute = StagesRouteImport.update({
+  id: '/stages',
+  path: '/stages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StampRoute = StampRouteImport.update({
+  id: '/stamp',
+  path: '/stamp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarstreamRoute = StarstreamRouteImport.update({
+  id: '/starstream',
+  path: '/starstream',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TimelineRoute = TimelineRouteImport.update({
+  id: '/timeline',
+  path: '/timeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhyRoute = WhyRouteImport.update({
+  id: '/why',
+  path: '/why',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuctionRoute = ApiAuctionRouteImport.update({
+  id: '/api/auction',
+  path: '/api/auction',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -34,39 +150,209 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
   path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiQpuRoute = ApiQpuRouteImport.update({
+  id: '/api/qpu',
+  path: '/api/qpu',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVerifyRoute = ApiVerifyRouteImport.update({
+  id: '/api/verify',
+  path: '/api/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/batch': typeof BatchRoute
+  '/books': typeof BooksRoute
   '/build': typeof BuildRoute
+  '/card': typeof CardRoute
+  '/check': typeof CheckRoute
+  '/consume': typeof ConsumeRoute
+  '/fault': typeof FaultRoute
+  '/field': typeof FieldRoute
   '/method': typeof MethodRoute
+  '/offer': typeof OfferRoute
+  '/papers': typeof PapersRoute
+  '/path': typeof PathRoute
+  '/ready': typeof ReadyRoute
+  '/rollup': typeof RollupRoute
+  '/services': typeof ServicesRoute
+  '/stages': typeof StagesRoute
+  '/stamp': typeof StampRoute
+  '/starstream': typeof StarstreamRoute
+  '/timeline': typeof TimelineRoute
+  '/why': typeof WhyRoute
+  '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/qpu': typeof ApiQpuRoute
+  '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/batch': typeof BatchRoute
+  '/books': typeof BooksRoute
   '/build': typeof BuildRoute
+  '/card': typeof CardRoute
+  '/check': typeof CheckRoute
+  '/consume': typeof ConsumeRoute
+  '/fault': typeof FaultRoute
+  '/field': typeof FieldRoute
   '/method': typeof MethodRoute
+  '/offer': typeof OfferRoute
+  '/papers': typeof PapersRoute
+  '/path': typeof PathRoute
+  '/ready': typeof ReadyRoute
+  '/rollup': typeof RollupRoute
+  '/services': typeof ServicesRoute
+  '/stages': typeof StagesRoute
+  '/stamp': typeof StampRoute
+  '/starstream': typeof StarstreamRoute
+  '/timeline': typeof TimelineRoute
+  '/why': typeof WhyRoute
+  '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/qpu': typeof ApiQpuRoute
+  '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/batch': typeof BatchRoute
+  '/books': typeof BooksRoute
   '/build': typeof BuildRoute
+  '/card': typeof CardRoute
+  '/check': typeof CheckRoute
+  '/consume': typeof ConsumeRoute
+  '/fault': typeof FaultRoute
+  '/field': typeof FieldRoute
   '/method': typeof MethodRoute
+  '/offer': typeof OfferRoute
+  '/papers': typeof PapersRoute
+  '/path': typeof PathRoute
+  '/ready': typeof ReadyRoute
+  '/rollup': typeof RollupRoute
+  '/services': typeof ServicesRoute
+  '/stages': typeof StagesRoute
+  '/stamp': typeof StampRoute
+  '/starstream': typeof StarstreamRoute
+  '/timeline': typeof TimelineRoute
+  '/why': typeof WhyRoute
+  '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/qpu': typeof ApiQpuRoute
+  '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/build' | '/method' | '/api/mcp'
+  fullPaths:
+    | '/'
+    | '/batch'
+    | '/books'
+    | '/build'
+    | '/card'
+    | '/check'
+    | '/consume'
+    | '/fault'
+    | '/field'
+    | '/method'
+    | '/offer'
+    | '/papers'
+    | '/path'
+    | '/ready'
+    | '/rollup'
+    | '/services'
+    | '/stages'
+    | '/stamp'
+    | '/starstream'
+    | '/timeline'
+    | '/why'
+    | '/api/auction'
+    | '/api/mcp'
+    | '/api/qpu'
+    | '/api/verify'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/build' | '/method' | '/api/mcp'
-  id: '__root__' | '/' | '/build' | '/method' | '/api/mcp'
+  to:
+    | '/'
+    | '/batch'
+    | '/books'
+    | '/build'
+    | '/card'
+    | '/check'
+    | '/consume'
+    | '/fault'
+    | '/field'
+    | '/method'
+    | '/offer'
+    | '/papers'
+    | '/path'
+    | '/ready'
+    | '/rollup'
+    | '/services'
+    | '/stages'
+    | '/stamp'
+    | '/starstream'
+    | '/timeline'
+    | '/why'
+    | '/api/auction'
+    | '/api/mcp'
+    | '/api/qpu'
+    | '/api/verify'
+  id:
+    | '__root__'
+    | '/'
+    | '/batch'
+    | '/books'
+    | '/build'
+    | '/card'
+    | '/check'
+    | '/consume'
+    | '/fault'
+    | '/field'
+    | '/method'
+    | '/offer'
+    | '/papers'
+    | '/path'
+    | '/ready'
+    | '/rollup'
+    | '/services'
+    | '/stages'
+    | '/stamp'
+    | '/starstream'
+    | '/timeline'
+    | '/why'
+    | '/api/auction'
+    | '/api/mcp'
+    | '/api/qpu'
+    | '/api/verify'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BatchRoute: typeof BatchRoute
+  BooksRoute: typeof BooksRoute
   BuildRoute: typeof BuildRoute
+  CardRoute: typeof CardRoute
+  CheckRoute: typeof CheckRoute
+  ConsumeRoute: typeof ConsumeRoute
+  FaultRoute: typeof FaultRoute
+  FieldRoute: typeof FieldRoute
   MethodRoute: typeof MethodRoute
+  OfferRoute: typeof OfferRoute
+  PapersRoute: typeof PapersRoute
+  PathRoute: typeof PathRoute
+  ReadyRoute: typeof ReadyRoute
+  RollupRoute: typeof RollupRoute
+  ServicesRoute: typeof ServicesRoute
+  StagesRoute: typeof StagesRoute
+  StampRoute: typeof StampRoute
+  StarstreamRoute: typeof StarstreamRoute
+  TimelineRoute: typeof TimelineRoute
+  WhyRoute: typeof WhyRoute
+  ApiAuctionRoute: typeof ApiAuctionRoute
   ApiMcpRoute: typeof ApiMcpRoute
+  ApiQpuRoute: typeof ApiQpuRoute
+  ApiVerifyRoute: typeof ApiVerifyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -78,11 +364,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/batch': {
+      id: '/batch'
+      path: '/batch'
+      fullPath: '/batch'
+      preLoaderRoute: typeof BatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/books': {
+      id: '/books'
+      path: '/books'
+      fullPath: '/books'
+      preLoaderRoute: typeof BooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/build': {
       id: '/build'
       path: '/build'
       fullPath: '/build'
       preLoaderRoute: typeof BuildRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/card': {
+      id: '/card'
+      path: '/card'
+      fullPath: '/card'
+      preLoaderRoute: typeof CardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/check': {
+      id: '/check'
+      path: '/check'
+      fullPath: '/check'
+      preLoaderRoute: typeof CheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/consume': {
+      id: '/consume'
+      path: '/consume'
+      fullPath: '/consume'
+      preLoaderRoute: typeof ConsumeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fault': {
+      id: '/fault'
+      path: '/fault'
+      fullPath: '/fault'
+      preLoaderRoute: typeof FaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/field': {
+      id: '/field'
+      path: '/field'
+      fullPath: '/field'
+      preLoaderRoute: typeof FieldRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/method': {
@@ -92,6 +427,90 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MethodRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/offer': {
+      id: '/offer'
+      path: '/offer'
+      fullPath: '/offer'
+      preLoaderRoute: typeof OfferRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/papers': {
+      id: '/papers'
+      path: '/papers'
+      fullPath: '/papers'
+      preLoaderRoute: typeof PapersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/path': {
+      id: '/path'
+      path: '/path'
+      fullPath: '/path'
+      preLoaderRoute: typeof PathRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ready': {
+      id: '/ready'
+      path: '/ready'
+      fullPath: '/ready'
+      preLoaderRoute: typeof ReadyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rollup': {
+      id: '/rollup'
+      path: '/rollup'
+      fullPath: '/rollup'
+      preLoaderRoute: typeof RollupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services': {
+      id: '/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stages': {
+      id: '/stages'
+      path: '/stages'
+      fullPath: '/stages'
+      preLoaderRoute: typeof StagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stamp': {
+      id: '/stamp'
+      path: '/stamp'
+      fullPath: '/stamp'
+      preLoaderRoute: typeof StampRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starstream': {
+      id: '/starstream'
+      path: '/starstream'
+      fullPath: '/starstream'
+      preLoaderRoute: typeof StarstreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/timeline': {
+      id: '/timeline'
+      path: '/timeline'
+      fullPath: '/timeline'
+      preLoaderRoute: typeof TimelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/why': {
+      id: '/why'
+      path: '/why'
+      fullPath: '/why'
+      preLoaderRoute: typeof WhyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auction': {
+      id: '/api/auction'
+      path: '/api/auction'
+      fullPath: '/api/auction'
+      preLoaderRoute: typeof ApiAuctionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mcp': {
       id: '/api/mcp'
       path: '/api/mcp'
@@ -99,14 +518,49 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/qpu': {
+      id: '/api/qpu'
+      path: '/api/qpu'
+      fullPath: '/api/qpu'
+      preLoaderRoute: typeof ApiQpuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/verify': {
+      id: '/api/verify'
+      path: '/api/verify'
+      fullPath: '/api/verify'
+      preLoaderRoute: typeof ApiVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BatchRoute: BatchRoute,
+  BooksRoute: BooksRoute,
   BuildRoute: BuildRoute,
+  CardRoute: CardRoute,
+  CheckRoute: CheckRoute,
+  ConsumeRoute: ConsumeRoute,
+  FaultRoute: FaultRoute,
+  FieldRoute: FieldRoute,
   MethodRoute: MethodRoute,
+  OfferRoute: OfferRoute,
+  PapersRoute: PapersRoute,
+  PathRoute: PathRoute,
+  ReadyRoute: ReadyRoute,
+  RollupRoute: RollupRoute,
+  ServicesRoute: ServicesRoute,
+  StagesRoute: StagesRoute,
+  StampRoute: StampRoute,
+  StarstreamRoute: StarstreamRoute,
+  TimelineRoute: TimelineRoute,
+  WhyRoute: WhyRoute,
+  ApiAuctionRoute: ApiAuctionRoute,
   ApiMcpRoute: ApiMcpRoute,
+  ApiQpuRoute: ApiQpuRoute,
+  ApiVerifyRoute: ApiVerifyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

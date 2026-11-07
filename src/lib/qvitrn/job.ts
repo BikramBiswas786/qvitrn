@@ -1,4 +1,4 @@
-import { PAYEES, SHA384_HEX } from "./constants";
+import { SHA384_HEX } from "./constants";
 import { utf8 } from "./bytes";
 
 export const JOB_SCHEMA = "q-vitrn/job@1";
@@ -8,8 +8,6 @@ const TOOL_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const PAYEE_RE = /^0\.0\.[1-9][0-9]{0,9}$/;
 const NONCE_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const DIGEST_RE = /^[0-9a-f]{96}$/;
-
-const ALLOWED = new Set<string>(PAYEES.map((item) => item.id));
 
 export type Job = {
   schema: typeof JOB_SCHEMA;
@@ -31,8 +29,8 @@ export function parseJob(input: unknown): { ok: true; job: Job } | { ok: false; 
   if (typeof raw.tool !== "string" || !TOOL_RE.test(raw.tool)) {
     return { ok: false, detail: "Tool id is not valid." };
   }
-  if (typeof raw.payeeAccountId !== "string" || !PAYEE_RE.test(raw.payeeAccountId) || !ALLOWED.has(raw.payeeAccountId)) {
-    return { ok: false, detail: "Payee is not one of the associated testnet desks." };
+  if (typeof raw.payeeAccountId !== "string" || !PAYEE_RE.test(raw.payeeAccountId)) {
+    return { ok: false, detail: "Payee must be a Hedera account id." };
   }
   if (!Number.isSafeInteger(raw.computeUnits) || (raw.computeUnits as number) < 0) {
     return { ok: false, detail: "Compute units must be a non-negative integer." };

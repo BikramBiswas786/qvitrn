@@ -11,8 +11,7 @@ function Stages() {
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Ten stages</p>
         <h1 className="mt-2 font-serif text-4xl">What runs</h1>
         <p className="mt-3 text-sm leading-6">
-          Each row is a function in this repository. Live means the check is the same one the desk uses. Partial means the
-          function runs and does not touch Hedera. Refused means the advertised hardware or contract is not here.
+          Each row is a function in this repository. Sequences 15 through 26 are on topic 0.0.11345042. Sequence 26 is the bond vault, not an IBM result.
         </p>
       </header>
       <ol className="flex flex-col gap-4">

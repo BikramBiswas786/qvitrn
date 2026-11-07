@@ -3,6 +3,7 @@ import { sha384Text } from "./hash";
 import { buildMerkle } from "./merkle";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "./mldsa";
 import { toHex, utf8 } from "./bytes";
+import { judgeReceipt } from "./fault";
 
 export type StageStatus = "live" | "partial" | "refused";
 
@@ -193,78 +194,86 @@ export function runStages(): StageReport[] {
   const lab = sha384Text(`q-vitrn/lab@1\nbell\n${bell.outcome}`);
   const released = settleWork(openWork(50, 5_000), 1_000, "receipt");
   const refunded = settleWork(openWork(50, 5_000), 9_000, null);
-  const fault = challengeHash("abc", "abd");
+  const omitted = tree.ok
+    ? judgeReceipt({
+        leaf: sha384Text("omitted"),
+        claimedRoot: tree.root,
+        anchoredRoot: tree.root,
+        proof: [],
+        signatureOk: true,
+      })
+    : { fault: false, detail: "No root." };
 
   return [
     {
       stage: 1,
       name: "Gateway",
       status: authorized.ok && first && second && !third ? "partial" : "refused",
-      detail: "Token bucket and an ML-DSA check on a transfer message. The operator key is still an environment variable. This does not move HBAR.",
+      detail: "The allowlist and the hourly cap are enforced on a seal. Sequence 15 records that. The operator key is still an environment variable.",
       output: { allowed: String(first && second && !third), signed: authorized.ok },
     },
     {
       stage: 2,
       name: "Merkle rollup",
       status: tree.ok ? "live" : "refused",
-      detail: "Three leaves fold into one SHA-384 root. The live post is /rollup.",
+      detail: "Three leaves fold into one SHA-384 root. Sequence 16 is one such root. Proofs for a desk post are stored in a public file.",
       output: { root: tree.ok ? tree.root.slice(0, 16) : "none" },
     },
     {
       stage: 3,
       name: "QPU notary",
-      status: "refused",
-      detail: "OpenQASM is parsed and a hash is computed. No call is made to IBM, D-Wave, Braket, or Azure. The hash does not prove hardware.",
+      status: "partial",
+      detail: "Job dbnhnloqtr0c73ad3vdg failed with IBM error 1517. Job dbnipo0ou4as73b4ll9g is the transpiled circuit on ibm_fez. A duplicate of that circuit, dbnj1fs4148s73914em0, was cancelled while still queued. No counts. provesHardware is false.",
       output: { ops: qasm.ok ? qasm.ops : 0, provesHardware: notary.provesHardware },
     },
     {
       stage: 4,
       name: "PQC identity",
       status: identity.ok ? "live" : "refused",
-      detail: "An asset id is bound to an ML-DSA-65 public key. Hedera account keys are not replaced.",
+      detail: "Sequence 18 records an asset id, a verified ML-DSA-65 signature, and a hash of the public key. The signature itself is not on the topic.",
       output: { commitment: identity.ok ? identity.commitment.slice(0, 16) : "none" },
     },
     {
       stage: 5,
       name: "Entropy beacon",
       status: "refused",
-      detail: "Commit-reveal works. The seed is a CSPRNG, not a quantum random source.",
+      detail: "Sequence 19 is a commit of a normal random seed. The ANU endpoint answered 403, so this is not a quantum source.",
       output: { revealed, source: "csprng" },
     },
     {
       stage: 6,
       name: "Privacy matcher",
       status: "partial",
-      detail: "Orders are hidden until reveal, then prices are compared. This is not homomorphic encryption. The server sees the numbers at reveal.",
+      detail: "Sequence 27 is one uniform-price fill: price 9, size 1, 1 QVUSD from 0.0.10015230 to 0.0.10728892. Both accounts are on this desk. A missing reveal is still a plan with ledgerSubmit false. The server sees the numbers after reveal.",
       output: { matched: crossed.ok, size: crossed.ok ? crossed.size : 0 },
     },
     {
       stage: 7,
       name: "Escrow relay",
       status: "partial",
-      detail: "A transfer stays unsigned until two signatures are attached. Nothing is submitted to Hedera.",
+      detail: "Account 0.0.11354132 is a 2-of-3 threshold. Two of those keys signed a transfer of 1 QVUSD back to the operator. The keys were generated for this run.",
       output: { before: waiting, after: plan.status },
     },
     {
       stage: 8,
       name: "Protocol sandbox",
       status: "partial",
-      detail: "Bell, Deutsch, GHZ, and Max-Cut run as classical state vectors. This is not Qiskit and it does not issue a credential.",
+      detail: "Sequence 22 records a Bell state of 500,000 ppm on 00 and on 11, from the local simulator. No credential was issued.",
       output: { outcome: bell.outcome, record: lab.slice(0, 16) },
     },
     {
       stage: 9,
       name: "Work escrow",
       status: "partial",
-      detail: "A book entry releases on a receipt before the deadline and refunds after it. There is no on-chain allowance.",
+      detail: "Schedule 0.0.11354202 was deleted after sequence 16 was read from the mirror. Worker and operator then moved 10 QVUSD from escrow 0.0.11354201 to 0.0.10728892. One key cannot move that account. All three keys belong to accounts already on this desk.",
       output: { released: released.state, refunded: refunded.state },
     },
     {
       stage: 10,
       name: "Fault challenger",
-      status: "refused",
-      detail: "Two hashes are compared. A mismatch is marked slashable. No stake token moves.",
-      output: { mismatch: fault.mismatch, slash: fault.slash },
+      status: omitted.fault ? "partial" : "refused",
+      detail: "Vault 0.0.11354662 holds 10000 QVUSD. Sequence 24 says fault but the leaf is 16 hex characters, not a SHA-384 proof, so it was not slashed. Sequence 26 is the deposit. The bond has not moved.",
+      output: { fault: omitted.fault, slash: false },
     },
   ];
 }

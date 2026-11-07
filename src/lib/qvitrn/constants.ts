@@ -26,6 +26,16 @@ export const TOPIC_OPEN_TX = "0.0.10015230@1793995913.874353809";
 export const TOKEN_ID = "0.0.11345194";
 export const TOKEN_CREATE_TX = "0.0.10015230@1793996653.226916223";
 
+export const STAGE_EXECUTION = {
+  escrowAccount: "0.0.11354201",
+  refundSchedule: "0.0.11354202",
+  earlyReleaseSequence: 25,
+  bondVault: "0.0.11354662",
+  bondAmount: 10000,
+  bondSequence: 26,
+  sequences: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+} as const;
+
 export const SECTORS = ["research", "corporate", "markets", "audit"] as const;
 export type Sector = (typeof SECTORS)[number];
 
@@ -35,6 +45,8 @@ export const PAYEES = [
   { id: "0.0.10721162", label: "Desk D" },
   { id: "0.0.10012977", label: "Ed25519 desk" },
 ] as const;
+
+export const DEFAULT_PAYEE_ALLOWLIST = ["0.0.11132244", ...PAYEES.map((item) => item.id)];
 
 export type ToolDef = {
   name: string;

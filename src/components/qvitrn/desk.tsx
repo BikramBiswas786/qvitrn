@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { anchorTrace, getDesk } from "@/lib/qvitrn/fns";
@@ -18,6 +18,7 @@ import { canonicalIntentBytes, type Intent } from "@/lib/qvitrn/intent";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { sha384Hex } from "@/lib/qvitrn/hash";
+import { WalletBar } from "./wallet";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
 import { commitmentOf, encodeAnchor, rosterDocument, sigsDocument } from "@/lib/qvitrn/anchor";
 import { basisLabel, expectationMicro, gateLabel, runCircuit } from "@/lib/qvitrn/circuit";
@@ -54,6 +55,7 @@ export function Desk({ initial }: { initial: DeskData }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<AnchorData | null>(null);
+  const [walletTick, setWalletTick] = useState(0);
 
   const experiment = useMemo(() => runCircuit(tool.circuit), [tool.circuit]);
   const intent: Intent = useMemo(
@@ -89,6 +91,11 @@ export function Desk({ initial }: { initial: DeskData }) {
           circuit: intent.circuit,
         })
       : null;
+
+  const takeAccount = useCallback((id: string) => {
+    setPayee(id);
+    setSignature(null);
+  }, []);
 
   function pickTool(next: ToolDef) {
     setToolName(next.name);
@@ -131,6 +138,7 @@ export function Desk({ initial }: { initial: DeskData }) {
       if (result.status === "rejected" || result.status === "submit_failed") {
         setError(result.detail);
       }
+      if (result.status === "anchored") setWalletTick((tick) => tick + 1);
       if (result.status === "anchored" || result.status === "prepared") {
         setStatus(await reload());
       }
@@ -151,7 +159,7 @@ export function Desk({ initial }: { initial: DeskData }) {
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Hedera testnet</p>
           <h1 className="mt-1 font-serif text-4xl leading-none">Q-VITRN</h1>
           <p className="mt-2 max-w-md text-base text-muted">
-            A three-qubit circuit, recomputed by the operator, then sealed. The lattice signature stays off the topic.
+            A lattice signature, checked, then a SHA-384 on the topic. Not a quantum processor.
           </p>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-ink sm:text-right">
@@ -180,6 +188,7 @@ export function Desk({ initial }: { initial: DeskData }) {
           <dd>{status.operatorReady ? "loaded" : "unset"}</dd>
         </dl>
       </header>
+      <WalletBar onAccount={takeAccount} refresh={walletTick} />
 
       <section className="ruled bg-paper p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -242,20 +251,22 @@ export function Desk({ initial }: { initial: DeskData }) {
 
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-mono text-xs tracking-widest text-muted uppercase">Payee</span>
-            <select
+            <input
+              list="desk-payees"
               className="min-h-11 border border-line bg-paper px-3 font-mono"
               value={payee}
               onChange={(event) => {
-                setPayee(event.target.value);
+                setPayee(event.target.value.trim());
                 setSignature(null);
               }}
-            >
+            />
+            <datalist id="desk-payees">
               {PAYEES.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.label} · {item.id}
+                  {item.label}
                 </option>
               ))}
-            </select>
+            </datalist>
           </label>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -401,8 +412,64 @@ export function Desk({ initial }: { initial: DeskData }) {
         </ul>
         <p className="mt-4 text-sm text-muted">
           SHA-384 is not information-theoretic security. Fair ordering is not either.{" "}
+          <Link to="/offer" className="underline decoration-line underline-offset-4">
+            Offer
+          </Link>
+          .{" "}
+          <Link to="/path" className="underline decoration-line underline-offset-4">
+            Path
+          </Link>
+          .{" "}
+          <Link to="/consume" className="underline decoration-line underline-offset-4">
+            Consume
+          </Link>
+          .{" "}
+          <Link to="/starstream" className="underline decoration-line underline-offset-4">
+            Starstream
+          </Link>
+          .{" "}
+          <Link to="/batch" className="underline decoration-line underline-offset-4">
+            Batch
+          </Link>
+          .{" "}
+          <Link to="/ready" className="underline decoration-line underline-offset-4">
+            Readiness
+          </Link>
+          .{" "}
+          <Link to="/field" className="underline decoration-line underline-offset-4">
+            The field
+          </Link>
+          .{" "}
+          <Link to="/timeline" className="underline decoration-line underline-offset-4">
+            Timeline
+          </Link>
+          .{" "}
+          <Link to="/card" className="underline decoration-line underline-offset-4">
+            Key card
+          </Link>
+          .{" "}
+          <Link to="/why" className="underline decoration-line underline-offset-4">
+            Why
+          </Link>
+          .{" "}
+          <Link to="/services" className="underline decoration-line underline-offset-4">
+            Services
+          </Link>
+          .{" "}
+          <Link to="/stamp" className="underline decoration-line underline-offset-4">
+            Stamp
+          </Link>
+          .{" "}
+          <Link to="/check" className="underline decoration-line underline-offset-4">
+            Check
+          </Link>
+          .{" "}
           <Link to="/method" className="underline decoration-line underline-offset-4">
             The method
+          </Link>
+          .{" "}
+          <Link to="/books" className="underline decoration-line underline-offset-4">
+            The books
           </Link>
           .{" "}
           <Link to="/build" className="underline decoration-line underline-offset-4">
@@ -466,8 +533,13 @@ function ReceiptCard({ receipt }: { receipt: AnchorData }) {
         </p>
         {receipt.settlement.status === "settled" ? (
           <div className="mt-4 border-t border-line pt-3 font-mono text-xs">
-            <p>QVUSD net {receipt.settlement.net} to {receipt.settlement.payee}</p>
+            <p>
+              Paid {receipt.settlement.net} QVUSD to {receipt.settlement.payee}. This is token {receipt.settlement.tokenId}, not HBAR. The ℏ balance does not change.
+            </p>
             <p className="mt-1 text-line">Fee {receipt.settlement.fee} stays in the treasury.</p>
+            <a className="mt-2 block underline" href={`https://hashscan.io/testnet/account/${receipt.settlement.payee}`}>
+              {receipt.settlement.payee} on HashScan
+            </a>
             {receipt.settlement.transferTx ? (
               <a className="mt-2 block break-all underline" href={hashscanTx(receipt.settlement.transferTx)}>
                 {receipt.settlement.transferTx}

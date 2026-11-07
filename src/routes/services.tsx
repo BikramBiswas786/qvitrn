@@ -1,0 +1,91 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { TOKEN_ID, TOOLS, TOPIC_ID } from "@/lib/qvitrn/constants";
+import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
+
+export const Route = createFileRoute("/services")({ component: Services });
+
+const rows = [
+  ...TOOLS.map((tool) => {
+    const quote = quoteRoyalty(tool.units, tool.rateMicroUsd);
+    return {
+      name: tool.label,
+      where: "Desk",
+      to: "/" as const,
+      price: quote.ok ? `$${formatMicroUsd(quote.grossMicroUsd)}` : "—",
+      note: "Fixed circuit. The operator recomputes it. Not a quantum processor.",
+    };
+  }),
+  {
+    name: "Document stamp",
+    where: "Stamp",
+    to: "/stamp" as const,
+    price: "$0.010000",
+    note: "You keep the text. The topic stores SHA-384 of it, signed with ML-DSA-65. The other party checks it free.",
+  },
+  {
+    name: "Check a seal",
+    where: "Check",
+    to: "/check" as const,
+    price: "Free",
+    note: "Paste the document or its SHA-384. A match is a digest on the topic, not a quantum result.",
+  },
+  {
+    name: "Account timeline",
+    where: "Timeline",
+    to: "/timeline" as const,
+    price: "Free",
+    note: "Seals on the topic that name an account. Latest 25 messages.",
+  },
+  {
+    name: "Key card",
+    where: "Card",
+    to: "/card" as const,
+    price: "Free",
+    note: "Cut an ML-DSA-65 key in the browser. The secret stays on the page.",
+  },
+  {
+    name: "Caller",
+    where: "Build",
+    to: "/build" as const,
+    price: "You set it, cap $1",
+    note: "POST /api/mcp. Tools: quote, submit_job. Gross above 1,000,000 micro-USD is refused.",
+  },
+];
+
+function Services() {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 sm:px-8">
+      <Link to="/" className="font-mono text-xs tracking-widest text-muted uppercase">
+        Back to the desk
+      </Link>
+      <h1 className="font-serif text-4xl">What is for service</h1>
+      <p className="text-base leading-relaxed text-muted">
+        You pay to issue a seal. Anyone can check it free. A stamp is $0.01 gross. The operator pays the $0.0008
+        consensus fee in testnet HBAR, and stops when the reserve falls under 5 ℏ or the topic is busy. Prices below
+        are integer micro-USD on token {TOKEN_ID}. One token is one micro-USD because the decimals are 0. Topic{" "}
+        {TOPIC_ID}.
+      </p>
+      <ul className="flex flex-col gap-3">
+        {rows.map((row) => (
+          <li key={row.name} className="ruled bg-paper px-3 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-serif text-2xl">{row.name}</h2>
+              <span className="font-mono text-sm">{row.price}</span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{row.note}</p>
+            <Link to={row.to} className="mt-2 inline-block font-mono text-xs underline decoration-line underline-offset-4">
+              {row.where}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <h2 className="font-serif text-2xl">Not for service</h2>
+      <ul className="flex flex-col gap-2 text-sm leading-relaxed text-muted">
+        <li>A quantum processor, a blind computation, or a Starstream proof.</li>
+        <li>Ingesting a genome, an order book, or any file the server never receives.</li>
+        <li>A dollar stablecoin, a mainnet settlement, or $4.32 million a day.</li>
+        <li>An ML-DSA account key. Hedera accounts here are still ECDSA. The lattice check happens before the operator submits.</li>
+      </ul>
+    </main>
+  );
+}

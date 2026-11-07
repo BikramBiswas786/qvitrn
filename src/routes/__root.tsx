@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { Shell } from "@/components/qvitrn/shell";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "Q-VITRN";
@@ -31,7 +32,9 @@ export const Route = createRootRoute({
       <body>
         <PreviewHostBridge />
         <AuthProvider>
-          <Outlet />
+          <Shell>
+            <Outlet />
+          </Shell>
         </AuthProvider>
         <Scripts />
       </body>
