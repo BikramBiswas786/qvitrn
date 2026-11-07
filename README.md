@@ -19,7 +19,7 @@ Prepared is not a receipt. SHA-384 is not information-theoretic security. This i
 
 ## Ten stages
 
-The module is [src/lib/qvitrn/stages.ts](src/lib/qvitrn/stages.ts). The limits are in [docs/qvitrn/STAGES.md](docs/qvitrn/STAGES.md). The page is `/stages`. A stage that needs a quantum device, homomorphic encryption, or an on-chain slashing contract is marked refused. It is not implemented.
+The module is [src/lib/qvitrn/stages.ts](src/lib/qvitrn/stages.ts). The limits are in [docs/qvitrn/STAGES.md](docs/qvitrn/STAGES.md). The page is `/stages`. A stage that needs a quantum device, homomorphic encryption, or an on-chain slashing contract is marked refused. It is not implemented. Stage 6 is a commit-reveal uniform-price batch auction (`docs/qvitrn/AUCTION.md`); it does not claim ciphertext comparison.
 
 ## Run
 

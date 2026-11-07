@@ -1,5 +1,8 @@
 import { runCircuit } from "./circuit";
 import { sha384Text } from "./hash";
+import { clearUniformPrice } from "./auction/clear.ts";
+import { commitAuctionOrder } from "./auction/commitment.ts";
+import { PRIVACY_MODEL } from "./auction/types.ts";
 import { buildMerkle } from "./merkle";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "./mldsa";
 import { toHex, utf8 } from "./bytes";
@@ -182,6 +185,33 @@ export function runStages(): StageReport[] {
   const identity = identityCommitment("asset-1", keys.publicKey, assetSig, assetMessage);
   const entropy = commitEntropy(crypto.getRandomValues(new Uint8Array(32)));
   const revealed = revealEntropy(entropy.seedHex, entropy.commit);
+  const auctionBid = {
+    orderId: "demo-bid",
+    side: "bid" as const,
+    price: 110,
+    size: 4,
+    salt: "bid-salt",
+    account: "0.0.10729772",
+    revealedAt: 1,
+  };
+  const auctionAsk = {
+    orderId: "demo-ask",
+    side: "ask" as const,
+    price: 100,
+    size: 3,
+    salt: "ask-salt",
+    account: "0.0.10728892",
+    revealedAt: 1,
+  };
+  const auctionClear = clearUniformPrice([auctionBid, auctionAsk]);
+  const auctionCommit = commitAuctionOrder({
+    side: auctionBid.side,
+    price: auctionBid.price,
+    size: auctionBid.size,
+    salt: auctionBid.salt,
+    account: auctionBid.account,
+  });
+  // Legacy pairwise helper still exercised for compatibility.
   const bid: Order = { side: "bid", price: 10, size: 4, salt: "bid-salt" };
   const ask: Order = { side: "ask", price: 9, size: 3, salt: "ask-salt" };
   const crossed = matchRevealed(bid, ask, commitOrder(bid), commitOrder(ask));
@@ -233,10 +263,18 @@ export function runStages(): StageReport[] {
     },
     {
       stage: 6,
-      name: "Privacy matcher",
+      name: "Commit-reveal batch auction",
       status: "partial",
-      detail: "Orders are hidden until reveal, then prices are compared. This is not homomorphic encryption. The server sees the numbers at reveal.",
-      output: { matched: crossed.ok, size: crossed.ok ? crossed.size : 0 },
+      detail:
+        "Uniform-price call auction over a commit/reveal window. privacyModel=commit-reveal. Not Paillier and not homomorphic: the server sees plain integers after reveal. Non-revealers get a Stage 7 forfeiture plan only (no ledger submit).",
+      output: {
+        privacyModel: PRIVACY_MODEL,
+        ciphertextComparison: false,
+        clearingPrice: auctionClear.clearingPrice ?? -1,
+        matchedVolume: auctionClear.matchedVolume,
+        commitPrefix: auctionCommit.slice(0, 16),
+        legacyPairMatched: crossed.ok,
+      },
     },
     {
       stage: 7,

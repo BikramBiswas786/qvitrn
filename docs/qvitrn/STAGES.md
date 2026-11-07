@@ -9,7 +9,7 @@ The code is `src/lib/qvitrn/stages.ts`. The page is `/stages`.
 | 3 QPU notary | refused | Parses a small OpenQASM subset and hashes a declared result. | A call to IBM, D-Wave, Braket, or Azure. Proof of hardware. |
 | 4 PQC identity | live | Binds an asset id to an ML-DSA-65 public key. | Replacing a Hedera account key. |
 | 5 Entropy | refused | Commit-reveal of a CSPRNG seed. | A quantum random source. |
-| 6 Matcher | partial | Hides an order until reveal, then compares price and size. | Homomorphic comparison. The server sees the numbers at reveal. |
+| 6 Batch auction | partial | Commit-reveal uniform-price call auction (`/api/auction`). Non-revealers get a Stage 7 forfeiture plan (dry-run). `privacyModel: commit-reveal`. | Homomorphic / Paillier comparison. Ciphertext price matching. Live ledger forfeiture. |
 | 7 Relay | partial | Holds a transfer until two signatures are present. | A Hedera transaction. |
 | 8 Sandbox | partial | Classical Bell, Deutsch, GHZ, and Max-Cut. | Qiskit. A credential. |
 | 9 Work escrow | partial | Book entry that releases or refunds on a deadline. | An on-chain allowance. |

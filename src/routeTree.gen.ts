@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BuildRouteImport } from './routes/build'
 import { Route as MethodRouteImport } from './routes/method'
+import { Route as StagesRouteImport } from './routes/stages'
+import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +31,16 @@ const MethodRoute = MethodRouteImport.update({
   path: '/method',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StagesRoute = StagesRouteImport.update({
+  id: '/stages',
+  path: '/stages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuctionRoute = ApiAuctionRouteImport.update({
+  id: '/api/auction',
+  path: '/api/auction',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
   id: '/api/mcp',
   path: '/api/mcp',
@@ -39,12 +51,16 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/build': typeof BuildRoute
   '/method': typeof MethodRoute
+  '/stages': typeof StagesRoute
+  '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/build': typeof BuildRoute
   '/method': typeof MethodRoute
+  '/stages': typeof StagesRoute
+  '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
 }
 export interface FileRoutesById {
@@ -52,20 +68,32 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/build': typeof BuildRoute
   '/method': typeof MethodRoute
+  '/stages': typeof StagesRoute
+  '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/build' | '/method' | '/api/mcp'
+  fullPaths:
+    '/' | '/build' | '/method' | '/stages' | '/api/auction' | '/api/mcp'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/build' | '/method' | '/api/mcp'
-  id: '__root__' | '/' | '/build' | '/method' | '/api/mcp'
+  to: '/' | '/build' | '/method' | '/stages' | '/api/auction' | '/api/mcp'
+  id:
+    | '__root__'
+    | '/'
+    | '/build'
+    | '/method'
+    | '/stages'
+    | '/api/auction'
+    | '/api/mcp'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BuildRoute: typeof BuildRoute
   MethodRoute: typeof MethodRoute
+  StagesRoute: typeof StagesRoute
+  ApiAuctionRoute: typeof ApiAuctionRoute
   ApiMcpRoute: typeof ApiMcpRoute
 }
 
@@ -92,6 +120,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MethodRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/stages': {
+      id: '/stages'
+      path: '/stages'
+      fullPath: '/stages'
+      preLoaderRoute: typeof StagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auction': {
+      id: '/api/auction'
+      path: '/api/auction'
+      fullPath: '/api/auction'
+      preLoaderRoute: typeof ApiAuctionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mcp': {
       id: '/api/mcp'
       path: '/api/mcp'
@@ -106,6 +148,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BuildRoute: BuildRoute,
   MethodRoute: MethodRoute,
+  StagesRoute: StagesRoute,
+  ApiAuctionRoute: ApiAuctionRoute,
   ApiMcpRoute: ApiMcpRoute,
 }
 export const routeTree = rootRouteImport
