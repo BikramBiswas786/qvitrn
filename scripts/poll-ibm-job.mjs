@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Poll one IBM Quantum job. Prints an HCS payload only when counts exist.
-// Does not submit to Hedera. Does not resubmit a failed job.
+// Does not submit to Hedera. Does not read HEDERA_OPERATOR_KEY.
 import { createHash } from "node:crypto";
 
 const jobId = process.argv[2] || "dbnipo0ou4as73b4ll9g";
@@ -54,13 +54,12 @@ if (!counts) {
     JSON.stringify({
       ok: true,
       jobId,
-      failedJobId: "dbnhnloqtr0c73ad3vdg",
       backend: job.backend?.name ?? job.backend ?? "ibm_fez",
       status,
       counts: null,
       provesHardware: false,
       anchor: null,
-      detail: "No counts. The failed job was not resubmitted.",
+      detail: "No counts. Sequence 27 stays unwritten.",
     }),
   );
   process.exit(0);
