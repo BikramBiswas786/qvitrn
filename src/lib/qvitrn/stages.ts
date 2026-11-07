@@ -237,7 +237,7 @@ export function runStages(): StageReport[] {
       stage: 5,
       name: "Entropy beacon",
       status: "live",
-      detail: "Sequence 30 is drand round 6621327. Anyone can fetch https://api.drand.sh/public/6621327 and match the file hash. qrng is false. Sequence 19 remains the older local seed. ANU still returned 403.",
+      detail: "Sequence 30 is drand round 6621327. The check rebuilds the file from https://api.drand.sh/public/6621327 and compares that hash with the topic. The signature string matches the API response. It is not checked against the group public key. qrng is false. Sequence 19 remains the older local seed.",
       output: { revealed, source: "drand" },
     },
     {
