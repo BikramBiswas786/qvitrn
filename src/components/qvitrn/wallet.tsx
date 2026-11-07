@@ -84,7 +84,7 @@ export function WalletBar({ onAccount, refresh = 0 }: { onAccount: (id: string) 
               .then((id) => {
                 if (!id) {
                   setNote(
-                    "HashPack did not return an account. Install the extension, unlock an ECDSA testnet account, and try again. If the extension says this site is blocked, that block is in HashPack, not in this page.",
+                    "HashPack has marked https://qvitrn.vercel.app as malicious, and its pairing screen only lists ECDSA accounts already imported into the extension. 0.0.11353312 is ECDSA on the mirror, but HashPack will not show it until that account is imported there. Do not paste the private key here. You can still use the account id box.",
                   );
                   return;
                 }

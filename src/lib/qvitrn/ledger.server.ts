@@ -38,7 +38,7 @@ async function writePublicFile(
   const created = await new sdk.FileCreateTransaction()
     .setKeys([sdk.PrivateKey.fromStringECDSA(operatorKey()).publicKey])
     .setContents(Buffer.from(chunks[0]))
-    .setMaxTransactionFee(new sdk.Hbar(5))
+    .setMaxTransactionFee(new sdk.Hbar(20))
     .execute(client as never);
   const fileReceipt = await created.getReceipt(client as never);
   const fileId = fileReceipt.fileId;
@@ -49,7 +49,7 @@ async function writePublicFile(
     const appended = await new sdk.FileAppendTransaction()
       .setFileId(fileId)
       .setContents(Buffer.from(chunk))
-      .setMaxTransactionFee(new sdk.Hbar(5))
+      .setMaxTransactionFee(new sdk.Hbar(20))
       .execute(client as never);
     const appendReceipt = await appended.getReceipt(client as never);
     if (appendReceipt.status.toString() !== "SUCCESS") throw new Error(appendReceipt.status.toString());
@@ -266,6 +266,7 @@ async function publish(prepared: Prepared): Promise<AnchorResult> {
       sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
       sdk.PrivateKey.fromStringECDSA(operatorKey()),
     );
+    client.setDefaultMaxTransactionFee(new sdk.Hbar(5));
     try {
       const packed = packMaterial(prepared.message, prepared.publicKey, prepared.signature);
       const fileId = await writePublicFile(sdk, client, packed);
@@ -340,6 +341,7 @@ export async function submitRollup(input: {
       sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
       sdk.PrivateKey.fromStringECDSA(operatorKey()),
     );
+    client.setDefaultMaxTransactionFee(new sdk.Hbar(5));
     try {
       const proofBytes = Buffer.from(
         JSON.stringify({ v: "q-vitrn/rollup-file@1", root: tree.root, proofs: tree.ordered }),
