@@ -4,7 +4,15 @@ export const Route = createFileRoute("/api/relay")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let body: { op?: unknown; from?: unknown; to?: unknown; amount?: unknown; transactionHex?: unknown };
+        let body: {
+          op?: unknown;
+          from?: unknown;
+          to?: unknown;
+          amount?: unknown;
+          transactionHex?: unknown;
+          scheduleId?: unknown;
+          payer?: unknown;
+        };
         try {
           body = (await request.json()) as typeof body;
         } catch {
@@ -26,7 +34,26 @@ export const Route = createFileRoute("/api/relay")({
           const result = await submitSigned(body.transactionHex);
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
-        return Response.json({ ok: false, detail: "op is prepare or submit." }, { status: 400 });
+        if (body.op === "scheduleSignPrepare") {
+          if (typeof body.scheduleId !== "string" || typeof body.payer !== "string") {
+            return Response.json({ ok: false, detail: "Need scheduleId and payer." }, { status: 400 });
+          }
+          const { prepareScheduleSign } = await import("@/lib/qvitrn/relay.server");
+          const result = await prepareScheduleSign({ scheduleId: body.scheduleId, payer: body.payer });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        if (body.op === "scheduleSignSubmit") {
+          if (typeof body.transactionHex !== "string") {
+            return Response.json({ ok: false, detail: "Need transactionHex." }, { status: 400 });
+          }
+          const { submitScheduleSign } = await import("@/lib/qvitrn/relay.server");
+          const result = await submitScheduleSign(body.transactionHex);
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        return Response.json(
+          { ok: false, detail: "op is prepare, submit, scheduleSignPrepare, or scheduleSignSubmit." },
+          { status: 400 },
+        );
       },
     },
   },

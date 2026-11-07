@@ -16,6 +16,7 @@ import { Route as BuildRouteImport } from './routes/build'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CheckRouteImport } from './routes/check'
 import { Route as ConsumeRouteImport } from './routes/consume'
+import { Route as EscrowRouteImport } from './routes/escrow'
 import { Route as FaultRouteImport } from './routes/fault'
 import { Route as FieldRouteImport } from './routes/field'
 import { Route as MethodRouteImport } from './routes/method'
@@ -23,6 +24,7 @@ import { Route as OfferRouteImport } from './routes/offer'
 import { Route as PapersRouteImport } from './routes/papers'
 import { Route as PathRouteImport } from './routes/path'
 import { Route as ReadyRouteImport } from './routes/ready'
+import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as StagesRouteImport } from './routes/stages'
@@ -71,6 +73,11 @@ const ConsumeRoute = ConsumeRouteImport.update({
   path: '/consume',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EscrowRoute = EscrowRouteImport.update({
+  id: '/escrow',
+  path: '/escrow',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FaultRoute = FaultRouteImport.update({
   id: '/fault',
   path: '/fault',
@@ -104,6 +111,11 @@ const PathRoute = PathRouteImport.update({
 const ReadyRoute = ReadyRouteImport.update({
   id: '/ready',
   path: '/ready',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RelayRoute = RelayRouteImport.update({
+  id: '/relay',
+  path: '/relay',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RollupRoute = RollupRouteImport.update({
@@ -175,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/consume': typeof ConsumeRoute
+  '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/method': typeof MethodRoute
@@ -182,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
+  '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
@@ -203,6 +217,7 @@ export interface FileRoutesByTo {
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/consume': typeof ConsumeRoute
+  '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/method': typeof MethodRoute
@@ -210,6 +225,7 @@ export interface FileRoutesByTo {
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
+  '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
@@ -232,6 +248,7 @@ export interface FileRoutesById {
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/consume': typeof ConsumeRoute
+  '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/method': typeof MethodRoute
@@ -239,6 +256,7 @@ export interface FileRoutesById {
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
+  '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
@@ -262,6 +280,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/check'
     | '/consume'
+    | '/escrow'
     | '/fault'
     | '/field'
     | '/method'
@@ -269,6 +288,7 @@ export interface FileRouteTypes {
     | '/papers'
     | '/path'
     | '/ready'
+    | '/relay'
     | '/rollup'
     | '/services'
     | '/stages'
@@ -290,6 +310,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/check'
     | '/consume'
+    | '/escrow'
     | '/fault'
     | '/field'
     | '/method'
@@ -297,6 +318,7 @@ export interface FileRouteTypes {
     | '/papers'
     | '/path'
     | '/ready'
+    | '/relay'
     | '/rollup'
     | '/services'
     | '/stages'
@@ -318,6 +340,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/check'
     | '/consume'
+    | '/escrow'
     | '/fault'
     | '/field'
     | '/method'
@@ -325,6 +348,7 @@ export interface FileRouteTypes {
     | '/papers'
     | '/path'
     | '/ready'
+    | '/relay'
     | '/rollup'
     | '/services'
     | '/stages'
@@ -347,6 +371,7 @@ export interface RootRouteChildren {
   CardRoute: typeof CardRoute
   CheckRoute: typeof CheckRoute
   ConsumeRoute: typeof ConsumeRoute
+  EscrowRoute: typeof EscrowRoute
   FaultRoute: typeof FaultRoute
   FieldRoute: typeof FieldRoute
   MethodRoute: typeof MethodRoute
@@ -354,6 +379,7 @@ export interface RootRouteChildren {
   PapersRoute: typeof PapersRoute
   PathRoute: typeof PathRoute
   ReadyRoute: typeof ReadyRoute
+  RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   ServicesRoute: typeof ServicesRoute
   StagesRoute: typeof StagesRoute
@@ -419,6 +445,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsumeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/escrow': {
+      id: '/escrow'
+      path: '/escrow'
+      fullPath: '/escrow'
+      preLoaderRoute: typeof EscrowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/fault': {
       id: '/fault'
       path: '/fault'
@@ -466,6 +499,13 @@ declare module '@tanstack/react-router' {
       path: '/ready'
       fullPath: '/ready'
       preLoaderRoute: typeof ReadyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relay': {
+      id: '/relay'
+      path: '/relay'
+      fullPath: '/relay'
+      preLoaderRoute: typeof RelayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rollup': {
@@ -563,6 +603,7 @@ const rootRouteChildren: RootRouteChildren = {
   CardRoute: CardRoute,
   CheckRoute: CheckRoute,
   ConsumeRoute: ConsumeRoute,
+  EscrowRoute: EscrowRoute,
   FaultRoute: FaultRoute,
   FieldRoute: FieldRoute,
   MethodRoute: MethodRoute,
@@ -570,6 +611,7 @@ const rootRouteChildren: RootRouteChildren = {
   PapersRoute: PapersRoute,
   PathRoute: PathRoute,
   ReadyRoute: ReadyRoute,
+  RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   ServicesRoute: ServicesRoute,
   StagesRoute: StagesRoute,
@@ -586,12 +628,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

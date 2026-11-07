@@ -265,7 +265,7 @@ export function runStages(): StageReport[] {
       stage: 9,
       name: "Work escrow",
       status: "partial",
-      detail: "Account 0.0.11356894 was a 2-of-2 with 0.0.11132244. Both keys signed 0.0.10015230@1794074795.596441006 and the 1 HBAR returned to 0.0.11132244. Sequence 36. The wallet phrase was supplied here, so this desk held both keys.",
+      detail: "Cage 0.0.11357853 is a 2-of-2 (operator + 0.0.11353344). Solo withdraw returned INVALID_SIGNATURE (sequence 39). Schedule 0.0.11358624 holds the 1 ℏ release with the operator signature only (sequence 40). Status stays partial until the mirror shows the outside ScheduleSign.",
       output: { released: released.state, refunded: refunded.state },
     },
     {

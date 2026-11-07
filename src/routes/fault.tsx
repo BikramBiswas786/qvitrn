@@ -37,8 +37,10 @@ function Fault() {
       </button>
       {text ? <p className="text-sm leading-6">{text}</p> : null}
       <p className="text-sm leading-6">
-        A scheduled refund is not sent. The desk will not call ScheduleCreate against an account that has not been created
-        as a 2-of-3 threshold key.
+        Vault 0.0.11354662 is already a 2-of-3 (operator + 0.0.10729772 + 0.0.10728892). This desk holds only the
+        operator key among those three, so it cannot AccountUpdate the vault to include 0.0.11353344, and it will not
+        slash the 10000 QVUSD bond alone. A scheduled bond move that needs your ScheduleSign stays proposed until a
+        second vault key is available on this desk.
       </p>
     </main>
   );

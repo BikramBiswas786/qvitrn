@@ -1,6 +1,7 @@
 import { OPERATOR_ID, TOKEN_ID } from "./constants";
 
 const ACCOUNT = /^0\.0\.[1-9][0-9]{0,9}$/;
+const SCHEDULE = /^0\.0\.[1-9][0-9]{0,9}$/;
 
 type TokenLeg = {
   tokenId?: { toString(): string };
@@ -89,6 +90,72 @@ export async function submitSigned(transactionHex: string): Promise<
     const status = receipt.status.toString();
     if (status !== "SUCCESS") return { ok: false, detail: status };
     return { ok: true, transactionId: submitted.transactionId.toString(), status };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "The network rejected the transaction.";
+    return { ok: false, detail: message.slice(0, 280) };
+  } finally {
+    client.close();
+  }
+}
+
+export async function prepareScheduleSign(input: { scheduleId: string; payer: string }): Promise<
+  | { ok: true; scheduleId: string; payer: string; transactionHex: string; detail: string }
+  | { ok: false; detail: string }
+> {
+  if (!SCHEDULE.test(input.scheduleId)) return { ok: false, detail: "Schedule id looks like 0.0.123." };
+  if (!ACCOUNT.test(input.payer)) return { ok: false, detail: "Account id looks like 0.0.123." };
+  if (input.payer === OPERATOR_ID) return { ok: false, detail: "The operator does not submit the outside ScheduleSign." };
+  const sdk = await import("@hiero-ledger/sdk");
+  const client = sdk.Client.forTestnet();
+  try {
+    const tx = new sdk.ScheduleSignTransaction()
+      .setScheduleId(sdk.ScheduleId.fromString(input.scheduleId))
+      .setTransactionId(sdk.TransactionId.generate(sdk.AccountId.fromString(input.payer)))
+      .setMaxTransactionFee(new sdk.Hbar(2));
+    await tx.freezeWith(client);
+    return {
+      ok: true,
+      scheduleId: input.scheduleId,
+      payer: input.payer,
+      transactionHex: Buffer.from(tx.toBytes()).toString("hex"),
+      detail: "Sign these ScheduleSign bytes with the outside account. The operator already signed the scheduled release.",
+    };
+  } catch {
+    return { ok: false, detail: "The ScheduleSign could not be frozen." };
+  } finally {
+    client.close();
+  }
+}
+
+export async function submitScheduleSign(transactionHex: string): Promise<
+  | { ok: true; transactionId: string; status: string; scheduleId?: string }
+  | { ok: false; detail: string }
+> {
+  if (!/^[0-9a-fA-F]+$/.test(transactionHex) || transactionHex.length < 64 || transactionHex.length > 20000) {
+    return { ok: false, detail: "The transaction hex is not usable." };
+  }
+  const sdk = await import("@hiero-ledger/sdk");
+  let tx: InstanceType<typeof sdk.Transaction>;
+  try {
+    tx = sdk.Transaction.fromBytes(Buffer.from(transactionHex, "hex"));
+  } catch {
+    return { ok: false, detail: "Those bytes are not a Hedera transaction." };
+  }
+  if (!(tx instanceof sdk.ScheduleSignTransaction)) {
+    return { ok: false, detail: "Only a ScheduleSign is accepted on this path." };
+  }
+  const payer = tx.transactionId?.accountId?.toString() ?? "";
+  if (!ACCOUNT.test(payer) || payer === OPERATOR_ID) {
+    return { ok: false, detail: "The ScheduleSign payer must be the outside account." };
+  }
+  const scheduleId = (tx as { scheduleId?: { toString(): string } }).scheduleId?.toString();
+  const client = sdk.Client.forTestnet();
+  try {
+    const submitted = await tx.execute(client);
+    const receipt = await submitted.getReceipt(client);
+    const status = receipt.status.toString();
+    if (status !== "SUCCESS") return { ok: false, detail: status };
+    return { ok: true, transactionId: submitted.transactionId.toString(), status, scheduleId };
   } catch (err) {
     const message = err instanceof Error ? err.message : "The network rejected the transaction.";
     return { ok: false, detail: message.slice(0, 280) };
