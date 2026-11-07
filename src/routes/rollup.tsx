@@ -15,7 +15,7 @@ const STAGES = [
   ["5", "Quantum randomness", "Not built. A server random number labeled quantum would be false."],
   ["6", "Privacy matcher", "Commit, reveal, and one uniform price at /api/auction. An ML-DSA-65 commit is accepted. A missing reveal is a plan. Nothing is sent to the topic."],
   ["7", "Lattice escrow", "Account 0.0.11354132 is a 2-of-3. The three keys are accounts this desk already holds."],
-  ["8", "Protocol sandbox", "The desk runs small classical circuits. It is not a Qiskit lab and it does not issue credentials."],
+  ["8", "Protocol sandbox", "Local Bell tape: 500000 ppm on 00 and 11. ibm_fez sequence 29: 53, 45, 2. Not the same result. No credential."],
   ["9", "Workload escrow", "Escrow 0.0.11354201. Schedule 0.0.11354202 was deleted after a mirror check. 10 QVUSD went to 0.0.10728892. Sequence 25."],
   ["10", "Fault challenger", "Vault 0.0.11354662 holds 10000 QVUSD. Sequence 26. Nothing has been slashed."],
 ] as const;

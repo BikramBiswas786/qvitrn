@@ -55,10 +55,10 @@ function Method() {
       <h2 className="font-serif text-2xl">The circuit</h2>
       <p className="text-sm leading-relaxed text-muted">
         Four programs run as a statevector on the machine you are using: a Bell pair, Deutsch’s one-query bit, a GHZ
-        parity, and one layer of QAOA on a triangle. The ceiling is three qubits. The operator runs the same gates
-        and refuses the anchor if the probability tape differs. That is a check, not a quantum processor, and not
-        blind quantum computing. A circuit past this size is not accepted, because this desk will not pretend a hash
-        is a proof of a quantum device.
+        parity, and one layer of QAOA on a triangle. The local Bell tape is 500000 ppm on 00 and on 11. The ibm_fez
+        tape, sequence 29, is 53, 45, and 2 counts on 00, 11, and 10. They are not the same result. The ceiling is
+        three qubits. The operator runs the same gates and refuses the anchor if the probability tape differs. That
+        is a check, not a quantum processor, and not blind quantum computing.
       </p>
       <h2 className="font-serif text-2xl">A different machine</h2>
       <p className="text-sm leading-relaxed text-muted">

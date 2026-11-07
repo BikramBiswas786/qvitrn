@@ -33,6 +33,7 @@ import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
+import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 
 const IndexRoute = IndexRouteImport.update({
@@ -155,6 +156,11 @@ const ApiQpuRoute = ApiQpuRouteImport.update({
   path: '/api/qpu',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRelayRoute = ApiRelayRouteImport.update({
+  id: '/api/relay',
+  path: '/api/relay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVerifyRoute = ApiVerifyRouteImport.update({
   id: '/api/verify',
   path: '/api/verify',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/relay': typeof ApiRelayRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesByTo {
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/relay': typeof ApiRelayRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesById {
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/relay': typeof ApiRelayRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRouteTypes {
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/mcp'
     | '/api/qpu'
+    | '/api/relay'
     | '/api/verify'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -297,6 +307,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/mcp'
     | '/api/qpu'
+    | '/api/relay'
     | '/api/verify'
   id:
     | '__root__'
@@ -324,6 +335,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/mcp'
     | '/api/qpu'
+    | '/api/relay'
     | '/api/verify'
   fileRoutesById: FileRoutesById
 }
@@ -352,6 +364,7 @@ export interface RootRouteChildren {
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiQpuRoute: typeof ApiQpuRoute
+  ApiRelayRoute: typeof ApiRelayRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
 }
 
@@ -525,6 +538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiQpuRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/relay': {
+      id: '/api/relay'
+      path: '/api/relay'
+      fullPath: '/api/relay'
+      preLoaderRoute: typeof ApiRelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/verify': {
       id: '/api/verify'
       path: '/api/verify'
@@ -560,6 +580,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuctionRoute: ApiAuctionRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiQpuRoute: ApiQpuRoute,
+  ApiRelayRoute: ApiRelayRoute,
   ApiVerifyRoute: ApiVerifyRoute,
 }
 export const routeTree = rootRouteImport
