@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveAccount } from "@/lib/qvitrn/fns";
-import { ACCOUNT_RE, EVM_RE, readAccount, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
+import { ACCOUNT_RE, EVM_RE, readAccount, tryHashPack, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 
 export function WalletBar({ onAccount, refresh = 0 }: { onAccount: (id: string) => void; refresh?: number }) {
@@ -9,7 +9,7 @@ export function WalletBar({ onAccount, refresh = 0 }: { onAccount: (id: string) 
   const [draft, setDraft] = useState("");
   const [account, setAccount] = useState("");
   const [note, setNote] = useState(
-    "Paste the account id from HashPack. Its connect screen is ECDSA-only and is blocking this Netlify address. MetaMask reads a 0x address.",
+    "Unlock HashPack on Hedera testnet and choose an ECDSA account. This page never asks for the private key.",
   );
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +41,9 @@ export function WalletBar({ onAccount, refresh = 0 }: { onAccount: (id: string) 
       setDraft(result.id);
       onAccount(result.id);
       setNote(
-        `On testnet. ${result.balanceHbar} ℏ and ${result.qvusd} QVUSD. The payment is token ${TOKEN_ID}, not ℏ. In HashPack, open Tokens and add that id if the list is empty.`,
+        result.keyType && result.keyType !== "ECDSA_SECP256K1"
+          ? `On testnet. ${result.balanceHbar} ℏ and ${result.qvusd} QVUSD. HashPack's connect screen accepts ECDSA only. This account is ${result.keyType}.`
+          : `On testnet. ${result.balanceHbar} ℏ and ${result.qvusd} QVUSD. The payment is token ${TOKEN_ID}, not ℏ. In HashPack, open Tokens and add that id if the list is empty.`,
       );
     } catch {
       setNote("The mirror did not answer.");
@@ -72,6 +74,27 @@ export function WalletBar({ onAccount, refresh = 0 }: { onAccount: (id: string) 
           onClick={() => void accept(draft)}
         >
           {busy ? "Checking…" : "Use account"}
+        </button>
+        <button
+          type="button"
+          className="min-h-11 border border-ink px-3 text-sm disabled:opacity-40"
+          disabled={busy}
+          onClick={() => {
+            void tryHashPack()
+              .then((id) => {
+                if (!id) {
+                  setNote(
+                    "HashPack did not return an account. Install the extension, unlock an ECDSA testnet account, and try again. If the extension says this site is blocked, that block is in HashPack, not in this page.",
+                  );
+                  return;
+                }
+                setDraft(id);
+                void accept(id);
+              })
+              .catch(() => setNote("HashPack did not approve the request."));
+          }}
+        >
+          HashPack
         </button>
         <button
           type="button"

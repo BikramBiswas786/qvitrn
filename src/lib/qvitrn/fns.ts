@@ -49,7 +49,11 @@ export const resolveAccount = createServerFn({ method: "POST" })
     try {
       const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${data.id}`);
       if (!response.ok) return { ok: false as const, detail: "That account is not on testnet." };
-      const body = (await response.json()) as { account?: string; balance?: { balance?: number } };
+      const body = (await response.json()) as {
+        account?: string;
+        balance?: { balance?: number };
+        key?: { _type?: string };
+      };
       const id = body.account ?? "";
       if (!/^0\.0\.[1-9][0-9]{0,9}$/.test(id)) {
         return { ok: false as const, detail: "The mirror did not return a testnet account id." };
@@ -69,7 +73,7 @@ export const resolveAccount = createServerFn({ method: "POST" })
       } catch {
         qvusd = "0";
       }
-      return { ok: true as const, id, balanceHbar, qvusd };
+      return { ok: true as const, id, balanceHbar, qvusd, keyType: body.key?._type ?? "" };
     } catch {
       return { ok: false as const, detail: "The mirror node did not answer." };
     }
