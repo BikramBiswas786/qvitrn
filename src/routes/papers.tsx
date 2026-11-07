@@ -18,6 +18,11 @@ const docs = [
     file: "/papers/roadmap.pdf",
     note: "What is built, what is next if a payer appears, and what is not on the list.",
   },
+  {
+    title: "Ledger",
+    file: "/papers/ledger.xlsx",
+    note: "Every topic message, the ten stages, the accounts, and the two IBM jobs. No private keys.",
+  },
 ];
 
 function Papers() {
@@ -28,8 +33,7 @@ function Papers() {
       </Link>
       <h1 className="font-serif text-4xl">Papers</h1>
       <p className="text-base leading-relaxed text-muted">
-        Three documents. Each is a PDF you can open or download. They describe the desk as it is. They are not a
-        prospectus.
+        Four documents. Three are PDFs. The fourth is the spreadsheet of the testnet record. They describe the desk as it is. They are not a prospectus.
       </p>
       <ul className="flex flex-col gap-3">
         {docs.map((doc) => (
@@ -42,7 +46,7 @@ function Papers() {
               target="_blank"
               rel="noreferrer"
             >
-              Open the PDF
+              {doc.file.endsWith(".xlsx") ? "Open the spreadsheet" : "Open the PDF"}
             </a>
           </li>
         ))}

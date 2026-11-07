@@ -6,6 +6,7 @@ const papers = [
   { href: "/papers/guidebook.pdf", label: "Guidebook", note: "How to use the desk" },
   { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "The problem and the seal" },
   { href: "/papers/roadmap.pdf", label: "Roadmap", note: "Built, next, and not" },
+  { href: "/papers/ledger.xlsx", label: "Ledger", note: "The topic, copied into a sheet" },
 ] as const;
 
 const desk = [
