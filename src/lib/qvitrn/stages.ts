@@ -251,7 +251,7 @@ export function runStages(): StageReport[] {
       stage: 7,
       name: "Escrow relay",
       status: "partial",
-      detail: "Account 0.0.11354132 is a 2-of-3 threshold. The keys were generated here. POST /api/relay returns a frozen transfer and will not sign it. No outside signature has been attached.",
+      detail: "Sequence 33. 0.0.10721162 signed the frozen transfer 0.0.10721162@1794073606.312286123 of 1 QVUSD to 0.0.10728892. The operator key did not sign that transfer. The sender key is still on this desk.",
       output: { before: waiting, after: plan.status },
     },
     {
@@ -265,14 +265,14 @@ export function runStages(): StageReport[] {
       stage: 9,
       name: "Work escrow",
       status: "partial",
-      detail: "Escrow 0.0.11354201 paid 10 QVUSD. All three keys are on this desk. POST /api/relay can hold a frozen transfer for a new sender. It cannot move this escrow without a signature the desk does not have.",
+      detail: "Escrow 0.0.11354201 was paid by keys on this desk. Account 0.0.11356894 holds 1 HBAR under a 2-of-2 with 0.0.11132244. A withdrawal signed only by the operator, 0.0.10015230@1794073608.585317619, returned INVALID_SIGNATURE. Sequence 35.",
       output: { released: released.state, refunded: refunded.state },
     },
     {
       stage: 10,
       name: "Fault challenger",
       status: omitted.fault ? "partial" : "refused",
-      detail: "Vault 0.0.11354662 holds 10000 QVUSD. Sequence 24 is 16 hex characters, not a SHA-384 leaf, so nothing was slashed. A relay signature cannot invent that proof.",
+      detail: "Sequence 34. The leaf 3855f9c2cbc7fa92e4ec18529b0d05b3416704ba602488636331a031925199704ccdcbb1a94800adca31ca16e07ca33e is not in root 50a40e77880012bea04317f82e7181978e99e8f9ffbdccdb12a9d7cb130df18a233335a09196729e99bf310a380c2659. The bond in 0.0.11354662 was not moved. This desk will not slash itself.",
       output: { fault: omitted.fault, slash: false },
     },
   ];

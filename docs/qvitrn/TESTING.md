@@ -24,6 +24,9 @@ Checked 2026-11-07. The latest message on the topic is sequence 26. Sequence 27 
 | 30 | drand round 6621327. SHA-384 of `public/papers/stage5-beacon.json`. `qrng` is false. |
 | 31 | Payer-signed transfer of 1 QVUSD, `0.0.10729772` to `0.0.10728892`. Not a mint. Supply key is 2-of-2. One-key mint was `INVALID_SIGNATURE`. `kms` is false. |
 | 32 | Desk test. `0.0.10721162` signed 1 QVUSD to `0.0.10728892`. Not the external wallet `0.0.11132244`. |
+| 33 | Relay submit. Frozen transfer signed by `0.0.10721162`, not by the operator. |
+| 34 | Omitted SHA-384 leaf. Not in the root. Bond not moved. |
+| 35 | Account `0.0.11356894`. 2-of-2 with `0.0.11132244`. Operator-only withdrawal was `INVALID_SIGNATURE`. |
 
 IBM, same day:
 
