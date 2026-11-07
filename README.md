@@ -2,7 +2,7 @@
 
 **Q-VITRN** is a public test desk. It helps a person **seal** a document, a batch of lines, or a small job, then lets anyone else **check** that seal later **without trusting** the person who made it.
 
-The live desk is [qvitrn.vercel.app](https://qvitrn.vercel.app). The same build is also at [qvitrn-desk.vercel.app](https://qvitrn-desk.vercel.app). The source is this repository. The long manuals are under **Papers** in the left sidebar: the **Guidebook** (how to use every page) and the **Whitepaper** (the scientific explanation).
+The live desk is [qvitrn.vercel.app](https://qvitrn.vercel.app). The same build is also at [qvitrn-desk.vercel.app](https://qvitrn-desk.vercel.app). Source is available on request. The long manuals are under **Papers** in the left sidebar: the **Guidebook** (how to use every page) and the **Whitepaper** (the scientific explanation).
 
 This README is written for a non-technical reader first. Developer setup is at the end.
 
@@ -177,8 +177,12 @@ A stage becomes live only when the testnet mirror shows the needed fact from a k
 - Operator: [0.0.10015230](https://hashscan.io/testnet/account/0.0.10015230)
 - Escrow cage (waiting for co-sign): [0.0.11357853](https://hashscan.io/testnet/account/0.0.11357853)
 - Bond vault: [0.0.11354662](https://hashscan.io/testnet/account/0.0.11354662)
-- Guidebook / whitepaper: site **Papers** page, and `public/papers/` in this repo
-- Stage notes: `docs/qvitrn/STAGES.md`
+- Guidebook: [qvitrn.vercel.app/papers/guidebook.pdf](https://qvitrn.vercel.app/papers/guidebook.pdf)
+- Whitepaper: [qvitrn.vercel.app/papers/whitepaper.pdf](https://qvitrn.vercel.app/papers/whitepaper.pdf)
+- Stage 3 binding: [qvitrn.vercel.app/papers/stage3-binding.json](https://qvitrn.vercel.app/papers/stage3-binding.json)
+- Stage 5 beacon: [qvitrn.vercel.app/papers/stage5-beacon.json](https://qvitrn.vercel.app/papers/stage5-beacon.json)
+- Stage board: [qvitrn.vercel.app/stages](https://qvitrn.vercel.app/stages)
+- Source code: available on request
 
 Private keys do not belong in this repository. If one appears in a commit, treat it as burned.
 
