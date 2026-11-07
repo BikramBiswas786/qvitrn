@@ -17,6 +17,7 @@ Checked 2026-11-07. The latest message on the topic is sequence 26. Sequence 27 
 | 23 | An earlier Stage 9 schedule, `0.0.11354134`. |
 | 24 | Stage 10 fault marked. `slash` is false. |
 | 25 | Early release. Escrow `0.0.11354201`. Schedule `0.0.11354202` deleted. 10 QVUSD to `0.0.10728892`. |
+| 28 | IBM counts for `dbnipo0ou4as73b4ll9g`. 53 on 00, 45 on 11, 2 on 10. `provesHardware` is false. |
 | 27 | Uniform-price fill. Price 9. 1 QVUSD. `0.0.10015230` to `0.0.10728892`. Same desk. |
 | 26 | Bond vault `0.0.11354662`. 10000 QVUSD. Not slashed. |
 
@@ -25,7 +26,7 @@ IBM, same day:
 | Job | Status |
 | --- | --- |
 | `dbnhnloqtr0c73ad3vdg` | Failed. Error 1517. The circuit was not transpiled. |
-| `dbnipo0ou4as73b4ll9g` | Transpiled Bell on `ibm_fez`. Counts are null until IBM returns them. |
+| `dbnipo0ou4as73b4ll9g` | Completed on `ibm_fez`. 100 shots. Sequence 28. |
 | `dbnj1fs4148s73914em0` | Duplicate Bell. Cancelled while queued. |
 
 Re-check the second job from this machine:
@@ -34,6 +35,4 @@ Re-check the second job from this machine:
 IBM_QUANTUM_API_KEY=... node scripts/poll-ibm-job.mjs dbnipo0ou4as73b4ll9g
 ```
 
-The script calls `https://quantum.cloud.ibm.com`. If counts are null it prints `anchor: null` and does not submit. A completed count array still has `provesHardware: false` until someone reviews the payload and submits it. Do not write sequence 27 before that.
-
-The 10,000 QVUSD in `0.0.11354662` stays there. A missing IBM count is not an omitted leaf.
+The poll script does not submit. Sequence 28 is already the SHA-384 of the decoded shots. `provesHardware` is false. The 10,000 QVUSD in `0.0.11354662` stays there.
