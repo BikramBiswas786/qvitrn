@@ -83,7 +83,7 @@ export async function readIbmJob(): Promise<IbmJobView> {
   return view(
     status,
     { ...IBM_RECORDED_COUNTS },
-    "IBM marked dbnipo0ou4as73b4ll9g completed. The results body is a BitArray, not a counts map. These 100 shots were decoded from that array: 53 on 00, 45 on 11, 2 on 10. Sequence 28 is their SHA-384. provesHardware is false.",
+    "IBM marked dbnipo0ou4as73b4ll9g completed. The results body is a BitArray. These 100 shots were decoded with Qiskit get_counts, so bit 0 is the rightmost character. 10 versus 01 was not checked. Sequence 28 hashes only the counts. Sequence 29 hashes public/papers/stage3-binding.json. provesHardware is false.",
     true,
   );
 }

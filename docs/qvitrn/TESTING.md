@@ -17,9 +17,10 @@ Checked 2026-11-07. The latest message on the topic is sequence 26. Sequence 27 
 | 23 | An earlier Stage 9 schedule, `0.0.11354134`. |
 | 24 | Stage 10 fault marked. `slash` is false. |
 | 25 | Early release. Escrow `0.0.11354201`. Schedule `0.0.11354202` deleted. 10 QVUSD to `0.0.10728892`. |
-| 28 | IBM counts for `dbnipo0ou4as73b4ll9g`. 53 on 00, 45 on 11, 2 on 10. `provesHardware` is false. |
-| 27 | Uniform-price fill. Price 9. 1 QVUSD. `0.0.10015230` to `0.0.10728892`. Same desk. |
 | 26 | Bond vault `0.0.11354662`. 10000 QVUSD. Not slashed. |
+| 27 | Topic note for the fill. The token move is `0.0.10015230@1794060935.064621963`, 1 QVUSD, `0.0.10015230` to `0.0.10728892`. |
+| 28 | Counts-only hash for `dbnipo0ou4as73b4ll9g`. 53 on 00, 45 on 11, 2 on 10. Left unchanged. |
+| 29 | Binding hash of `public/papers/stage3-binding.json`. `provesHardware` is false. |
 
 IBM, same day:
 

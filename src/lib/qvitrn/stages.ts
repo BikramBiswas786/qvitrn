@@ -223,7 +223,7 @@ export function runStages(): StageReport[] {
       stage: 3,
       name: "QPU notary",
       status: "live",
-      detail: "Job dbnhnloqtr0c73ad3vdg failed with error 1517. Job dbnipo0ou4as73b4ll9g completed on ibm_fez. 100 shots: 53 on 00, 45 on 11, 2 on 10. Sequence 28 is the SHA-384 of those counts. provesHardware is false.",
+      detail: "Job dbnhnloqtr0c73ad3vdg failed with error 1517. Job dbnipo0ou4as73b4ll9g completed on ibm_fez. 100 shots: 53 on 00, 45 on 11, 2 on 10. Sequence 28 hashes only those counts. Sequence 29 hashes the binding file, which also names the circuit hash, job, backend, shot count, and finish time. Total variation from an ideal Bell state is 0.05. Bit 0 is the rightmost count character. 10 versus 01 was not checked. provesHardware is false.",
       output: { ops: qasm.ok ? qasm.ops : 0, provesHardware: notary.provesHardware },
     },
     {
@@ -244,7 +244,7 @@ export function runStages(): StageReport[] {
       stage: 6,
       name: "Privacy matcher",
       status: "partial",
-      detail: "Sequence 27 is one uniform-price fill: price 9, size 1, 1 QVUSD from 0.0.10015230 to 0.0.10728892. Both accounts are on this desk. A missing reveal is still a plan with ledgerSubmit false. The server sees the numbers after reveal.",
+      detail: "Sequence 27 is the topic note. The token move is CryptoTransfer 0.0.10015230@1794060935.064621963: 1 QVUSD of token 0.0.11345194, from 0.0.10015230 to 0.0.10728892. A topic message did not move the token. Both accounts are on this desk. A missing reveal is still a plan with ledgerSubmit false. The server sees the numbers after reveal.",
       output: { matched: crossed.ok, size: crossed.ok ? crossed.size : 0 },
     },
     {

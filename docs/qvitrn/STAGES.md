@@ -8,13 +8,13 @@ Three limits stay in the code. An ML-DSA-65 signature is 3,309 bytes. The public
 | --- | --- | --- | --- |
 | 1 Gateway | partial | Token bucket, ML-DSA check, payee allowlist, intent replay check. | Hardware key module. User-signed HBAR transfer. |
 | 2 Rollup | live | SHA-384 Merkle root. `/rollup` posts one root to topic `0.0.11345042` and appends those leaves to `data/rollup-queue.json` on that machine. | A queue that survives a Netlify restart. That disk is ephemeral. |
-| 3 QPU notary | live | Job `dbnipo0ou4as73b4ll9g` completed on `ibm_fez`. 100 shots: 53 on 00, 45 on 11, 2 on 10. Sequence 28 is the SHA-384. | A proof that the counts came from the chip. `provesHardware` stays false. |
+| 3 QPU notary | live | Job `dbnipo0ou4as73b4ll9g` completed on `ibm_fez`. 100 shots: 53 on 00, 45 on 11, 2 on 10. [Sequence 28](https://hashscan.io/testnet/topic/0.0.11345042) hashes only the counts. [Sequence 29](https://hashscan.io/testnet/transaction/0.0.10015230-1794070537-544990764) hashes [stage3-binding.json](https://qvitrn.vercel.app/papers/stage3-binding.json). `provesHardware` is false. | A trap check. A proof the chip produced the shots. |
 | 4 PQC identity | live | Binds an asset id to a 1,952-byte ML-DSA public key. A 4,032-byte secret key is rejected. | Replacing a Hedera account key. |
 | 5 Entropy | refused | Commit-reveal of a CSPRNG seed. | A quantum random source. |
-| 6 Batch auction | partial | Sequence 27 settled one fill at price 9. 1 QVUSD moved from `0.0.10015230` to `0.0.10728892`. Both accounts are on this desk. A missing reveal is still `ledgerSubmit: false`. | Homomorphic comparison. A fill between independent accounts. Eliminating front-running. |
+| 6 Batch auction | partial | [Sequence 27](https://hashscan.io/testnet/topic/0.0.11345042) is the note. The token move is [this transfer](https://hashscan.io/testnet/transaction/0.0.10015230-1794060935-064621963): 1 QVUSD, `0.0.10015230` to `0.0.10728892`. Same desk. A missing reveal stays `ledgerSubmit: false`. | Homomorphic comparison. A fill between independent accounts. |
 | 7 Relay | partial | Account `0.0.11354132` is a 2-of-3. Two keys moved 1 QVUSD back to the operator. | An open relay for later plans. FHE key-switching. |
 | 8 Sandbox | partial | Classical Bell, Deutsch, GHZ, and Max-Cut. | A live Qiskit job. A credential. |
-| 9 Work escrow | live | Escrow `0.0.11354201` paid 10 QVUSD to `0.0.10728892` after schedule `0.0.11354202` was deleted. Sequence 25. | A second escrow for a new client. |
-| 10 Challenger | partial | Vault `0.0.11354662` holds 10000 QVUSD. Sequence 24 is a fault flag with a 16-character leaf, which is not a proof. The bond was not moved. | An automatic slash. A referee contract. |
+| 9 Work escrow | partial | [Escrow 0.0.11354201](https://hashscan.io/testnet/account/0.0.11354201) paid 10 QVUSD to `0.0.10728892` after schedule `0.0.11354202` was deleted. Sequence 25 is the note. All three keys are on this desk. | A client and a worker who sign from their own wallets. |
+| 10 Challenger | partial | [Vault 0.0.11354662](https://hashscan.io/testnet/account/0.0.11354662) holds 10000 QVUSD. Sequence 26 is the deposit note, not the balance. Sequence 24 is a 16-character leaf, not a proof. The bond was not moved. | A proof that names a full SHA-384 leaf, and a second signer who is not this desk. |
 
 This is not Rubric and not SEALCOIN. QVUSD is testnet token `0.0.11345194`. It is not a dollar.
