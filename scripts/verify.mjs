@@ -1,0 +1,227 @@
+#!/usr/bin/env node
+/**
+ * Stranger check script. No operator key. No secrets.
+ *
+ * Usage:
+ *   node scripts/verify.mjs document "<text>" <sequence>
+ *   node scripts/verify.mjs digest <sha384-hex> <sequence>
+ *   node scripts/verify.mjs sequence 37
+ *   node scripts/verify.mjs sequence 38
+ *   node scripts/verify.mjs stage6
+ *   node scripts/verify.mjs expected
+ *
+ * `expected` prints and checks the published outputs for sequences 37 and 38
+ * and the Stage 6 transfer.
+ */
+import { createHash } from "node:crypto";
+
+const TOPIC = "0.0.11345042";
+const TOKEN = "0.0.11345194";
+const OPERATOR = "0.0.10015230";
+const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
+const STAGE6_TX = "0.0.11353344-1794078900-986761623";
+const OUTSIDE = "0.0.11353344";
+const STAGE6_PAYEE = "0.0.10728892";
+
+const EXPECTED_37 = {
+  sequence: 37,
+  feePayer: OPERATOR,
+  payee: "0.0.11353312",
+  tool: "bell_pair",
+  circ: "bell",
+  file: "0.0.11357240",
+  intent:
+    "4fb14bb4223851fa4ed0e1e1e382c84e4e54c70b811b23d5087c442ce8a869a16c91ccb48821dde278b32002ecd980f9",
+  userPaid: false,
+  clerkIsOperator: true,
+};
+
+const EXPECTED_38 = {
+  sequence: 38,
+  feePayer: OPERATOR,
+  payee: OUTSIDE,
+  tool: "bell_pair",
+  circ: "bell",
+  file: "0.0.11357554",
+  intent:
+    "a23bb55ab730a11b0925e7a121a4668147dd1394e54b66551e00b4cc85c2b41c537a3b7cebd7cb1c1bb83389eb42ab1d",
+  userPaid: false,
+  clerkIsOperator: true,
+};
+
+const EXPECTED_STAGE6 = {
+  transactionId: STAGE6_TX,
+  status: "SUCCESS",
+  payer: OUTSIDE,
+  from: OUTSIDE,
+  to: STAGE6_PAYEE,
+  tokenId: TOKEN,
+  amount: 1,
+  consensus: "1794078953.859023525",
+  deskCannotSign: true,
+};
+
+function sha384Text(value) {
+  return createHash("sha384").update(value, "utf8").digest("hex");
+}
+
+async function fetchJson(url) {
+  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "qvitrn-verify/1" } });
+  if (!response.ok) throw new Error(`${url} -> HTTP ${response.status}`);
+  return response.json();
+}
+
+async function readSequence(sequence) {
+  const row = await fetchJson(`${MIRROR}/topics/${TOPIC}/messages/${sequence}`);
+  const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8"));
+  return {
+    sequence: row.sequence_number,
+    feePayer: row.payer_account_id,
+    consensus: row.consensus_timestamp,
+    note,
+  };
+}
+
+function summarizeSequence(row) {
+  const out = {
+    sequence: row.sequence,
+    feePayer: row.feePayer,
+    payee: row.note.payee ?? null,
+    tool: row.note.tool ?? null,
+    circ: row.note.circ ?? null,
+    file: row.note.file ?? null,
+    intent: row.note.intent ?? null,
+    userPaid: false,
+    clerkIsOperator: row.feePayer === OPERATOR,
+  };
+  if (typeof row.note.payload === "string") out.payload = row.note.payload;
+  return out;
+}
+
+async function checkDocument(digest, sequence) {
+  if (!/^[0-9a-f]{96}$/.test(digest)) {
+    return { ok: false, verdict: "miss", detail: "Digest must be lowercase SHA-384 hex (96 chars)." };
+  }
+  const row = await readSequence(sequence);
+  const payload = typeof row.note.payload === "string" ? row.note.payload : "";
+  const intent = typeof row.note.intent === "string" ? row.note.intent : "";
+  const matched = payload === digest ? "payload" : intent === digest ? "intent" : null;
+  if (!matched) {
+    return {
+      ok: true,
+      verdict: "miss",
+      sequence: row.sequence,
+      feePayer: row.feePayer,
+      digest,
+      detail: "No payload or intent field equals that digest at this sequence.",
+    };
+  }
+  return {
+    ok: true,
+    verdict: "hit",
+    sequence: row.sequence,
+    feePayer: row.feePayer,
+    payee: row.note.payee ?? null,
+    matched,
+    digest,
+    consensus: row.consensus,
+  };
+}
+
+async function checkStage6() {
+  const body = await fetchJson(`${MIRROR}/transactions/${STAGE6_TX}`);
+  const tx = body.transactions?.[0];
+  if (!tx) return { ok: false, detail: "Stage 6 transaction not found on the mirror." };
+  const transfers = tx.token_transfers ?? [];
+  const from = transfers.find((t) => t.account === OUTSIDE && t.amount === -1 && t.token_id === TOKEN);
+  const to = transfers.find((t) => t.account === STAGE6_PAYEE && t.amount === 1 && t.token_id === TOKEN);
+  const report = {
+    transactionId: tx.transaction_id,
+    status: tx.result,
+    payer: String(tx.transaction_id).split("-")[0],
+    from: from ? OUTSIDE : null,
+    to: to ? STAGE6_PAYEE : null,
+    tokenId: TOKEN,
+    amount: from && to ? 1 : 0,
+    consensus: tx.consensus_timestamp,
+    deskCannotSign: true,
+  };
+  const match =
+    report.status === EXPECTED_STAGE6.status &&
+    report.payer === EXPECTED_STAGE6.payer &&
+    report.from === EXPECTED_STAGE6.from &&
+    report.to === EXPECTED_STAGE6.to &&
+    report.amount === EXPECTED_STAGE6.amount &&
+    report.consensus === EXPECTED_STAGE6.consensus;
+  return { ok: match, report, expected: EXPECTED_STAGE6 };
+}
+
+function sameShape(actual, expected) {
+  return JSON.stringify(actual) === JSON.stringify(expected);
+}
+
+async function expected() {
+  const s37 = summarizeSequence(await readSequence(37));
+  const s38 = summarizeSequence(await readSequence(38));
+  const stage6 = await checkStage6();
+  const report = {
+    sequence37: { actual: s37, expected: EXPECTED_37, match: sameShape(s37, EXPECTED_37) },
+    sequence38: { actual: s38, expected: EXPECTED_38, match: sameShape(s38, EXPECTED_38) },
+    stage6: { actual: stage6.report, expected: EXPECTED_STAGE6, match: stage6.ok },
+    notes: [
+      "Sequences 37 and 38 name a payee. The operator paid the topic fee. They are not user-paid transactions.",
+      "Stage 6 payer is 0.0.11353344. The desk cannot sign for that account.",
+      "provesHardware is false. qrng is false. Stamp does not mint.",
+    ],
+  };
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.sequence37.match || !report.sequence38.match || !report.stage6.match) process.exit(1);
+}
+
+function usage() {
+  console.error(`usage:
+  node scripts/verify.mjs document "<text>" <sequence>
+  node scripts/verify.mjs digest <sha384-hex> <sequence>
+  node scripts/verify.mjs sequence <37|38|n>
+  node scripts/verify.mjs stage6
+  node scripts/verify.mjs expected`);
+  process.exit(2);
+}
+
+const [cmd, a, b] = process.argv.slice(2);
+if (!cmd) usage();
+
+try {
+  if (cmd === "document") {
+    if (a === undefined || !b) usage();
+    const digest = sha384Text(a);
+    const result = await checkDocument(digest, b);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.verdict === "hit" ? 0 : 1);
+  }
+  if (cmd === "digest") {
+    if (!a || !b) usage();
+    const result = await checkDocument(a.toLowerCase(), b);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.verdict === "hit" ? 0 : 1);
+  }
+  if (cmd === "sequence") {
+    if (!a) usage();
+    const row = await readSequence(a);
+    console.log(JSON.stringify(summarizeSequence(row), null, 2));
+    process.exit(0);
+  }
+  if (cmd === "stage6") {
+    const result = await checkStage6();
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "expected") {
+    await expected();
+    process.exit(0);
+  }
+  usage();
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+}

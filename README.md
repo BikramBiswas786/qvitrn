@@ -183,6 +183,20 @@ A stage becomes live only when the testnet mirror shows the needed fact from a k
 - Stage 5 beacon: [qvitrn.vercel.app/papers/stage5-beacon.json](https://qvitrn.vercel.app/papers/stage5-beacon.json)
 - Stage board: [qvitrn.vercel.app/stages](https://qvitrn.vercel.app/stages)
 - Source code: available on request
+- Research notes: [`docs/qvitrn/RESEARCH.md`](docs/qvitrn/RESEARCH.md)
+- Stage 8 bit order: [`docs/qvitrn/BIT-ORDER.md`](docs/qvitrn/BIT-ORDER.md)
+- Stage 10 referee design (not deployed): [`docs/qvitrn/STAGE10-REFEREE-DESIGN.md`](docs/qvitrn/STAGE10-REFEREE-DESIGN.md)
+
+### Stranger check (no operator key)
+
+```bash
+node scripts/verify.mjs expected
+node scripts/verify.mjs sequence 38
+node scripts/verify.mjs stage6
+node scripts/verify.mjs document "your text" 16
+```
+
+`expected` reprints the published outputs for sequences **37** and **38** (payee named; operator paid the topic fee) and for Stage 6 transfer `0.0.11353344-1794078900-986761623`.
 
 Private keys do not belong in this repository. If one appears in a commit, treat it as burned.
 
@@ -201,6 +215,7 @@ npm run dev
 Useful scripts:
 
 - `npm run build` — production build
+- `node scripts/verify.mjs expected` — stranger check for sequences 37/38 and Stage 6 (no operator key)
 - `node scripts/build-papers.py` — rebuild Guidebook and Whitepaper PDFs (Python venv with reportlab)
 
 Papers build example:
