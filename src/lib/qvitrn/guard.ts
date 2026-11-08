@@ -358,3 +358,48 @@ export function detectEquivocation(
 }
 
 export { toHex, fromHex };
+
+
+/** W12: bond slash authorized only by a 2-of-3 threshold ML-DSA-65 signature. */
+export const GUARD_SLASH_THRESHOLD_SCHEMA = "q-vitrn/guard-slash-threshold@1";
+
+export const GUARD_SLASH_THRESHOLD_HONESTY =
+  "W12 Guard bond slash requires a 2-of-3 threshold ML-DSA-65 (Mithril / CIRCL PoC) over the slash canonical before the Hedera schedule moves QVUSD. Desk-held test keys only. Economic deterrent — not Shor-proof. Academic PoC.";
+
+export type GuardSlashThresholdAuth = {
+  v: typeof GUARD_SLASH_THRESHOLD_SCHEMA;
+  bondHash: string;
+  bondCageId: string;
+  challenger: string;
+  bondAmount: number;
+  reason: "early-reveal" | "equivocation";
+  evidenceHash: string;
+  policyId: string;
+  nonce: string;
+};
+
+export function slashThresholdCanonical(auth: GuardSlashThresholdAuth): string {
+  return [
+    GUARD_SLASH_THRESHOLD_SCHEMA,
+    auth.bondHash,
+    auth.bondCageId,
+    auth.challenger,
+    String(auth.bondAmount),
+    `reason=${auth.reason}`,
+    auth.evidenceHash,
+    auth.policyId,
+    auth.nonce,
+  ].join("\n");
+}
+
+export function slashThresholdMessageBytes(auth: GuardSlashThresholdAuth): Uint8Array {
+  return utf8(slashThresholdCanonical(auth));
+}
+
+export function slashThresholdHashOf(auth: GuardSlashThresholdAuth): string {
+  return sha384Text(slashThresholdCanonical(auth));
+}
+
+export function evidenceHashOf(evidence: Record<string, unknown>): string {
+  return sha384Text(JSON.stringify(evidence));
+}

@@ -19,6 +19,7 @@ function LadderPage() {
   const [signatureHex, setSignatureHex] = useState("");
   const [roundsJson, setRoundsJson] = useState("");
   const [activeCsv, setActiveCsv] = useState("0,1");
+  const [mode, setMode] = useState<"rung-policy" | "rung-policy-w11">("rung-policy");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(LADDER_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -88,6 +89,7 @@ function LadderPage() {
           active,
           rounds,
           schedule: true,
+          mode,
         }),
       });
       const body = (await res.json()) as Record<string, unknown> & { ok: boolean; detail?: string };

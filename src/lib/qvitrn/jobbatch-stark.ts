@@ -51,3 +51,27 @@ export type JobbatchStarkAnchor = {
   scheme: "risc0-stark-merkle-batch";
   honesty: typeof JOBBATCH_STARK_HONESTY;
 };
+
+
+export const JOBBATCH_MLDSA_SCHEMA = "q-vitrn/jobbatch-mldsa@1";
+
+export const JOBBATCH_MLDSA_HONESTY =
+  "RISC Zero guest verifies each ML-DSA-44 job receipt signature (KaspaKii/kaspa-pq-zk-bench MIT pattern), folds SHA-256 Merkle root, emits STARK receipt only — no Groth16. pqSound=true only without pairing compress. W11: a verified batch unlocks the ladder value-65 rung. Academic desk PoC.";
+
+export type JobbatchMldsaAnchor = {
+  v: typeof JOBBATCH_MLDSA_SCHEMA;
+  rootHex: string;
+  journalHex: string;
+  imageIdHex: string;
+  n: number;
+  level: 44 | 65;
+  workerAccountId: string;
+  dataOwnerAccountId: string;
+  workerAmount: number;
+  dataOwnerAmount: number;
+  tokenId: string;
+  pqSound: true;
+  scheme: "risc0-stark-mldsa44-batch" | "risc0-stark-mldsa65-batch";
+  honesty: typeof JOBBATCH_MLDSA_HONESTY;
+  unlocksLadderRung: "value-65";
+};

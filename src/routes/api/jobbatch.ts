@@ -74,7 +74,16 @@ export const Route = createFileRoute("/api/jobbatch")({
           const result = await readStarkJobbatch(body.sequence);
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
-        return Response.json({ ok: false, detail: "op is preview, settle, proof, verify, settle-stark, or verify-stark." }, { status: 400 });
+        if (op === "settle-mldsa" || (op === "settle-stark" && body.mode === "stark-mldsa-verify")) {
+          // Additive mode: ML-DSA-verify-in-guest STARK (alongside merkle-only + stark-digest).
+          return Response.json({
+            ok: false,
+            detail: "Use scripts/jobbatch-mldsa-demo.mjs to prove+anchor; API settle-mldsa accepts a pre-verified receipt summary.",
+            mode: "stark-mldsa-verify",
+            hint: "POST with rootHex, journalHex, imageIdHex, n, level, pqSound:true after native verify.",
+          }, { status: 501 });
+        }
+        return Response.json({ ok: false, detail: "op is preview, settle, proof, verify, settle-stark, settle-mldsa, or verify-stark. mode: merkle-only | stark-digest | stark-mldsa-verify." }, { status: 400 });
       },
     },
   },

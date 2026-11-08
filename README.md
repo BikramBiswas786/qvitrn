@@ -8,6 +8,11 @@ This README is written for a non-technical reader first. Developer setup is at t
 
 ---
 
+
+## Feature modes (additive)
+
+New approaches never replace old ones. See **[docs/qvitrn/MODES.md](docs/qvitrn/MODES.md)** for every feature's modes, theory, and when to choose them. APIs take a `mode` param; pages expose a selector; omitting `mode` keeps the prior default.
+
 ## The idea in one picture
 
 Imagine a **notebook in a public library**.

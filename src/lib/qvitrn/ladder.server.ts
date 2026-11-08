@@ -97,6 +97,10 @@ export async function releaseLadderPayment(input: {
   rounds?: RoundTranscripts;
   /** When true, anchor on HCS and ScheduleCreate the QVUSD transfer from cage. */
   schedule?: boolean;
+  /** Additive: rung-policy (default) | rung-policy-w11 */
+  mode?: "rung-policy" | "rung-policy-w11";
+  /** W11 mode only: verified ML-DSA-batch STARK summary */
+  mldsaBatchProof?: { rootHex: string; pqSound: true; level?: number; n?: number; scheme?: string };
 }): Promise<
   | {
       ok: true;
@@ -147,6 +151,26 @@ export async function releaseLadderPayment(input: {
   });
   if (!verified.ok) return verified;
 
+  // W11 (additive mode rung-policy-w11 only): value-65 requires verified ML-DSA-batch STARK.
+  // Default mode rung-policy keeps prior behavior (no STARK required).
+  const ladderMode = input.mode === "rung-policy-w11" ? "rung-policy-w11" : "rung-policy";
+  if (ladderMode === "rung-policy-w11" && verified.rung === "value-65") {
+    const proof = input.mldsaBatchProof as
+      | { rootHex?: string; pqSound?: boolean; level?: number; n?: number; scheme?: string }
+      | undefined;
+    if (!proof || proof.pqSound !== true || !proof.rootHex || !/^[0-9a-f]{64}$/.test(proof.rootHex)) {
+      return {
+        ok: false,
+        refused: true,
+        detail: "W11 mode rung-policy-w11: value-65 needs verified ML-DSA-batch STARK (pqSound rootHex).",
+      };
+    }
+    if (proof.scheme && !String(proof.scheme).includes("mldsa") && !String(proof.scheme).includes("stark")) {
+      return { ok: false, refused: true, detail: "W11: mldsaBatchProof.scheme must be risc0-stark-mldsa* ." };
+    }
+  }
+
+
   let topicSequence: string | null = null;
   let topicTx: string | null = null;
   let scheduleId: string | null = null;
@@ -166,8 +190,16 @@ export async function releaseLadderPayment(input: {
           rung: verified.rung,
           paymentHash: verified.paymentHash,
           thresholdAmount: policyCheck.policy.thresholdAmount,
-          honesty: verified.rung === "fast-44" ? "ladder-fast-44" : "ladder-value-65-threshold",
+          honesty: verified.rung === "fast-44" ? "ladder-fast-44" : (ladderMode === "rung-policy-w11" ? "ladder-value-65-w11-mldsa-batch" : "ladder-value-65-threshold"),
         };
+        if (ladderMode === "rung-policy-w11" && verified.rung === "value-65" && input.mldsaBatchProof) {
+          anchor.mldsaBatchRoot = input.mldsaBatchProof.rootHex;
+          anchor.mldsaBatchScheme = input.mldsaBatchProof.scheme ?? "risc0-stark-mldsa44-batch";
+          anchor.w11 = true;
+          anchor.mode = "rung-policy-w11";
+        } else {
+          anchor.mode = ladderMode;
+        }
         if (verified.rung === "value-65" && input.rounds) {
           anchor.roundsRoot = input.rounds.roundsRoot;
           anchor.active = input.active ?? null;

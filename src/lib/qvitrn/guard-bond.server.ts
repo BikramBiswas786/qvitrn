@@ -5,11 +5,21 @@ import {
   GUARD_BOND_RETURN_SCHEMA,
   GUARD_BOND_SCHEMA,
   GUARD_SLASH_SCHEMA,
+  GUARD_SLASH_THRESHOLD_HONESTY,
+  GUARD_SLASH_THRESHOLD_SCHEMA,
   bondHashOf,
   detectEquivocation,
+  evidenceHashOf,
+  slashThresholdCanonical,
+  slashThresholdHashOf,
+  slashThresholdMessageBytes,
   validateBondInput,
   type GuardBond,
+  type GuardSlashThresholdAuth,
 } from "./guard";
+import { verifyMlDsa65 } from "./mldsa";
+import { ML_DSA_65 } from "./constants";
+import { fromHex } from "./bytes";
 
 const ACCOUNT = /^0\.0\.[1-9][0-9]{0,9}$/;
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
@@ -398,3 +408,154 @@ export async function readGuardBondNote(sequence: string): Promise<
 }
 
 export { ACCOUNT };
+
+
+/**
+ * W12: Slash bond only after a 2-of-3 threshold ML-DSA-65 verifies over the slash canonical.
+ * The ECDSA schedule still moves tokens (Hedera keys); the PQ threshold is the app-layer gate.
+ */
+export async function slashGuardBondThreshold(input: {
+  bond: GuardBond;
+  reason: "early-reveal" | "equivocation";
+  evidence: Record<string, unknown>;
+  challengerEcdsaPrivateKeyHex: string;
+  policyId: string;
+  pk65Hex: string;
+  signatureHex: string;
+  nonce: string;
+  active?: number[];
+  rounds?: { roundsRoot: string };
+}): Promise<
+  | {
+      ok: true;
+      scheduleId: string;
+      scheduleTx: string;
+      topicSequence: string;
+      topicTx: string;
+      authHash: string;
+      honesty: string;
+      detail: string;
+    }
+  | { ok: false; detail: string }
+> {
+  if (!operatorReady()) return { ok: false, detail: "The operator key is not loaded." };
+  if (process.env.GUARD_ALLOW_OUTSIDE_KEY !== "1") {
+    return { ok: false, detail: "Refusing challenger key unless GUARD_ALLOW_OUTSIDE_KEY=1." };
+  }
+  const challengerHex = input.challengerEcdsaPrivateKeyHex.replace(/^0x/, "").trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(challengerHex)) {
+    return { ok: false, detail: "challengerEcdsaPrivateKeyHex must be 32-byte hex." };
+  }
+
+  if (input.reason === "equivocation") {
+    const a = input.evidence.a as { accountId?: string; nonce?: string; spendHash?: string } | undefined;
+    const b = input.evidence.b as { accountId?: string; nonce?: string; spendHash?: string } | undefined;
+    if (!a?.accountId || !a.nonce || !a.spendHash || !b?.accountId || !b.nonce || !b.spendHash) {
+      return { ok: false, detail: "equivocation evidence needs a and b with accountId, nonce, spendHash." };
+    }
+    const hit = detectEquivocation(
+      { accountId: a.accountId, nonce: a.nonce, spendHash: a.spendHash },
+      { accountId: b.accountId, nonce: b.nonce, spendHash: b.spendHash },
+    );
+    if (!hit.ok) return hit;
+  } else if (input.reason === "early-reveal") {
+    const revealAfter = Number(input.evidence.revealAfter ?? 0);
+    const attemptedAt = Number(input.evidence.attemptedAt ?? 0);
+    if (!revealAfter || !attemptedAt || attemptedAt >= revealAfter) {
+      return { ok: false, detail: "early-reveal evidence needs attemptedAt < revealAfter." };
+    }
+  } else {
+    return { ok: false, detail: "reason must be early-reveal or equivocation." };
+  }
+
+  const auth: GuardSlashThresholdAuth = {
+    v: GUARD_SLASH_THRESHOLD_SCHEMA,
+    bondHash: bondHashOf(input.bond),
+    bondCageId: input.bond.bondCageId,
+    challenger: input.bond.challenger,
+    bondAmount: input.bond.bondAmount,
+    reason: input.reason,
+    evidenceHash: evidenceHashOf(input.evidence),
+    policyId: input.policyId,
+    nonce: input.nonce,
+  };
+  const msg = slashThresholdMessageBytes(auth);
+  const pk = fromHex(input.pk65Hex.replace(/^0x/, "").toLowerCase());
+  const sig = fromHex(input.signatureHex.replace(/^0x/, "").toLowerCase());
+  if (pk.length !== ML_DSA_65.publicKeyBytes || sig.length !== ML_DSA_65.signatureBytes) {
+    return { ok: false, detail: "pk65Hex / signatureHex must be ML-DSA-65 sizes." };
+  }
+  if (!verifyMlDsa65(sig, msg, pk)) {
+    return { ok: false, detail: "2-of-3 threshold ML-DSA-65 slash authorization failed verify." };
+  }
+
+  try {
+    return await withOperatorClient(async (sdk, client) => {
+      const opKey = sdk.PrivateKey.fromStringECDSA(operatorKeyHex());
+      const challengerKey = sdk.PrivateKey.fromStringECDSA(challengerHex);
+      const slashTx = new sdk.TransferTransaction()
+        .addTokenTransfer(
+          sdk.TokenId.fromString(TOKEN_ID),
+          sdk.AccountId.fromString(input.bond.bondCageId),
+          -input.bond.bondAmount,
+        )
+        .addTokenTransfer(
+          sdk.TokenId.fromString(TOKEN_ID),
+          sdk.AccountId.fromString(input.bond.challenger),
+          input.bond.bondAmount,
+        );
+      const scheduled = await new sdk.ScheduleCreateTransaction()
+        .setScheduledTransaction(slashTx)
+        .execute(client as never);
+      const schReceipt = await scheduled.getReceipt(client as never);
+      if (schReceipt.status.toString() !== "SUCCESS" || !schReceipt.scheduleId) {
+        throw new Error(`ScheduleCreate failed: ${schReceipt.status.toString()}`);
+      }
+      const scheduleId = schReceipt.scheduleId.toString();
+      const signed = await new sdk.ScheduleSignTransaction()
+        .setScheduleId(schReceipt.scheduleId)
+        .freezeWith(client as never);
+      await signed.sign(challengerKey);
+      await signed.sign(opKey);
+      await (await signed.execute(client as never)).getReceipt(client as never);
+
+      const note = {
+        v: GUARD_SLASH_THRESHOLD_SCHEMA,
+        bondHash: auth.bondHash,
+        bondCageId: auth.bondCageId,
+        challenger: auth.challenger,
+        bondAmount: auth.bondAmount,
+        reason: auth.reason,
+        evidenceHash: auth.evidenceHash,
+        policyId: auth.policyId,
+        nonce: auth.nonce,
+        scheduleId,
+        active: input.active ?? null,
+        roundsRoot: input.rounds?.roundsRoot ?? null,
+        honesty: "w12-slash-requires-2of3-mldsa65",
+      };
+      let message = JSON.stringify(note);
+      if (Buffer.byteLength(message) > 1024) {
+        delete (note as { active?: unknown }).active;
+        message = JSON.stringify(note);
+      }
+      const topicSubmit = await new sdk.TopicMessageSubmitTransaction()
+        .setTopicId(TOPIC_ID)
+        .setMessage(message)
+        .execute(client as never);
+      const topicReceipt = await topicSubmit.getReceipt(client as never);
+      return {
+        ok: true as const,
+        scheduleId,
+        scheduleTx: scheduled.transactionId.toString(),
+        topicSequence: topicReceipt.topicSequenceNumber ? topicReceipt.topicSequenceNumber.toString() : "",
+        topicTx: topicSubmit.transactionId.toString(),
+        authHash: slashThresholdHashOf(auth),
+        honesty: GUARD_SLASH_THRESHOLD_HONESTY,
+        detail: `W12: Bond slashed after 2-of-3 ML-DSA-65 auth (${input.reason}). Tiny testnet amounts; desk keys only.`,
+      };
+    });
+  } catch (err) {
+    return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) };
+  }
+}

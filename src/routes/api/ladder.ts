@@ -106,6 +106,10 @@ export const Route = createFileRoute("/api/ladder")({
               | { round1Hash: string; round2Hash: string; round3Hash: string; roundsRoot: string }
               | undefined,
             schedule: body.schedule !== false && body.schedule !== "false",
+            mode: body.mode === "rung-policy-w11" ? "rung-policy-w11" : "rung-policy",
+            mldsaBatchProof: body.mldsaBatchProof as
+              | { rootHex: string; pqSound: true; level?: number; n?: number; scheme?: string }
+              | undefined,
           });
           const status = result.ok ? 200 : "refused" in result && result.refused ? 403 : 400;
           return Response.json(result, { status });

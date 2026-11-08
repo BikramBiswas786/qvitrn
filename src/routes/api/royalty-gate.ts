@@ -1,0 +1,46 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { anchorRoyaltyCheckpoint, payRoyaltyBehindCheckpoint } from "@/lib/qvitrn/royalty-gate.server";
+import { ROYALTY_GATE_HONESTY, type RoyaltyCheckpoint } from "@/lib/qvitrn/royalty-gate";
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+export const Route = createFileRoute("/api/royalty-gate")({
+  server: {
+    handlers: {
+      GET: async () => json({ ok: true, honesty: ROYALTY_GATE_HONESTY, prototype: true, noTvl: true }),
+      POST: async ({ request }) => {
+        let body: Record<string, unknown>;
+        try {
+          body = (await request.json()) as Record<string, unknown>;
+        } catch {
+          return json({ ok: false, detail: "Parse error." }, 400);
+        }
+        const op = String(body.op ?? "");
+        if (op === "checkpoint") {
+          const checkpoint = body.checkpoint as RoyaltyCheckpoint;
+          const result = await anchorRoyaltyCheckpoint({
+            checkpoint,
+            signatureHex: String(body.signatureHex ?? ""),
+            pkHex: String(body.pkHex ?? ""),
+          });
+          return json({ ...result, mode: body.mode ? String(body.mode) : "checkpoint-gated" }, result.ok ? 200 : 400);
+        }
+        if (op === "pay") {
+          const result = await payRoyaltyBehindCheckpoint({
+            checkpoint: body.checkpoint as RoyaltyCheckpoint,
+            checkpointSequence: String(body.checkpointSequence ?? ""),
+            beneficiary: String(body.beneficiary ?? ""),
+            amount: Number(body.amount),
+            nonce: String(body.nonce ?? ""),
+            signatureHex: String(body.signatureHex ?? ""),
+            pkHex: String(body.pkHex ?? ""),
+          });
+          return json({ ...result, mode: body.mode ? String(body.mode) : "checkpoint-gated" }, result.ok ? 200 : 400);
+        }
+        return json({ ok: false, detail: "op must be checkpoint | pay." }, 400);
+      },
+    },
+  },
+});

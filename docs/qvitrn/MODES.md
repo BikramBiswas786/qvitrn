@@ -1,0 +1,85 @@
+# Q-VITRN feature modes (additive)
+
+**Rule:** never make an existing mode obsolete. Each new approach is an **additional** user-selectable mode. APIs take a `mode` string; pages expose a mode selector. The **old default still works** when `mode` is omitted.
+
+Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production.
+
+---
+
+## Job batch (`/jobbatch`, `/api/jobbatch`, STARK variants)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `merkle-only` **(default)** | SHA-256/SHA-384 Merkle fold of job receipt digests; HCS anchor; no zkVM. | Fast desk release; no prover dependency. |
+| `stark-digest` | RISC Zero STARK over Merkle fold of digests only (no sig verify in guest). `pqSound=true` only without Groth16. | Need a STARK receipt that the digests were folded correctly. |
+| `stark-mldsa-verify` | RISC Zero guest verifies each **ML-DSA-44** (Kaspa MIT pattern; try 65 if feasible) then Merkle-folds. STARK-only. W11: unlocks ladder `value-65` when this mode’s receipt verifies. | Need proof that signatures under job PKs verified inside the guest. |
+
+API: `mode?: "merkle-only" \| "stark-digest" \| "stark-mldsa-verify"`. Default `merkle-only`.
+
+---
+
+## Guard bond slash (`/guard`, `/api/guard`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `operator` | Operator alone schedules the slash (desk override). | Emergency desk recovery; not the security story. |
+| `bond-2of2` **(default)** | Existing 2-of-2 ECDSA schedule (operator + challenger) after early-reveal / equivocation evidence. | Standard I2 economic deterrent. |
+| `threshold-2of3-mldsa65` (W12) | App-layer **2-of-3 threshold ML-DSA-65** must verify over the slash canonical **before** the Hedera schedule moves QVUSD. | Want PQ threshold authorization on slash; still uses ECDSA for L1 keys. |
+
+API: `mode` on `bond-slash` / `bond-slash-threshold`. Omitting `mode` keeps `bond-2of2` behavior.
+
+---
+
+## Escrow
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `tescrow-multisig` **(default)** | Independent multi-signature escrow (per-party ML-DSA / ECDSA quorum). | Interop with stock verifies; simple threat model. |
+| `true-threshold` | One FIPS-204 signature from T-of-N shares (Threshold-ML-DSA Go / CIRCL). | Relayer-TSaaS path; stock ML-DSA-65 verify of one sig. |
+
+---
+
+## Payment ladder (`/ladder`, `/api/ladder`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `rung-policy` **(default)** | Amount ≤ threshold → `fast-44`; above → `value-65` threshold. No STARK gate. | Original I1 ladder. |
+| `rung-policy-w11` | Same rungs, but **`value-65` additionally requires** a verified `stark-mldsa-verify` (or compatible) batch proof (`mldsaBatchProof`). | When W11 is enabled: proven batch unlocks the 65 value rung. |
+
+API: `mode?: "rung-policy" \| "rung-policy-w11"`. Default `rung-policy` (old behavior: no STARK required).
+
+---
+
+## Royalty release
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `plain` **(default)** | Quote + transfer / schedule without a proof or checkpoint. | Simple desk payout. |
+| `proof-gated` | zkML / STARK (or threshold) proof required before release. | Payment-gated inference royalty. |
+| `checkpoint-gated` (W13) | HCS epoch checkpoint (ML-DSA-65) must exist; then tiny royalty pays. Prototype — no TVL. | Research path tying royalties to checkpoint cadence. |
+
+---
+
+## Randomness / auction
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `drand` **(default)** | Existing Stage-6 / auction path keyed off drand (and commit-reveal). | Standard auction. |
+| `dual-path` (I4 `/auction2`) | drand **plus** optional certified-randomness slot (`qrng=false` unless a real certified source is wired) **plus** PQ seed-commit = SHA-384(ML-DSA-65 sig) — **not** a formal VRF — mixed into commit-reveal winner draw. | When you want an explicit dual-path seed story with honest non-VRF labeling. |
+
+API `/api/auction2`: dual-path only. `/api/auction` remains the drand/commit-reveal default.
+
+---
+
+## Bridge
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `attest` **(default)** | `/attest` PQ attestation of a foreign header digest. | Light-client style anchor. |
+| `optimistic-fraud` (I5) | Claim → challenge window → conflicting header + ML-DSA-65 wins tiny bond. Prototype — no TVL. | Research optimistic bridge fraud demo on testnet. |
+
+---
+
+## Honesty
+
+All modes are academic desk PoCs. Desk-held test keys only. Protected IDs untouched. `pqSound=true` only for STARK receipts with **no** Groth16/BN254 compress.

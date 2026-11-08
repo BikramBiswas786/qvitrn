@@ -1,0 +1,13 @@
+[package]
+name = "mldsa_batch"
+version = "0.1.0"
+edition = "2021"
+[workspace]
+[[bin]]
+name = "mldsa_batch"
+path = "src/main.rs"
+[dependencies]
+risc0-zkvm = { version = "^3.0.6", default-features = false, features = ["std"] }
+# Kaspa-style: RustCrypto ml-dsa 0.1, verify-only (adapted from KaspaKii/kaspa-pq-zk-bench, MIT)
+ml-dsa = { version = "0.1", default-features = false }
+sha2 = { version = "0.10", default-features = false, features = ["force-soft"] }

@@ -161,6 +161,31 @@ export const Route = createFileRoute("/api/guard")({
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
         if (op === "bond-slash") {
+          const slashMode = String(body.mode ?? "bond-2of2");
+          if (slashMode === "threshold-2of3-mldsa65") {
+            const { slashGuardBondThreshold } = await import("@/lib/qvitrn/guard-bond.server");
+            if (!body.bond || typeof body.bond !== "object") {
+              return Response.json({ ok: false, detail: "Need bond object." }, { status: 400 });
+            }
+            const bond = body.bond as {
+              commitHash: string; bondCageId: string; spender: string; challenger: string;
+              bondAmount: number; tokenId: string; nonce: string;
+            };
+            const reason = body.reason === "equivocation" ? "equivocation" : "early-reveal";
+            const result = await slashGuardBondThreshold({
+              bond: { v: "q-vitrn/guard-bond@1", ...bond },
+              reason,
+              evidence: (body.evidence as Record<string, unknown>) ?? {},
+              challengerEcdsaPrivateKeyHex: String(body.challengerEcdsaPrivateKeyHex ?? ""),
+              policyId: String(body.policyId ?? ""),
+              pk65Hex: String(body.pk65Hex ?? ""),
+              signatureHex: String(body.signatureHex ?? ""),
+              nonce: String(body.nonce ?? ""),
+              active: Array.isArray(body.active) ? (body.active as number[]) : undefined,
+              rounds: body.rounds as { roundsRoot: string } | undefined,
+            });
+            return Response.json({ ...result, mode: "threshold-2of3-mldsa65" }, { status: result.ok ? 200 : 400 });
+          }
           const { slashGuardBond } = await import("@/lib/qvitrn/guard-bond.server");
           if (!body.bond || typeof body.bond !== "object") {
             return Response.json({ ok: false, detail: "Need bond object." }, { status: 400 });
@@ -183,6 +208,36 @@ export const Route = createFileRoute("/api/guard")({
           });
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
+
+        if (op === "bond-slash-threshold") {
+          const { slashGuardBondThreshold } = await import("@/lib/qvitrn/guard-bond.server");
+          if (!body.bond || typeof body.bond !== "object") {
+            return Response.json({ ok: false, detail: "Need bond object." }, { status: 400 });
+          }
+          const bond = body.bond as {
+            commitHash: string;
+            bondCageId: string;
+            spender: string;
+            challenger: string;
+            bondAmount: number;
+            tokenId: string;
+            nonce: string;
+          };
+          const reason = body.reason === "equivocation" ? "equivocation" : "early-reveal";
+          const result = await slashGuardBondThreshold({
+            bond: { v: "q-vitrn/guard-bond@1", ...bond },
+            reason,
+            evidence: (body.evidence as Record<string, unknown>) ?? {},
+            challengerEcdsaPrivateKeyHex: String(body.challengerEcdsaPrivateKeyHex ?? ""),
+            policyId: String(body.policyId ?? ""),
+            pk65Hex: String(body.pk65Hex ?? ""),
+            signatureHex: String(body.signatureHex ?? ""),
+            nonce: String(body.nonce ?? ""),
+            active: Array.isArray(body.active) ? (body.active as number[]) : undefined,
+            rounds: body.rounds as { roundsRoot: string } | undefined,
+          });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
         if (op === "bond-verify") {
           const { readGuardBondNote } = await import("@/lib/qvitrn/guard-bond.server");
           if (typeof body.sequence !== "string") {
@@ -200,7 +255,7 @@ export const Route = createFileRoute("/api/guard")({
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
         return Response.json(
-          { ok: false, detail: "op is register, open, fund, message, prepare, commit, reveal, bond-post, bond-return, bond-slash, bond-verify, or verify." },
+          { ok: false, detail: "op is register, open, fund, message, prepare, commit, reveal, bond-post, bond-return, bond-slash, bond-slash-threshold, bond-verify, or verify." },
           { status: 400 },
         );
       },

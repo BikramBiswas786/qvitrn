@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AttestRouteImport } from './routes/attest'
+import { Route as Auction2RouteImport } from './routes/auction2'
 import { Route as BatchRouteImport } from './routes/batch'
 import { Route as BooksRouteImport } from './routes/books'
+import { Route as BridgeFraudRouteImport } from './routes/bridge-fraud'
 import { Route as BuildRouteImport } from './routes/build'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CheckRouteImport } from './routes/check'
@@ -33,6 +35,7 @@ import { Route as PathRouteImport } from './routes/path'
 import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
+import { Route as RoyaltyGateRouteImport } from './routes/royalty-gate'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as StagesRouteImport } from './routes/stages'
 import { Route as StampRouteImport } from './routes/stamp'
@@ -43,6 +46,8 @@ import { Route as TthresholdRouteImport } from './routes/tthreshold'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
+import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
+import { Route as ApiBridgeFraudRouteImport } from './routes/api/bridge-fraud'
 import { Route as ApiCustodyRouteImport } from './routes/api/custody'
 import { Route as ApiGuardRouteImport } from './routes/api/guard'
 import { Route as ApiJobRouteImport } from './routes/api/job'
@@ -52,6 +57,7 @@ import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
+import { Route as ApiRoyaltyGateRouteImport } from './routes/api/royalty-gate'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
@@ -66,6 +72,11 @@ const AttestRoute = AttestRouteImport.update({
   path: '/attest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Auction2Route = Auction2RouteImport.update({
+  id: '/auction2',
+  path: '/auction2',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BatchRoute = BatchRouteImport.update({
   id: '/batch',
   path: '/batch',
@@ -74,6 +85,11 @@ const BatchRoute = BatchRouteImport.update({
 const BooksRoute = BooksRouteImport.update({
   id: '/books',
   path: '/books',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BridgeFraudRoute = BridgeFraudRouteImport.update({
+  id: '/bridge-fraud',
+  path: '/bridge-fraud',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuildRoute = BuildRouteImport.update({
@@ -176,6 +192,11 @@ const RollupRoute = RollupRouteImport.update({
   path: '/rollup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RoyaltyGateRoute = RoyaltyGateRouteImport.update({
+  id: '/royalty-gate',
+  path: '/royalty-gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
@@ -226,6 +247,16 @@ const ApiAuctionRoute = ApiAuctionRouteImport.update({
   path: '/api/auction',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuction2Route = ApiAuction2RouteImport.update({
+  id: '/api/auction2',
+  path: '/api/auction2',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBridgeFraudRoute = ApiBridgeFraudRouteImport.update({
+  id: '/api/bridge-fraud',
+  path: '/api/bridge-fraud',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCustodyRoute = ApiCustodyRouteImport.update({
   id: '/api/custody',
   path: '/api/custody',
@@ -271,6 +302,11 @@ const ApiRelayRoute = ApiRelayRouteImport.update({
   path: '/api/relay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRoyaltyGateRoute = ApiRoyaltyGateRouteImport.update({
+  id: '/api/royalty-gate',
+  path: '/api/royalty-gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTescrowRoute = ApiTescrowRouteImport.update({
   id: '/api/tescrow',
   path: '/api/tescrow',
@@ -290,8 +326,10 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/attest': typeof AttestRoute
+  '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
+  '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
@@ -312,6 +350,7 @@ export interface FileRoutesByFullPath {
   '/ready': typeof ReadyRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
+  '/royalty-gate': typeof RoyaltyGateRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
@@ -322,6 +361,8 @@ export interface FileRoutesByFullPath {
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/auction2': typeof ApiAuction2Route
+  '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
@@ -331,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/api/migrate': typeof ApiMigrateRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
+  '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -338,8 +380,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/attest': typeof AttestRoute
+  '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
+  '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
@@ -360,6 +404,7 @@ export interface FileRoutesByTo {
   '/ready': typeof ReadyRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
+  '/royalty-gate': typeof RoyaltyGateRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
@@ -370,6 +415,8 @@ export interface FileRoutesByTo {
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/auction2': typeof ApiAuction2Route
+  '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
@@ -379,6 +426,7 @@ export interface FileRoutesByTo {
   '/api/migrate': typeof ApiMigrateRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
+  '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -387,8 +435,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/attest': typeof AttestRoute
+  '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
+  '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
@@ -409,6 +459,7 @@ export interface FileRoutesById {
   '/ready': typeof ReadyRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
+  '/royalty-gate': typeof RoyaltyGateRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
@@ -419,6 +470,8 @@ export interface FileRoutesById {
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/auction2': typeof ApiAuction2Route
+  '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
@@ -428,6 +481,7 @@ export interface FileRoutesById {
   '/api/migrate': typeof ApiMigrateRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
+  '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -437,8 +491,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/attest'
+    | '/auction2'
     | '/batch'
     | '/books'
+    | '/bridge-fraud'
     | '/build'
     | '/card'
     | '/check'
@@ -459,6 +515,7 @@ export interface FileRouteTypes {
     | '/ready'
     | '/relay'
     | '/rollup'
+    | '/royalty-gate'
     | '/services'
     | '/stages'
     | '/stamp'
@@ -469,6 +526,8 @@ export interface FileRouteTypes {
     | '/why'
     | '/api/attest'
     | '/api/auction'
+    | '/api/auction2'
+    | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
     | '/api/job'
@@ -478,6 +537,7 @@ export interface FileRouteTypes {
     | '/api/migrate'
     | '/api/qpu'
     | '/api/relay'
+    | '/api/royalty-gate'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -485,8 +545,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/attest'
+    | '/auction2'
     | '/batch'
     | '/books'
+    | '/bridge-fraud'
     | '/build'
     | '/card'
     | '/check'
@@ -507,6 +569,7 @@ export interface FileRouteTypes {
     | '/ready'
     | '/relay'
     | '/rollup'
+    | '/royalty-gate'
     | '/services'
     | '/stages'
     | '/stamp'
@@ -517,6 +580,8 @@ export interface FileRouteTypes {
     | '/why'
     | '/api/attest'
     | '/api/auction'
+    | '/api/auction2'
+    | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
     | '/api/job'
@@ -526,6 +591,7 @@ export interface FileRouteTypes {
     | '/api/migrate'
     | '/api/qpu'
     | '/api/relay'
+    | '/api/royalty-gate'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -533,8 +599,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/attest'
+    | '/auction2'
     | '/batch'
     | '/books'
+    | '/bridge-fraud'
     | '/build'
     | '/card'
     | '/check'
@@ -555,6 +623,7 @@ export interface FileRouteTypes {
     | '/ready'
     | '/relay'
     | '/rollup'
+    | '/royalty-gate'
     | '/services'
     | '/stages'
     | '/stamp'
@@ -565,6 +634,8 @@ export interface FileRouteTypes {
     | '/why'
     | '/api/attest'
     | '/api/auction'
+    | '/api/auction2'
+    | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
     | '/api/job'
@@ -574,6 +645,7 @@ export interface FileRouteTypes {
     | '/api/migrate'
     | '/api/qpu'
     | '/api/relay'
+    | '/api/royalty-gate'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -582,8 +654,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AttestRoute: typeof AttestRoute
+  Auction2Route: typeof Auction2Route
   BatchRoute: typeof BatchRoute
   BooksRoute: typeof BooksRoute
+  BridgeFraudRoute: typeof BridgeFraudRoute
   BuildRoute: typeof BuildRoute
   CardRoute: typeof CardRoute
   CheckRoute: typeof CheckRoute
@@ -604,6 +678,7 @@ export interface RootRouteChildren {
   ReadyRoute: typeof ReadyRoute
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
+  RoyaltyGateRoute: typeof RoyaltyGateRoute
   ServicesRoute: typeof ServicesRoute
   StagesRoute: typeof StagesRoute
   StampRoute: typeof StampRoute
@@ -614,6 +689,8 @@ export interface RootRouteChildren {
   WhyRoute: typeof WhyRoute
   ApiAttestRoute: typeof ApiAttestRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
+  ApiAuction2Route: typeof ApiAuction2Route
+  ApiBridgeFraudRoute: typeof ApiBridgeFraudRoute
   ApiCustodyRoute: typeof ApiCustodyRoute
   ApiGuardRoute: typeof ApiGuardRoute
   ApiJobRoute: typeof ApiJobRoute
@@ -623,6 +700,7 @@ export interface RootRouteChildren {
   ApiMigrateRoute: typeof ApiMigrateRoute
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
+  ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
   ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
@@ -644,6 +722,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AttestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auction2': {
+      id: '/auction2'
+      path: '/auction2'
+      fullPath: '/auction2'
+      preLoaderRoute: typeof Auction2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/batch': {
       id: '/batch'
       path: '/batch'
@@ -656,6 +741,13 @@ declare module '@tanstack/react-router' {
       path: '/books'
       fullPath: '/books'
       preLoaderRoute: typeof BooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bridge-fraud': {
+      id: '/bridge-fraud'
+      path: '/bridge-fraud'
+      fullPath: '/bridge-fraud'
+      preLoaderRoute: typeof BridgeFraudRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/build': {
@@ -798,6 +890,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RollupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/royalty-gate': {
+      id: '/royalty-gate'
+      path: '/royalty-gate'
+      fullPath: '/royalty-gate'
+      preLoaderRoute: typeof RoyaltyGateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/services': {
       id: '/services'
       path: '/services'
@@ -868,6 +967,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuctionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auction2': {
+      id: '/api/auction2'
+      path: '/api/auction2'
+      fullPath: '/api/auction2'
+      preLoaderRoute: typeof ApiAuction2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bridge-fraud': {
+      id: '/api/bridge-fraud'
+      path: '/api/bridge-fraud'
+      fullPath: '/api/bridge-fraud'
+      preLoaderRoute: typeof ApiBridgeFraudRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/custody': {
       id: '/api/custody'
       path: '/api/custody'
@@ -931,6 +1044,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRelayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/royalty-gate': {
+      id: '/api/royalty-gate'
+      path: '/api/royalty-gate'
+      fullPath: '/api/royalty-gate'
+      preLoaderRoute: typeof ApiRoyaltyGateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tescrow': {
       id: '/api/tescrow'
       path: '/api/tescrow'
@@ -958,8 +1078,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AttestRoute: AttestRoute,
+  Auction2Route: Auction2Route,
   BatchRoute: BatchRoute,
   BooksRoute: BooksRoute,
+  BridgeFraudRoute: BridgeFraudRoute,
   BuildRoute: BuildRoute,
   CardRoute: CardRoute,
   CheckRoute: CheckRoute,
@@ -980,6 +1102,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReadyRoute: ReadyRoute,
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
+  RoyaltyGateRoute: RoyaltyGateRoute,
   ServicesRoute: ServicesRoute,
   StagesRoute: StagesRoute,
   StampRoute: StampRoute,
@@ -990,6 +1113,8 @@ const rootRouteChildren: RootRouteChildren = {
   WhyRoute: WhyRoute,
   ApiAttestRoute: ApiAttestRoute,
   ApiAuctionRoute: ApiAuctionRoute,
+  ApiAuction2Route: ApiAuction2Route,
+  ApiBridgeFraudRoute: ApiBridgeFraudRoute,
   ApiCustodyRoute: ApiCustodyRoute,
   ApiGuardRoute: ApiGuardRoute,
   ApiJobRoute: ApiJobRoute,
@@ -999,6 +1124,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMigrateRoute: ApiMigrateRoute,
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,
+  ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
   ApiTescrowRoute: ApiTescrowRoute,
   ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVerifyRoute: ApiVerifyRoute,
@@ -1006,3 +1132,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

@@ -2,6 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { TOPIC_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
 
+const JOBBATCH_MODES = [
+  { id: "merkle-only", label: "merkle-only (default)" },
+  { id: "stark-digest", label: "stark-digest" },
+  { id: "stark-mldsa-verify", label: "stark-mldsa-verify (sigs in guest)" },
+] as const;
+
 export const Route = createFileRoute("/jobbatch")({ component: JobbatchPage });
 
 type ApiErr = { ok: false; detail: string };
@@ -11,6 +17,7 @@ function JobbatchPage() {
   const [workerAccountId, setWorker] = useState("0.0.11360721");
   const [dataOwnerAccountId, setOwner] = useState("0.0.11360722");
   const [gross, setGross] = useState(5);
+  const [jobbatchMode, setJobbatchMode] = useState<"merkle-only" | "stark-digest" | "stark-mldsa-verify">("merkle-only");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(
     "Batched job receipts: N q-vitrn/job@1 intent hashes fold into a sorted-pair SHA-384 Merkle root under q-vitrn/jobbatch@1. One topic anchor, one 90/10 QVUSD royalty transfer. This is a Merkle batch, not a STARK / CAPSS proof.",
@@ -128,6 +135,14 @@ function JobbatchPage() {
           </Link>
           .
         </p>
+      <label className="mt-4 block font-mono text-xs">
+        Mode (additive)
+        <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={jobbatchMode} onChange={(e) => setJobbatchMode(e.target.value as typeof jobbatchMode)}>
+          {JOBBATCH_MODES.map((m) => (
+            <option key={m.id} value={m.id}>{m.label}</option>
+          ))}
+        </select>
+      </label>
       </header>
 
       <section className="flex flex-col gap-3 border border-line p-4">
