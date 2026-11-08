@@ -253,6 +253,30 @@ async function checkJob(sequence) {
 }
 
 
+
+async function checkGuardClock(sequence) {
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  if (note.v !== "q-vitrn/guard-commit@1" && note.v !== "q-vitrn/guard-reveal@1") {
+    return { ok: false, detail: "Not a guard clock commit/reveal.", sequence: row.sequence, v: note.v };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    v: note.v,
+    spendHash: note.spendHash ?? null,
+    commitHash: note.commitHash ?? null,
+    revealAfter: note.revealAfter ?? null,
+    windowSeconds: note.windowSeconds ?? null,
+    waitedSeconds: note.waitedSeconds ?? null,
+    accountId: note.accountId ?? null,
+    to: note.to ?? null,
+    amount: note.amount ?? null,
+    citation: note.citation ?? null,
+    detail: note.v === "q-vitrn/guard-commit@1" ? "Guard clock commit." : "Guard clock reveal.",
+  };
+}
+
 async function checkTthreshold(sequence) {
   const row = await readSequence(sequence);
   const note = row.note;
@@ -377,6 +401,7 @@ function usage() {
   node scripts/verify.mjs guard <sequence>
   node scripts/verify.mjs jobbatch <sequence>
   node scripts/verify.mjs tthreshold <sequence>
+  node scripts/verify.mjs guard-clock <sequence>
   node scripts/verify.mjs jobbatch-proof <root> <leaf> <proof-json-array>
   node scripts/verify.mjs expected`);
   process.exit(2);
@@ -425,6 +450,12 @@ try {
   if (cmd === "guard") {
     if (!a) usage();
     const result = await checkGuard(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "guard-clock") {
+    if (!a) usage();
+    const result = await checkGuardClock(a);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }

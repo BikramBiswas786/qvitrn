@@ -41,6 +41,52 @@ export const Route = createFileRoute("/api/guard")({
           const result = await fundGuardedAccount({ cageId: body.cageId, amount: Number(body.amount ?? 1) });
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
+        if (op === "commit") {
+          const { commitGuardedSpend } = await import("@/lib/qvitrn/guard.server");
+          const commit = body.commit as {
+            accountId: string;
+            to: string;
+            amount: number;
+            tokenId: string;
+            nonce: string;
+            revealAfter: number;
+            windowSeconds: number;
+            spendHash: string;
+          };
+          if (!commit || typeof commit !== "object") {
+            return Response.json({ ok: false, detail: "Need commit object." }, { status: 400 });
+          }
+          const result = await commitGuardedSpend({
+            registerSequence: String(body.registerSequence ?? ""),
+            pkHex: String(body.pkHex ?? ""),
+            signatureHex: String(body.signatureHex ?? ""),
+            commit: { v: "q-vitrn/guard-commit@1", ...commit },
+          });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        if (op === "reveal") {
+          const { revealGuardedSpend } = await import("@/lib/qvitrn/guard.server");
+          const spend = body.spend as {
+            accountId: string;
+            to: string;
+            amount: number;
+            tokenId: string;
+            nonce: string;
+            expiry: number;
+          };
+          if (!spend || typeof spend !== "object") {
+            return Response.json({ ok: false, detail: "Need spend object." }, { status: 400 });
+          }
+          const result = await revealGuardedSpend({
+            commitSequence: String(body.commitSequence ?? ""),
+            registerSequence: String(body.registerSequence ?? ""),
+            pkHex: String(body.pkHex ?? ""),
+            spendSignatureHex: String(body.spendSignatureHex ?? body.signatureHex ?? ""),
+            spend: { v: "q-vitrn/guard-spend@1", ...spend },
+            schedule: body.schedule !== false && body.schedule !== "false",
+          });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
         if (op === "prepare") {
           if (body.classicalOnly === true || body.classicalOnly === "true") {
             const { refuseClassicalOnlySpend } = await import("@/lib/qvitrn/guard.server");
@@ -90,7 +136,7 @@ export const Route = createFileRoute("/api/guard")({
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
         return Response.json(
-          { ok: false, detail: "op is register, open, fund, message, prepare, or verify." },
+          { ok: false, detail: "op is register, open, fund, message, prepare, commit, reveal, or verify." },
           { status: 400 },
         );
       },

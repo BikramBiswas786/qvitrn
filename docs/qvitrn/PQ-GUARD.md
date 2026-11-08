@@ -55,3 +55,17 @@ node scripts/verify.mjs guard <sequence>
 ## Honesty
 
 Desk-held ECDSA cosigns are labelled **tested (desk-held test key)**. Do not treat them as an outside wallet.
+
+## Quantum-clock commit → reveal
+
+On-spend classical keys (ECDSA/Ed25519) are the race Babbush et al. 2026 quantify for secp256k1: about **≤1200–1450 logical qubits** (and optimistic physical attacks on the order of minutes). Until Hedera ships PQ account keys, the desk bounds exposure with:
+
+1. **`op: "commit"`** — ML-DSA-65 signature over `q-vitrn/guard-commit@1` (includes `spendHash`, `revealAfter`, `windowSeconds`). Anchored on the topic immediately.
+2. **Wait** — at least `windowSeconds` (default 12 on testnet demos; raise for production threat models).
+3. **`op: "reveal"`** — matching spend must equal the commit; ML-DSA-65 over the spend intent; then ScheduleCreate.
+
+Early reveal is refused. Classical-only prepare stays refused.
+
+```bash
+node scripts/verify.mjs guard-clock <commit-or-reveal-sequence>
+```

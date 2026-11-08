@@ -88,3 +88,10 @@ Hedera transaction hashes are **SHA-384**. Cloud KMS tutorials for Hedera (AWS K
 ## Honest count after this pass
 
 Live: **1–10** under the owner rule of 2026-11-08 (end-to-end on mirror; desk-held test keys allowed with signer type stated). Stage 6 remains the only stage with an outside key. Stages 1 and 8 use the desk-held external signer for their new topic sequences (44, 45).
+
+
+## 2026-11-08 build notes
+
+- True threshold: Mithril / ePrint 2026/013 via `threshold-ml-dsa` 0.5.1 (ML-DSA-44 only). Quorus Zenodo restricted; TALUS/Pulsar tree not public at build time — ML-DSA-65 threshold blocked for that reason.
+- Quantum clock: Babbush et al. 2026 secp256k1 ECDLP ≤1200–1450 logical qubits; commit→reveal window on `/guard`.
+- STARK batch (Drake/CAPSS): deferred — no lightweight JS STARK wired this session; Merkle jobbatch remains.

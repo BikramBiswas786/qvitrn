@@ -1,7 +1,13 @@
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import {
+  GUARD_COMMIT_SCHEMA,
   GUARD_RECEIPT_SCHEMA,
+  GUARD_REVEAL_SCHEMA,
   GUARD_SCHEMA,
+  QUANTUM_CLOCK_CITATION,
+  commitCanonical,
+  commitHashOf,
+  type GuardCommit,
   type GuardRegistration,
   type GuardSpend,
   pkSha384Of,
@@ -9,6 +15,7 @@ import {
   spendHashOf,
   validateRegistrationInput,
   validateSpendInput,
+  verifyCommitSignature,
   verifySpendSignature,
 } from "./guard";
 
@@ -475,3 +482,261 @@ export async function verifyGuardReceipt(sequence: string): Promise<
 }
 
 export { spendHashOf, pkSha384Of };
+
+async function readGuardCommit(sequence: string): Promise<
+  | { ok: true; commit: GuardCommit; sequence: number; consensusSeconds: number }
+  | { ok: false; detail: string }
+> {
+  if (!/^[1-9][0-9]{0,9}$/.test(sequence)) return { ok: false, detail: "Sequence must be a topic number." };
+  try {
+    const response = await fetch(`${MIRROR}/topics/${TOPIC_ID}/messages/${sequence}`, {
+      headers: { Accept: "application/json", "User-Agent": "qvitrn-guard-clock/1" },
+    });
+    if (!response.ok) return { ok: false, detail: `Mirror HTTP ${response.status}` };
+    const row = (await response.json()) as {
+      sequence_number: number;
+      message: string;
+      consensus_timestamp: string;
+    };
+    const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as Record<string, unknown>;
+    if (note.v !== GUARD_COMMIT_SCHEMA) return { ok: false, detail: "Not a guard clock commit." };
+    const commit: GuardCommit = {
+      v: GUARD_COMMIT_SCHEMA,
+      accountId: String(note.accountId ?? ""),
+      to: String(note.to ?? ""),
+      amount: Number(note.amount ?? 0),
+      tokenId: String(note.tokenId ?? TOKEN_ID),
+      nonce: String(note.nonce ?? ""),
+      revealAfter: Number(note.revealAfter ?? 0),
+      windowSeconds: Number(note.windowSeconds ?? 0),
+      spendHash: String(note.spendHash ?? ""),
+    };
+    const consensusSeconds = Math.floor(Number(row.consensus_timestamp));
+    return { ok: true, commit, sequence: row.sequence_number, consensusSeconds };
+  } catch (err) {
+    return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 200) };
+  }
+}
+
+/** PQ-signed commit anchored first; classical spend waits for the clock window. */
+export async function commitGuardedSpend(input: {
+  registerSequence: string;
+  pkHex: string;
+  signatureHex: string;
+  commit: GuardCommit;
+}): Promise<
+  | {
+      ok: true;
+      commitHash: string;
+      topicSequence: string;
+      topicTx: string;
+      revealAfter: number;
+      windowSeconds: number;
+      detail: string;
+    }
+  | { ok: false; detail: string }
+> {
+  const reg = await readGuardRegistration(input.registerSequence);
+  if (!reg.ok) return reg;
+  if (pkSha384Of(input.pkHex) !== reg.pkSha384) {
+    return { ok: false, detail: "pkHex does not match the registration on that sequence." };
+  }
+  const verified = verifyCommitSignature({
+    commit: input.commit,
+    pkHex: input.pkHex,
+    signatureHex: input.signatureHex,
+    expectedPkSha384: reg.pkSha384,
+  });
+  if (!verified.ok) return verified;
+  if (!operatorReady()) return { ok: false, detail: "The operator key is not loaded." };
+
+  try {
+    return await withOperatorClient(async (sdk, client) => {
+      const note = {
+        v: GUARD_COMMIT_SCHEMA,
+        accountId: input.commit.accountId,
+        to: input.commit.to,
+        amount: input.commit.amount,
+        tokenId: input.commit.tokenId,
+        nonce: input.commit.nonce,
+        revealAfter: input.commit.revealAfter,
+        windowSeconds: input.commit.windowSeconds,
+        spendHash: input.commit.spendHash,
+        commitHash: verified.commitHash,
+        registerSequence: Number(input.registerSequence),
+        citation: "babbush-2026-secp256k1",
+      };
+      const message = JSON.stringify(note);
+      if (Buffer.byteLength(message) > 1024) throw new Error("Commit exceeds HCS 1024-byte limit.");
+      const submit = await new sdk.TopicMessageSubmitTransaction()
+        .setTopicId(TOPIC_ID)
+        .setMessage(message)
+        .execute(client as never);
+      const receipt = await submit.getReceipt(client as never);
+      if (receipt.status.toString() !== "SUCCESS") {
+        throw new Error(`Topic submit failed: ${receipt.status.toString()}`);
+      }
+      return {
+        ok: true as const,
+        commitHash: verified.commitHash,
+        topicSequence: receipt.topicSequenceNumber ? receipt.topicSequenceNumber.toString() : "",
+        topicTx: submit.transactionId.toString(),
+        revealAfter: input.commit.revealAfter,
+        windowSeconds: input.commit.windowSeconds,
+        detail: `Clock commit on topic. Do not reveal until ${input.commit.revealAfter}. ${QUANTUM_CLOCK_CITATION}`,
+      };
+    });
+  } catch (err) {
+    return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) };
+  }
+}
+
+/** After the confirmation window, reveal matching spend and ScheduleCreate. */
+export async function revealGuardedSpend(input: {
+  commitSequence: string;
+  registerSequence: string;
+  pkHex: string;
+  /** Optional second PQ signature over the spend intent itself. */
+  spendSignatureHex: string;
+  spend: GuardSpend;
+  schedule?: boolean;
+}): Promise<
+  | {
+      ok: true;
+      spendHash: string;
+      commitHash: string;
+      topicSequence: string | null;
+      topicTx: string | null;
+      scheduleId: string | null;
+      scheduleTx: string | null;
+      waitedSeconds: number;
+      detail: string;
+    }
+  | { ok: false; detail: string }
+> {
+  const commitRow = await readGuardCommit(input.commitSequence);
+  if (!commitRow.ok) return commitRow;
+  const now = Math.floor(Date.now() / 1000);
+  if (now < commitRow.commit.revealAfter) {
+    return {
+      ok: false,
+      detail: `Clock window still open. revealAfter=${commitRow.commit.revealAfter}, now=${now}, wait ${commitRow.commit.revealAfter - now}s.`,
+    };
+  }
+  const spendCheck = validateSpendInput({
+    accountId: input.spend.accountId,
+    to: input.spend.to,
+    amount: input.spend.amount,
+    tokenId: input.spend.tokenId,
+    nonce: input.spend.nonce,
+    expiry: input.spend.expiry,
+  });
+  if (!spendCheck.ok) return spendCheck;
+  const spendHash = spendHashOf(spendCheck.spend);
+  if (spendHash !== commitRow.commit.spendHash) {
+    return { ok: false, detail: "Reveal spendHash does not match the anchored commit." };
+  }
+  if (
+    spendCheck.spend.accountId !== commitRow.commit.accountId ||
+    spendCheck.spend.to !== commitRow.commit.to ||
+    spendCheck.spend.amount !== commitRow.commit.amount ||
+    spendCheck.spend.tokenId !== commitRow.commit.tokenId ||
+    spendCheck.spend.nonce !== commitRow.commit.nonce
+  ) {
+    return { ok: false, detail: "Reveal fields do not match the commit." };
+  }
+
+  const reg = await readGuardRegistration(input.registerSequence);
+  if (!reg.ok) return reg;
+  if (pkSha384Of(input.pkHex) !== reg.pkSha384) {
+    return { ok: false, detail: "pkHex does not match the registration." };
+  }
+  const verified = verifySpendSignature({
+    spend: spendCheck.spend,
+    pkHex: input.pkHex,
+    signatureHex: input.spendSignatureHex,
+    expectedPkSha384: reg.pkSha384,
+  });
+  if (!verified.ok) return verified;
+
+  const waitedSeconds = Math.max(0, now - commitRow.consensusSeconds);
+  let topicSequence: string | null = null;
+  let topicTx: string | null = null;
+  let scheduleId: string | null = null;
+  let scheduleTx: string | null = null;
+
+  if (input.schedule !== false) {
+    if (!operatorReady()) return { ok: false, detail: "The operator key is not loaded; cannot schedule." };
+    try {
+      await withOperatorClient(async (sdk, client) => {
+        const revealNote = {
+          v: GUARD_REVEAL_SCHEMA,
+          commitSequence: Number(input.commitSequence),
+          registerSequence: Number(input.registerSequence),
+          accountId: spendCheck.spend.accountId,
+          to: spendCheck.spend.to,
+          amount: spendCheck.spend.amount,
+          tokenId: spendCheck.spend.tokenId,
+          nonce: spendCheck.spend.nonce,
+          spendHash,
+          commitHash: commitHashOf(commitRow.commit),
+          waitedSeconds,
+          windowSeconds: commitRow.commit.windowSeconds,
+          citation: "babbush-2026-secp256k1",
+        };
+        const message = JSON.stringify(revealNote);
+        if (Buffer.byteLength(message) > 1024) throw new Error("Reveal exceeds HCS 1024-byte limit.");
+        const topicSubmit = await new sdk.TopicMessageSubmitTransaction()
+          .setTopicId(TOPIC_ID)
+          .setMessage(message)
+          .execute(client as never);
+        const topicReceipt = await topicSubmit.getReceipt(client as never);
+        if (topicReceipt.status.toString() !== "SUCCESS") {
+          throw new Error(`Topic submit failed: ${topicReceipt.status.toString()}`);
+        }
+        topicTx = topicSubmit.transactionId.toString();
+        topicSequence = topicReceipt.topicSequenceNumber ? topicReceipt.topicSequenceNumber.toString() : null;
+
+        const transfer = new sdk.TransferTransaction()
+          .addTokenTransfer(
+            sdk.TokenId.fromString(spendCheck.spend.tokenId),
+            sdk.AccountId.fromString(spendCheck.spend.accountId),
+            -spendCheck.spend.amount,
+          )
+          .addTokenTransfer(
+            sdk.TokenId.fromString(spendCheck.spend.tokenId),
+            sdk.AccountId.fromString(spendCheck.spend.to),
+            spendCheck.spend.amount,
+          );
+        const scheduled = await new sdk.ScheduleCreateTransaction()
+          .setScheduledTransaction(transfer)
+          .execute(client as never);
+        const schReceipt = await scheduled.getReceipt(client as never);
+        if (schReceipt.status.toString() !== "SUCCESS" || !schReceipt.scheduleId) {
+          throw new Error(`ScheduleCreate failed: ${schReceipt.status.toString()}`);
+        }
+        scheduleId = schReceipt.scheduleId.toString();
+        scheduleTx = scheduled.transactionId.toString();
+      });
+    } catch (err) {
+      return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) };
+    }
+  }
+
+  return {
+    ok: true,
+    spendHash,
+    commitHash: commitHashOf(commitRow.commit),
+    topicSequence,
+    topicTx,
+    scheduleId,
+    scheduleTx,
+    waitedSeconds,
+    detail:
+      input.schedule === false
+        ? `Clock window cleared (${waitedSeconds}s since commit consensus). Pass schedule:true to anchor reveal and ScheduleCreate.`
+        : `Clock window cleared (${waitedSeconds}s). Reveal on topic; ScheduleCreate submitted. ${QUANTUM_CLOCK_CITATION}`,
+  };
+}
+
+export { readGuardCommit, commitCanonical, commitHashOf };

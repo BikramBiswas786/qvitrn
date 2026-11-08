@@ -20,7 +20,7 @@ function GuardPage() {
   const [secretKey, setSecretKey] = useState<Uint8Array | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(
-    "Approve-before-spend: bind an ML-DSA-65 public key to a Hedera account (q-vitrn/guard@1). Every desk spend builds a ScheduleCreate only after that key signs the canonical spend intent. Classical funds sit in a 2-of-2 (operator + user). A classical-only attempt is refused.",
+    "Approve-before-spend: bind an ML-DSA-65 public key to a Hedera account (q-vitrn/guard@1). Optional quantum-clock path: PQ-signed commit → wait N seconds (Babbush 2026 on-spend race) → reveal + ScheduleCreate. Classical funds sit in a 2-of-2. Classical-only prepare is refused.",
   );
   const [receipt, setReceipt] = useState<string | null>(null);
 
