@@ -1,0 +1,240 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
+import { LADDER_DEFAULT_THRESHOLD, LADDER_HONESTY, chooseRung, type LadderRung } from "@/lib/qvitrn/ladder";
+
+export const Route = createFileRoute("/ladder")({ component: LadderPage });
+
+type ApiErr = { ok: false; detail: string };
+
+function LadderPage() {
+  const [thresholdAmount, setThresholdAmount] = useState(LADDER_DEFAULT_THRESHOLD);
+  const [amount, setAmount] = useState(3);
+  const [pk44Hex, setPk44Hex] = useState("");
+  const [pk65Hex, setPk65Hex] = useState("");
+  const [policyId, setPolicyId] = useState("");
+  const [cageId, setCageId] = useState("");
+  const [beneficiary, setBeneficiary] = useState("0.0.11360721");
+  const [nonce, setNonce] = useState("lad0001");
+  const [signatureHex, setSignatureHex] = useState("");
+  const [roundsJson, setRoundsJson] = useState("");
+  const [activeCsv, setActiveCsv] = useState("0,1");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(LADDER_HONESTY);
+  const [receipt, setReceipt] = useState<string | null>(null);
+
+  const shownRung: LadderRung = useMemo(
+    () => chooseRung(Number.isFinite(amount) ? amount : 0, thresholdAmount),
+    [amount, thresholdAmount],
+  );
+
+  async function register() {
+    setBusy(true);
+    setReceipt(null);
+    try {
+      const res = await fetch("/api/ladder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "register",
+          thresholdAmount,
+          pk44Hex,
+          pk65Hex,
+          t: 2,
+          n: 3,
+          partyIds: ["alice", "bob", "carol"],
+        }),
+      });
+      const body = (await res.json()) as { ok: true; policyId: string; honesty: string } | ApiErr;
+      if (!body.ok) {
+        setNote(body.detail);
+        return;
+      }
+      setPolicyId(body.policyId);
+      setNote(`Registered ${body.policyId}. ${body.honesty}`);
+    } catch {
+      setNote("The register route did not answer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function release() {
+    setBusy(true);
+    setReceipt(null);
+    try {
+      const rounds = shownRung === "value-65" && roundsJson ? JSON.parse(roundsJson) : undefined;
+      const active = shownRung === "value-65" ? activeCsv.split(",").map((s) => Number(s.trim())) : undefined;
+      const res = await fetch("/api/ladder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "release",
+          policy: {
+            thresholdAmount,
+            pk44Hex,
+            pk65Hex,
+            t: 2,
+            n: 3,
+            partyIds: ["alice", "bob", "carol"],
+            tokenId: TOKEN_ID,
+          },
+          cageId,
+          beneficiary,
+          amount,
+          nonce,
+          signatureHex,
+          rung: shownRung,
+          active,
+          rounds,
+          schedule: true,
+        }),
+      });
+      const body = (await res.json()) as Record<string, unknown> & { ok: boolean; detail?: string };
+      if (!body.ok) {
+        setNote(String(body.detail ?? "release failed"));
+        setReceipt(JSON.stringify(body, null, 2));
+        return;
+      }
+      setReceipt(JSON.stringify(body, null, 2));
+      setNote(String(body.detail ?? "ok"));
+    } catch (err) {
+      setNote(String(err instanceof Error ? err.message : err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-10">
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">I1 · Dual-parameter ladder</p>
+      <h1 className="mt-2 font-serif text-4xl">Payment ladder</h1>
+      <p className="mt-4 text-lg leading-relaxed text-ink/90">{LADDER_HONESTY}</p>
+      <p className="mt-2 font-mono text-xs text-muted">
+        Topic {TOPIC_ID} · token {TOKEN_ID} · threshold Relayer at <Link to="/tthreshold">/tthreshold</Link> · docs
+        PAYMENT-LADDER.md
+      </p>
+
+      <section className="mt-8 space-y-4 rounded border border-line bg-paper p-4">
+        <label className="block font-mono text-xs">
+          Ladder threshold (QVUSD)
+          <input
+            type="number"
+            className="mt-1 w-full rounded border border-line p-2"
+            value={thresholdAmount}
+            min={1}
+            max={50}
+            onChange={(e) => setThresholdAmount(Number(e.target.value))}
+          />
+        </label>
+        <label className="block font-mono text-xs">
+          Payment amount (QVUSD)
+          <input
+            type="number"
+            className="mt-1 w-full rounded border border-line p-2"
+            value={amount}
+            min={1}
+            max={100}
+            onChange={(e) => setAmount(Number(e.target.value))}
+          />
+        </label>
+        <p className="rounded bg-ink/5 p-3 font-mono text-sm">
+          Selected rung: <strong>{shownRung}</strong>
+          {shownRung === "fast-44"
+            ? " — single ML-DSA-44 (latency)"
+            : " — 2-of-3 threshold ML-DSA-65 + schedule (value)"}
+        </p>
+      </section>
+
+      <section className="mt-6 space-y-4 rounded border border-line bg-paper p-4">
+        <label className="block font-mono text-xs">
+          pk44Hex (ML-DSA-44)
+          <textarea
+            className="mt-1 w-full rounded border border-line p-2 font-mono text-xs"
+            rows={3}
+            value={pk44Hex}
+            onChange={(e) => setPk44Hex(e.target.value)}
+          />
+        </label>
+        <label className="block font-mono text-xs">
+          pk65Hex (threshold ML-DSA-65)
+          <textarea
+            className="mt-1 w-full rounded border border-line p-2 font-mono text-xs"
+            rows={3}
+            value={pk65Hex}
+            onChange={(e) => setPk65Hex(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={register}
+          className="rounded bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-50"
+        >
+          Register policy
+        </button>
+        {policyId ? <p className="font-mono text-xs break-all">policyId {policyId}</p> : null}
+      </section>
+
+      <section className="mt-6 space-y-4 rounded border border-line bg-paper p-4">
+        <label className="block font-mono text-xs">
+          cageId
+          <input className="mt-1 w-full rounded border border-line p-2" value={cageId} onChange={(e) => setCageId(e.target.value)} />
+        </label>
+        <label className="block font-mono text-xs">
+          beneficiary
+          <input
+            className="mt-1 w-full rounded border border-line p-2"
+            value={beneficiary}
+            onChange={(e) => setBeneficiary(e.target.value)}
+          />
+        </label>
+        <label className="block font-mono text-xs">
+          nonce
+          <input className="mt-1 w-full rounded border border-line p-2" value={nonce} onChange={(e) => setNonce(e.target.value)} />
+        </label>
+        <label className="block font-mono text-xs">
+          signatureHex
+          <textarea
+            className="mt-1 w-full rounded border border-line p-2 font-mono text-xs"
+            rows={3}
+            value={signatureHex}
+            onChange={(e) => setSignatureHex(e.target.value)}
+          />
+        </label>
+        {shownRung === "value-65" ? (
+          <>
+            <label className="block font-mono text-xs">
+              rounds JSON
+              <textarea
+                className="mt-1 w-full rounded border border-line p-2 font-mono text-xs"
+                rows={4}
+                value={roundsJson}
+                onChange={(e) => setRoundsJson(e.target.value)}
+              />
+            </label>
+            <label className="block font-mono text-xs">
+              active indices
+              <input
+                className="mt-1 w-full rounded border border-line p-2"
+                value={activeCsv}
+                onChange={(e) => setActiveCsv(e.target.value)}
+              />
+            </label>
+          </>
+        ) : null}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={release}
+          className="rounded bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-50"
+        >
+          Release ({shownRung})
+        </button>
+        {receipt ? <pre className="overflow-x-auto rounded bg-ink/5 p-3 font-mono text-xs">{receipt}</pre> : null}
+      </section>
+
+      <p className="mt-6 font-mono text-xs text-muted">{note}</p>
+    </main>
+  );
+}

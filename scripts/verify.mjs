@@ -436,6 +436,28 @@ async function checkBridgeAttest(sequence) {
   };
 }
 
+
+async function checkLadder(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  if (note.v !== "q-vitrn/ladder-anchor@1") {
+    return { ok: false, sequence: row.sequence, detail: "Not a ladder anchor.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    rung: note.rung ?? null,
+    amount: note.amount ?? null,
+    paymentHash: note.paymentHash ?? null,
+    policyId: note.policyId ?? null,
+    honesty: note.honesty ?? null,
+    detail: "Ladder payment anchor on the mirror.",
+  };
+}
+
 function usage() {
   console.error(`usage:
   node scripts/verify.mjs document "<text>" <sequence>
@@ -451,6 +473,7 @@ function usage() {
   node scripts/verify.mjs jobbatch-proof <root> <leaf> <proof-json-array>
   node scripts/verify.mjs jobbatch-stark <sequence>
   node scripts/verify.mjs attest <sequence>
+  node scripts/verify.mjs ladder <sequence>
   node scripts/verify.mjs expected`);
   process.exit(2);
 }
@@ -538,6 +561,12 @@ try {
   if (cmd === "attest") {
     if (!a) usage();
     const result = await checkBridgeAttest(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "ladder") {
+    if (!a) usage();
+    const result = await checkLadder(a);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }

@@ -1,6 +1,28 @@
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { ML_DSA_44, ML_DSA_65 } from "./constants";
 
+
+export function generateMlDsa44(): {
+  seed: Uint8Array;
+  publicKey: Uint8Array;
+  secretKey: Uint8Array;
+} {
+  const seed = crypto.getRandomValues(new Uint8Array(ML_DSA_44.seedBytes));
+  const keys = ml_dsa44.keygen(seed);
+  return { seed, publicKey: keys.publicKey, secretKey: keys.secretKey };
+}
+
+export function signMlDsa44(message: Uint8Array, secretKey: Uint8Array): Uint8Array {
+  if (secretKey.length !== ML_DSA_44.secretKeyBytes) {
+    throw new Error("Secret key length is not ML-DSA-44.");
+  }
+  const signature = ml_dsa44.sign(message, secretKey, { extraEntropy: false });
+  if (signature.length !== ML_DSA_44.signatureBytes) {
+    throw new Error("Signature length is not ML-DSA-44.");
+  }
+  return signature;
+}
+
 export function generateMlDsa65(): {
   seed: Uint8Array;
   publicKey: Uint8Array;
