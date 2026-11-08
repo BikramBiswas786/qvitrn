@@ -83,3 +83,24 @@ API `/api/auction2`: dual-path only. `/api/auction` remains the drand/commit-rev
 ## Honesty
 
 All modes are academic desk PoCs. Desk-held test keys only. Protected IDs untouched. `pqSound=true` only for STARK receipts with **no** Groth16/BN254 compress.
+
+
+---
+
+## Stamp / identity signing (`/stamp`, `/api/hybrid-stamp`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `mldsa65` **(default)** | Single ML-DSA-65 over the job/stamp message. | Standard Q-VITRN stamp path. |
+| `hybrid-mldsa65-slh128f` | Same message signed by **both** ML-DSA-65 and SLH-DSA-SHA2-128f; both must verify (dual assumption / HashSign-style). Compact HCS note stores `hybridRoot`. | Want hash-based + lattice coverage without dropping ML-DSA-65. |
+
+---
+
+## Job payload (`/job`, `/api/kem-payload`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `plaintext-hash` **(default)** | Only SHA-384 of prompt/model/output on HCS. | Public or already-encrypted off-chain payloads. |
+| `mlkem768-wrapped` | ML-KEM-768 encapsulates AES-256-GCM key; ciphertext + kem CT stay off HCS except digests. | Confidential job text with PQ KEM wrap for a recipient. |
+
+FN-DSA/Falcon remains unshipped as a JS selectable level (no `@noble` Falcon; Hedera ~2027 FN-DSA preference noted for later).

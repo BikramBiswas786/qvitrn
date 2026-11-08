@@ -33,3 +33,13 @@ node scripts/verify.mjs jobbatch-stark <sequence>
 `POST /api/jobbatch` with `op: "settle-stark"` | `"verify-stark"`.
 
 Academic PoC — not production. Guest does **not** yet verify ML-DSA inside the zkVM (Merkle of receipt digests only).
+
+
+## ML-DSA-verify mode receipts (HCS topic 0.0.11345042)
+
+| Sequence | Kind | Note |
+|---|---|---|
+| **95** | **DEV_MODE** logic check only | `honesty: risc0-dev-mode-logic-check-not-secure-proof`. **Not** a secure STARK. Superseded by the next real `stark-mldsa-verify` anchor when CPU prove completes. |
+| *(next)* | Real STARK | `devMode: false`, `pqSound: true`, no Groth16. Prefer this sequence for W11 / production-shaped demos. |
+
+API/demo outputs for seq 95 must set `devMode: true` and `supersededBy` when a real receipt is anchored.

@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_RECEIPT_PRICE_QVUSD, JOB_RECEIPT_PURPOSE } from "@/lib/qvitrn/job-payload";
+import { KEM_PAYLOAD_HONESTY, JOB_PAYLOAD_MODES, type JobPayloadMode } from "@/lib/qvitrn/kem-payload";
 
 export const Route = createFileRoute("/job")({ component: JobPage });
 
@@ -32,6 +33,7 @@ function JobPage() {
   const [sequence, setSequence] = useState("");
   const [jobHash, setJobHash] = useState("");
   const [hex, setHex] = useState("");
+  const [payloadMode, setPayloadMode] = useState<JobPayloadMode>("plaintext-hash");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(
     `${JOB_RECEIPT_PURPOSE}: price ${JOB_RECEIPT_PRICE_QVUSD} QVUSD to treasury ${OPERATOR_ID}. Record a job with MCP record_job first (or paste its sequence / job hash). Prepare returns unsigned frozen bytes. Sign in HashPack (or any raw-bytes signer), paste the signed hex, then Submit. The operator never signs. Paid only when the mirror shows that transfer from a non-desk key.`,
@@ -133,6 +135,17 @@ function JobPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Paid job</p>
         <h1 className="mt-2 font-serif text-4xl">{JOB_RECEIPT_PURPOSE}</h1>
+      <label className="mt-4 block font-mono text-xs">
+        Payload mode (additive — default plaintext-hash)
+        <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={payloadMode} onChange={(e) => setPayloadMode(e.target.value as JobPayloadMode)}>
+          {JOB_PAYLOAD_MODES.map((m) => (
+            <option key={m.id} value={m.id}>{m.label}</option>
+          ))}
+        </select>
+      </label>
+      {payloadMode === "mlkem768-wrapped" ? (
+        <p className="font-mono text-[11px] text-muted">{KEM_PAYLOAD_HONESTY} Use POST /api/kem-payload (keygen|wrap|anchor). Desk demo: scripts/kem-payload-demo.mjs.</p>
+      ) : null}
         <p className="mt-3 text-sm leading-6">
           Record via MCP <span className="font-mono">record_job</span> on{" "}
           <span className="font-mono">/api/mcp</span>, then pay {JOB_RECEIPT_PRICE_QVUSD} QVUSD here. Topic{" "}

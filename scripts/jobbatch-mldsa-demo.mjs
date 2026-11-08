@@ -76,5 +76,8 @@ console.log(JSON.stringify({
   unlocksLadderRung: "value-65",
   w11: true,
   realProve: real,
+  devMode: !real,
+  topicSequenceDevMarked: !real ? "this-run" : null,
+  warning: real ? null : "DEV_MODE receipt — not a secure STARK. Seq 95 on topic is likewise DEV_MODE; use jobbatch-mldsa-real-anchor.mjs after real prove.",
   honesty: note.honesty,
 }, null, 2));

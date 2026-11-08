@@ -50,8 +50,10 @@ import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
 import { Route as ApiBridgeFraudRouteImport } from './routes/api/bridge-fraud'
 import { Route as ApiCustodyRouteImport } from './routes/api/custody'
 import { Route as ApiGuardRouteImport } from './routes/api/guard'
+import { Route as ApiHybridStampRouteImport } from './routes/api/hybrid-stamp'
 import { Route as ApiJobRouteImport } from './routes/api/job'
 import { Route as ApiJobbatchRouteImport } from './routes/api/jobbatch'
+import { Route as ApiKemPayloadRouteImport } from './routes/api/kem-payload'
 import { Route as ApiLadderRouteImport } from './routes/api/ladder'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
@@ -267,6 +269,11 @@ const ApiGuardRoute = ApiGuardRouteImport.update({
   path: '/api/guard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHybridStampRoute = ApiHybridStampRouteImport.update({
+  id: '/api/hybrid-stamp',
+  path: '/api/hybrid-stamp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiJobRoute = ApiJobRouteImport.update({
   id: '/api/job',
   path: '/api/job',
@@ -275,6 +282,11 @@ const ApiJobRoute = ApiJobRouteImport.update({
 const ApiJobbatchRoute = ApiJobbatchRouteImport.update({
   id: '/api/jobbatch',
   path: '/api/jobbatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiKemPayloadRoute = ApiKemPayloadRouteImport.update({
+  id: '/api/kem-payload',
+  path: '/api/kem-payload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLadderRoute = ApiLadderRouteImport.update({
@@ -365,8 +377,10 @@ export interface FileRoutesByFullPath {
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
+  '/api/hybrid-stamp': typeof ApiHybridStampRoute
   '/api/job': typeof ApiJobRoute
   '/api/jobbatch': typeof ApiJobbatchRoute
+  '/api/kem-payload': typeof ApiKemPayloadRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
@@ -419,8 +433,10 @@ export interface FileRoutesByTo {
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
+  '/api/hybrid-stamp': typeof ApiHybridStampRoute
   '/api/job': typeof ApiJobRoute
   '/api/jobbatch': typeof ApiJobbatchRoute
+  '/api/kem-payload': typeof ApiKemPayloadRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
@@ -474,8 +490,10 @@ export interface FileRoutesById {
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
+  '/api/hybrid-stamp': typeof ApiHybridStampRoute
   '/api/job': typeof ApiJobRoute
   '/api/jobbatch': typeof ApiJobbatchRoute
+  '/api/kem-payload': typeof ApiKemPayloadRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
@@ -530,8 +548,10 @@ export interface FileRouteTypes {
     | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
+    | '/api/hybrid-stamp'
     | '/api/job'
     | '/api/jobbatch'
+    | '/api/kem-payload'
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
@@ -584,8 +604,10 @@ export interface FileRouteTypes {
     | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
+    | '/api/hybrid-stamp'
     | '/api/job'
     | '/api/jobbatch'
+    | '/api/kem-payload'
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
@@ -638,8 +660,10 @@ export interface FileRouteTypes {
     | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
+    | '/api/hybrid-stamp'
     | '/api/job'
     | '/api/jobbatch'
+    | '/api/kem-payload'
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
@@ -693,8 +717,10 @@ export interface RootRouteChildren {
   ApiBridgeFraudRoute: typeof ApiBridgeFraudRoute
   ApiCustodyRoute: typeof ApiCustodyRoute
   ApiGuardRoute: typeof ApiGuardRoute
+  ApiHybridStampRoute: typeof ApiHybridStampRoute
   ApiJobRoute: typeof ApiJobRoute
   ApiJobbatchRoute: typeof ApiJobbatchRoute
+  ApiKemPayloadRoute: typeof ApiKemPayloadRoute
   ApiLadderRoute: typeof ApiLadderRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMigrateRoute: typeof ApiMigrateRoute
@@ -995,6 +1021,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGuardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/hybrid-stamp': {
+      id: '/api/hybrid-stamp'
+      path: '/api/hybrid-stamp'
+      fullPath: '/api/hybrid-stamp'
+      preLoaderRoute: typeof ApiHybridStampRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/job': {
       id: '/api/job'
       path: '/api/job'
@@ -1007,6 +1040,13 @@ declare module '@tanstack/react-router' {
       path: '/api/jobbatch'
       fullPath: '/api/jobbatch'
       preLoaderRoute: typeof ApiJobbatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/kem-payload': {
+      id: '/api/kem-payload'
+      path: '/api/kem-payload'
+      fullPath: '/api/kem-payload'
+      preLoaderRoute: typeof ApiKemPayloadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ladder': {
@@ -1117,8 +1157,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBridgeFraudRoute: ApiBridgeFraudRoute,
   ApiCustodyRoute: ApiCustodyRoute,
   ApiGuardRoute: ApiGuardRoute,
+  ApiHybridStampRoute: ApiHybridStampRoute,
   ApiJobRoute: ApiJobRoute,
   ApiJobbatchRoute: ApiJobbatchRoute,
+  ApiKemPayloadRoute: ApiKemPayloadRoute,
   ApiLadderRoute: ApiLadderRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMigrateRoute: ApiMigrateRoute,

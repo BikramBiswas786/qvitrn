@@ -5,6 +5,15 @@ import { anchorJob } from "@/lib/qvitrn/fns";
 import { PAYEES, TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_SCHEMA, canonicalJobBytes, type Job } from "@/lib/qvitrn/job";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
+import {
+  STAMP_SIGN_MODES,
+  HYBRID_SIGN_HONESTY,
+  generateHybridKeys,
+  signHybrid,
+  verifyHybrid,
+  type StampSignMode,
+  type HybridKeys,
+} from "@/lib/qvitrn/hybrid-sign";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
@@ -36,8 +45,12 @@ function Stamp() {
   const [title, setTitle] = useState("Document stamp");
   const [payee, setPayee] = useState<string>(PAYEES[0].id);
   const [nonce, setNonce] = useState("stamp0001");
+  const [signMode, setSignMode] = useState<StampSignMode>("mldsa65");
   const [keys, setKeys] = useState<{ publicKey: Uint8Array; secretKey: Uint8Array } | null>(null);
+  const [hybridKeys, setHybridKeys] = useState<HybridKeys | null>(null);
   const [signature, setSignature] = useState<Uint8Array | null>(null);
+  const [slhSignature, setSlhSignature] = useState<Uint8Array | null>(null);
+  const [hybridReceipt, setHybridReceipt] = useState<string | null>(null);
   const [payerSignature, setPayerSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +74,21 @@ function Stamp() {
   }, [digest, title, payee, nonce]);
 
   const message = job ? canonicalJobBytes(job) : null;
-  const verified = Boolean(keys && signature && message && verifyMlDsa65(signature, message, keys.publicKey));
+  const verified = Boolean(
+    signMode === "mldsa65"
+      ? keys && signature && message && verifyMlDsa65(signature, message, keys.publicKey)
+      : hybridKeys &&
+          signature &&
+          slhSignature &&
+          message &&
+          verifyHybrid({
+            message,
+            mldsaPk: hybridKeys.mldsa.publicKey,
+            slhPk: hybridKeys.slh.publicKey,
+            mldsaSig: signature,
+            slhSig: slhSignature,
+          }),
+  );
   const royalty = quoteRoyalty(STAMP_UNITS, STAMP_RATE);
 
   const takeAccount = useCallback((id: string) => {
@@ -71,19 +98,38 @@ function Stamp() {
   }, []);
 
   function cutKey() {
-    const next = generateMlDsa65();
-    setKeys({ publicKey: next.publicKey, secretKey: next.secretKey });
     setSignature(null);
+    setSlhSignature(null);
     setPayerSignature(null);
     setReceipt(null);
+    setHybridReceipt(null);
     setError(null);
+    if (signMode === "hybrid-mldsa65-slh128f") {
+      const next = generateHybridKeys();
+      setHybridKeys(next);
+      setKeys({ publicKey: next.mldsa.publicKey, secretKey: next.mldsa.secretKey });
+    } else {
+      const next = generateMlDsa65();
+      setHybridKeys(null);
+      setKeys({ publicKey: next.publicKey, secretKey: next.secretKey });
+    }
   }
 
   function sign() {
-    if (!keys || !message) return;
-    setSignature(signMlDsa65(message, keys.secretKey));
+    if (!message) return;
     setReceipt(null);
+    setHybridReceipt(null);
     setError(null);
+    if (signMode === "hybrid-mldsa65-slh128f") {
+      if (!hybridKeys) return;
+      const hs = signHybrid(message, hybridKeys);
+      setSignature(hs.mldsaSig);
+      setSlhSignature(hs.slhSig);
+    } else {
+      if (!keys) return;
+      setSignature(signMlDsa65(message, keys.secretKey));
+      setSlhSignature(null);
+    }
   }
 
   async function commit() {
@@ -101,6 +147,31 @@ function Stamp() {
       });
       setReceipt(result);
       if (result.status === "rejected" || result.status === "submit_failed") setError(result.detail);
+      if (
+        signMode === "hybrid-mldsa65-slh128f" &&
+        hybridKeys &&
+        signature &&
+        slhSignature &&
+        message &&
+        result.status !== "rejected" &&
+        result.status !== "submit_failed"
+      ) {
+        const href = await fetch("/api/hybrid-stamp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            mode: "hybrid-mldsa65-slh128f",
+            purpose: job.purpose,
+            messageHex: toHex(message),
+            mldsaPkHex: toHex(hybridKeys.mldsa.publicKey),
+            mldsaSigHex: toHex(signature),
+            slhPkHex: toHex(hybridKeys.slh.publicKey),
+            slhSigHex: toHex(slhSignature),
+          }),
+        });
+        const hb = await href.json();
+        setHybridReceipt(JSON.stringify(hb, null, 2));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "The stamp could not reach the operator.");
     } finally {
@@ -121,6 +192,30 @@ function Stamp() {
         {royalty.ok ? `$${formatMicroUsd(royalty.netMicroUsd)}` : "—"} in testnet QVUSD. That token is not a dollar.
         The operator pays the consensus fee inside a 5 ℏ reserve. A busy hour or a repeated account is refused.
       </p>
+      <label className="block font-mono text-xs">
+        Sign mode (additive — default mldsa65)
+        <select
+          className="mt-1 w-full border border-line bg-paper px-3 py-2"
+          value={signMode}
+          onChange={(e) => {
+            setSignMode(e.target.value as StampSignMode);
+            setKeys(null);
+            setHybridKeys(null);
+            setSignature(null);
+            setSlhSignature(null);
+            setHybridReceipt(null);
+          }}
+        >
+          {STAMP_SIGN_MODES.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {signMode === "hybrid-mldsa65-slh128f" ? (
+        <p className="font-mono text-[11px] text-muted">{HYBRID_SIGN_HONESTY}</p>
+      ) : null}
       <WalletBar onAccount={takeAccount} />
       <label className="flex flex-col gap-1">
         <span className="font-mono text-xs tracking-widest text-faint uppercase">Title on the receipt</span>

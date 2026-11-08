@@ -6,6 +6,10 @@
   "rootHex": "c93e025cfd8e9a71ba6464dae70cde3f91dfde06e479a63bcd628623deee75ad",
   "imageIdHex": "548dc6232f6538f4812c7e45c78d76e646c19e41a0e2180160753577e6d90371",
   "journalHex": "020000002c000000c93e025cfd8e9a71ba6464dae70cde3f91dfde06e479a63bcd628623deee75ad",
-  "honesty": "RISC Zero STARK receipt. Guest verified each ML-DSA-44 signature (Kaspa-style RustCrypto ml-dsa). No Groth16/BN254. Academic PoC.",
-  "mode": "stark-mldsa-verify"
+  "honesty": "risc0-dev-mode-logic-check-not-secure-proof",
+  "mode": "stark-mldsa-verify",
+  "devMode": true,
+  "topicSequence": "95",
+  "supersededBy": null,
+  "warning": "Sequence 95 is DEV_MODE only \u2014 not a secure STARK receipt."
 }
