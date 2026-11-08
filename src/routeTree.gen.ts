@@ -26,6 +26,7 @@ import { Route as JobRouteImport } from './routes/job'
 import { Route as JobbatchRouteImport } from './routes/jobbatch'
 import { Route as LadderRouteImport } from './routes/ladder'
 import { Route as MethodRouteImport } from './routes/method'
+import { Route as MigrateRouteImport } from './routes/migrate'
 import { Route as OfferRouteImport } from './routes/offer'
 import { Route as PapersRouteImport } from './routes/papers'
 import { Route as PathRouteImport } from './routes/path'
@@ -48,6 +49,7 @@ import { Route as ApiJobRouteImport } from './routes/api/job'
 import { Route as ApiJobbatchRouteImport } from './routes/api/jobbatch'
 import { Route as ApiLadderRouteImport } from './routes/api/ladder'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
+import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
@@ -137,6 +139,11 @@ const LadderRoute = LadderRouteImport.update({
 const MethodRoute = MethodRouteImport.update({
   id: '/method',
   path: '/method',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MigrateRoute = MigrateRouteImport.update({
+  id: '/migrate',
+  path: '/migrate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OfferRoute = OfferRouteImport.update({
@@ -249,6 +256,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
   path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMigrateRoute = ApiMigrateRouteImport.update({
+  id: '/api/migrate',
+  path: '/api/migrate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiQpuRoute = ApiQpuRouteImport.update({
   id: '/api/qpu',
   path: '/api/qpu',
@@ -293,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
   '/method': typeof MethodRoute
+  '/migrate': typeof MigrateRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
@@ -315,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/api/jobbatch': typeof ApiJobbatchRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/migrate': typeof ApiMigrateRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/tescrow': typeof ApiTescrowRoute
@@ -339,6 +353,7 @@ export interface FileRoutesByTo {
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
   '/method': typeof MethodRoute
+  '/migrate': typeof MigrateRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
@@ -361,6 +376,7 @@ export interface FileRoutesByTo {
   '/api/jobbatch': typeof ApiJobbatchRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/migrate': typeof ApiMigrateRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/tescrow': typeof ApiTescrowRoute
@@ -386,6 +402,7 @@ export interface FileRoutesById {
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
   '/method': typeof MethodRoute
+  '/migrate': typeof MigrateRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
@@ -408,6 +425,7 @@ export interface FileRoutesById {
   '/api/jobbatch': typeof ApiJobbatchRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/migrate': typeof ApiMigrateRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/tescrow': typeof ApiTescrowRoute
@@ -434,6 +452,7 @@ export interface FileRouteTypes {
     | '/jobbatch'
     | '/ladder'
     | '/method'
+    | '/migrate'
     | '/offer'
     | '/papers'
     | '/path'
@@ -456,6 +475,7 @@ export interface FileRouteTypes {
     | '/api/jobbatch'
     | '/api/ladder'
     | '/api/mcp'
+    | '/api/migrate'
     | '/api/qpu'
     | '/api/relay'
     | '/api/tescrow'
@@ -480,6 +500,7 @@ export interface FileRouteTypes {
     | '/jobbatch'
     | '/ladder'
     | '/method'
+    | '/migrate'
     | '/offer'
     | '/papers'
     | '/path'
@@ -502,6 +523,7 @@ export interface FileRouteTypes {
     | '/api/jobbatch'
     | '/api/ladder'
     | '/api/mcp'
+    | '/api/migrate'
     | '/api/qpu'
     | '/api/relay'
     | '/api/tescrow'
@@ -526,6 +548,7 @@ export interface FileRouteTypes {
     | '/jobbatch'
     | '/ladder'
     | '/method'
+    | '/migrate'
     | '/offer'
     | '/papers'
     | '/path'
@@ -548,6 +571,7 @@ export interface FileRouteTypes {
     | '/api/jobbatch'
     | '/api/ladder'
     | '/api/mcp'
+    | '/api/migrate'
     | '/api/qpu'
     | '/api/relay'
     | '/api/tescrow'
@@ -573,6 +597,7 @@ export interface RootRouteChildren {
   JobbatchRoute: typeof JobbatchRoute
   LadderRoute: typeof LadderRoute
   MethodRoute: typeof MethodRoute
+  MigrateRoute: typeof MigrateRoute
   OfferRoute: typeof OfferRoute
   PapersRoute: typeof PapersRoute
   PathRoute: typeof PathRoute
@@ -595,6 +620,7 @@ export interface RootRouteChildren {
   ApiJobbatchRoute: typeof ApiJobbatchRoute
   ApiLadderRoute: typeof ApiLadderRoute
   ApiMcpRoute: typeof ApiMcpRoute
+  ApiMigrateRoute: typeof ApiMigrateRoute
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
@@ -721,6 +747,13 @@ declare module '@tanstack/react-router' {
       path: '/method'
       fullPath: '/method'
       preLoaderRoute: typeof MethodRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/migrate': {
+      id: '/migrate'
+      path: '/migrate'
+      fullPath: '/migrate'
+      preLoaderRoute: typeof MigrateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/offer': {
@@ -877,6 +910,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/migrate': {
+      id: '/api/migrate'
+      path: '/api/migrate'
+      fullPath: '/api/migrate'
+      preLoaderRoute: typeof ApiMigrateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/qpu': {
       id: '/api/qpu'
       path: '/api/qpu'
@@ -933,6 +973,7 @@ const rootRouteChildren: RootRouteChildren = {
   JobbatchRoute: JobbatchRoute,
   LadderRoute: LadderRoute,
   MethodRoute: MethodRoute,
+  MigrateRoute: MigrateRoute,
   OfferRoute: OfferRoute,
   PapersRoute: PapersRoute,
   PathRoute: PathRoute,
@@ -955,6 +996,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiJobbatchRoute: ApiJobbatchRoute,
   ApiLadderRoute: ApiLadderRoute,
   ApiMcpRoute: ApiMcpRoute,
+  ApiMigrateRoute: ApiMigrateRoute,
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiTescrowRoute: ApiTescrowRoute,

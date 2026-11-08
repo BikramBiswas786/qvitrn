@@ -550,6 +550,47 @@ async function checkCustodyPackFile(path, expectedRoot) {
   return { ok: true, packRoot, checked, detail: `Pack verified against mirror (${checked.length} msgs).` };
 }
 
+
+async function checkMigrate(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  if (note.v !== "q-vitrn/migrate@1") {
+    return { ok: false, sequence: row.sequence, detail: "Not a migrate receipt.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    migrateHash: note.migrateHash ?? null,
+    oldAccountId: note.oldAccountId ?? null,
+    dualSigned: note.dualSigned === true,
+    label: note.label ?? null,
+    detail: "Migration ceremony receipt on the mirror.",
+  };
+}
+
+async function checkZkmlRoyalty(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  if (note.v !== "q-vitrn/zkml-royalty@1") {
+    return { ok: false, sequence: row.sequence, detail: "Not a zkml-royalty note.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    label: note.label ?? null,
+    inputDigestHex: note.inputDigestHex ?? null,
+    pqSound: note.pqSound === true,
+    scheme: note.scheme ?? null,
+    detail: "zkML royalty note (STARK + threshold ML-DSA-65).",
+  };
+}
+
 function usage() {
   console.error(`usage:
   node scripts/verify.mjs document "<text>" <sequence>
@@ -569,6 +610,8 @@ function usage() {
   node scripts/verify.mjs guard-bond <sequence>
   node scripts/verify.mjs custody <sequence>
   node scripts/verify.mjs custody-pack <pack.json> [expectedRoot]
+  node scripts/verify.mjs migrate <sequence>
+  node scripts/verify.mjs zkml-royalty <sequence>
   node scripts/verify.mjs expected`);
   process.exit(2);
 }
@@ -680,6 +723,18 @@ try {
   if (cmd === "custody-pack") {
     if (!a) usage();
     const result = await checkCustodyPackFile(a, b);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "migrate") {
+    if (!a) usage();
+    const result = await checkMigrate(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "zkml-royalty") {
+    if (!a) usage();
+    const result = await checkZkmlRoyalty(a);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }

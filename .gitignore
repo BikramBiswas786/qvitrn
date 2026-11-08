@@ -16,3 +16,5 @@ scripts/__pycache__/
 native/jobbatch-stark/**/target/
 scripts/bin/qvitrn-jobbatch-stark
 # native/vendor/circl-thmldsa is required by threshold-mldsa-go-cli go.mod replace
+scripts/bin/qvitrn-zkml-linear
+native/zkml-linear/**/target/
