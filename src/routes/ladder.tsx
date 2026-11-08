@@ -112,6 +112,13 @@ function LadderPage() {
       <p className="font-mono text-xs tracking-widest text-muted uppercase">I1 · Dual-parameter ladder</p>
       <h1 className="mt-2 font-serif text-4xl">Payment ladder</h1>
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{LADDER_HONESTY}</p>
+      <label className="mt-4 block font-mono text-xs">
+        Mode (additive — default keeps prior ladder)
+        <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={mode} onChange={(e) => setMode(e.target.value as "rung-policy" | "rung-policy-w11")}>
+          <option value="rung-policy">rung-policy (default)</option>
+          <option value="rung-policy-w11">rung-policy-w11 (value-65 needs ML-DSA batch STARK)</option>
+        </select>
+      </label>
       <p className="mt-2 font-mono text-xs text-muted">
         Topic {TOPIC_ID} · token {TOKEN_ID} · threshold Relayer at <Link to="/tthreshold">/tthreshold</Link> · docs
         PAYMENT-LADDER.md
