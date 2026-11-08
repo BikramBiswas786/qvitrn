@@ -1,4 +1,4 @@
-import { ml_dsa44, ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { ml_dsa44, ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { ML_DSA_44, ML_DSA_65 } from "./constants";
 
 export function generateMlDsa65(): {
@@ -39,6 +39,15 @@ export function verifyMlDsa44(signature: Uint8Array, message: Uint8Array, public
   }
   try {
     return ml_dsa44.verify(signature, message, publicKey);
+  } catch {
+    return false;
+  }
+}
+
+export function verifyMlDsa87(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): boolean {
+  if (publicKey.length !== 2592 || signature.length !== 4627) return false;
+  try {
+    return ml_dsa87.verify(signature, message, publicKey);
   } catch {
     return false;
   }

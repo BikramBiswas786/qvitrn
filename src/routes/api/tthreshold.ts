@@ -18,6 +18,7 @@ export const Route = createFileRoute("/api/tthreshold")({
             n: Number(body.n),
             pkHex: String(body.pkHex ?? ""),
             partyIds: body.partyIds as string[],
+            level: body.level !== undefined ? Number(body.level) : 65,
           });
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/api/tthreshold")({
             pkHex: String((body.policy as { pkHex?: string })?.pkHex ?? body.pkHex ?? ""),
             partyIds: ((body.policy as { partyIds?: string[] })?.partyIds ?? body.partyIds) as string[],
             tokenId: (body.policy as { tokenId?: string })?.tokenId,
+            level: Number((body.policy as { level?: number })?.level ?? body.level ?? 65),
           });
           if (!policyCheck.ok) return Response.json(policyCheck, { status: 400 });
           const releaseCheck = validateReleaseInput({
@@ -49,7 +51,7 @@ export const Route = createFileRoute("/api/tthreshold")({
             canonical: releaseCanonical(releaseCheck.release),
             messageHex: toHex(releaseMessageBytes(releaseCheck.release)),
             release: releaseCheck.release,
-            detail: "Run the threshold ML-DSA-44 protocol over messageHex (T-of-N shares). Desk never sees shares.",
+            detail: `Run the threshold ML-DSA-${policyCheck.policy.level} protocol over messageHex (T-of-N shares). Desk never sees shares.`,
           });
         }
         if (op === "round") {
@@ -70,19 +72,24 @@ export const Route = createFileRoute("/api/tthreshold")({
           const policyBody = body.policy as {
             t: number;
             n: number;
+            level?: number;
             pkHex: string;
             partyIds: string[];
             tokenId?: string;
           };
+          const level = (policyBody.level === 44 || policyBody.level === 65 || policyBody.level === 87)
+            ? policyBody.level
+            : 65;
           const result = await releaseTthreshold({
             policy: {
               v: "q-vitrn/tthreshold-policy@1",
               t: policyBody.t,
               n: policyBody.n,
+              level,
               pkHex: policyBody.pkHex,
               partyIds: policyBody.partyIds,
               tokenId: policyBody.tokenId ?? "0.0.11345194",
-              scheme: "threshold-ml-dsa-44",
+              scheme: `threshold-ml-dsa-${level}`,
             },
             cageId: String(body.cageId ?? ""),
             beneficiary: String(body.beneficiary ?? ""),

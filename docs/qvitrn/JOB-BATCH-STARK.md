@@ -1,13 +1,35 @@
-# Amortized STARK / hash proofs for job batches (deferred)
+# PQ-sound STARK job-batch proofs (RISC Zero)
 
-Research pick from Drake / CAPSS (2025–2026). Goal: replace the Merkle-only `/jobbatch` root with an amortized STARK (or hash-based IOP) so one compact proof covers a batch of AI job receipts before QVUSD settlement.
+Live schema: `q-vitrn/jobbatch-stark@1`. Merkle-only path remains `q-vitrn/jobbatch@1`.
 
-## Status this session
+## What ships
 
-**Blocked / deferred.** No production-ready JavaScript STARK prover suitable for a Vercel desk was wired here. Candidate libraries (Winterfell, Plonky3, jstprove) are Rust/C++ oriented; embedding them needs a WASM build and parameter work beyond this pass. The live `/jobbatch` path remains a SHA-384 Merkle commitment with per-leaf inclusion proofs (`node scripts/verify.mjs jobbatch` / `jobbatch-proof`).
+- Guest: `native/jobbatch-stark/jobbatch-merkle/methods/guest` folds a SHA-256 Merkle root over N≤64 leaf digests (duplicate-odd last).
+- Host CLI: `scripts/bin/qvitrn-jobbatch-stark` (`prove <leaf-hex>...` | `verify <receipt.bin>`).
+- `pqSound: true` **only** for STARK-only receipts (no Groth16/BN254 wrap).
+- Settle royalties **only if** the native verifier returns ok.
+- HCS anchors the journal root / image id (full receipt stays offline — ~240 KB).
 
-## Next engineering step
+## Build (box)
 
-1. Pick one open prover with a maintained WASM or Node binding.
-2. Prove a fixed AIR over leaf digests already used by `jobbatch`.
-3. Anchor the proof digest (not the full proof) on topic `0.0.11345042`; keep stranger verification offline.
+```bash
+# needs rustup + rzup (RISC Zero)
+cd native/jobbatch-stark/jobbatch-merkle
+cargo build --release -p host
+cp target/release/host ../../../scripts/bin/qvitrn-jobbatch-stark
+```
+
+The ~49 MB binary is gitignored; Vercel cannot prove. Prebuild receipts on the box, verify with the CLI, then settle.
+
+## Offline verify
+
+```bash
+scripts/bin/qvitrn-jobbatch-stark verify native/jobbatch-stark/fixtures/demo-receipt.bin
+node scripts/verify.mjs jobbatch-stark <sequence>
+```
+
+## API
+
+`POST /api/jobbatch` with `op: "settle-stark"` | `"verify-stark"`.
+
+Academic PoC — not production. Guest does **not** yet verify ML-DSA inside the zkVM (Merkle of receipt digests only).

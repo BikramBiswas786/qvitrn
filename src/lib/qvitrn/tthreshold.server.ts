@@ -51,8 +51,9 @@ export function registerTthresholdPolicy(input: {
   n: number;
   pkHex: string;
   partyIds: string[];
+  level?: number;
 }): { ok: true; policy: TthresholdPolicy; policyId: string; honesty: string } | { ok: false; detail: string } {
-  const check = validatePolicyInput(input);
+  const check = validatePolicyInput({ ...input, level: input.level ?? 65 });
   if (!check.ok) return check;
   return {
     ok: true,
@@ -147,6 +148,7 @@ export async function releaseTthreshold(input: {
     pkHex: input.policy.pkHex,
     partyIds: input.policy.partyIds,
     tokenId: input.policy.tokenId,
+    level: input.policy.level ?? 65,
   });
   if (!policyCheck.ok) return policyCheck;
   const releaseCheck = validateReleaseInput({
@@ -192,9 +194,9 @@ export async function releaseTthreshold(input: {
           active: input.active,
           t: policyCheck.policy.t,
           n: policyCheck.policy.n,
-          scheme: "threshold-ml-dsa-44",
+          scheme: policyCheck.policy.scheme,
           sessionId: input.sessionId ?? null,
-          honesty: "threshold-ml-dsa-44-mithril",
+          honesty: `threshold-ml-dsa-${policyCheck.policy.level}-mithril`,
         };
         const message = JSON.stringify(anchor);
         if (Buffer.byteLength(message) > 1024) {
@@ -211,8 +213,8 @@ export async function releaseTthreshold(input: {
             active: input.active,
             t: policyCheck.policy.t,
             n: policyCheck.policy.n,
-            scheme: "threshold-ml-dsa-44",
-            honesty: "threshold-ml-dsa-44-mithril",
+            scheme: policyCheck.policy.scheme,
+            honesty: `threshold-ml-dsa-${policyCheck.policy.level}-mithril`,
           };
           const slimMsg = JSON.stringify(slim);
           if (Buffer.byteLength(slimMsg) > 1024) throw new Error("Anchor exceeds HCS 1024-byte limit.");

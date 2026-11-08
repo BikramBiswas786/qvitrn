@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AttestRouteImport } from './routes/attest'
 import { Route as BatchRouteImport } from './routes/batch'
 import { Route as BooksRouteImport } from './routes/books'
 import { Route as BuildRouteImport } from './routes/build'
@@ -37,6 +38,7 @@ import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as TthresholdRouteImport } from './routes/tthreshold'
 import { Route as WhyRouteImport } from './routes/why'
+import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiGuardRouteImport } from './routes/api/guard'
 import { Route as ApiJobRouteImport } from './routes/api/job'
@@ -51,6 +53,11 @@ import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AttestRoute = AttestRouteImport.update({
+  id: '/attest',
+  path: '/attest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BatchRoute = BatchRouteImport.update({
@@ -188,6 +195,11 @@ const WhyRoute = WhyRouteImport.update({
   path: '/why',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAttestRoute = ApiAttestRouteImport.update({
+  id: '/api/attest',
+  path: '/api/attest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuctionRoute = ApiAuctionRouteImport.update({
   id: '/api/auction',
   path: '/api/auction',
@@ -241,6 +253,7 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/attest': typeof AttestRoute
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
   '/build': typeof BuildRoute
@@ -268,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
   '/why': typeof WhyRoute
+  '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
@@ -281,6 +295,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/attest': typeof AttestRoute
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
   '/build': typeof BuildRoute
@@ -308,6 +323,7 @@ export interface FileRoutesByTo {
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
   '/why': typeof WhyRoute
+  '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
@@ -322,6 +338,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/attest': typeof AttestRoute
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
   '/build': typeof BuildRoute
@@ -349,6 +366,7 @@ export interface FileRoutesById {
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
   '/why': typeof WhyRoute
+  '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
@@ -364,6 +382,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/attest'
     | '/batch'
     | '/books'
     | '/build'
@@ -391,6 +410,7 @@ export interface FileRouteTypes {
     | '/timeline'
     | '/tthreshold'
     | '/why'
+    | '/api/attest'
     | '/api/auction'
     | '/api/guard'
     | '/api/job'
@@ -404,6 +424,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/attest'
     | '/batch'
     | '/books'
     | '/build'
@@ -431,6 +452,7 @@ export interface FileRouteTypes {
     | '/timeline'
     | '/tthreshold'
     | '/why'
+    | '/api/attest'
     | '/api/auction'
     | '/api/guard'
     | '/api/job'
@@ -444,6 +466,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/attest'
     | '/batch'
     | '/books'
     | '/build'
@@ -471,6 +494,7 @@ export interface FileRouteTypes {
     | '/timeline'
     | '/tthreshold'
     | '/why'
+    | '/api/attest'
     | '/api/auction'
     | '/api/guard'
     | '/api/job'
@@ -485,6 +509,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AttestRoute: typeof AttestRoute
   BatchRoute: typeof BatchRoute
   BooksRoute: typeof BooksRoute
   BuildRoute: typeof BuildRoute
@@ -512,6 +537,7 @@ export interface RootRouteChildren {
   TimelineRoute: typeof TimelineRoute
   TthresholdRoute: typeof TthresholdRoute
   WhyRoute: typeof WhyRoute
+  ApiAttestRoute: typeof ApiAttestRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiGuardRoute: typeof ApiGuardRoute
   ApiJobRoute: typeof ApiJobRoute
@@ -531,6 +557,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/attest': {
+      id: '/attest'
+      path: '/attest'
+      fullPath: '/attest'
+      preLoaderRoute: typeof AttestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/batch': {
@@ -722,6 +755,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WhyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/attest': {
+      id: '/api/attest'
+      path: '/api/attest'
+      fullPath: '/api/attest'
+      preLoaderRoute: typeof ApiAttestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auction': {
       id: '/api/auction'
       path: '/api/auction'
@@ -797,6 +837,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AttestRoute: AttestRoute,
   BatchRoute: BatchRoute,
   BooksRoute: BooksRoute,
   BuildRoute: BuildRoute,
@@ -824,6 +865,7 @@ const rootRouteChildren: RootRouteChildren = {
   TimelineRoute: TimelineRoute,
   TthresholdRoute: TthresholdRoute,
   WhyRoute: WhyRoute,
+  ApiAttestRoute: ApiAttestRoute,
   ApiAuctionRoute: ApiAuctionRoute,
   ApiGuardRoute: ApiGuardRoute,
   ApiJobRoute: ApiJobRoute,

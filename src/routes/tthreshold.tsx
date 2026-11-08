@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
-import { TTHRESHOLD_HONESTY } from "@/lib/qvitrn/tthreshold";
+import { TTHRESHOLD_HONESTY, type ThresholdLevel } from "@/lib/qvitrn/tthreshold";
 
 export const Route = createFileRoute("/tthreshold")({ component: TthresholdPage });
 
 type ApiErr = { ok: false; detail: string };
 
 function TthresholdPage() {
+  const [level, setLevel] = useState<ThresholdLevel>(65);
   const [pkHex, setPkHex] = useState("");
   const [policyId, setPolicyId] = useState("");
   const [cageId, setCageId] = useState("");
@@ -30,7 +31,7 @@ function TthresholdPage() {
       const res = await fetch("/api/tthreshold", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ op: "register", t: 2, n: 3, pkHex, partyIds }),
+        body: JSON.stringify({ op: "register", t: 2, n: 3, level, pkHex, partyIds }),
       });
       const body = (await res.json()) as { ok: true; policyId: string; honesty: string } | ApiErr;
       if (!body.ok) {
@@ -38,7 +39,7 @@ function TthresholdPage() {
         return;
       }
       setPolicyId(body.policyId);
-      setNote(`Registered ${body.policyId}. ${body.honesty}`);
+      setNote(`Registered ${body.policyId} (ML-DSA-${level}). ${body.honesty}`);
     } catch {
       setNote("The register route did not answer.");
     } finally {
@@ -57,7 +58,7 @@ function TthresholdPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           op: "release",
-          policy: { t: 2, n: 3, pkHex, partyIds, tokenId: TOKEN_ID },
+          policy: { t: 2, n: 3, level, pkHex, partyIds, tokenId: TOKEN_ID },
           cageId,
           beneficiary,
           amount,
@@ -88,18 +89,30 @@ function TthresholdPage() {
       <h1 className="mt-2 font-serif text-4xl">Threshold ML-DSA</h1>
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{TTHRESHOLD_HONESTY}</p>
       <p className="mt-2 font-mono text-xs text-muted">
-        Topic {TOPIC_ID} · token {TOKEN_ID} · page <Link to="/tescrow">/tescrow</Link> stays the multi-sig MVP.
+        Topic {TOPIC_ID} · token {TOKEN_ID} · multi-sig MVP stays at <Link to="/tescrow">/tescrow</Link> (ML-DSA-65).
       </p>
 
       <section className="mt-8 space-y-4 rounded border border-line bg-paper p-4">
         <label className="block font-mono text-xs">
-          Joint ML-DSA-44 public key (hex)
+          Level (FIPS 204)
+          <select
+            className="mt-1 w-full rounded border border-line p-2"
+            value={level}
+            onChange={(e) => setLevel(Number(e.target.value) as ThresholdLevel)}
+          >
+            <option value={44}>ML-DSA-44</option>
+            <option value={65}>ML-DSA-65 (default)</option>
+            <option value={87}>ML-DSA-87</option>
+          </select>
+        </label>
+        <label className="block font-mono text-xs">
+          Joint public key (hex)
           <textarea
             className="mt-1 w-full rounded border border-line bg-white p-2 font-mono text-xs"
             rows={3}
             value={pkHex}
             onChange={(e) => setPkHex(e.target.value.trim())}
-            placeholder="from qvitrn-threshold-mldsa keygen"
+            placeholder="from qvitrn-threshold-mldsa-go keygen --level 65"
           />
         </label>
         <button
@@ -144,7 +157,7 @@ function TthresholdPage() {
           <input className="mt-1 w-full rounded border border-line p-2" value={activeCsv} onChange={(e) => setActiveCsv(e.target.value)} />
         </label>
         <label className="block font-mono text-xs">
-          Threshold signature (ML-DSA-44 hex)
+          Threshold signature hex
           <textarea
             className="mt-1 w-full rounded border border-line p-2 font-mono text-xs"
             rows={3}
@@ -159,7 +172,6 @@ function TthresholdPage() {
             rows={5}
             value={roundsJson}
             onChange={(e) => setRoundsJson(e.target.value)}
-            placeholder='{"round1Hash":"...","round2Hash":"...","round3Hash":"...","roundsRoot":"..."}'
           />
         </label>
         <button
@@ -178,8 +190,8 @@ function TthresholdPage() {
       ) : null}
 
       <p className="mt-8 font-mono text-xs text-muted">
-        Local helper: <code>native/threshold-mldsa-cli</code> → <code>scripts/bin/qvitrn-threshold-mldsa</code>. Demo:{" "}
-        <code>node scripts/tthreshold-demo.mjs</code>. Check: <code>node scripts/verify.mjs tthreshold &lt;seq&gt;</code>.
+        Helper: <code>scripts/bin/qvitrn-threshold-mldsa-go</code> (levels 44/65/87). Demo:{" "}
+        <code>node scripts/tthreshold65-demo.mjs</code>. Check: <code>node scripts/verify.mjs tthreshold &lt;seq&gt;</code>.
       </p>
     </main>
   );

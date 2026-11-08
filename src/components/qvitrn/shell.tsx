@@ -20,6 +20,7 @@ const desk = [
   { to: "/tthreshold", label: "T-threshold" },
   { to: "/guard", label: "Guard" },
   { to: "/jobbatch", label: "Job batch" },
+  { to: "/attest", label: "Attest" },
   { to: "/stages", label: "Stages" },
   { to: "/fault", label: "Fault" },
   { to: "/check", label: "Check" },

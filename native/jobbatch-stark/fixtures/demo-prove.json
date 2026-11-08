@@ -1,0 +1,10 @@
+{
+  "scheme": "risc0-stark-merkle-batch",
+  "pqSound": true,
+  "n": 4,
+  "rootHex": "136d65294d38b7e52c5368f4dc3f11054f60fe79697d6c08f6f2a40fd06fc66c",
+  "imageIdHex": "fabce473edc8aa9d8cdf9deec3ba32c594bbe545d60e1a88b7976b6d0ce8812a",
+  "journalHex": "04000000136d65294d38b7e52c5368f4dc3f11054f60fe79697d6c08f6f2a40fd06fc66c",
+  "receiptPath": "/tmp/qvitrn-stark/receipt-136d65294d38b7e5.bin",
+  "honesty": "RISC Zero STARK receipt (no Groth16/BN254 compress). Guest folds SHA-256 Merkle root over job leaf digests. Academic demo."
+}

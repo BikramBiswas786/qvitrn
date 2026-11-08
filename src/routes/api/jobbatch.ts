@@ -49,7 +49,32 @@ export const Route = createFileRoute("/api/jobbatch")({
           const result = await readJobbatch(body.sequence);
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
-        return Response.json({ ok: false, detail: "op is preview, settle, proof, or verify." }, { status: 400 });
+        if (op === "settle-stark") {
+          const { settleStarkJobbatch } = await import("@/lib/qvitrn/jobbatch-stark.server");
+          if (!Array.isArray(body.materials)) {
+            return Response.json({ ok: false, detail: "Need materials[] of job receipt strings." }, { status: 400 });
+          }
+          const result = await settleStarkJobbatch({
+            materials: body.materials.map(String),
+            workerAccountId: String(body.workerAccountId ?? ""),
+            dataOwnerAccountId: String(body.dataOwnerAccountId ?? ""),
+            gross: body.gross !== undefined ? Number(body.gross) : undefined,
+            receiptPath: String(body.receiptPath ?? ""),
+            journalHex: typeof body.journalHex === "string" ? body.journalHex : undefined,
+            imageIdHex: typeof body.imageIdHex === "string" ? body.imageIdHex : undefined,
+            execute: body.execute !== false && body.execute !== "false",
+          });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        if (op === "verify-stark") {
+          const { readStarkJobbatch } = await import("@/lib/qvitrn/jobbatch-stark.server");
+          if (typeof body.sequence !== "string") {
+            return Response.json({ ok: false, detail: "Need sequence." }, { status: 400 });
+          }
+          const result = await readStarkJobbatch(body.sequence);
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        return Response.json({ ok: false, detail: "op is preview, settle, proof, verify, settle-stark, or verify-stark." }, { status: 400 });
       },
     },
   },
