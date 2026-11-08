@@ -9,6 +9,8 @@ import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa"
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
+import { signPayment } from "@/lib/qvitrn/wallet";
+import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
 
 export const Route = createFileRoute("/batch")({ component: Batch });
 
@@ -33,6 +35,7 @@ function Batch() {
   const [nonce, setNonce] = useState("batch0001");
   const [keys, setKeys] = useState<{ publicKey: Uint8Array; secretKey: Uint8Array } | null>(null);
   const [signature, setSignature] = useState<Uint8Array | null>(null);
+  const [payerSignature, setPayerSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Awaited<ReturnType<typeof anchorJob>> | null>(null);
@@ -63,6 +66,7 @@ function Batch() {
   const takeAccount = useCallback((id: string) => {
     setPayee(id);
     setSignature(null);
+    setPayerSignature(null);
   }, []);
 
   async function commit() {
@@ -71,7 +75,12 @@ function Batch() {
     setError(null);
     try {
       const result = await submit({
-        data: { job, publicKeyHex: toHex(keys.publicKey), signatureHex: toHex(signature) },
+        data: {
+          job,
+          publicKeyHex: toHex(keys.publicKey),
+          signatureHex: toHex(signature),
+          payerSignatureHex: payerSignature ?? undefined,
+        },
       });
       setReceipt(result);
       if (result.status === "rejected" || result.status === "submit_failed") setError(result.detail);
@@ -104,6 +113,7 @@ function Batch() {
           onChange={(event) => {
             setRaw(event.target.value);
             setSignature(null);
+            setPayerSignature(null);
           }}
         />
       </label>
@@ -119,6 +129,7 @@ function Batch() {
           onChange={(event) => {
             setTitle(event.target.value);
             setSignature(null);
+            setPayerSignature(null);
           }}
         />
       </label>
@@ -130,6 +141,7 @@ function Batch() {
           onChange={(event) => {
             setPayee(event.target.value.trim());
             setSignature(null);
+            setPayerSignature(null);
           }}
         />
       </label>
@@ -141,6 +153,7 @@ function Batch() {
             const next = generateMlDsa65();
             setKeys({ publicKey: next.publicKey, secretKey: next.secretKey });
             setSignature(null);
+            setPayerSignature(null);
           }}
         >
           Cut a key
@@ -158,6 +171,22 @@ function Batch() {
         </button>
         <button
           type="button"
+          className="min-h-11 flex-1 border border-ink px-3 text-sm disabled:opacity-40"
+          disabled={!royalty.ok || busy}
+          onClick={() => {
+            if (!royalty.ok) return;
+            void signPayment(transferAuthorizationMessage(payee, royalty.grossMicroUsd, nonce))
+              .then((signed) => {
+                setPayerSignature(signed);
+                setError(signed ? null : "The wallet did not return a signature.");
+              })
+              .catch(() => setError("The wallet did not sign the mint."));
+          }}
+        >
+          {payerSignature ? "Mint signed" : "Sign the mint"}
+        </button>
+        <button
+          type="button"
           className="min-h-11 flex-1 bg-seal px-3 text-sm text-seal-ink disabled:opacity-40"
           disabled={!verified || busy}
           onClick={() => void commit()}
@@ -170,11 +199,16 @@ function Batch() {
           onClick={() => {
             setNonce(freshNonce());
             setSignature(null);
+            setPayerSignature(null);
           }}
         >
           New nonce
         </button>
       </div>
+      <p className="font-mono text-xs text-muted">
+        Nonce {nonce}. Root verify {signature ? (verified ? "holds" : "broken") : "unsigned"}. Mint signature{" "}
+        {payerSignature ? "present" : "missing"}. A paid batch is refused until the payee account signs.
+      </p>
       {error ? <p className="text-sm text-seal">{error}</p> : null}
       {receipt && receipt.status === "anchored" ? (
         <p className="text-sm">
