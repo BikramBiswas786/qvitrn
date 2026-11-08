@@ -1,0 +1,14 @@
+{
+  "scheme": "sp1-core-stark",
+  "mode": "sp1-stark",
+  "proofKind": "core",
+  "pqSound": true,
+  "n": 5,
+  "a": 5,
+  "b": 8,
+  "publicValuesHex": "000000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000050000000000000000000000000000000000000000000000000000000000000008",
+  "proofDigestSha256": "945646b125bec252ee4bd0eb71f82785c04f603bd64e9a90f12621bfe5a4e235",
+  "vkHashSha256": "242c5307c16c490bc9b684ddb7052de2196e336e8e0587bc9da00d6452104fdd",
+  "cycles": null,
+  "honesty": "SP1 core STARK receipt (no Groth16/Plonk wrap). Guest is fibonacci desk PoC; additive prover backend beside risc0-stark. Academic — not production."
+}

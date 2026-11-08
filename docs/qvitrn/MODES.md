@@ -178,6 +178,6 @@ API: `POST /api/ladder` `op: "falcon-cover"`; hybrids via `/api/falcon-hybrid-st
 | Mode | Theory | When to choose |
 |---|---|---|
 | `risc0-stark` **(default)** | Shipped Kaspa-style guest. | Production-shaped desk proofs. |
-| `sp1-stark` | Succinct SP1 **compressed STARK** guest (desk fibonacci PoC guest). `pqSound=true` only without Groth16/Plonk wrap. | Alternate zkVM beside risc0-stark. |
+| `sp1-stark` | Succinct SP1 **core/compressed STARK** guest (desk fibonacci PoC guest). `pqSound=true` only without Groth16/Plonk wrap. | Alternate zkVM beside risc0-stark. |
 
 Jobbatch `stark-mldsa-verify` supports **n>1** (guest 1..=8). Prefer real (non-DEV_MODE) receipts.

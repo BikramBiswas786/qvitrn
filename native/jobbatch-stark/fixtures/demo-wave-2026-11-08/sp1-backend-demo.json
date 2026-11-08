@@ -1,12 +1,12 @@
 {
-  "label": "tested (desk-held test key)",
+  "label": "tested (desk-held agentUserA)",
   "mode": "sp1-stark",
-  "additiveTo": [
-    "risc0-stark"
-  ],
-  "toolchainPresent": false,
-  "pqSound": false,
-  "topicSequence": "106",
-  "topicTx": "0.0.10015230@1794110145.032595100",
-  "honesty": "sp1-toolchain-absent-intent-only-no-pqSound"
+  "pqSound": true,
+  "proofKind": "core",
+  "proofDigestSha256": "945646b125bec252ee4bd0eb71f82785c04f603bd64e9a90f12621bfe5a4e235",
+  "topicSequence": "122",
+  "topicTx": "0.0.11360721@1794116650.836884624",
+  "honesty": "SP1 core STARK receipt (no Groth16/Plonk wrap). Guest is fibonacci desk PoC; additive prover backend beside risc0-stark. Academic \u2014 not production.",
+  "signerType": "desk-held-agentUserA",
+  "supersedesSequence": "106"
 }

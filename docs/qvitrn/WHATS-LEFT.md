@@ -1,33 +1,24 @@
-# What's left — Q-VITRN research + build backlog (2026-11-08)
+# What's left — Q-VITRN build backlog (2026-11-08)
 
 ## Built live (desk)
-- https://qvitrn.vercel.app/tthreshold · /ladder · /guard · /jobbatch · /attest · /tescrow · /job · /stamp · /custody · /migrate
-- Spare: https://qvitrn-desk.vercel.app (same routes)
+- https://qvitrn.vercel.app — spare https://qvitrn-desk.vercel.app
 
-## Build wave 2026-11-08 (Asia/Calcutta) — additive modes live
+## Build wave complete (additive modes)
 
 | Item | Status | Evidence |
 |---|---|---|
-| STARK batches n>1 | **live real** seq **113** (supersedes DEV 107) | `pqSound=true`, `devMode=false`, root `c93e025c…` |
-| Migrate threshold 2-of-3 | **live** seq 99 | `threshold-2of3-mldsa65` on `/migrate` |
-| Custody ML-KEM-768 | **live** custody seq 2 | `mlkem768-sealed` on `/custody` |
-| Hybrid cover /tthreshold+/ladder | **live** seq 104–105 | `hybrid-mldsa65-slh128f` authMode |
-| Falcon on /stamp | **live** seq 108–111 (+112 resume) | `falcon-512` / `falcon-1024` |
-| Falcon on /ladder | **live** seq 114–115 | `ladder-falcon-cover@1` authMode |
-| HQC KEM option | **live** seq 103 | `hqc-wrapped` via npm `hqc` WASM |
-| Regulated audit /stamp | **live** seq 100–101 | `health-audit` + `finance-audit` |
-| PQ accumulator membership | **live** seq 102 | `merkle-sha384` (not Ajtai yet) |
-| SP1 prover backend | **intent-only** seq 106 | `sp1-stark`; toolchain absent → pqSound=false |
+| STARK n>1 real | **live** | seq **113** (supersedes DEV 107) |
+| Falcon stamp 512/1024 | **live** | seq 108–112 |
+| Falcon ladder covers | **live** | seq 114–116 |
+| Falcon hybrid stamp+ladder | **live** | seq **117–120**, live API **123** |
+| Ajtai/SIS accumulator | **live** | seq **121** (`ajtai-sis-merkle` beside merkle-sha384) |
+| SP1 prover backend | **live real** | seq **122** (core STARK, `pqSound=true`, supersedes intent 106) |
 
-## Still open — build
-1. SP1 guest + toolchain (keep `risc0-stark` default; `sp1-stark` stays selectable intent)
-2. Ajtai / libQ PQ accumulator (keep `merkle-sha384`; add Ajtai only as another mode when a usable lib lands)
-3. Falcon hybrid wire (Falcon∧SLH or Falcon∧ML-DSA) as yet another stamp/ladder mode
-4. ~~settle-mldsa API~~ wired to accept pre-verified receipt summary + HCS anchor
-5. More W-items from ORIGINAL-INVENTIONS as needed
+## Still open (optional later)
+1. SP1 compressed (vs core) receipts if memory allows; Groth16/Plonk wraps stay non-pqSound
+2. Ajtai ZK Stern membership (libQ DRAFT) — cleartext path only today
+3. FIPS 206 FN-DSA when NIST finalizes (replace/augment Round-3 Falcon)
+4. More W-items from ORIGINAL-INVENTIONS as needed
 
-## Still open — research (paused per build-only)
-1. Quorus Zenodo access · TALUS Rust URL · ePrint deeper · IETF composite · FIPS 206 final
-
-## Selectable-mode rule
-Never remove or obsolete an existing mode. ML-DSA-65 remains the default stamp/identity path. Defaults elsewhere unchanged when `mode` is omitted.
+## Rules
+Additive modes only. ML-DSA-65 / merkle-only / risc0-stark / threshold-mldsa defaults unchanged. Desk wallets + `signerType`. Mirror wins. No keys in repo.
