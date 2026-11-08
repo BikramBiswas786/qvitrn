@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as JobRouteImport } from './routes/job'
 import { Route as BatchRouteImport } from './routes/batch'
 import { Route as BooksRouteImport } from './routes/books'
 import { Route as BuildRouteImport } from './routes/build'
@@ -20,6 +19,7 @@ import { Route as ConsumeRouteImport } from './routes/consume'
 import { Route as EscrowRouteImport } from './routes/escrow'
 import { Route as FaultRouteImport } from './routes/fault'
 import { Route as FieldRouteImport } from './routes/field'
+import { Route as JobRouteImport } from './routes/job'
 import { Route as MethodRouteImport } from './routes/method'
 import { Route as OfferRouteImport } from './routes/offer'
 import { Route as PapersRouteImport } from './routes/papers'
@@ -31,6 +31,7 @@ import { Route as ServicesRouteImport } from './routes/services'
 import { Route as StagesRouteImport } from './routes/stages'
 import { Route as StampRouteImport } from './routes/stamp'
 import { Route as StarstreamRouteImport } from './routes/starstream'
+import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
@@ -38,16 +39,12 @@ import { Route as ApiJobRouteImport } from './routes/api/job'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
+import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const JobRoute = JobRouteImport.update({
-  id: '/job',
-  path: '/job',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BatchRoute = BatchRouteImport.update({
@@ -93,6 +90,11 @@ const FaultRoute = FaultRouteImport.update({
 const FieldRoute = FieldRouteImport.update({
   id: '/field',
   path: '/field',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobRoute = JobRouteImport.update({
+  id: '/job',
+  path: '/job',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MethodRoute = MethodRouteImport.update({
@@ -150,6 +152,11 @@ const StarstreamRoute = StarstreamRouteImport.update({
   path: '/starstream',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TescrowRoute = TescrowRouteImport.update({
+  id: '/tescrow',
+  path: '/tescrow',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TimelineRoute = TimelineRouteImport.update({
   id: '/timeline',
   path: '/timeline',
@@ -185,6 +192,11 @@ const ApiRelayRoute = ApiRelayRouteImport.update({
   path: '/api/relay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTescrowRoute = ApiTescrowRouteImport.update({
+  id: '/api/tescrow',
+  path: '/api/tescrow',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVerifyRoute = ApiVerifyRouteImport.update({
   id: '/api/verify',
   path: '/api/verify',
@@ -202,25 +214,27 @@ export interface FileRoutesByFullPath {
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
+  '/job': typeof JobRoute
   '/method': typeof MethodRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
-  '/job': typeof JobRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
+  '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/job': typeof ApiJobRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
-  '/api/job': typeof ApiJobRoute
   '/api/relay': typeof ApiRelayRoute
+  '/api/tescrow': typeof ApiTescrowRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesByTo {
@@ -234,25 +248,27 @@ export interface FileRoutesByTo {
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
+  '/job': typeof JobRoute
   '/method': typeof MethodRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
-  '/job': typeof JobRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
+  '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/job': typeof ApiJobRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
-  '/api/job': typeof ApiJobRoute
   '/api/relay': typeof ApiRelayRoute
+  '/api/tescrow': typeof ApiTescrowRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesById {
@@ -267,25 +283,27 @@ export interface FileRoutesById {
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
+  '/job': typeof JobRoute
   '/method': typeof MethodRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
-  '/job': typeof JobRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
+  '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/job': typeof ApiJobRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
-  '/api/job': typeof ApiJobRoute
   '/api/relay': typeof ApiRelayRoute
+  '/api/tescrow': typeof ApiTescrowRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRouteTypes {
@@ -301,25 +319,27 @@ export interface FileRouteTypes {
     | '/escrow'
     | '/fault'
     | '/field'
+    | '/job'
     | '/method'
     | '/offer'
     | '/papers'
     | '/path'
     | '/ready'
-    | '/job'
     | '/relay'
     | '/rollup'
     | '/services'
     | '/stages'
     | '/stamp'
     | '/starstream'
+    | '/tescrow'
     | '/timeline'
     | '/why'
     | '/api/auction'
+    | '/api/job'
     | '/api/mcp'
     | '/api/qpu'
-    | '/api/job'
     | '/api/relay'
+    | '/api/tescrow'
     | '/api/verify'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -333,25 +353,27 @@ export interface FileRouteTypes {
     | '/escrow'
     | '/fault'
     | '/field'
+    | '/job'
     | '/method'
     | '/offer'
     | '/papers'
     | '/path'
     | '/ready'
-    | '/job'
     | '/relay'
     | '/rollup'
     | '/services'
     | '/stages'
     | '/stamp'
     | '/starstream'
+    | '/tescrow'
     | '/timeline'
     | '/why'
     | '/api/auction'
+    | '/api/job'
     | '/api/mcp'
     | '/api/qpu'
-    | '/api/job'
     | '/api/relay'
+    | '/api/tescrow'
     | '/api/verify'
   id:
     | '__root__'
@@ -365,25 +387,27 @@ export interface FileRouteTypes {
     | '/escrow'
     | '/fault'
     | '/field'
+    | '/job'
     | '/method'
     | '/offer'
     | '/papers'
     | '/path'
     | '/ready'
-    | '/job'
     | '/relay'
     | '/rollup'
     | '/services'
     | '/stages'
     | '/stamp'
     | '/starstream'
+    | '/tescrow'
     | '/timeline'
     | '/why'
     | '/api/auction'
+    | '/api/job'
     | '/api/mcp'
     | '/api/qpu'
-    | '/api/job'
     | '/api/relay'
+    | '/api/tescrow'
     | '/api/verify'
   fileRoutesById: FileRoutesById
 }
@@ -398,25 +422,27 @@ export interface RootRouteChildren {
   EscrowRoute: typeof EscrowRoute
   FaultRoute: typeof FaultRoute
   FieldRoute: typeof FieldRoute
+  JobRoute: typeof JobRoute
   MethodRoute: typeof MethodRoute
   OfferRoute: typeof OfferRoute
   PapersRoute: typeof PapersRoute
   PathRoute: typeof PathRoute
   ReadyRoute: typeof ReadyRoute
-  JobRoute: typeof JobRoute
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   ServicesRoute: typeof ServicesRoute
   StagesRoute: typeof StagesRoute
   StampRoute: typeof StampRoute
   StarstreamRoute: typeof StarstreamRoute
+  TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
   WhyRoute: typeof WhyRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
+  ApiJobRoute: typeof ApiJobRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiQpuRoute: typeof ApiQpuRoute
-  ApiJobRoute: typeof ApiJobRoute
   ApiRelayRoute: typeof ApiRelayRoute
+  ApiTescrowRoute: typeof ApiTescrowRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
 }
 
@@ -492,6 +518,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FieldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/job': {
+      id: '/job'
+      path: '/job'
+      fullPath: '/job'
+      preLoaderRoute: typeof JobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/method': {
       id: '/method'
       path: '/method'
@@ -525,13 +558,6 @@ declare module '@tanstack/react-router' {
       path: '/ready'
       fullPath: '/ready'
       preLoaderRoute: typeof ReadyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/job': {
-      id: '/job'
-      path: '/job'
-      fullPath: '/job'
-      preLoaderRoute: typeof JobRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relay': {
@@ -576,6 +602,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StarstreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tescrow': {
+      id: '/tescrow'
+      path: '/tescrow'
+      fullPath: '/tescrow'
+      preLoaderRoute: typeof TescrowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/timeline': {
       id: '/timeline'
       path: '/timeline'
@@ -597,6 +630,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuctionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/job': {
+      id: '/api/job'
+      path: '/api/job'
+      fullPath: '/api/job'
+      preLoaderRoute: typeof ApiJobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mcp': {
       id: '/api/mcp'
       path: '/api/mcp'
@@ -611,18 +651,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiQpuRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/job': {
-      id: '/api/job'
-      path: '/api/job'
-      fullPath: '/api/job'
-      preLoaderRoute: typeof ApiJobRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/relay': {
       id: '/api/relay'
       path: '/api/relay'
       fullPath: '/api/relay'
       preLoaderRoute: typeof ApiRelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tescrow': {
+      id: '/api/tescrow'
+      path: '/api/tescrow'
+      fullPath: '/api/tescrow'
+      preLoaderRoute: typeof ApiTescrowRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/verify': {
@@ -646,25 +686,27 @@ const rootRouteChildren: RootRouteChildren = {
   EscrowRoute: EscrowRoute,
   FaultRoute: FaultRoute,
   FieldRoute: FieldRoute,
+  JobRoute: JobRoute,
   MethodRoute: MethodRoute,
   OfferRoute: OfferRoute,
   PapersRoute: PapersRoute,
   PathRoute: PathRoute,
   ReadyRoute: ReadyRoute,
-  JobRoute: JobRoute,
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   ServicesRoute: ServicesRoute,
   StagesRoute: StagesRoute,
   StampRoute: StampRoute,
   StarstreamRoute: StarstreamRoute,
+  TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,
   WhyRoute: WhyRoute,
   ApiAuctionRoute: ApiAuctionRoute,
+  ApiJobRoute: ApiJobRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiQpuRoute: ApiQpuRoute,
-  ApiJobRoute: ApiJobRoute,
   ApiRelayRoute: ApiRelayRoute,
+  ApiTescrowRoute: ApiTescrowRoute,
   ApiVerifyRoute: ApiVerifyRoute,
 }
 export const routeTree = rootRouteImport

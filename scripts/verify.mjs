@@ -252,6 +252,31 @@ async function checkJob(sequence) {
   };
 }
 
+async function checkTescrow(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  if (note.v !== "q-vitrn/tescrow-anchor@1") {
+    return { ok: false, sequence: row.sequence, detail: "Not a tescrow anchor.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    feePayer: row.feePayer,
+    policyId: note.policyId ?? null,
+    approvalsHash: note.approvalsHash ?? null,
+    releaseHash: note.releaseHash ?? null,
+    cageId: note.cageId ?? null,
+    beneficiary: note.beneficiary ?? null,
+    amount: note.amount ?? null,
+    parties: note.parties ?? null,
+    honesty: note.honesty ?? null,
+    detail: "Tescrow anchor on the mirror. Quorum was ML-DSA multi-sig aggregation, not a lattice threshold scheme.",
+  };
+}
+
 function usage() {
   console.error(`usage:
   node scripts/verify.mjs document "<text>" <sequence>
@@ -259,6 +284,7 @@ function usage() {
   node scripts/verify.mjs sequence <37|38|n>
   node scripts/verify.mjs stage6
   node scripts/verify.mjs job <sequence>
+  node scripts/verify.mjs tescrow <sequence>
   node scripts/verify.mjs expected`);
   process.exit(2);
 }
@@ -294,6 +320,12 @@ try {
   if (cmd === "job") {
     if (!a) usage();
     const result = await checkJob(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "tescrow") {
+    if (!a) usage();
+    const result = await checkTescrow(a);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }

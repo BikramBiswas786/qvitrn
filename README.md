@@ -227,3 +227,8 @@ python3 -m venv .venv
 ```
 
 This project targets Hedera **testnet** only.
+
+## Threshold PQ escrow
+
+`/tescrow` and `POST /api/tescrow` verify k-of-m independent ML-DSA-65 signatures over `q-vitrn/tescrow@1`, hash the approval set (SHA-384) to the topic, then may `ScheduleCreate` a classical QVUSD release. This is multi-signature aggregation, not a true lattice threshold scheme. See `docs/qvitrn/THRESHOLD-ESCROW.md`.
+
