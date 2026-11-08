@@ -74,6 +74,38 @@ export const Route = createFileRoute("/api/jobbatch")({
           const result = await readStarkJobbatch(body.sequence);
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
+        if (op === "verify-mldsa") {
+          const sequence = String(body.sequence ?? "");
+          if (!/^[1-9][0-9]{0,9}$/.test(sequence)) {
+            return Response.json({ ok: false, detail: "Need sequence." }, { status: 400 });
+          }
+          const { classifyMldsaBatchNote } = await import("@/lib/qvitrn/jobbatch-stark");
+          const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
+          const TOPIC_ID = "0.0.11345042";
+          try {
+            const res = await fetch(`${MIRROR}/topics/${TOPIC_ID}/messages/${sequence}`, {
+              headers: { Accept: "application/json", "User-Agent": "qvitrn-jobbatch-mldsa/1" },
+            });
+            if (!res.ok) return Response.json({ ok: false, detail: `Mirror HTTP ${res.status}` }, { status: 404 });
+            const row = (await res.json()) as { sequence_number: number; message: string };
+            const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as Record<string, unknown>;
+            if (note.v !== "q-vitrn/jobbatch-mldsa@1") {
+              return Response.json({ ok: false, detail: "Not a jobbatch-mldsa note." }, { status: 400 });
+            }
+            const classified = classifyMldsaBatchNote(note, row.sequence_number);
+            return Response.json({
+              ok: true,
+              sequence: row.sequence_number,
+              note,
+              ...classified,
+            });
+          } catch (err) {
+            return Response.json({
+              ok: false,
+              detail: String(err instanceof Error ? err.message : err).slice(0, 200),
+            }, { status: 400 });
+          }
+        }
         if (op === "settle-mldsa" || (op === "settle-stark" && body.mode === "stark-mldsa-verify")) {
           // Additive mode: ML-DSA-verify-in-guest STARK (alongside merkle-only + stark-digest).
           return Response.json({
@@ -83,7 +115,7 @@ export const Route = createFileRoute("/api/jobbatch")({
             hint: "POST with rootHex, journalHex, imageIdHex, n, level, pqSound:true after native verify.",
           }, { status: 501 });
         }
-        return Response.json({ ok: false, detail: "op is preview, settle, proof, verify, settle-stark, settle-mldsa, or verify-stark. mode: merkle-only | stark-digest | stark-mldsa-verify." }, { status: 400 });
+        return Response.json({ ok: false, detail: "op is preview, settle, proof, verify, settle-stark, settle-mldsa, verify-mldsa, or verify-stark. mode: merkle-only | stark-digest | stark-mldsa-verify." }, { status: 400 });
       },
     },
   },

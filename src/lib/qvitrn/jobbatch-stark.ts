@@ -75,3 +75,31 @@ export type JobbatchMldsaAnchor = {
   honesty: typeof JOBBATCH_MLDSA_HONESTY;
   unlocksLadderRung: "value-65";
 };
+
+
+/** Classify an on-topic jobbatch-mldsa note. Seq 95 is permanently DEV_MODE. */
+export function classifyMldsaBatchNote(note: Record<string, unknown>, sequence?: string | number): {
+  mode: "stark-mldsa-verify";
+  devMode: boolean;
+  pqSound: boolean;
+  supersededBy: string | null;
+  detail: string;
+} {
+  const seq = sequence != null ? String(sequence) : "";
+  const flaggedDev = note.devMode === true || String(note.honesty ?? "").includes("dev-mode");
+  const is95 = seq === "95";
+  const devMode = is95 || flaggedDev;
+  const supersededBy =
+    is95 ? (typeof note.supersededBy === "string" ? note.supersededBy : "98") :
+    typeof note.supersedesSequence === "string" ? null :
+    null;
+  return {
+    mode: "stark-mldsa-verify",
+    devMode,
+    pqSound: note.pqSound === true && !devMode,
+    supersededBy: is95 ? "98" : supersededBy,
+    detail: devMode
+      ? `DEV_MODE receipt${is95 ? " (seq 95)" : ""} — not a secure STARK. Prefer seq 98.`
+      : "Real STARK ML-DSA-verify batch (no Groth16).",
+  };
+}

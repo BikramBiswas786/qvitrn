@@ -1,15 +1,14 @@
 {
   "scheme": "risc0-stark-mldsa44-batch",
   "pqSound": true,
-  "n": 2,
+  "n": 1,
   "level": 44,
-  "rootHex": "c93e025cfd8e9a71ba6464dae70cde3f91dfde06e479a63bcd628623deee75ad",
+  "rootHex": "8814e141c0c53820e56f40aed23d32b85d5d3027dbc1937674255a200a75f86d",
   "imageIdHex": "548dc6232f6538f4812c7e45c78d76e646c19e41a0e2180160753577e6d90371",
-  "journalHex": "020000002c000000c93e025cfd8e9a71ba6464dae70cde3f91dfde06e479a63bcd628623deee75ad",
-  "honesty": "risc0-dev-mode-logic-check-not-secure-proof",
+  "journalHex": "010000002c0000008814e141c0c53820e56f40aed23d32b85d5d3027dbc1937674255a200a75f86d",
+  "honesty": "risc0-stark-mldsa44-batch-no-groth16-real-prove",
   "mode": "stark-mldsa-verify",
-  "devMode": true,
-  "topicSequence": "95",
-  "supersededBy": null,
-  "warning": "Sequence 95 is DEV_MODE only \u2014 not a secure STARK receipt."
+  "devMode": false,
+  "topicSequence": "98",
+  "supersedesSequence": "95"
 }
