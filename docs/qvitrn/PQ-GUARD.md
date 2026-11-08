@@ -69,3 +69,18 @@ Early reveal is refused. Classical-only prepare stays refused.
 ```bash
 node scripts/verify.mjs guard-clock <commit-or-reveal-sequence>
 ```
+
+## I2 Bonded on-spend (slashable QVUSD)
+
+Economic deterrent layered on commit→wait→reveal:
+
+1. **`bond-post`** — open a 2-of-2 (operator + challenger) cage, fund `bondAmount` QVUSD, anchor `q-vitrn/guard-bond@1` bound to `commitHash`.
+2. **Honest** — after a valid `guard-reveal@1`, **`bond-return`** schedules the bond back to the spender (both keys ScheduleSign).
+3. **Violation** — **`bond-slash`** on `early-reveal` (attemptedAt < revealAfter) or `equivocation` (same accountId+nonce, conflicting spendHash) sends the bond to the challenger.
+
+**Honesty:** this is an **economic deterrent**, not Shor-proof cryptography. A CRQC that breaks secp256k1 can still race the classical cage keys; the bond only prices misbehavior during the clock window. Not a substitute for PQ account keys.
+
+```bash
+node scripts/guard-bond-demo.mjs
+node scripts/verify.mjs guard-bond <sequence>
+```

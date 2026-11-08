@@ -17,6 +17,7 @@ import { Route as BuildRouteImport } from './routes/build'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CheckRouteImport } from './routes/check'
 import { Route as ConsumeRouteImport } from './routes/consume'
+import { Route as CustodyRouteImport } from './routes/custody'
 import { Route as EscrowRouteImport } from './routes/escrow'
 import { Route as FaultRouteImport } from './routes/fault'
 import { Route as FieldRouteImport } from './routes/field'
@@ -41,6 +42,7 @@ import { Route as TthresholdRouteImport } from './routes/tthreshold'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
+import { Route as ApiCustodyRouteImport } from './routes/api/custody'
 import { Route as ApiGuardRouteImport } from './routes/api/guard'
 import { Route as ApiJobRouteImport } from './routes/api/job'
 import { Route as ApiJobbatchRouteImport } from './routes/api/jobbatch'
@@ -90,6 +92,11 @@ const CheckRoute = CheckRouteImport.update({
 const ConsumeRoute = ConsumeRouteImport.update({
   id: '/consume',
   path: '/consume',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustodyRoute = CustodyRouteImport.update({
+  id: '/custody',
+  path: '/custody',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EscrowRoute = EscrowRouteImport.update({
@@ -212,6 +219,11 @@ const ApiAuctionRoute = ApiAuctionRouteImport.update({
   path: '/api/auction',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCustodyRoute = ApiCustodyRouteImport.update({
+  id: '/api/custody',
+  path: '/api/custody',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGuardRoute = ApiGuardRouteImport.update({
   id: '/api/guard',
   path: '/api/guard',
@@ -272,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/consume': typeof ConsumeRoute
+  '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
@@ -296,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
   '/api/jobbatch': typeof ApiJobbatchRoute
@@ -316,6 +330,7 @@ export interface FileRoutesByTo {
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/consume': typeof ConsumeRoute
+  '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
@@ -340,6 +355,7 @@ export interface FileRoutesByTo {
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
   '/api/jobbatch': typeof ApiJobbatchRoute
@@ -361,6 +377,7 @@ export interface FileRoutesById {
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/consume': typeof ConsumeRoute
+  '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
@@ -385,6 +402,7 @@ export interface FileRoutesById {
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
   '/api/jobbatch': typeof ApiJobbatchRoute
@@ -407,6 +425,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/check'
     | '/consume'
+    | '/custody'
     | '/escrow'
     | '/fault'
     | '/field'
@@ -431,6 +450,7 @@ export interface FileRouteTypes {
     | '/why'
     | '/api/attest'
     | '/api/auction'
+    | '/api/custody'
     | '/api/guard'
     | '/api/job'
     | '/api/jobbatch'
@@ -451,6 +471,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/check'
     | '/consume'
+    | '/custody'
     | '/escrow'
     | '/fault'
     | '/field'
@@ -475,6 +496,7 @@ export interface FileRouteTypes {
     | '/why'
     | '/api/attest'
     | '/api/auction'
+    | '/api/custody'
     | '/api/guard'
     | '/api/job'
     | '/api/jobbatch'
@@ -495,6 +517,7 @@ export interface FileRouteTypes {
     | '/card'
     | '/check'
     | '/consume'
+    | '/custody'
     | '/escrow'
     | '/fault'
     | '/field'
@@ -519,6 +542,7 @@ export interface FileRouteTypes {
     | '/why'
     | '/api/attest'
     | '/api/auction'
+    | '/api/custody'
     | '/api/guard'
     | '/api/job'
     | '/api/jobbatch'
@@ -540,6 +564,7 @@ export interface RootRouteChildren {
   CardRoute: typeof CardRoute
   CheckRoute: typeof CheckRoute
   ConsumeRoute: typeof ConsumeRoute
+  CustodyRoute: typeof CustodyRoute
   EscrowRoute: typeof EscrowRoute
   FaultRoute: typeof FaultRoute
   FieldRoute: typeof FieldRoute
@@ -564,6 +589,7 @@ export interface RootRouteChildren {
   WhyRoute: typeof WhyRoute
   ApiAttestRoute: typeof ApiAttestRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
+  ApiCustodyRoute: typeof ApiCustodyRoute
   ApiGuardRoute: typeof ApiGuardRoute
   ApiJobRoute: typeof ApiJobRoute
   ApiJobbatchRoute: typeof ApiJobbatchRoute
@@ -632,6 +658,13 @@ declare module '@tanstack/react-router' {
       path: '/consume'
       fullPath: '/consume'
       preLoaderRoute: typeof ConsumeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/custody': {
+      id: '/custody'
+      path: '/custody'
+      fullPath: '/custody'
+      preLoaderRoute: typeof CustodyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/escrow': {
@@ -802,6 +835,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuctionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/custody': {
+      id: '/api/custody'
+      path: '/api/custody'
+      fullPath: '/api/custody'
+      preLoaderRoute: typeof ApiCustodyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/guard': {
       id: '/api/guard'
       path: '/api/guard'
@@ -884,6 +924,7 @@ const rootRouteChildren: RootRouteChildren = {
   CardRoute: CardRoute,
   CheckRoute: CheckRoute,
   ConsumeRoute: ConsumeRoute,
+  CustodyRoute: CustodyRoute,
   EscrowRoute: EscrowRoute,
   FaultRoute: FaultRoute,
   FieldRoute: FieldRoute,
@@ -908,6 +949,7 @@ const rootRouteChildren: RootRouteChildren = {
   WhyRoute: WhyRoute,
   ApiAttestRoute: ApiAttestRoute,
   ApiAuctionRoute: ApiAuctionRoute,
+  ApiCustodyRoute: ApiCustodyRoute,
   ApiGuardRoute: ApiGuardRoute,
   ApiJobRoute: ApiJobRoute,
   ApiJobbatchRoute: ApiJobbatchRoute,

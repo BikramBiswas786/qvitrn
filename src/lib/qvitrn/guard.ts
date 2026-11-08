@@ -268,4 +268,93 @@ export function verifyCommitSignature(input: {
   };
 }
 
+export const GUARD_BOND_SCHEMA = "q-vitrn/guard-bond@1";
+export const GUARD_BOND_RETURN_SCHEMA = "q-vitrn/guard-bond-return@1";
+export const GUARD_SLASH_SCHEMA = "q-vitrn/guard-slash@1";
+
+export const BONDED_GUARD_HONESTY =
+  "I2 CRQC-clock bonded on-spend. Commit→wait→reveal plus a slashable QVUSD bond. An early reveal or equivocation lets the challenger claim the bond via 2-of-2 / schedule. This is an economic deterrent calibrated to Babbush/IonQ clocks — not Shor-proof and not a substitute for PQ account keys. Desk-held test keys only.";
+
+export const DEFAULT_BOND_AMOUNT = 2;
+
+export type GuardBond = {
+  v: typeof GUARD_BOND_SCHEMA;
+  commitHash: string;
+  bondCageId: string;
+  spender: string;
+  challenger: string;
+  bondAmount: number;
+  tokenId: string;
+  nonce: string;
+};
+
+export function bondCanonical(bond: GuardBond): string {
+  return [
+    GUARD_BOND_SCHEMA,
+    bond.commitHash,
+    bond.bondCageId,
+    bond.spender,
+    bond.challenger,
+    String(bond.bondAmount),
+    bond.tokenId,
+    bond.nonce,
+  ].join("\n");
+}
+
+export function bondHashOf(bond: GuardBond): string {
+  return sha384Text(bondCanonical(bond));
+}
+
+export function validateBondInput(input: {
+  commitHash: string;
+  bondCageId: string;
+  spender: string;
+  challenger: string;
+  bondAmount?: number;
+  tokenId?: string;
+  nonce: string;
+}): { ok: true; bond: GuardBond } | { ok: false; detail: string } {
+  if (!DIGEST.test(input.commitHash)) return { ok: false, detail: "commitHash must be SHA-384 hex." };
+  if (!ACCOUNT.test(input.bondCageId)) return { ok: false, detail: "bondCageId looks like 0.0.123." };
+  if (!ACCOUNT.test(input.spender)) return { ok: false, detail: "spender looks like 0.0.123." };
+  if (!ACCOUNT.test(input.challenger)) return { ok: false, detail: "challenger looks like 0.0.123." };
+  if (input.spender === input.challenger) return { ok: false, detail: "spender and challenger must differ." };
+  const bondAmount = input.bondAmount ?? DEFAULT_BOND_AMOUNT;
+  if (!Number.isInteger(bondAmount) || bondAmount < 1 || bondAmount > 50) {
+    return { ok: false, detail: "bondAmount is 1 to 50 QVUSD." };
+  }
+  if (!NONCE.test(input.nonce)) return { ok: false, detail: "nonce is 4–64 letters, digits, _ or -." };
+  return {
+    ok: true,
+    bond: {
+      v: GUARD_BOND_SCHEMA,
+      commitHash: input.commitHash,
+      bondCageId: input.bondCageId,
+      spender: input.spender,
+      challenger: input.challenger,
+      bondAmount,
+      tokenId: input.tokenId ?? TOKEN_ID,
+      nonce: input.nonce,
+    },
+  };
+}
+
+/** Equivocation: two commits share accountId+nonce but disagree on spendHash. */
+export function detectEquivocation(
+  a: { accountId: string; nonce: string; spendHash: string },
+  b: { accountId: string; nonce: string; spendHash: string },
+): { ok: true; equivocation: true; detail: string } | { ok: false; detail: string } {
+  if (a.accountId !== b.accountId || a.nonce !== b.nonce) {
+    return { ok: false, detail: "Not the same spend slot (accountId+nonce)." };
+  }
+  if (a.spendHash === b.spendHash) {
+    return { ok: false, detail: "spendHashes match — not an equivocation." };
+  }
+  return {
+    ok: true,
+    equivocation: true,
+    detail: "Equivocation: same accountId+nonce, conflicting spendHash. Bond slashable to challenger.",
+  };
+}
+
 export { toHex, fromHex };

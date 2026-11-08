@@ -127,6 +127,70 @@ export const Route = createFileRoute("/api/guard")({
             detail: "Sign messageHex with the registered ML-DSA-65 secret key.",
           });
         }
+        if (op === "bond-post") {
+          const { postGuardBond } = await import("@/lib/qvitrn/guard-bond.server");
+          const result = await postGuardBond({
+            commitHash: String(body.commitHash ?? ""),
+            spender: String(body.spender ?? ""),
+            challenger: String(body.challenger ?? ""),
+            challengerEcdsaPrivateKeyHex: String(body.challengerEcdsaPrivateKeyHex ?? ""),
+            bondAmount: body.bondAmount !== undefined ? Number(body.bondAmount) : undefined,
+            nonce: String(body.nonce ?? ""),
+          });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        if (op === "bond-return") {
+          const { returnGuardBond } = await import("@/lib/qvitrn/guard-bond.server");
+          if (!body.bond || typeof body.bond !== "object") {
+            return Response.json({ ok: false, detail: "Need bond object." }, { status: 400 });
+          }
+          const bond = body.bond as {
+            commitHash: string;
+            bondCageId: string;
+            spender: string;
+            challenger: string;
+            bondAmount: number;
+            tokenId: string;
+            nonce: string;
+          };
+          const result = await returnGuardBond({
+            bond: { v: "q-vitrn/guard-bond@1", ...bond },
+            revealSequence: String(body.revealSequence ?? ""),
+            challengerEcdsaPrivateKeyHex: String(body.challengerEcdsaPrivateKeyHex ?? ""),
+          });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        if (op === "bond-slash") {
+          const { slashGuardBond } = await import("@/lib/qvitrn/guard-bond.server");
+          if (!body.bond || typeof body.bond !== "object") {
+            return Response.json({ ok: false, detail: "Need bond object." }, { status: 400 });
+          }
+          const bond = body.bond as {
+            commitHash: string;
+            bondCageId: string;
+            spender: string;
+            challenger: string;
+            bondAmount: number;
+            tokenId: string;
+            nonce: string;
+          };
+          const reason = body.reason === "equivocation" ? "equivocation" : "early-reveal";
+          const result = await slashGuardBond({
+            bond: { v: "q-vitrn/guard-bond@1", ...bond },
+            reason,
+            evidence: (body.evidence as Record<string, unknown>) ?? {},
+            challengerEcdsaPrivateKeyHex: String(body.challengerEcdsaPrivateKeyHex ?? ""),
+          });
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        if (op === "bond-verify") {
+          const { readGuardBondNote } = await import("@/lib/qvitrn/guard-bond.server");
+          if (typeof body.sequence !== "string") {
+            return Response.json({ ok: false, detail: "Need sequence." }, { status: 400 });
+          }
+          const result = await readGuardBondNote(body.sequence);
+          return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
         if (op === "verify") {
           const { verifyGuardReceipt } = await import("@/lib/qvitrn/guard.server");
           if (typeof body.sequence !== "string") {
@@ -136,7 +200,7 @@ export const Route = createFileRoute("/api/guard")({
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
         return Response.json(
-          { ok: false, detail: "op is register, open, fund, message, prepare, commit, reveal, or verify." },
+          { ok: false, detail: "op is register, open, fund, message, prepare, commit, reveal, bond-post, bond-return, bond-slash, bond-verify, or verify." },
           { status: 400 },
         );
       },

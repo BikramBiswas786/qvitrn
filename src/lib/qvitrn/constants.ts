@@ -31,6 +31,9 @@ export const BPS = 10_000;
 export const OPERATOR_ID = "0.0.10015230";
 export const TOPIC_ID = "0.0.11345042";
 export const TOPIC_OPEN_TX = "0.0.10015230@1793995913.874353809";
+/** Auditor / custody evidence topic (I3). */
+export const CUSTODY_TOPIC_ID = "0.0.11361992";
+export const CUSTODY_TOPIC_OPEN_TX = "0.0.10015230@1794107888.545106910";
 export const TOKEN_ID = "0.0.11345194";
 export const TOKEN_CREATE_TX = "0.0.10015230@1793996653.226916223";
 

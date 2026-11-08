@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 
 const TOPIC = "0.0.11345042";
+const CUSTODY_TOPIC = "0.0.11361992";
 const TOKEN = "0.0.11345194";
 const OPERATOR = "0.0.10015230";
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
@@ -458,6 +459,97 @@ async function checkLadder(sequence) {
   };
 }
 
+
+async function checkGuardBond(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  const allowed = ["q-vitrn/guard-bond@1", "q-vitrn/guard-bond-return@1", "q-vitrn/guard-slash@1"];
+  if (!allowed.includes(note.v)) {
+    return { ok: false, sequence: row.sequence, detail: "Not a guard-bond family note.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    v: note.v,
+    bondCageId: note.bondCageId ?? null,
+    bondAmount: note.bondAmount ?? null,
+    spender: note.spender ?? null,
+    challenger: note.challenger ?? null,
+    reason: note.reason ?? null,
+    honesty: note.honesty ?? null,
+    detail: "Bonded on-spend note on the mirror. Economic deterrent, not Shor-proof.",
+  };
+}
+
+
+async function checkCustody(sequence, topicId = CUSTODY_TOPIC) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const url = `${MIRROR}/topics/${topicId}/messages/${sequence}`;
+  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "qvitrn-verify/1" } });
+  if (!response.ok) return { ok: false, detail: `Mirror HTTP ${response.status}` };
+  const row = await response.json();
+  const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8"));
+  if (note.v !== "q-vitrn/custody-root@1" && note.v !== "q-vitrn/custody-pack@1") {
+    return { ok: false, sequence: row.sequence_number, detail: "Not a custody note.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence_number,
+    topicId,
+    packRoot: note.packRoot ?? null,
+    assetAccountId: note.assetAccountId ?? null,
+    honesty: note.honesty ?? null,
+    detail: "Custody pack root on the mirror.",
+  };
+}
+
+async function checkCustodyPackFile(path, expectedRoot) {
+  const fs = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const pack = JSON.parse(fs.readFileSync(path, "utf8"));
+  if (pack.v !== "q-vitrn/custody-pack@1") return { ok: false, detail: "Not a custody pack." };
+  // Recompute root with same canonicalization as custody.ts
+  const seqLines = [...pack.sequences].map((s) => `${s.topicId}#${s.sequence}:${s.v ?? ""}`).sort();
+  const schLines = [...(pack.schedules ?? [])].map((s) => `${s.scheduleId}:${s.status ?? ""}`).sort();
+  const canonical = [
+    "q-vitrn/custody-pack@1",
+    `asset=${pack.assetAccountId}`,
+    `tokenId=${pack.tokenId}`,
+    `policy=${JSON.stringify(pack.policy)}`,
+    `threshold=${pack.threshold ? JSON.stringify(pack.threshold) : "none"}`,
+    ...seqLines.map((l) => `seq=${l}`),
+    ...schLines.map((l) => `sch=${l}`),
+    `primaryTopic=${pack.primaryTopicId}`,
+    `custodyTopic=${pack.custodyTopicId}`,
+    `createdAt=${pack.createdAt}`,
+    `label=${pack.label}`,
+  ].join("\n");
+  const packRoot = createHash("sha384").update(canonical, "utf8").digest("hex");
+  if (expectedRoot && expectedRoot !== packRoot) {
+    return { ok: false, packRoot, expectedRoot, detail: "Root mismatch." };
+  }
+  const checked = [];
+  for (const ref of pack.sequences) {
+    const url = `${MIRROR}/topics/${ref.topicId}/messages/${ref.sequence}`;
+    const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "qvitrn-verify/1" } });
+    if (!response.ok) {
+      checked.push({ ...ref, ok: false, status: response.status });
+      return { ok: false, packRoot, checked, detail: `Mirror miss ${ref.topicId}/${ref.sequence}` };
+    }
+    const row = await response.json();
+    const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8"));
+    const ok = !ref.v || ref.v === note.v;
+    checked.push({ topicId: ref.topicId, sequence: ref.sequence, v: note.v ?? null, ok });
+    if (!ok) return { ok: false, packRoot, checked, detail: "Schema mismatch on mirror." };
+  }
+  return { ok: true, packRoot, checked, detail: `Pack verified against mirror (${checked.length} msgs).` };
+}
+
 function usage() {
   console.error(`usage:
   node scripts/verify.mjs document "<text>" <sequence>
@@ -474,6 +566,9 @@ function usage() {
   node scripts/verify.mjs jobbatch-stark <sequence>
   node scripts/verify.mjs attest <sequence>
   node scripts/verify.mjs ladder <sequence>
+  node scripts/verify.mjs guard-bond <sequence>
+  node scripts/verify.mjs custody <sequence>
+  node scripts/verify.mjs custody-pack <pack.json> [expectedRoot]
   node scripts/verify.mjs expected`);
   process.exit(2);
 }
@@ -567,6 +662,24 @@ try {
   if (cmd === "ladder") {
     if (!a) usage();
     const result = await checkLadder(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "guard-bond") {
+    if (!a) usage();
+    const result = await checkGuardBond(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "custody") {
+    if (!a) usage();
+    const result = await checkCustody(a, b || CUSTODY_TOPIC);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "custody-pack") {
+    if (!a) usage();
+    const result = await checkCustodyPackFile(a, b);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }
