@@ -37,6 +37,7 @@ function Stamp() {
   const [payee, setPayee] = useState<string>(PAYEES[0].id);
   const [nonce, setNonce] = useState("stamp0001");
   const [keys, setKeys] = useState<{ publicKey: Uint8Array; secretKey: Uint8Array } | null>(null);
+  const [signature, setSignature] = useState<Uint8Array | null>(null);
   const [payerSignature, setPayerSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

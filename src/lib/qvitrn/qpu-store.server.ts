@@ -37,17 +37,10 @@ function recordFrom(live: IbmJobView): StoredJob {
   };
 }
 
-async function writeBlob(row: StoredJob): Promise<string | null> {
-  try {
-    const { getStore } = await import("@netlify/blobs");
-    const store = getStore("qpu-jobs");
-    await store.setJSON(row.id, row);
-    const saved = await store.get(row.id, { type: "json" });
-    if (!saved || typeof saved !== "object") return "blob write did not read back";
-    return null;
-  } catch (err) {
-    return err instanceof Error ? err.message : "blob store unavailable";
-  }
+async function writeBlob(_row: StoredJob): Promise<string | null> {
+  // This desk runs on Vercel. Netlify Blobs is not a dependency here, so durable
+  // storage goes through writeSql (DATABASE_URL) when available.
+  return "Netlify Blobs is not wired on this Vercel build.";
 }
 
 async function writeSql(row: StoredJob): Promise<string | null> {
@@ -113,7 +106,7 @@ export async function refreshStoredJob() {
     ? sqlError
       ? "Neither Blobs nor the database kept this row. The job id is still the one already submitted."
       : "Stored in qpu_jobs. A database restart keeps it only when DATABASE_URL is set."
-    : "Stored in Netlify Blobs under qpu-jobs.";
+    : "Stored without Netlify Blobs.";
   return {
     ok: true,
     stored: row,

@@ -19,5 +19,5 @@ The suggested `QvitrnReferee` contract is not in this repo. It should not be add
 | 6 | A missed reveal does not take tokens. The test keys were pasted here. | A wallet whose private key is never pasted. The public auction route must stay unable to seize one. |
 | 7 | `0.0.10721162` signed the frozen transfer. Its key is on this desk. | Same as stage 6. |
 | 8 | The local Bell tape and the `ibm_fez` counts are different measurements. | Nobody. Signing the local tape does not make it the hardware tape. |
-| 9 | `0.0.11356894` holds 1 ℏ. The other key is `0.0.11132244`. | The person who can sign for `0.0.11132244`. This desk cannot. |
+| 9 | Cage `0.0.11357853` holds 1 ℏ. Schedule `0.0.11358624` has the operator signature only. | The person who can ScheduleSign for `0.0.11353344`. This desk cannot. |
 | 10 | Sequence 34 shows a full leaf outside the root. The bond was not moved. | A second signer who is not this desk, after a real challenge. Not this contract. |

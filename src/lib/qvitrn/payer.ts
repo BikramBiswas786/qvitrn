@@ -37,8 +37,13 @@ export function recoverPersonalSign(message: string, signatureHex: string): stri
   if (bit >= 27) bit -= 27;
   if (bit !== 0 && bit !== 1) return null;
   try {
-    const signature = secp256k1.Signature.fromCompact(bytes.slice(0, 64)).addRecoveryBit(bit);
-    const pub = signature.recoverPublicKey(personalSignHash(message)).toRawBytes(false);
+    // noble 2.x recovered format is recovery-byte first, then compact r||s.
+    // Wallet personal_sign hex is compact r||s then v (27/28).
+    const recovered = new Uint8Array(65);
+    recovered[0] = bit;
+    recovered.set(bytes.slice(0, 64), 1);
+    const compressed = secp256k1.recoverPublicKey(recovered, personalSignHash(message));
+    const pub = secp256k1.Point.fromBytes(compressed).toBytes(false);
     return `0x${hexOf(keccak_256(pub.slice(1)).slice(-20))}`;
   } catch {
     return null;
@@ -49,7 +54,7 @@ export function addressFromCompressedKey(compressedHex: string): string | null {
   const bytes = bytesOf(compressedHex);
   if (!bytes || bytes.length !== 33) return null;
   try {
-    const pub = secp256k1.ProjectivePoint.fromHex(hexOf(bytes)).toRawBytes(false);
+    const pub = secp256k1.Point.fromBytes(bytes).toBytes(false);
     return `0x${hexOf(keccak_256(pub.slice(1)).slice(-20))}`;
   } catch {
     return null;

@@ -14,7 +14,7 @@ Three limits stay in the code. An ML-DSA-65 signature is 3,309 bytes. The public
 | 6 Batch auction | live | `0.0.11353344` signed [0.0.11353344@1794078900.986761623](https://hashscan.io/testnet/transaction/0.0.11353344-1794078900-986761623) and sent 1 QVUSD to `0.0.10728892`. The key was not on this desk. A missing reveal stays `ledgerSubmit: false`. | A confiscation of a missed reveal. |
 | 7 Relay | partial | Sequence 33. `0.0.10721162` signed [0.0.10721162@1794073606.312286123](https://hashscan.io/testnet/transaction/0.0.10721162-1794073606-312286123). The operator did not sign that transfer. The sender key is still on this desk. | A sender key that is not on this desk. |
 | 8 Sandbox | partial | Sequence 22 is the local Bell tape, 500000 ppm on `00` and `11`. Sequence 29 is `ibm_fez`: 53, 45, 2. Different distributions. No credential. | Those two tapes being the same result. |
-| 9 Work escrow | partial | `0.0.11356894` no longer holds the 1 ℏ. Both keys signed the release. Sequence 35 was the one-key refusal. The phrase is now known here. | A second key this desk does not hold. |
+| 9 Work escrow | partial | Cage `0.0.11357853` is 2-of-2 (operator + `0.0.11353344`). Solo withdraw returned `INVALID_SIGNATURE` (sequence 39). Schedule `0.0.11358624` holds the 1 ℏ release with the operator signature only (sequence 40). | The outside `ScheduleSign` from `0.0.11353344`. |
 | 10 Challenger | partial | Sequence 34. A full SHA-384 leaf is not in the anchored root. Vault `0.0.11354662` still holds 10000 QVUSD. This desk did not slash itself. | A second signer who is not this desk. |
 
 This is not Rubric and not SEALCOIN. QVUSD is testnet token `0.0.11345194`. It is not a dollar.
