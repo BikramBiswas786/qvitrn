@@ -46,3 +46,22 @@ emcc $COMMON_FLAGS \
   --no-entry
 
 echo "Built dist/falcon.js + dist/falcon.wasm ($(wc -c < dist/falcon.wasm) bytes wasm)"
+
+# Re-embed WASM after rebuild
+node -e '
+const fs=require("fs");
+const b=fs.readFileSync("dist/falcon.wasm");
+const b64=b.toString("base64");
+fs.writeFileSync("src/wasm-binary.js",
+  "/** Auto-generated Falcon WASM bytes (base64). */\n" +
+  "export const FALCON_WASM_BASE64 = `" + b64 + "`;\n" +
+  "export function falconWasmBinary() {\n" +
+  "  if (typeof Buffer !== \"undefined\") return Buffer.from(FALCON_WASM_BASE64, \"base64\");\n" +
+  "  const bin = atob(FALCON_WASM_BASE64);\n" +
+  "  const out = new Uint8Array(bin.length);\n" +
+  "  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);\n" +
+  "  return out;\n" +
+  "}\n"
+);
+console.log("Re-embedded wasm-binary.js");
+'

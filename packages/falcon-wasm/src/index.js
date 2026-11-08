@@ -1,8 +1,10 @@
 /**
  * @qvitrn/falcon-wasm — PQClean Falcon-padded-512/1024 (clean) via WASM.
- *
  * HONESTY: Round-3 Falcon (padded), NOT final FIPS 206 FN-DSA (draft/unpublished as of Nov 2026).
  */
+
+import createFalconModule from "../dist/falcon.js";
+import { falconWasmBinary } from "./wasm-binary.js";
 
 export const FALCON_512 = Object.freeze({
   publicKeyBytes: 897,
@@ -27,47 +29,17 @@ function sizes(level) {
 
 let cached = null;
 
-async function resolveWasmBinary(wasmPath) {
-  if (typeof window === "undefined") {
-    const { readFileSync } = await import("node:fs");
-    const { fileURLToPath } = await import("node:url");
-    const { dirname, join } = await import("node:path");
-    const __dirname = dirname(fileURLToPath(import.meta.url));
-    const resolved = wasmPath || join(__dirname, "..", "dist", "falcon.wasm");
-    return readFileSync(resolved);
-  }
-  const url = wasmPath || "/falcon.wasm";
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to fetch Falcon WASM from ${url}`);
-  return new Uint8Array(await res.arrayBuffer());
-}
-
-async function resolveFactory() {
-  if (typeof window === "undefined") {
-    const { fileURLToPath } = await import("node:url");
-    const { dirname, join } = await import("node:path");
-    const { pathToFileURL } = await import("node:url");
-    const __dirname = dirname(fileURLToPath(import.meta.url));
-    const jsPath = join(__dirname, "..", "dist", "falcon.js");
-    return (await import(pathToFileURL(jsPath).href)).default;
-  }
-  // Absolute public URL — keep as runtime string so bundlers do not resolve at build time.
-  const browserFactory = "/falcon-wasm-factory.js";
-  return (await import(/* @vite-ignore */ browserFactory)).default;
-}
-
 /**
- * @param {string} [wasmPath]
+ * @param {string} [_wasmPath] ignored — WASM is embedded for serverless portability
  */
-export async function loadFalcon(wasmPath) {
+export async function loadFalcon(_wasmPath) {
   if (cached) {
     await cached.ready;
     return cached;
   }
 
-  const factory = await resolveFactory();
-  const wasmBinary = await resolveWasmBinary(wasmPath);
-  const Module = await factory({ wasmBinary });
+  const wasmBinary = falconWasmBinary();
+  const Module = await createFalconModule({ wasmBinary });
 
   function malloc(n) {
     const p = Module._malloc(n);
