@@ -22,23 +22,36 @@ async function mirrorAccount(accountId: string): Promise<{ evm: string } | { det
   return { evm: body.evm_address };
 }
 
-async function readChunks(firstSequence: number, total: number): Promise<Uint8Array | null> {
-  const parts: Uint8Array[] = [];
-  for (let index = 0; index < total; index += 1) {
-    const res = await fetch(`${MIRROR}/topics/${TOPIC_ID}/messages/${firstSequence + index}`);
-    if (!res.ok) return null;
-    const body = (await res.json()) as { message?: string; chunk_info?: { number?: number; total?: number } };
-    if (!body.message) return null;
-    if (body.chunk_info?.total !== total) return null;
-    if (body.chunk_info?.number !== index + 1) return null;
-    parts.push(Buffer.from(body.message, "base64"));
+async function readChunks(firstSequence: number, total: number, validStart: string): Promise<Uint8Array | null> {
+  const res = await fetch(
+    `${MIRROR}/topics/${TOPIC_ID}/messages?sequencenumber=gte:${firstSequence}&limit=${total + 2}&order=asc`,
+  );
+  if (!res.ok) return null;
+  const body = (await res.json()) as {
+    messages?: {
+      message?: string;
+      chunk_info?: { number?: number; total?: number; initial_transaction_id?: { transaction_valid_start?: string } };
+    }[];
+  };
+  const rows: { number: number; bytes: Uint8Array }[] = [];
+  for (const message of body.messages ?? []) {
+    const info = message.chunk_info;
+    if (!info || info.total !== total || !message.message) continue;
+    if (info.initial_transaction_id?.transaction_valid_start !== validStart) continue;
+    if (!info.number) continue;
+    rows.push({ number: info.number, bytes: Buffer.from(message.message, "base64") });
   }
-  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  if (rows.length !== total) return null;
+  rows.sort((left, right) => left.number - right.number);
+  for (let index = 0; index < total; index += 1) {
+    if (rows[index]?.number !== index + 1) return null;
+  }
+  const size = rows.reduce((sum, row) => sum + row.bytes.length, 0);
   const out = new Uint8Array(size);
   let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
+  for (const row of rows) {
+    out.set(row.bytes, offset);
+    offset += row.bytes.length;
   }
   return out;
 }
@@ -110,9 +123,11 @@ export async function anchorSegwit(input: {
     }
     const chunkSequence = Number(witnessReceipt.topicSequenceNumber.toString());
     const chunkTotal = Math.ceil(packed.length / 1024);
+    const topicTx = witnessSubmit.transactionId.toString();
+    const validStart = topicTx.split("@")[1] ?? "";
     let mirrorReadable = false;
     for (let attempt = 0; attempt < 8; attempt += 1) {
-      const bytes = await readChunks(chunkSequence, chunkTotal);
+      const bytes = await readChunks(chunkSequence, chunkTotal, validStart);
       if (bytes) {
         mirrorReadable = checkWitnessFile(bytes, checked.witnessSha384).ok;
         break;
@@ -140,7 +155,7 @@ export async function anchorSegwit(input: {
       chunkSequence: String(chunkSequence),
       chunkTotal,
       noteSequence: noteReceipt.topicSequenceNumber.toString(),
-      topicTx: witnessSubmit.transactionId.toString(),
+      topicTx,
       noteTx: noteSubmit.transactionId.toString(),
       witnessSha384: checked.witnessSha384,
       noteBytes: new TextEncoder().encode(note).length,
