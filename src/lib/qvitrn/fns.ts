@@ -105,9 +105,15 @@ export const postRollup = createServerFn({ method: "POST" })
     return { leaves: data.leaves.map((leaf) => leaf.trim()), payee: data.payee.trim() };
   })
   .handler(async ({ data }) => {
-    const { appendLeafQueue } = await import("./leaf-queue");
-    const queued = data.leaves.filter((leaf) => /^[0-9a-f]{96}$/.test(leaf));
-    if (queued.length > 0) await appendLeafQueue("data/rollup-queue.json", queued);
+    // Best-effort local queue for desk/dev. Vercel functions are read-only except /tmp,
+    // so a failed queue write must never block the HCS root post.
+    try {
+      const { appendLeafQueue } = await import("./leaf-queue");
+      const queued = data.leaves.filter((leaf) => /^[0-9a-f]{96}$/.test(leaf));
+      if (queued.length > 0) await appendLeafQueue("/tmp/qvitrn-rollup-queue.json", queued);
+    } catch {
+      // ignore
+    }
     const { submitRollup } = await import("./ledger.server");
     return submitRollup(data);
   });
