@@ -4,7 +4,7 @@ Desk: https://qvitrn.vercel.app
 Topic (mirror): https://hashscan.io/testnet/topic/0.0.11345042  
 Token QVUSD: `0.0.11345194` (testnet, decimals 0 — not a dollar)  
 Operator: `0.0.10015230`  
-Screenshots live under `docs/qvitrn/screenshots/<slug>.png` (placeholders until captured).
+Screenshots: `docs/qvitrn/screenshots/<slug>.png` (also served live at `/guide/screenshots/<slug>.png`). Desktop width 1280; royalty-gate and bridge-fraud also have mobile (412) and after-run result shots.
 
 This guide is written from the **user’s point of view**: what each left-bar page does, how the mechanism works in plain words, what to click and type, what result to expect, and how to check it on the mirror. Desk test wallets (`agentUserA`–`D`) sign with labeled `signerType`; keys never leave the desk secrets store. `provesHardware=false`, `qrng=false`.
 
@@ -13,6 +13,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Papers
 
 ![Papers](screenshots/papers.png)
+
+> **What you see:** Desktop (1280): Papers page listing Guidebook and Whitepaper with Open the PDF links; left sidebar Papers + Desk nav visible.
 
 **What it does.** Opens the guidebook PDF, whitepaper PDF, and ledger sheet — reading material, not a transaction page.
 
@@ -30,6 +32,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Desk](screenshots/desk.png)
 
+> **What you see:** Desktop (1280): Desk home with orientation copy and entry points; full Q-VITRN sidebar on the left.
+
 **What it does.** Home of the desk: short orientation and entry points into stamp / batch / job flows.
 
 **Mechanism.** Landing UI only. Live work happens on the linked pages.
@@ -45,6 +49,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Stamp
 
 ![Stamp](screenshots/stamp.png)
+
+> **What you see:** Desktop (1280): Stamp form with text box, mode controls, and seal action ready to post an ML-DSA-65 commitment.
 
 **What it does.** Put a SHA-384 commitment of your text on the HCS topic, with an ML-DSA-65 (or hybrid Falcon) signature verified off-ledger.
 
@@ -67,6 +73,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Batch](screenshots/batch.png)
 
+> **What you see:** Desktop (1280): Batch seal UI for up to 32 lines under one Merkle root.
+
 **What it does.** Seal up to 32 lines under one Merkle root in a single topic message.
 
 **Mechanism.** Each line is hashed; a root is built; one ML-DSA-65 covers the batch root; the note is posted once.
@@ -87,6 +95,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Rollup](screenshots/rollup.png)
 
+> **What you see:** Desktop (1280): Rollup page with the stage-2 rollup run control and honesty copy.
+
 **What it does.** Stage-2 style rollup: fold prior work into a posted rollup note.
 
 **Mechanism.** The desk recomputes a fixed rollup and anchors it. Signer type is labeled on the receipt.
@@ -102,6 +112,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Job
 
 ![Job](screenshots/job.png)
+
+> **What you see:** Desktop (1280): Job page circuit picker (Bell / Deutsch / …) and run control.
 
 **What it does.** Run a fixed small circuit (Bell, Deutsch, triangle, GHZ, …) and anchor the result.
 
@@ -119,6 +131,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Relay](screenshots/relay.png)
 
+> **What you see:** Desktop (1280): Relay / caller form with capped paid-call fields.
+
 **What it does.** Relayed caller path (MCP / paid call pattern) with caps.
 
 **Mechanism.** A gross above the micro-USD cap is refused. Successful calls leave a topic note.
@@ -135,6 +149,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Escrow](screenshots/escrow.png)
 
+> **What you see:** Desktop (1280): Escrow release/refund controls for tiny testnet QVUSD.
+
 **What it does.** Classical escrow / release demo on testnet QVUSD.
 
 **Mechanism.** Funds sit under a cage key policy; release or refund posts a note. Tiny amounts only.
@@ -150,6 +166,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Tescrow
 
 ![Tescrow](screenshots/tescrow.png)
+
+> **What you see:** Desktop (1280): Threshold escrow — mint parties, register policy, release with k-of-n ML-DSA-65.
 
 **What it does.** Threshold post-quantum escrow: N parties register ML-DSA-65 keys; k signatures release.
 
@@ -171,6 +189,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Tthreshold](screenshots/tthreshold.png)
 
+> **What you see:** Desktop (1280): True threshold ML-DSA-44 research UI beside multi-sig tescrow.
+
 **What it does.** True threshold ML-DSA-44 path (Mithril-style research mode) beside the multi-sig tescrow.
 
 **Mechanism.** Additive mode: threshold share combine → verify → anchor. Desk wallets label `signerType`.
@@ -186,6 +206,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Ladder
 
 ![Ladder](screenshots/ladder.png)
+
+> **What you see:** Desktop (1280): Payment/proof ladder with additive rung modes (STARK, Falcon, hybrids).
 
 **What it does.** Payment / proof ladder: climb modes (STARK, Falcon, hybrids) with tiny QVUSD steps.
 
@@ -203,6 +225,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Custody](screenshots/custody.png)
 
+> **What you see:** Desktop (1280): Custody evidence / KEM pack controls aimed at the custody topic.
+
 **What it does.** Custody evidence pack / KEM payload notes on the custody topic.
 
 **Mechanism.** ML-KEM (and related) payloads are sealed and anchored on custody topic `0.0.11361992` (and/or main topic per mode).
@@ -218,6 +242,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Migrate
 
 ![Migrate](screenshots/migrate.png)
+
+> **What you see:** Desktop (1280): Migration verify form — mode select plus topic sequence input.
 
 **What it does.** Verify an ECDSA → ML-DSA-65 (or threshold-2of3) migration bind already anchored.
 
@@ -238,6 +264,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Guard](screenshots/guard.png)
 
+> **What you see:** Desktop (1280): Guard approve-before-spend — mint key, register, prepare spend fields.
+
 **What it does.** Approve-before-spend: bind ML-DSA-65 to an account, then PQ-signed spend prepare (optional quantum-clock wait).
 
 **Mechanism.** Register posts pk binding. Prepare verifies spend signature. Classical funds sit in a 2-of-2 cage; classical-only prepare is refused.
@@ -257,6 +285,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Job batch](screenshots/jobbatch.png)
 
+> **What you see:** Desktop (1280): Job batch form with worker/owner fields and proof-gated options.
+
 **What it does.** Batch of jobs with optional STARK / SP1 proof-gated royalty research path.
 
 **Mechanism.** Worker / data-owner desk wallets; proof modes are additive. Tiny QVUSD only.
@@ -273,6 +303,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Attest](screenshots/attest.png)
 
+> **What you see:** Desktop (1280): Bridge attest — chain select, fetch header, verify sequence.
+
 **What it does.** Fetch a foreign-chain header (Sepolia / Bitcoin testnet) and verify an anchored attest sequence.
 
 **Mechanism.** Fetch pulls public header data. Threshold ML-DSA-65 sign is offline; anchor + verify use the topic.
@@ -288,6 +320,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Auction2
 
 ![Auction2](screenshots/auction2.png)
+
+> **What you see:** Desktop (1280): Auction2 commit–reveal fields with drand load and bid inputs.
 
 **What it does.** Commit–reveal auction with drand randomness (qrng stays false).
 
@@ -307,6 +341,17 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Bridge fraud
 
 ![Bridge fraud](screenshots/bridge-fraud.png)
+
+> **What you see:** Desktop (1280): Idle Bridge fraud form — desk wallet picker, chain, bond, Claim then Challenge buttons (Challenge disabled until claim).
+
+
+![Bridge fraud mobile](screenshots/bridge-fraud-mobile.png)
+
+> **What you see:** Mobile (412): Optimistic bridge fraud form (wallet, chain, bond, Claim / Challenge) on a narrow screen.
+
+![Bridge fraud after run](screenshots/bridge-fraud-result.png)
+
+> **What you see:** After a full desk run with wallet D: Live results show Claim seq, Resolve seq, claimHash, and Payout tx links — fraud challenge completed and tiny bond paid to the challenger.
 
 **What it does.** Optimistic bridge claim → fraud challenge. A conflicting block hash + ML-DSA-65 wins a tiny bond.
 
@@ -329,6 +374,17 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Royalty gate](screenshots/royalty-gate.png)
 
+> **What you see:** Desktop (1280): Idle Royalty gate form — desk wallet picker, epoch, amount, Checkpoint then Pay (Pay disabled until checkpoint).
+
+
+![Royalty gate mobile](screenshots/royalty-gate-mobile.png)
+
+> **What you see:** Mobile (412): same Checkpoint-gated royalty form stacked for a narrow viewport; Papers hamburger replaces the persistent sidebar.
+
+![Royalty gate after run](screenshots/royalty-gate-result.png)
+
+> **What you see:** After a full desk run with wallet D (`0.0.11363363`, `desk-held-agentUserD-fresh`): Live results show Checkpoint seq and Pay seq with Hashscan tx links, plus the transfer receipt — Pay royalty completed.
+
 **What it does.** Checkpoint-gated royalty: pay a tiny QVUSD royalty only after an HCS checkpoint confirms the epoch root.
 
 **Mechanism.** Checkpoint: server mints ML-DSA-65, signs the checkpoint canonical, posts to HCS. Pay: server mints ML-DSA-65 over the payment canonical, operator sends 1–3 QVUSD to the selected desk beneficiary, posts the pay note. Mode: `checkpoint-gated` (additive). No real TVL.
@@ -350,6 +406,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Stages](screenshots/stages.png)
 
+> **What you see:** Desktop (1280): Ten-stage status board with Open /… links into operable desk pages.
+
 **What it does.** Read-only board of the ten live stages with status, detail, and signer type — plus links into the operable pages.
 
 **Mechanism.** `runStages()` executes local checks and shows labeled outputs. Operating a stage means opening its linked page (stamp, rollup, …).
@@ -365,6 +423,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Fault
 
 ![Fault](screenshots/fault.png)
+
+> **What you see:** Desktop (1280): Omitted-leaf fault demo with Sign an omitted leaf button.
 
 **What it does.** Demonstrate an omitted-leaf fault: operator signs a receipt for a leaf not in the root.
 
@@ -382,6 +442,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Check](screenshots/check.png)
 
+> **What you see:** Desktop (1280): Free check/verify form for an existing topic sequence.
+
 **What it does.** Free verify of a seal / sequence without paying.
 
 **Mechanism.** Fetches the topic message and recomputes hashes / signature checks.
@@ -397,6 +459,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Consume
 
 ![Consume](screenshots/consume.png)
+
+> **What you see:** Desktop (1280): Consume / caller UI with capped inputs.
 
 **What it does.** Consume / call path against posted offers (paid caller pattern with caps).
 
@@ -414,6 +478,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ![Offer](screenshots/offer.png)
 
+> **What you see:** Desktop (1280): Price list of what is for sale vs free vs not sold — informational only.
+
 **What it does.** Price list of what the desk sells (stamp, batch, circuit, caller) and what it does not.
 
 **Mechanism.** Informational — no checkout on this page.
@@ -429,6 +495,8 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 ## Readiness
 
 ![Readiness](screenshots/readiness.png)
+
+> **What you see:** Desktop (1280): Readiness checks for topic, token, and env honesty flags.
 
 **What it does.** Shows whether the desk env, topic, and token look ready.
 

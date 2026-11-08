@@ -24,6 +24,7 @@ import { Route as EscrowRouteImport } from './routes/escrow'
 import { Route as FaultRouteImport } from './routes/fault'
 import { Route as FieldRouteImport } from './routes/field'
 import { Route as GuardRouteImport } from './routes/guard'
+import { Route as GuideRouteImport } from './routes/guide'
 import { Route as JobRouteImport } from './routes/job'
 import { Route as JobbatchRouteImport } from './routes/jobbatch'
 import { Route as LadderRouteImport } from './routes/ladder'
@@ -141,6 +142,11 @@ const FieldRoute = FieldRouteImport.update({
 const GuardRoute = GuardRouteImport.update({
   id: '/guard',
   path: '/guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuideRoute = GuideRouteImport.update({
+  id: '/guide',
+  path: '/guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JobRoute = JobRouteImport.update({
@@ -375,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/guard': typeof GuardRoute
+  '/guide': typeof GuideRoute
   '/job': typeof JobRoute
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/guard': typeof GuardRoute
+  '/guide': typeof GuideRoute
   '/job': typeof JobRoute
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
@@ -496,6 +504,7 @@ export interface FileRoutesById {
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/guard': typeof GuardRoute
+  '/guide': typeof GuideRoute
   '/job': typeof JobRoute
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
@@ -558,6 +567,7 @@ export interface FileRouteTypes {
     | '/fault'
     | '/field'
     | '/guard'
+    | '/guide'
     | '/job'
     | '/jobbatch'
     | '/ladder'
@@ -618,6 +628,7 @@ export interface FileRouteTypes {
     | '/fault'
     | '/field'
     | '/guard'
+    | '/guide'
     | '/job'
     | '/jobbatch'
     | '/ladder'
@@ -678,6 +689,7 @@ export interface FileRouteTypes {
     | '/fault'
     | '/field'
     | '/guard'
+    | '/guide'
     | '/job'
     | '/jobbatch'
     | '/ladder'
@@ -739,6 +751,7 @@ export interface RootRouteChildren {
   FaultRoute: typeof FaultRoute
   FieldRoute: typeof FieldRoute
   GuardRoute: typeof GuardRoute
+  GuideRoute: typeof GuideRoute
   JobRoute: typeof JobRoute
   JobbatchRoute: typeof JobbatchRoute
   LadderRoute: typeof LadderRoute
@@ -889,6 +902,13 @@ declare module '@tanstack/react-router' {
       path: '/guard'
       fullPath: '/guard'
       preLoaderRoute: typeof GuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guide': {
+      id: '/guide'
+      path: '/guide'
+      fullPath: '/guide'
+      preLoaderRoute: typeof GuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/job': {
@@ -1211,6 +1231,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaultRoute: FaultRoute,
   FieldRoute: FieldRoute,
   GuardRoute: GuardRoute,
+  GuideRoute: GuideRoute,
   JobRoute: JobRoute,
   JobbatchRoute: JobbatchRoute,
   LadderRoute: LadderRoute,
