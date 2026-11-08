@@ -247,7 +247,8 @@ export async function releaseTescrow(input: {
 
         const releaseTx = new sdk.TransferTransaction()
           .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(input.cageId), -input.amount)
-          .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(input.beneficiary), input.amount);
+          .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(input.beneficiary), input.amount)
+          .setTransactionMemo(`qvtescrow:${input.nonce}`.slice(0, 100));
         const scheduled = await new sdk.ScheduleCreateTransaction()
           .setScheduledTransaction(releaseTx)
           .execute(client as never);

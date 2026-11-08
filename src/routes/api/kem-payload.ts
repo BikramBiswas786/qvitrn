@@ -106,9 +106,13 @@ export const Route = createFileRoute("/api/kem-payload")({
           }
         }
         if (op === "hqc-keygen") {
-          const { hqcKeyPair } = await import("@/lib/qvitrn/hqc-kem");
-          const kp = await hqcKeyPair();
-          return json({ ok: true, mode: "hqc-wrapped", publicKeyHex: tx(kp.publicKey), privateKeyHex: tx(kp.privateKey) });
+          try {
+            const { hqcKeyPair } = await import("@/lib/qvitrn/hqc-kem");
+            const kp = await hqcKeyPair();
+            return json({ ok: true, mode: "hqc-wrapped", publicKeyHex: tx(kp.publicKey), privateKeyHex: tx(kp.privateKey) });
+          } catch (err) {
+            return json({ ok: false, detail: `HQC keygen failed: ${String(err instanceof Error ? err.message : err).slice(0, 180)}. The published hqc package does not ship its wasm in this runtime.` }, 400);
+          }
         }
         if (op === "hqc-wrap") {
           const { wrapPayloadHqc } = await import("@/lib/qvitrn/hqc-kem");

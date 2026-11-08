@@ -401,7 +401,8 @@ export async function prepareGuardedSpend(input: {
             sdk.TokenId.fromString(spendCheck.spend.tokenId),
             sdk.AccountId.fromString(spendCheck.spend.to),
             spendCheck.spend.amount,
-          );
+          )
+          .setTransactionMemo(`qvguard:${spendCheck.spend.nonce}`.slice(0, 100));
         const scheduled = await new sdk.ScheduleCreateTransaction()
           .setScheduledTransaction(transfer)
           .execute(client as never);
@@ -707,7 +708,8 @@ export async function revealGuardedSpend(input: {
             sdk.TokenId.fromString(spendCheck.spend.tokenId),
             sdk.AccountId.fromString(spendCheck.spend.to),
             spendCheck.spend.amount,
-          );
+          )
+          .setTransactionMemo(`qvguard:${spendCheck.spend.nonce}`.slice(0, 100));
         const scheduled = await new sdk.ScheduleCreateTransaction()
           .setScheduledTransaction(transfer)
           .execute(client as never);

@@ -247,7 +247,8 @@ export async function releaseTthreshold(input: {
             sdk.TokenId.fromString(TOKEN_ID),
             sdk.AccountId.fromString(input.beneficiary),
             input.amount,
-          );
+          )
+          .setTransactionMemo(`qvthresh:${input.nonce}`.slice(0, 100));
         const scheduled = await new sdk.ScheduleCreateTransaction()
           .setScheduledTransaction(releaseTx)
           .execute(client as never);
@@ -277,8 +278,8 @@ export async function releaseTthreshold(input: {
     scheduleTx,
     honesty: TTHRESHOLD_HONESTY,
     detail: input.schedule
-      ? "Threshold ML-DSA-44 verified, rounds root on topic, ScheduleCreate submitted. Outside ECDSA must ScheduleSign."
-      : "Threshold ML-DSA-44 verified. Pass schedule:true to anchor and ScheduleCreate.",
+      ? `Threshold ML-DSA-${policyCheck.policy.level ?? 65} verified, rounds root on topic, ScheduleCreate submitted. Outside ECDSA must ScheduleSign.`
+      : `Threshold ML-DSA-${policyCheck.policy.level ?? 65} verified. Pass schedule:true to anchor and ScheduleCreate.`,
   };
 }
 

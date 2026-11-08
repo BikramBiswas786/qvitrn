@@ -231,7 +231,8 @@ export async function releaseLadderPayment(input: {
             sdk.TokenId.fromString(TOKEN_ID),
             sdk.AccountId.fromString(input.beneficiary),
             input.amount,
-          );
+          )
+          .setTransactionMemo(`qvladdr:${input.nonce}`.slice(0, 100));
         const scheduled = await new sdk.ScheduleCreateTransaction()
           .setScheduledTransaction(releaseTx)
           .execute(client as never);
