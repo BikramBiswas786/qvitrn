@@ -44,6 +44,8 @@ export const Route = createFileRoute("/api/mcp")({
               job: args.job,
               publicKeyHex: String(args.publicKeyHex ?? ""),
               signatureHex: String(args.signatureHex ?? ""),
+              payerSignatureHex:
+                typeof args.payerSignatureHex === "string" ? args.payerSignatureHex : undefined,
             });
             if (result.status === "rejected" || result.status === "submit_failed") {
               return toolError(msg.id, result.detail);
@@ -136,13 +138,18 @@ const TOOLS = [
   {
     name: "submit_job",
     description:
-      "Verify an ML-DSA-65 signature over q-vitrn/job@1 and anchor the commitments on Hedera testnet topic 0.0.11345042. Does not mint. Prefer record_job for AI job receipts.",
+      "Verify an ML-DSA-65 signature over q-vitrn/job@1 and anchor the commitments on Hedera testnet topic 0.0.11345042. When grossMicroUsd > 0, pass payerSignatureHex (payee ECDSA personal_sign of q-vitrn/transfer@1). Prefer record_job for unpaid AI job receipts.",
     inputSchema: {
       type: "object" as const,
       properties: {
         job: { type: "object" },
         publicKeyHex: { type: "string" },
         signatureHex: { type: "string" },
+        payerSignatureHex: {
+          type: "string",
+          description:
+            "Optional ECDSA personal_sign over q-vitrn/transfer@1 for the payee when grossMicroUsd > 0.",
+        },
       },
       required: ["job", "publicKeyHex", "signatureHex"],
     },

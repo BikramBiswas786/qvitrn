@@ -8,31 +8,33 @@ import {
   transferAuthorizationMessage,
 } from "./payer.ts";
 
+function hexOf(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function walletPersonalSign(message: string, secret: Uint8Array): string {
+  const signed = secp256k1.sign(personalSignHash(message), secret);
+  const signature = new Uint8Array(65);
+  signature.set(signed.toCompactRawBytes(), 0);
+  signature[64] = (signed.recovery ?? 0) + 27;
+  return hexOf(signature);
+}
+
 test("a personal signature recovers the address of the compressed account key", () => {
-  const secret = secp256k1.utils.randomSecretKey();
+  const secret = secp256k1.utils.randomPrivateKey();
   const compressed = secp256k1.getPublicKey(secret, true);
   const message = transferAuthorizationMessage("0.0.10721162", 10000, "stamp0001");
-  const signed = secp256k1.sign(personalSignHash(message), secret, { format: "recovered" });
-  const signature = new Uint8Array(65);
-  signature.set(signed.slice(1), 0);
-  signature[64] = signed[0]! + 27;
-  const hex = Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const hex = walletPersonalSign(message, secret);
   const recovered = recoverPersonalSign(message, hex);
-  const expected = addressFromCompressedKey(Array.from(compressed, (byte) => byte.toString(16).padStart(2, "0")).join(""));
+  const expected = addressFromCompressedKey(hexOf(compressed));
   assert.equal(recovered, expected);
 });
 
 test("a signature over a different nonce does not recover as this payment", () => {
-  const secret = secp256k1.utils.randomSecretKey();
+  const secret = secp256k1.utils.randomPrivateKey();
   const message = transferAuthorizationMessage("0.0.10721162", 10000, "stamp0001");
-  const signed = secp256k1.sign(personalSignHash(message), secret, { format: "recovered" });
-  const signature = new Uint8Array(65);
-  signature.set(signed.slice(1), 0);
-  signature[64] = signed[0]! + 27;
-  const hex = Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const hex = walletPersonalSign(message, secret);
   const recovered = recoverPersonalSign(transferAuthorizationMessage("0.0.10721162", 10000, "other"), hex);
-  const expected = addressFromCompressedKey(
-    Array.from(secp256k1.getPublicKey(secret, true), (byte) => byte.toString(16).padStart(2, "0")).join(""),
-  );
+  const expected = addressFromCompressedKey(hexOf(secp256k1.getPublicKey(secret, true)));
   assert.notEqual(recovered, expected);
 });
