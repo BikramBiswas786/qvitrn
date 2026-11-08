@@ -19,7 +19,9 @@ import { Route as ConsumeRouteImport } from './routes/consume'
 import { Route as EscrowRouteImport } from './routes/escrow'
 import { Route as FaultRouteImport } from './routes/fault'
 import { Route as FieldRouteImport } from './routes/field'
+import { Route as GuardRouteImport } from './routes/guard'
 import { Route as JobRouteImport } from './routes/job'
+import { Route as JobbatchRouteImport } from './routes/jobbatch'
 import { Route as MethodRouteImport } from './routes/method'
 import { Route as OfferRouteImport } from './routes/offer'
 import { Route as PapersRouteImport } from './routes/papers'
@@ -35,7 +37,9 @@ import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
+import { Route as ApiGuardRouteImport } from './routes/api/guard'
 import { Route as ApiJobRouteImport } from './routes/api/job'
+import { Route as ApiJobbatchRouteImport } from './routes/api/jobbatch'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
@@ -92,9 +96,19 @@ const FieldRoute = FieldRouteImport.update({
   path: '/field',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuardRoute = GuardRouteImport.update({
+  id: '/guard',
+  path: '/guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JobRoute = JobRouteImport.update({
   id: '/job',
   path: '/job',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobbatchRoute = JobbatchRouteImport.update({
+  id: '/jobbatch',
+  path: '/jobbatch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MethodRoute = MethodRouteImport.update({
@@ -172,9 +186,19 @@ const ApiAuctionRoute = ApiAuctionRouteImport.update({
   path: '/api/auction',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGuardRoute = ApiGuardRouteImport.update({
+  id: '/api/guard',
+  path: '/api/guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiJobRoute = ApiJobRouteImport.update({
   id: '/api/job',
   path: '/api/job',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiJobbatchRoute = ApiJobbatchRouteImport.update({
+  id: '/api/jobbatch',
+  path: '/api/jobbatch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -214,7 +238,9 @@ export interface FileRoutesByFullPath {
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
+  '/guard': typeof GuardRoute
   '/job': typeof JobRoute
+  '/jobbatch': typeof JobbatchRoute
   '/method': typeof MethodRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
@@ -230,7 +256,9 @@ export interface FileRoutesByFullPath {
   '/timeline': typeof TimelineRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
+  '/api/jobbatch': typeof ApiJobbatchRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
@@ -248,7 +276,9 @@ export interface FileRoutesByTo {
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
+  '/guard': typeof GuardRoute
   '/job': typeof JobRoute
+  '/jobbatch': typeof JobbatchRoute
   '/method': typeof MethodRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
@@ -264,7 +294,9 @@ export interface FileRoutesByTo {
   '/timeline': typeof TimelineRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
+  '/api/jobbatch': typeof ApiJobbatchRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
@@ -283,7 +315,9 @@ export interface FileRoutesById {
   '/escrow': typeof EscrowRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
+  '/guard': typeof GuardRoute
   '/job': typeof JobRoute
+  '/jobbatch': typeof JobbatchRoute
   '/method': typeof MethodRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
@@ -299,7 +333,9 @@ export interface FileRoutesById {
   '/timeline': typeof TimelineRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
+  '/api/guard': typeof ApiGuardRoute
   '/api/job': typeof ApiJobRoute
+  '/api/jobbatch': typeof ApiJobbatchRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
@@ -319,7 +355,9 @@ export interface FileRouteTypes {
     | '/escrow'
     | '/fault'
     | '/field'
+    | '/guard'
     | '/job'
+    | '/jobbatch'
     | '/method'
     | '/offer'
     | '/papers'
@@ -335,7 +373,9 @@ export interface FileRouteTypes {
     | '/timeline'
     | '/why'
     | '/api/auction'
+    | '/api/guard'
     | '/api/job'
+    | '/api/jobbatch'
     | '/api/mcp'
     | '/api/qpu'
     | '/api/relay'
@@ -353,7 +393,9 @@ export interface FileRouteTypes {
     | '/escrow'
     | '/fault'
     | '/field'
+    | '/guard'
     | '/job'
+    | '/jobbatch'
     | '/method'
     | '/offer'
     | '/papers'
@@ -369,7 +411,9 @@ export interface FileRouteTypes {
     | '/timeline'
     | '/why'
     | '/api/auction'
+    | '/api/guard'
     | '/api/job'
+    | '/api/jobbatch'
     | '/api/mcp'
     | '/api/qpu'
     | '/api/relay'
@@ -387,7 +431,9 @@ export interface FileRouteTypes {
     | '/escrow'
     | '/fault'
     | '/field'
+    | '/guard'
     | '/job'
+    | '/jobbatch'
     | '/method'
     | '/offer'
     | '/papers'
@@ -403,7 +449,9 @@ export interface FileRouteTypes {
     | '/timeline'
     | '/why'
     | '/api/auction'
+    | '/api/guard'
     | '/api/job'
+    | '/api/jobbatch'
     | '/api/mcp'
     | '/api/qpu'
     | '/api/relay'
@@ -422,7 +470,9 @@ export interface RootRouteChildren {
   EscrowRoute: typeof EscrowRoute
   FaultRoute: typeof FaultRoute
   FieldRoute: typeof FieldRoute
+  GuardRoute: typeof GuardRoute
   JobRoute: typeof JobRoute
+  JobbatchRoute: typeof JobbatchRoute
   MethodRoute: typeof MethodRoute
   OfferRoute: typeof OfferRoute
   PapersRoute: typeof PapersRoute
@@ -438,7 +488,9 @@ export interface RootRouteChildren {
   TimelineRoute: typeof TimelineRoute
   WhyRoute: typeof WhyRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
+  ApiGuardRoute: typeof ApiGuardRoute
   ApiJobRoute: typeof ApiJobRoute
+  ApiJobbatchRoute: typeof ApiJobbatchRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
@@ -518,11 +570,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FieldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guard': {
+      id: '/guard'
+      path: '/guard'
+      fullPath: '/guard'
+      preLoaderRoute: typeof GuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/job': {
       id: '/job'
       path: '/job'
       fullPath: '/job'
       preLoaderRoute: typeof JobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobbatch': {
+      id: '/jobbatch'
+      path: '/jobbatch'
+      fullPath: '/jobbatch'
+      preLoaderRoute: typeof JobbatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/method': {
@@ -630,11 +696,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuctionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/guard': {
+      id: '/api/guard'
+      path: '/api/guard'
+      fullPath: '/api/guard'
+      preLoaderRoute: typeof ApiGuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/job': {
       id: '/api/job'
       path: '/api/job'
       fullPath: '/api/job'
       preLoaderRoute: typeof ApiJobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/jobbatch': {
+      id: '/api/jobbatch'
+      path: '/api/jobbatch'
+      fullPath: '/api/jobbatch'
+      preLoaderRoute: typeof ApiJobbatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp': {
@@ -686,7 +766,9 @@ const rootRouteChildren: RootRouteChildren = {
   EscrowRoute: EscrowRoute,
   FaultRoute: FaultRoute,
   FieldRoute: FieldRoute,
+  GuardRoute: GuardRoute,
   JobRoute: JobRoute,
+  JobbatchRoute: JobbatchRoute,
   MethodRoute: MethodRoute,
   OfferRoute: OfferRoute,
   PapersRoute: PapersRoute,
@@ -702,7 +784,9 @@ const rootRouteChildren: RootRouteChildren = {
   TimelineRoute: TimelineRoute,
   WhyRoute: WhyRoute,
   ApiAuctionRoute: ApiAuctionRoute,
+  ApiGuardRoute: ApiGuardRoute,
   ApiJobRoute: ApiJobRoute,
+  ApiJobbatchRoute: ApiJobbatchRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,

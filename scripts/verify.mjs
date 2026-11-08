@@ -277,6 +277,70 @@ async function checkTescrow(sequence) {
   };
 }
 
+
+async function checkGuard(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  if (note.v !== "q-vitrn/guard@1" && note.v !== "q-vitrn/guard-receipt@1") {
+    return { ok: false, sequence: row.sequence, detail: "Not a guard registration or receipt.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    feePayer: row.feePayer,
+    version: note.v,
+    accountId: note.accountId ?? null,
+    to: note.to ?? null,
+    amount: note.amount ?? null,
+    pkSha384: note.pkSha384 ?? null,
+    spendHash: note.spendHash ?? null,
+    registrationId: note.registrationId ?? null,
+    detail: note.v === "q-vitrn/guard@1" ? "Guard registration on the mirror." : "Guard spend receipt on the mirror.",
+  };
+}
+
+async function checkJobbatch(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  if (note.v !== "q-vitrn/jobbatch@1") {
+    return { ok: false, sequence: row.sequence, detail: "Not a jobbatch anchor.", noteVersion: note.v ?? null };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    feePayer: row.feePayer,
+    root: note.root ?? null,
+    n: note.n ?? null,
+    leaves: note.leaves ?? null,
+    leavesDigest: note.leavesDigest ?? null,
+    workerAccountId: note.workerAccountId ?? null,
+    dataOwnerAccountId: note.dataOwnerAccountId ?? null,
+    workerAmount: note.workerAmount ?? null,
+    dataOwnerAmount: note.dataOwnerAmount ?? null,
+    honesty: note.honesty ?? null,
+    detail: "Jobbatch anchor on the mirror. Merkle batch, not a STARK.",
+  };
+}
+
+function jobbatchPair(left, right) {
+  const [a, b] = left < right ? [left, right] : [right, left];
+  return sha384Text(`q-vitrn/jobbatch@1\n${a}\n${b}`);
+}
+
+function verifyJobbatchProof(leaf, proof, root) {
+  if (!/^[0-9a-f]{96}$/.test(leaf) || !/^[0-9a-f]{96}$/.test(root)) return false;
+  if (!Array.isArray(proof) || !proof.every((p) => /^[0-9a-f]{96}$/.test(p))) return false;
+  let acc = leaf;
+  for (const sibling of proof) acc = jobbatchPair(acc, sibling);
+  return acc === root;
+}
+
 function usage() {
   console.error(`usage:
   node scripts/verify.mjs document "<text>" <sequence>
@@ -285,6 +349,9 @@ function usage() {
   node scripts/verify.mjs stage6
   node scripts/verify.mjs job <sequence>
   node scripts/verify.mjs tescrow <sequence>
+  node scripts/verify.mjs guard <sequence>
+  node scripts/verify.mjs jobbatch <sequence>
+  node scripts/verify.mjs jobbatch-proof <root> <leaf> <proof-json-array>
   node scripts/verify.mjs expected`);
   process.exit(2);
 }
@@ -328,6 +395,28 @@ try {
     const result = await checkTescrow(a);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "guard") {
+    if (!a) usage();
+    const result = await checkGuard(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "jobbatch") {
+    if (!a) usage();
+    const result = await checkJobbatch(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "jobbatch-proof") {
+    if (!a || !b || !process.argv[4]) usage();
+    const proof = JSON.parse(process.argv[4]);
+    const root = a.toLowerCase();
+    const leaf = b.toLowerCase();
+    const hit = verifyJobbatchProof(leaf, proof, root);
+    const result = { ok: hit, root, leaf, proofLen: proof.length, detail: hit ? "Inclusion proof hits." : "Inclusion proof misses." };
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(hit ? 0 : 1);
   }
   if (cmd === "expected") {
     await expected();

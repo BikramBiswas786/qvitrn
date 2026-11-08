@@ -233,3 +233,11 @@ This project targets Hedera **testnet** only.
 
 `/tescrow` and `POST /api/tescrow` verify k-of-m independent ML-DSA-65 signatures over `q-vitrn/tescrow@1`, hash the approval set (SHA-384) to the topic, then may `ScheduleCreate` a classical QVUSD release. This is multi-signature aggregation, not a true lattice threshold scheme. See `docs/qvitrn/THRESHOLD-ESCROW.md`.
 
+
+## PQ spend guard
+
+`/guard` and `POST /api/guard` bind an ML-DSA-65 public key to a Hedera account (`q-vitrn/guard@1` on the topic records `pkSha384` only). A spend through the desk is `ScheduleCreate`d only after that key signs `q-vitrn/guard-spend@1`. Classical funds sit in a 2-of-2 cage; classical-only prepare is refused. See `docs/qvitrn/PQ-GUARD.md`.
+
+## Batched job receipts
+
+`/jobbatch` and `POST /api/jobbatch` fold N `q-vitrn/job@1` intent hashes into a sorted-pair SHA-384 Merkle root under `q-vitrn/jobbatch@1`, anchor one root, and settle 90/10 worker/data-owner QVUSD in one transfer. This is a Merkle batch, not a STARK. See `docs/qvitrn/JOB-BATCH.md`.

@@ -17,6 +17,8 @@ const desk = [
   { to: "/relay", label: "Relay" },
   { to: "/escrow", label: "Escrow" },
   { to: "/tescrow", label: "Tescrow" },
+  { to: "/guard", label: "Guard" },
+  { to: "/jobbatch", label: "Job batch" },
   { to: "/stages", label: "Stages" },
   { to: "/fault", label: "Fault" },
   { to: "/check", label: "Check" },
