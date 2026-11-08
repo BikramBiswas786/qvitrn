@@ -14,6 +14,14 @@ export const ML_DSA_65 = {
   signatureBytes: 3309,
 } as const;
 
+/** FIPS 204 ML-DSA-44 — used by true threshold (Mithril / ePrint 2026/013). */
+export const ML_DSA_44 = {
+  seedBytes: 32,
+  publicKeyBytes: 1312,
+  secretKeyBytes: 2560,
+  signatureBytes: 2420,
+} as const;
+
 export const HCS_MAX_BYTES = 1024;
 export const SHA384_HEX = 96;
 

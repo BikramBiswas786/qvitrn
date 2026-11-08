@@ -22,7 +22,7 @@ The server verifies each signature with FIPS 204 ML-DSA-65. The set of accepted 
 
 **This is multi-signature aggregation, not a true lattice threshold scheme.**
 
-A true threshold ML-DSA would let parties hold key shares of one joint public key and produce a single compact signature. That is active research (see ePrint-style 2025/2026 threshold Dilithium / ML-DSA work such as the frontier notes in the research Page "Q-VITRN: 2026 research frontier"). Q-VITRN's MVP verifies k separate signatures and commits their digest. Do not describe it as "threshold ML-DSA" without that caveat.
+A true threshold ML-DSA lets parties hold key shares of one joint public key and produce a single compact signature. That path is now on `/tthreshold` (ML-DSA-44 / Mithril). This `/tescrow` page remains the multi-signature MVP: it verifies k separate ML-DSA-65 signatures and commits their digest. Do not describe tescrow as "threshold ML-DSA" without that caveat.
 
 Classical Hedera account keys remain ECDSA/Ed25519. The cage that holds QVUSD is a **classical 2-of-2** (operator + outside ECDSA). The PQ quorum gates whether the operator will schedule a release; the outside ECDSA key must still `ScheduleSign`.
 

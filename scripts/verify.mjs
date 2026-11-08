@@ -252,6 +252,31 @@ async function checkJob(sequence) {
   };
 }
 
+
+async function checkTthreshold(sequence) {
+  const row = await readSequence(sequence);
+  const note = row.note;
+  if (note.v !== "q-vitrn/tthreshold-anchor@1" && note.v !== "q-vitrn/tthreshold-round@1") {
+    return { ok: false, detail: "Not a tthreshold anchor/round.", sequence: row.sequence, v: note.v };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    v: note.v,
+    policyId: note.policyId ?? null,
+    releaseHash: note.releaseHash ?? null,
+    roundsRoot: note.roundsRoot ?? null,
+    roundHash: note.roundHash ?? null,
+    round: note.round ?? null,
+    cageId: note.cageId ?? null,
+    beneficiary: note.beneficiary ?? null,
+    amount: note.amount ?? null,
+    scheme: note.scheme ?? null,
+    honesty: note.honesty ?? null,
+    detail: note.v === "q-vitrn/tthreshold-round@1" ? "Tthreshold round digest." : "Tthreshold release anchor.",
+  };
+}
+
 async function checkTescrow(sequence) {
   if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
     return { ok: false, detail: "Sequence must be a topic number." };
@@ -351,6 +376,7 @@ function usage() {
   node scripts/verify.mjs tescrow <sequence>
   node scripts/verify.mjs guard <sequence>
   node scripts/verify.mjs jobbatch <sequence>
+  node scripts/verify.mjs tthreshold <sequence>
   node scripts/verify.mjs jobbatch-proof <root> <leaf> <proof-json-array>
   node scripts/verify.mjs expected`);
   process.exit(2);
@@ -399,6 +425,12 @@ try {
   if (cmd === "guard") {
     if (!a) usage();
     const result = await checkGuard(a);
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "tthreshold") {
+    if (!a) usage();
+    const result = await checkTthreshold(a);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }

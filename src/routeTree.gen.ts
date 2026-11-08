@@ -35,6 +35,7 @@ import { Route as StampRouteImport } from './routes/stamp'
 import { Route as StarstreamRouteImport } from './routes/starstream'
 import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
+import { Route as TthresholdRouteImport } from './routes/tthreshold'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiGuardRouteImport } from './routes/api/guard'
@@ -44,6 +45,7 @@ import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
+import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 
 const IndexRoute = IndexRouteImport.update({
@@ -176,6 +178,11 @@ const TimelineRoute = TimelineRouteImport.update({
   path: '/timeline',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TthresholdRoute = TthresholdRouteImport.update({
+  id: '/tthreshold',
+  path: '/tthreshold',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WhyRoute = WhyRouteImport.update({
   id: '/why',
   path: '/why',
@@ -221,6 +228,11 @@ const ApiTescrowRoute = ApiTescrowRouteImport.update({
   path: '/api/tescrow',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTthresholdRoute = ApiTthresholdRouteImport.update({
+  id: '/api/tthreshold',
+  path: '/api/tthreshold',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVerifyRoute = ApiVerifyRouteImport.update({
   id: '/api/verify',
   path: '/api/verify',
@@ -254,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/starstream': typeof StarstreamRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
+  '/tthreshold': typeof TthresholdRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/guard': typeof ApiGuardRoute
@@ -263,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/tescrow': typeof ApiTescrowRoute
+  '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesByTo {
@@ -292,6 +306,7 @@ export interface FileRoutesByTo {
   '/starstream': typeof StarstreamRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
+  '/tthreshold': typeof TthresholdRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/guard': typeof ApiGuardRoute
@@ -301,6 +316,7 @@ export interface FileRoutesByTo {
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/tescrow': typeof ApiTescrowRoute
+  '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesById {
@@ -331,6 +347,7 @@ export interface FileRoutesById {
   '/starstream': typeof StarstreamRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
+  '/tthreshold': typeof TthresholdRoute
   '/why': typeof WhyRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/guard': typeof ApiGuardRoute
@@ -340,6 +357,7 @@ export interface FileRoutesById {
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/tescrow': typeof ApiTescrowRoute
+  '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRouteTypes {
@@ -371,6 +389,7 @@ export interface FileRouteTypes {
     | '/starstream'
     | '/tescrow'
     | '/timeline'
+    | '/tthreshold'
     | '/why'
     | '/api/auction'
     | '/api/guard'
@@ -380,6 +399,7 @@ export interface FileRouteTypes {
     | '/api/qpu'
     | '/api/relay'
     | '/api/tescrow'
+    | '/api/tthreshold'
     | '/api/verify'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -409,6 +429,7 @@ export interface FileRouteTypes {
     | '/starstream'
     | '/tescrow'
     | '/timeline'
+    | '/tthreshold'
     | '/why'
     | '/api/auction'
     | '/api/guard'
@@ -418,6 +439,7 @@ export interface FileRouteTypes {
     | '/api/qpu'
     | '/api/relay'
     | '/api/tescrow'
+    | '/api/tthreshold'
     | '/api/verify'
   id:
     | '__root__'
@@ -447,6 +469,7 @@ export interface FileRouteTypes {
     | '/starstream'
     | '/tescrow'
     | '/timeline'
+    | '/tthreshold'
     | '/why'
     | '/api/auction'
     | '/api/guard'
@@ -456,6 +479,7 @@ export interface FileRouteTypes {
     | '/api/qpu'
     | '/api/relay'
     | '/api/tescrow'
+    | '/api/tthreshold'
     | '/api/verify'
   fileRoutesById: FileRoutesById
 }
@@ -486,6 +510,7 @@ export interface RootRouteChildren {
   StarstreamRoute: typeof StarstreamRoute
   TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
+  TthresholdRoute: typeof TthresholdRoute
   WhyRoute: typeof WhyRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiGuardRoute: typeof ApiGuardRoute
@@ -495,6 +520,7 @@ export interface RootRouteChildren {
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
+  ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
 }
 
@@ -682,6 +708,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TimelineRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tthreshold': {
+      id: '/tthreshold'
+      path: '/tthreshold'
+      fullPath: '/tthreshold'
+      preLoaderRoute: typeof TthresholdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/why': {
       id: '/why'
       path: '/why'
@@ -745,6 +778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTescrowRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tthreshold': {
+      id: '/api/tthreshold'
+      path: '/api/tthreshold'
+      fullPath: '/api/tthreshold'
+      preLoaderRoute: typeof ApiTthresholdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/verify': {
       id: '/api/verify'
       path: '/api/verify'
@@ -782,6 +822,7 @@ const rootRouteChildren: RootRouteChildren = {
   StarstreamRoute: StarstreamRoute,
   TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,
+  TthresholdRoute: TthresholdRoute,
   WhyRoute: WhyRoute,
   ApiAuctionRoute: ApiAuctionRoute,
   ApiGuardRoute: ApiGuardRoute,
@@ -791,6 +832,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiTescrowRoute: ApiTescrowRoute,
+  ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVerifyRoute: ApiVerifyRoute,
 }
 export const routeTree = rootRouteImport

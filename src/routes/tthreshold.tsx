@@ -1,0 +1,186 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
+import { TTHRESHOLD_HONESTY } from "@/lib/qvitrn/tthreshold";
+
+export const Route = createFileRoute("/tthreshold")({ component: TthresholdPage });
+
+type ApiErr = { ok: false; detail: string };
+
+function TthresholdPage() {
+  const [pkHex, setPkHex] = useState("");
+  const [policyId, setPolicyId] = useState("");
+  const [cageId, setCageId] = useState("");
+  const [beneficiary, setBeneficiary] = useState("0.0.11360721");
+  const [amount, setAmount] = useState(1);
+  const [nonce, setNonce] = useState("tth0001");
+  const [signatureHex, setSignatureHex] = useState("");
+  const [roundsJson, setRoundsJson] = useState("");
+  const [activeCsv, setActiveCsv] = useState("0,1");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(TTHRESHOLD_HONESTY);
+  const [receipt, setReceipt] = useState<string | null>(null);
+
+  const partyIds = ["alice", "bob", "carol"];
+
+  async function register() {
+    setBusy(true);
+    setReceipt(null);
+    try {
+      const res = await fetch("/api/tthreshold", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ op: "register", t: 2, n: 3, pkHex, partyIds }),
+      });
+      const body = (await res.json()) as { ok: true; policyId: string; honesty: string } | ApiErr;
+      if (!body.ok) {
+        setNote(body.detail);
+        return;
+      }
+      setPolicyId(body.policyId);
+      setNote(`Registered ${body.policyId}. ${body.honesty}`);
+    } catch {
+      setNote("The register route did not answer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function release() {
+    setBusy(true);
+    setReceipt(null);
+    try {
+      const rounds = JSON.parse(roundsJson);
+      const active = activeCsv.split(",").map((s) => Number(s.trim()));
+      const res = await fetch("/api/tthreshold", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "release",
+          policy: { t: 2, n: 3, pkHex, partyIds, tokenId: TOKEN_ID },
+          cageId,
+          beneficiary,
+          amount,
+          nonce,
+          signatureHex,
+          active,
+          rounds,
+          schedule: true,
+        }),
+      });
+      const body = (await res.json()) as Record<string, unknown> & { ok: boolean; detail?: string };
+      if (!body.ok) {
+        setNote(String(body.detail ?? "release failed"));
+        return;
+      }
+      setReceipt(JSON.stringify(body, null, 2));
+      setNote(String(body.detail ?? "ok"));
+    } catch (err) {
+      setNote(String(err instanceof Error ? err.message : err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-10">
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">Relayer-TSaaS</p>
+      <h1 className="mt-2 font-serif text-4xl">Threshold ML-DSA</h1>
+      <p className="mt-4 text-lg leading-relaxed text-ink/90">{TTHRESHOLD_HONESTY}</p>
+      <p className="mt-2 font-mono text-xs text-muted">
+        Topic {TOPIC_ID} · token {TOKEN_ID} · page <Link to="/tescrow">/tescrow</Link> stays the multi-sig MVP.
+      </p>
+
+      <section className="mt-8 space-y-4 rounded border border-line bg-paper p-4">
+        <label className="block font-mono text-xs">
+          Joint ML-DSA-44 public key (hex)
+          <textarea
+            className="mt-1 w-full rounded border border-line bg-white p-2 font-mono text-xs"
+            rows={3}
+            value={pkHex}
+            onChange={(e) => setPkHex(e.target.value.trim())}
+            placeholder="from qvitrn-threshold-mldsa keygen"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy || !pkHex}
+          onClick={() => void register()}
+          className="rounded bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-40"
+        >
+          Register 2-of-3 policy
+        </button>
+        {policyId ? <p className="font-mono text-xs break-all">policyId {policyId}</p> : null}
+      </section>
+
+      <section className="mt-6 space-y-3 rounded border border-line bg-paper p-4">
+        <label className="block font-mono text-xs">
+          Cage
+          <input className="mt-1 w-full rounded border border-line p-2" value={cageId} onChange={(e) => setCageId(e.target.value)} />
+        </label>
+        <label className="block font-mono text-xs">
+          Beneficiary
+          <input
+            className="mt-1 w-full rounded border border-line p-2"
+            value={beneficiary}
+            onChange={(e) => setBeneficiary(e.target.value)}
+          />
+        </label>
+        <label className="block font-mono text-xs">
+          Amount
+          <input
+            type="number"
+            className="mt-1 w-full rounded border border-line p-2"
+            value={amount}
+            onChange={(e) => setAmount(Number(e.target.value))}
+          />
+        </label>
+        <label className="block font-mono text-xs">
+          Nonce
+          <input className="mt-1 w-full rounded border border-line p-2" value={nonce} onChange={(e) => setNonce(e.target.value)} />
+        </label>
+        <label className="block font-mono text-xs">
+          Active party indices
+          <input className="mt-1 w-full rounded border border-line p-2" value={activeCsv} onChange={(e) => setActiveCsv(e.target.value)} />
+        </label>
+        <label className="block font-mono text-xs">
+          Threshold signature (ML-DSA-44 hex)
+          <textarea
+            className="mt-1 w-full rounded border border-line p-2 font-mono text-xs"
+            rows={3}
+            value={signatureHex}
+            onChange={(e) => setSignatureHex(e.target.value.trim())}
+          />
+        </label>
+        <label className="block font-mono text-xs">
+          Round transcripts JSON
+          <textarea
+            className="mt-1 w-full rounded border border-line p-2 font-mono text-xs"
+            rows={5}
+            value={roundsJson}
+            onChange={(e) => setRoundsJson(e.target.value)}
+            placeholder='{"round1Hash":"...","round2Hash":"...","round3Hash":"...","roundsRoot":"..."}'
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy || !pkHex || !cageId || !signatureHex || !roundsJson}
+          onClick={() => void release()}
+          className="rounded bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-40"
+        >
+          Verify + ScheduleCreate
+        </button>
+      </section>
+
+      <p className="mt-6 text-sm leading-relaxed">{note}</p>
+      {receipt ? (
+        <pre className="mt-4 overflow-x-auto rounded border border-line bg-white p-3 font-mono text-xs">{receipt}</pre>
+      ) : null}
+
+      <p className="mt-8 font-mono text-xs text-muted">
+        Local helper: <code>native/threshold-mldsa-cli</code> → <code>scripts/bin/qvitrn-threshold-mldsa</code>. Demo:{" "}
+        <code>node scripts/tthreshold-demo.mjs</code>. Check: <code>node scripts/verify.mjs tthreshold &lt;seq&gt;</code>.
+      </p>
+    </main>
+  );
+}
