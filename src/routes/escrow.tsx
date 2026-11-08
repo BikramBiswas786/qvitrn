@@ -141,7 +141,7 @@ function Escrow() {
         </p>
       ) : null}
       <section className="border-t border-line pt-4 text-sm leading-6">
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">HashPack steps</p>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Sign the schedule</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>
             Open{" "}
@@ -151,7 +151,7 @@ function Escrow() {
             and confirm one operator signature is already there.
           </li>
           <li>Press Prepare ScheduleSign here, sign the hex with 0.0.11353344, paste signed bytes, Submit.</li>
-          <li>Or, in HashPack, schedule-sign {DEFAULT_SCHEDULE} directly with that account — no key paste.</li>
+          <li>Or schedule-sign {DEFAULT_SCHEDULE} with that account's ECDSA key. MetaMask connects the account; it does not sign the schedule.</li>
           <li>When the schedule executes, 1 ℏ leaves cage {CAGE} under both signatures.</li>
         </ol>
       </section>

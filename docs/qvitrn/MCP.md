@@ -20,7 +20,7 @@ Price: **1 QVUSD** (`0.0.11345194`) to operator treasury `0.0.10015230`.
 
 1. Call `record_job` (operator pays the topic fee; the receipt stays unpaid).
 2. `POST /api/job` with `{ "op": "prepare", "from": "0.0.11353344", "sequence": "<n>" }` — returns **unsigned** frozen bytes. Memo is the job hash. Operator as sender is refused. Operator is not a signer.
-3. Sign in HashPack (or any tool that signs raw Hedera bytes). Paste signed hex.
+3. Sign the frozen bytes with that account's ECDSA key. MetaMask does not sign them. Paste signed hex.
 4. `POST /api/job` with `{ "op": "submit", "transactionHex": "..." }`.
 5. Paid only when the mirror shows that transfer from a non-desk key. UI: [/job](https://qvitrn.vercel.app/job).
 

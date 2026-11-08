@@ -155,7 +155,7 @@ A stage becomes live when the testnet mirror shows the end-to-end fact, without 
 - `qrng` = **false**
 - Stamp route **does not mint**
 - QVUSD (`0.0.11345194`) is a **test token**, not a dollar
-- HashPack currently blocks `https://qvitrn.vercel.app` as a malicious dApp inside **its** list. Try the spare host, or use the account-id box.
+- Connect with MetaMask, or paste a 0.0 id. MetaMask returns the 0x address. It does not sign a frozen Hedera transfer.
 - Do not paste keys. If a key appears in chat, treat that account as **burned**.
 
 ---

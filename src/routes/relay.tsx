@@ -33,7 +33,7 @@ function Relay() {
   const [hex, setHex] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(
-    "Prepare freezes a 1 QVUSD transfer whose payer is your account. The operator never signs it. Sign the hex in HashPack (or any tool that can sign raw Hedera bytes), paste the signed hex, then Submit. HashPack has blacklisted this origin, so use the account-id box and sign off-site if the extension blocks pairing.",
+    "Prepare freezes a 1 QVUSD transfer whose payer is your account. The operator never signs it. Connect with MetaMask or paste the account id. MetaMask does not sign Hedera transaction bytes. Sign the frozen hex with that account's ECDSA key, paste it, then Submit.",
   );
   const [receipt, setReceipt] = useState<string | null>(null);
 
@@ -165,10 +165,10 @@ function Relay() {
         </p>
       ) : null}
       <section className="border-t border-line pt-4 text-sm leading-6">
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">HashPack steps</p>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Sign the frozen bytes</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Set From to your ECDSA account (default 0.0.11353344) and press Prepare.</li>
-          <li>Copy the hex. In HashPack (or another Hedera signer), sign those frozen transaction bytes with that account.</li>
+          <li>Copy the hex. Sign those frozen transaction bytes with that account's ECDSA key. MetaMask cannot do this step.</li>
           <li>Paste the signed hex back here and press Submit signed bytes.</li>
           <li>Confirm on HashScan that the transaction id starts with your account, not 0.0.10015230.</li>
         </ol>

@@ -36,7 +36,7 @@ function JobPage() {
   const [payloadMode, setPayloadMode] = useState<JobPayloadMode>("plaintext-hash");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(
-    `${JOB_RECEIPT_PURPOSE}: price ${JOB_RECEIPT_PRICE_QVUSD} QVUSD to treasury ${OPERATOR_ID}. Record a job with MCP record_job first (or paste its sequence / job hash). Prepare returns unsigned frozen bytes. Sign in HashPack (or any raw-bytes signer), paste the signed hex, then Submit. The operator never signs. Paid only when the mirror shows that transfer from a non-desk key.`,
+    `${JOB_RECEIPT_PURPOSE}: price ${JOB_RECEIPT_PRICE_QVUSD} QVUSD to treasury ${OPERATOR_ID}. Record a job with MCP record_job first (or paste its sequence / job hash). Prepare returns unsigned frozen bytes. Sign the frozen hex with that account's ECDSA key (MetaMask connects the account; it does not sign these bytes), paste it, then Submit. The operator never signs. Paid only when the mirror shows that transfer from a non-desk key.`,
   );
   const [receipt, setReceipt] = useState<string | null>(null);
 

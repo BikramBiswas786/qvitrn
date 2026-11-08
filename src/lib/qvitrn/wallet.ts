@@ -17,7 +17,6 @@ export function writeAccount(id: string) {
 type RequestProvider = {
   request?: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
   isMetaMask?: boolean;
-  isHashPack?: boolean;
 };
 
 type Announced = { info?: { name?: string; rdns?: string }; provider?: RequestProvider };
@@ -45,43 +44,12 @@ async function firstAddress(provider: RequestProvider | undefined): Promise<stri
   return accounts?.find((item) => EVM_RE.test(item)) ?? null;
 }
 
-export async function tryHashPack(): Promise<string | null> {
-  if (typeof window === "undefined") return null;
-  const list = await announced();
-  const match = list.find((item) => /hashpack/.test(label(item.info)));
-  const browser = window as Window & { hashpack?: RequestProvider; ethereum?: RequestProvider };
-  const ethereum = browser.ethereum;
-  const provider = match?.provider ?? browser.hashpack ?? (ethereum?.isHashPack ? ethereum : undefined);
-  if (!provider?.request) return null;
-  const address = await firstAddress(provider).catch(() => null);
-  if (address) return address;
-  for (const method of ["hedera_getAccountInfo", "hashpack_getAccountId"]) {
-    try {
-      const result = await provider.request({ method });
-      const id = accountFrom(result);
-      if (id) return id;
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
-
-function accountFrom(result: unknown): string | null {
-  if (typeof result === "string" && (ACCOUNT_RE.test(result) || EVM_RE.test(result))) return result;
-  if (!result || typeof result !== "object") return null;
-  const record = result as { accountId?: unknown; account?: unknown; id?: unknown };
-  for (const value of [record.accountId, record.account, record.id]) {
-    if (typeof value === "string" && (ACCOUNT_RE.test(value) || EVM_RE.test(value))) return value;
-  }
-  return null;
-}
-
 export async function signPayment(message: string): Promise<string | null> {
   if (typeof window === "undefined") return null;
   const list = await announced();
-  const match = list.find((item) => /metamask|hashpack/.test(label(item.info)));
-  const provider = match?.provider ?? (window as Window & { ethereum?: RequestProvider }).ethereum;
+  const match = list.find((item) => /metamask/.test(label(item.info)));
+  const ethereum = (window as Window & { ethereum?: RequestProvider }).ethereum;
+  const provider = match?.provider ?? (ethereum?.isMetaMask ? ethereum : undefined);
   if (!provider?.request) return null;
   const account = await firstAddress(provider);
   if (!account) return null;
@@ -95,6 +63,6 @@ export async function tryMetaMask(): Promise<string | null> {
   const match = list.find((item) => /metamask/.test(label(item.info)));
   if (match) return firstAddress(match.provider);
   const ethereum = (window as Window & { ethereum?: RequestProvider }).ethereum;
-  if (ethereum?.isMetaMask && !ethereum.isHashPack) return firstAddress(ethereum);
+  if (ethereum?.isMetaMask) return firstAddress(ethereum);
   return null;
 }
