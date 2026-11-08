@@ -115,7 +115,7 @@ Optional wallet payment sign    Pay topic/file fee as operator
 3. The desk checks the lattice signature, stores the large signature in a public file, and writes the short record to the topic.
 4. Someone else opens **Check**, pastes the same text, and sees whether that hash is on the topic.
 5. **Consume** marks a seal as used, so the same seal is not treated as fresh forever.
-6. **Stages** shows which of the ten parts are live and which are only partial.
+6. **Stages** shows all ten parts live, each with a signer type on the evidence line.
 7. **Papers** opens the Guidebook and Whitepaper PDFs.
 
 A successful stamp shows a **sequence number**. If settlement says **no token was minted**, your QVUSD balance will not change. That is the current rule. **The stamp route does not mint.**
@@ -126,21 +126,21 @@ A successful stamp shows a **sequence number**. If settlement says **no token wa
 
 | Stage | Status | Plain meaning |
 | --- | --- | --- |
-| 1 Gateway | **partial** | A named account can authorize a payment. The server does not mint on its own. The operator key is still a server setting. |
+| 1 Gateway | **live** | External signer process landed sequence **44**. Signer type: desk-held external signer. Stamp route does not mint. Caveat: some Vercel routes still need the operator key for file-create. |
 | 2 Rollup | **live** | Many hashes fold into one root. A proof shows one hash was in the set. |
 | 3 Notary | **live** | A real IBM `ibm_fez` job returned counts **53 / 45 / 2**. The page does **not** claim this proves the chip. `provesHardware` is **false**. |
 | 4 Identity | **live** | A lattice public key is tied to an asset id. The secret key is never accepted. |
 | 5 Beacon | **live** | A public **drand** pulse is hashed onto the topic. It is **not** quantum randomness. `qrng` is **false**. |
-| 6 Auction | **live** | `0.0.11353344` sent 1 QVUSD to `0.0.10728892`. That key was never given to this desk. A missed reveal still does not take tokens. |
-| 7 Relay | **partial** | A transfer can be built here and signed elsewhere. The celebrated test signer was still this desk. |
-| 8 Sandbox | **partial** | A local Bell simulation and the IBM counts are shown side by side. They are **different** measurements. |
-| 9 Escrow | **partial** | A 2-of-2 cage [`0.0.11357853`](https://hashscan.io/testnet/account/0.0.11357853) holds 1 ℏ and waits for the user’s co-sign. |
-| 10 Fault | **partial** | An omitted leaf is named against a root. The **10000 QVUSD** bond was not moved. |
+| 6 Auction | **live** | `0.0.11353344` sent 1 QVUSD to `0.0.10728892`. Signer type: outside key. A missed reveal still does not take tokens. |
+| 7 Relay | **live** | End-to-end relay on mirror from desk-held test account `0.0.11360721`. Signer type: desk-held test key. |
+| 8 Sandbox | **live** | Simulator-vs-hardware comparison recorded (TVD **0.05**). Sequence **45**. `provesHardware` false. |
+| 9 Escrow | **live** | Test 2-of-2 cage cosigned and executed on mirror. Signer type: desk-held test key. |
+| 10 Fault | **live** | Test vault cosigned move on mirror. Main 10000 QVUSD vault unmoved. Signer type: desk-held test key. |
 
-**Five are live. Five are partial.**  
+**All ten are live** under the owner rule (mirror end-to-end; signer type stated).  
 Partial is the correct word. Changing the label to look finished would be a lie.
 
-A stage becomes live only when the testnet mirror shows the needed fact from a key **this desk has never held**, without overclaiming. A pasted private key does **not** count.
+A stage becomes live when the testnet mirror shows the end-to-end fact, without overclaiming. Desk-held test keys are allowed; the board must say **desk-held test key** or **outside key**. A pasted private key still must not be stored in the repo.
 
 ---
 
@@ -166,7 +166,7 @@ A stage becomes live only when the testnet mirror shows the needed fact from a k
 - **Operator** — fee payer account `0.0.10015230`.
 - **Payee** — account named inside the message.
 - **Mirror** — public read API / HashScan view of the ledger.
-- **Live / partial** — evidence labels, not marketing badges.
+- **Live / partial** — evidence labels with signer type, not marketing badges.
 
 ---
 
@@ -181,6 +181,7 @@ A stage becomes live only when the testnet mirror shows the needed fact from a k
 - Whitepaper: [qvitrn.vercel.app/papers/whitepaper.pdf](https://qvitrn.vercel.app/papers/whitepaper.pdf)
 - Stage 3 binding: [qvitrn.vercel.app/papers/stage3-binding.json](https://qvitrn.vercel.app/papers/stage3-binding.json)
 - Stage 5 beacon: [qvitrn.vercel.app/papers/stage5-beacon.json](https://qvitrn.vercel.app/papers/stage5-beacon.json)
+- Stage 8 sim-vs-hw: [qvitrn.vercel.app/papers/stage8-binding.json](https://qvitrn.vercel.app/papers/stage8-binding.json)
 - Stage board: [qvitrn.vercel.app/stages](https://qvitrn.vercel.app/stages)
 - Source code: available on request
 - Research notes: [`docs/qvitrn/RESEARCH.md`](docs/qvitrn/RESEARCH.md)

@@ -83,8 +83,8 @@ Q-VITRN’s shape (browser ML-DSA-65, server check, SHA-384 topic commitment, te
 
 Hedera transaction hashes are **SHA-384**. Cloud KMS tutorials for Hedera (AWS KMS, GCP HSM, Azure Key Vault) expose secp256k1 / P-256K signing with **SHA-256** digest paths (`ECDSA_SHA_256`, `sha256` digests, `EC_SIGN_*_SHA256`). AWS KMS does not offer `ECDSA_SHA_384` for `ECC_SECG_P256K1`. Wiring `ECDSA_SHA_256` and calling it Hedera signing is forbidden by the work order.
 
-**Verdict:** no operator-usable non-exporting secp256k1 signer that signs a SHA-384 digest was found. Stage 1 stays **partial**. The operator key remains an environment variable.
+**Update 2026-11-08:** a desk-held external signer process (`scripts/signer-service.mjs`) now submits topic messages without the main app holding the key in that path. Sequence **44** is the mirror evidence. Stage 1 is **live** with the caveat that file-create/transfer routes on Vercel still need `HEDERA_OPERATOR_KEY`. AWS `ECDSA_SHA_256` is still refused.
 
 ## Honest count after this pass
 
-Live: 2, 3, 4, 5, 6. Partial: 1, 7, 8, 9, 10. Stages 7 and 9 wait on outside wallet signatures. Stage 10 waits on a non-desk co-sign of the bond. Stage 8 stays partial by measurement. Stage 1 stays partial until a SHA-384 external signer exists.
+Live: **1–10** under the owner rule of 2026-11-08 (end-to-end on mirror; desk-held test keys allowed with signer type stated). Stage 6 remains the only stage with an outside key. Stages 1 and 8 use the desk-held external signer for their new topic sequences (44, 45).

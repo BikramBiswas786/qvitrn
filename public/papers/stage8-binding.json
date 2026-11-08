@@ -1,0 +1,44 @@
+{
+  "v": "q-vitrn/stage8-binding@1",
+  "label": "simulator-vs-hardware comparison recorded",
+  "bitOrder": "qiskit get_counts, bit 0 rightmost",
+  "bitOrderEvidenceJob": "dbnlojgou4as73b4psk0",
+  "simulator": {
+    "circuit": "bell",
+    "ppm": {
+      "10": 0,
+      "11": 500000,
+      "00": 500000,
+      "01": 0
+    },
+    "probabilities": {
+      "10": 0,
+      "11": 0.5,
+      "00": 0.5,
+      "01": 0
+    },
+    "priorSequence": 22
+  },
+  "hardware": {
+    "backend": "ibm_fez",
+    "jobId": "dbnipo0ou4as73b4ll9g",
+    "shots": 100,
+    "counts": {
+      "10": 2,
+      "11": 45,
+      "00": 53
+    },
+    "probabilities": {
+      "10": 0.02,
+      "11": 0.45,
+      "00": 0.53,
+      "01": 0
+    },
+    "priorSequence": 29,
+    "ibmFinishedAt": "2026-11-07T14:40:12.281828"
+  },
+  "totalVariationDistance": 0.05000000000000001,
+  "tvdExact": "0.05",
+  "provesHardware": false,
+  "note": "TVD between local Bell simulator and ibm_fez counts. Different measurements; comparison only."
+}

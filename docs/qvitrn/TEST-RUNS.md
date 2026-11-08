@@ -1,6 +1,6 @@
 # Desk-held test runs
 
-These runs use keys the desk holds. They are labeled **tested (desk-held key)**. They do **not** change stage live/partial counts (still 5 live / 5 partial). Never treat them as outside-wallet proof.
+These runs use keys the desk holds. Under the owner rule of 2026-11-08 they are enough to mark Stages 7, 9, and 10 **live**, with signer type **desk-held test key** stated on the board. They are not outside-wallet proof.
 
 Agent user accounts (created 2026-11-08 Asia/Calcutta, funded by operator):
 
@@ -81,3 +81,26 @@ Private keys are only in an ignored box path (`/workspace/secrets/qvitrn-agent-k
 | Label | tested (desk-held key) |
 
 Stranger check: `node scripts/verify.mjs tescrow 43`
+
+
+## Stage 1 external signer (topic via signer-service)
+
+| Field | Value |
+| --- | --- |
+| Result | **pass** |
+| Sequence | **44** |
+| Tx | `0.0.10015230@1794101223.948088368` |
+| Path | `scripts/signer-service.mjs` → `POST /submit-topic` |
+| Label | live (desk-held external signer) |
+
+## Stage 8 sim-vs-hw binding
+
+| Field | Value |
+| --- | --- |
+| Result | **pass** |
+| Binding | `public/papers/stage8-binding.json` |
+| Sequence | **45** |
+| Tx | `0.0.10015230@1794101225.417060211` |
+| TVD | **0.05** |
+| provesHardware | false |
+| Label | live (simulator-vs-hardware comparison recorded) |
