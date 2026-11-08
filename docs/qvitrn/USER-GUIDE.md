@@ -449,7 +449,7 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 | agentUserA | 0.0.11360721 | desk-held-agentUserA | used |
 | agentUserB | 0.0.11360722 | desk-held-agentUserB | used |
 | agentUserC | 0.0.11360723 | desk-held-agentUserC | used |
-| agentUserD | 0.0.11363363 | desk-held-agentUserD-fresh | fresh unused (created for royalty-gate / bridge-fraud e2e) |
+| agentUserD | 0.0.11363363 | desk-held-agentUserD-fresh | created fresh for royalty-gate/bridge-fraud e2e (seqs 125–128); now used |
 
 Private keys stay in `/workspace/secrets/qvitrn-agent-keys.json` (never committed).
 

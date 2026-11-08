@@ -29,10 +29,10 @@ export const DESK_WALLETS: DeskWallet[] = [
   },
   {
     id: "agentUserD",
-    label: "agentUserD (fresh)",
+    label: "agentUserD (e2e-tested)",
     accountId: "0.0.11363363",
     signerType: "desk-held-agentUserD-fresh",
-    fresh: true,
+    fresh: false,
   },
 ];
 
