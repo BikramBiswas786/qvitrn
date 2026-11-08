@@ -1,0 +1,29 @@
+{
+  "name": "@qvitrn/falcon-wasm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Falcon-padded-512/1024 (PQClean clean) compiled to WASM for Q-VITRN. Round-3 Falcon, NOT final FIPS 206 FN-DSA.",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "dist",
+    "wasm",
+    "vendor",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "test": "node --test test/kat.test.mjs test/roundtrip.test.mjs",
+    "pretest": "node -e \"require('fs').accessSync('dist/falcon.wasm')\""
+  },
+  "license": "MIT"
+}

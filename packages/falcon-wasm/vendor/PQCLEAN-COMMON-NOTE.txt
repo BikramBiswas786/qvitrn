@@ -1,0 +1,1 @@
+PQClean common (fips202, aes, randombytes interface) — see upstream PQClean LICENSE
