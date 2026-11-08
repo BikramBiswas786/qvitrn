@@ -21,3 +21,6 @@ scripts/bin/qvitrn-zkml-linear
 native/zkml-linear/**/target/
 
 native/jobbatch-stark/jobbatch-mldsa/target/
+
+!packages/falcon-wasm/dist/
+!packages/falcon-wasm/dist/**
