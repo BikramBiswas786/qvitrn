@@ -1,0 +1,11 @@
+{
+  "label": "tested (desk-held agentUserA)",
+  "mode": "ajtai-sis-merkle",
+  "n": 4,
+  "rootHex": "f966267de5eedd7934bc4fcab5bd65aab745a83d124cdbebdcaaa0aa6283a277",
+  "verifyOk": true,
+  "topicSequence": "121",
+  "topicTx": "0.0.11360721@1794113584.985778565",
+  "honesty": "libQ-ajtai-sis-merkle-DRAFT-RED-param-pending-cleartext-membership-not-zk",
+  "signerType": "desk-held-agentUserA"
+}

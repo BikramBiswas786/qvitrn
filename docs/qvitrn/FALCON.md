@@ -56,3 +56,15 @@ See package test output. Both padded-512 and padded-1024 KAT `.rsp` files match 
 | Demo | `node scripts/ladder-falcon-demo.mjs` (desk agentUserA submit) |
 
 Does **not** replace the threshold value rung. Round-3 Falcon-padded only — not FIPS 206.
+
+
+## Falcon hybrid modes (additive)
+
+| Mode | Second leg | Surfaces |
+|---|---|---|
+| `hybrid-falcon512-slh128f` | SLH-DSA-SHA2-128f | `/stamp`, `/ladder` (`page=ladder`) |
+| `hybrid-falcon512-mldsa65` | ML-DSA-65 | same |
+
+API: `POST /api/falcon-hybrid-stamp`. Schema `q-vitrn/falcon-hybrid-stamp@1` or `q-vitrn/ladder-falcon-hybrid-cover@1`.
+Demo: `node scripts/falcon-hybrid-demo.mjs`. Live seqs **117–120** (2026-11-08).
+Both legs must verify. Round-3 Falcon — **not** FIPS 206. Default remains `mldsa65`.

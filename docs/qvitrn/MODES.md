@@ -2,7 +2,7 @@
 
 **Rule:** never make an existing mode obsolete. Each new approach is an **additional** user-selectable mode. APIs take a `mode` string; pages expose a mode selector. The **old default still works** when `mode` is omitted.
 
-Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production. Falcon on /stamp and /ladder; real STARK n=2 seq 113.
+Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production. Falcon hybrids, Ajtai accumulator, SP1 compressed STARK.
 
 ---
 
@@ -95,6 +95,8 @@ All modes are academic desk PoCs. Desk-held test keys only. Protected IDs untouc
 | `hybrid-mldsa65-slh128f` | Same message signed by **both** ML-DSA-65 and SLH-DSA-SHA2-128f; both must verify (dual assumption / HashSign-style). Compact HCS note stores `hybridRoot`. | Want hash-based + lattice coverage without dropping ML-DSA-65. |
 | `falcon-512` | Round-3 **Falcon-padded-512** (PQClean clean → WASM). Server verify + desk ephemeral key. **Not FIPS 206 FN-DSA.** See `FALCON.md`. | Want Falcon as an alternate lattice signature choice. |
 | `falcon-1024` | Round-3 **Falcon-padded-1024** (same package). | Higher Falcon security level. |
+| `hybrid-falcon512-slh128f` | Falcon-512 **and** SLH-DSA-SHA2-128f over the same message; both must verify. | Dual assumption: lattice + hash-based. |
+| `hybrid-falcon512-mldsa65` | Falcon-512 **and** ML-DSA-65 over the same message; both must verify. | Dual lattice families (NTRU-ish Falcon + Module-LWE). |
 
 ---
 
@@ -135,8 +137,10 @@ Falcon Round-3 padded is now selectable on `/stamp` via `@qvitrn/falcon-wasm` (s
 | `hybrid-mldsa65-slh128f` | Extra SLH-DSA-SHA2-128f cover over the same domain (dual assumption). | Want hash-based cover beside lattice threshold. |
 | `falcon-512` (/ladder) | Round-3 Falcon-padded-512 cover note (`q-vitrn/ladder-falcon-cover@1`). **Not FIPS 206.** | Want Falcon as an additive ladder auth cover. |
 | `falcon-1024` (/ladder) | Round-3 Falcon-padded-1024 cover. | Higher Falcon level on ladder. |
+| `hybrid-falcon512-slh128f` (/ladder) | Falcon∧SLH cover note (`ladder-falcon-hybrid-cover@1`). | Dual assumption on ladder. |
+| `hybrid-falcon512-mldsa65` (/ladder) | Falcon∧ML-DSA-65 cover. | Dual lattice on ladder. |
 
-API: `POST /api/ladder` `op: "falcon-cover"` with `mode: "falcon-512"|"falcon-1024"`. Default `threshold-mldsa` unchanged.
+API: `POST /api/ladder` `op: "falcon-cover"`; hybrids via `/api/falcon-hybrid-stamp` with `page:"ladder"` with `mode: "falcon-512"|"falcon-1024"`. Default `threshold-mldsa` unchanged.
 
 ---
 
@@ -164,7 +168,8 @@ API: `POST /api/ladder` `op: "falcon-cover"` with `mode: "falcon-512"|"falcon-10
 
 | Mode | Theory | When to choose |
 |---|---|---|
-| `merkle-sha384` | Hash-based Merkle membership (PQ-friendly). | Attest set membership prototypes. |
+| `merkle-sha384` **(default)** | Hash-based Merkle membership (PQ-friendly). | Attest set membership prototypes. |
+| `ajtai-sis-merkle` | Enkom libQ Ajtai/SIS Merkle tree (cleartext membership). **DRAFT/RED/param-pending** — not ZK. | Algebraic Module-SIS path beside hash Merkle. |
 
 ---
 
@@ -173,6 +178,6 @@ API: `POST /api/ladder` `op: "falcon-cover"` with `mode: "falcon-512"|"falcon-10
 | Mode | Theory | When to choose |
 |---|---|---|
 | `risc0-stark` **(default)** | Shipped Kaspa-style guest. | Production-shaped desk proofs. |
-| `sp1-stark` | Alternative backend selector; **pqSound=false** until SP1 guest+toolchain land. | Roadmap / comparison. |
+| `sp1-stark` | Succinct SP1 **compressed STARK** guest (desk fibonacci PoC guest). `pqSound=true` only without Groth16/Plonk wrap. | Alternate zkVM beside risc0-stark. |
 
 Jobbatch `stark-mldsa-verify` supports **n>1** (guest 1..=8). Prefer real (non-DEV_MODE) receipts.

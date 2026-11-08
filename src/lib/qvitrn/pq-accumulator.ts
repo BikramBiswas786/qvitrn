@@ -4,13 +4,21 @@ import { fromHex, toHex, utf8 } from "./bytes";
 /**
  * Additive PQ-leaning membership accumulator (research prototype).
  * Uses SHA-384 Merkle inclusion (hash-based / SIS-flavored narrative), NOT a production Ajtai accumulator.
- * Mode: merkle-sha384 (default for attest membership). libQ Ajtai remains future.
+ * Modes: merkle-sha384 (default) | ajtai-sis-merkle (libQ DRAFT/RED cleartext Ajtai/SIS tree).
  */
 export const ACCUMULATOR_SCHEMA = "q-vitrn/pq-accumulator@1";
 export const ACCUMULATOR_HONESTY =
   "PQ accumulator membership prototype: SHA-384 Merkle set commitment with inclusion proofs. Hash-based assumptions (PQ-friendly). Not Enkom libQ Ajtai/SIS — research desk PoC only.";
 
-export type AccumulatorMode = "merkle-sha384";
+export type AccumulatorMode = "merkle-sha384" | "ajtai-sis-merkle";
+
+export const ACCUMULATOR_MODES: { id: AccumulatorMode; label: string }[] = [
+  { id: "merkle-sha384", label: "merkle-sha384 (default — SHA-384 Merkle)" },
+  { id: "ajtai-sis-merkle", label: "ajtai-sis-merkle (libQ Ajtai/SIS — DRAFT/RED, cleartext)" },
+];
+
+export const AJTAI_ACCUMULATOR_HONESTY =
+  "libQ Ajtai/SIS Merkle accumulator (Enkom). DRAFT/RED/param-pending. Cleartext membership only — not ZK Stern. Academic desk PoC. Additive beside merkle-sha384.";
 
 export function leafOf(memberHexOrText: string): string {
   const s = memberHexOrText.replace(/^0x/, "").toLowerCase();

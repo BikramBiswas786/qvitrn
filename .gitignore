@@ -24,3 +24,8 @@ native/jobbatch-stark/jobbatch-mldsa/target/
 
 !packages/falcon-wasm/dist/
 !packages/falcon-wasm/dist/**
+
+# SP1 / Ajtai native build artifacts
+native/jobbatch-sp1/**/target/
+native/ajtai-acc/target/
+scripts/bin/qvitrn-ajtai-acc

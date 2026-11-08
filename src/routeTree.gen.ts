@@ -50,6 +50,7 @@ import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
 import { Route as ApiAuditStampRouteImport } from './routes/api/audit-stamp'
 import { Route as ApiBridgeFraudRouteImport } from './routes/api/bridge-fraud'
 import { Route as ApiCustodyRouteImport } from './routes/api/custody'
+import { Route as ApiFalconHybridStampRouteImport } from './routes/api/falcon-hybrid-stamp'
 import { Route as ApiFalconStampRouteImport } from './routes/api/falcon-stamp'
 import { Route as ApiGuardRouteImport } from './routes/api/guard'
 import { Route as ApiHybridStampRouteImport } from './routes/api/hybrid-stamp'
@@ -272,6 +273,11 @@ const ApiCustodyRoute = ApiCustodyRouteImport.update({
   path: '/api/custody',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFalconHybridStampRoute = ApiFalconHybridStampRouteImport.update({
+  id: '/api/falcon-hybrid-stamp',
+  path: '/api/falcon-hybrid-stamp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFalconStampRoute = ApiFalconStampRouteImport.update({
   id: '/api/falcon-stamp',
   path: '/api/falcon-stamp',
@@ -395,6 +401,7 @@ export interface FileRoutesByFullPath {
   '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
+  '/api/falcon-hybrid-stamp': typeof ApiFalconHybridStampRoute
   '/api/falcon-stamp': typeof ApiFalconStampRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/hybrid-stamp': typeof ApiHybridStampRoute
@@ -454,6 +461,7 @@ export interface FileRoutesByTo {
   '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
+  '/api/falcon-hybrid-stamp': typeof ApiFalconHybridStampRoute
   '/api/falcon-stamp': typeof ApiFalconStampRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/hybrid-stamp': typeof ApiHybridStampRoute
@@ -514,6 +522,7 @@ export interface FileRoutesById {
   '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
+  '/api/falcon-hybrid-stamp': typeof ApiFalconHybridStampRoute
   '/api/falcon-stamp': typeof ApiFalconStampRoute
   '/api/guard': typeof ApiGuardRoute
   '/api/hybrid-stamp': typeof ApiHybridStampRoute
@@ -575,6 +584,7 @@ export interface FileRouteTypes {
     | '/api/audit-stamp'
     | '/api/bridge-fraud'
     | '/api/custody'
+    | '/api/falcon-hybrid-stamp'
     | '/api/falcon-stamp'
     | '/api/guard'
     | '/api/hybrid-stamp'
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/api/audit-stamp'
     | '/api/bridge-fraud'
     | '/api/custody'
+    | '/api/falcon-hybrid-stamp'
     | '/api/falcon-stamp'
     | '/api/guard'
     | '/api/hybrid-stamp'
@@ -693,6 +704,7 @@ export interface FileRouteTypes {
     | '/api/audit-stamp'
     | '/api/bridge-fraud'
     | '/api/custody'
+    | '/api/falcon-hybrid-stamp'
     | '/api/falcon-stamp'
     | '/api/guard'
     | '/api/hybrid-stamp'
@@ -753,6 +765,7 @@ export interface RootRouteChildren {
   ApiAuditStampRoute: typeof ApiAuditStampRoute
   ApiBridgeFraudRoute: typeof ApiBridgeFraudRoute
   ApiCustodyRoute: typeof ApiCustodyRoute
+  ApiFalconHybridStampRoute: typeof ApiFalconHybridStampRoute
   ApiFalconStampRoute: typeof ApiFalconStampRoute
   ApiGuardRoute: typeof ApiGuardRoute
   ApiHybridStampRoute: typeof ApiHybridStampRoute
@@ -1060,6 +1073,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCustodyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/falcon-hybrid-stamp': {
+      id: '/api/falcon-hybrid-stamp'
+      path: '/api/falcon-hybrid-stamp'
+      fullPath: '/api/falcon-hybrid-stamp'
+      preLoaderRoute: typeof ApiFalconHybridStampRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/falcon-stamp': {
       id: '/api/falcon-stamp'
       path: '/api/falcon-stamp'
@@ -1217,6 +1237,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuditStampRoute: ApiAuditStampRoute,
   ApiBridgeFraudRoute: ApiBridgeFraudRoute,
   ApiCustodyRoute: ApiCustodyRoute,
+  ApiFalconHybridStampRoute: ApiFalconHybridStampRoute,
   ApiFalconStampRoute: ApiFalconStampRoute,
   ApiGuardRoute: ApiGuardRoute,
   ApiHybridStampRoute: ApiHybridStampRoute,
@@ -1237,12 +1258,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

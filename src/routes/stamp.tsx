@@ -16,6 +16,7 @@ import {
   type HybridKeys,
 } from "@/lib/qvitrn/hybrid-sign";
 import { FALCON_HONESTY, type FalconStampMode } from "@/lib/qvitrn/falcon-meta";
+import { FALCON_HYBRID_HONESTY, isFalconHybridMode } from "@/lib/qvitrn/falcon-hybrid";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
@@ -79,6 +80,7 @@ function Stamp() {
 
   const message = job ? canonicalJobBytes(job) : null;
   const isFalcon = signMode === "falcon-512" || signMode === "falcon-1024";
+  const isFalconHybrid = isFalconHybridMode(signMode);
   const verified = Boolean(
     signMode === "mldsa65"
       ? keys && signature && message && verifyMlDsa65(signature, message, keys.publicKey)
@@ -94,7 +96,7 @@ function Stamp() {
             mldsaSig: signature,
             slhSig: slhSignature,
           })
-        : isFalcon && Boolean(keys && signature && message),
+        : (isFalcon || isFalconHybrid) && Boolean(keys && signature && message),
   );
   const royalty = quoteRoyalty(STAMP_UNITS, STAMP_RATE);
 
@@ -112,8 +114,8 @@ function Stamp() {
     setHybridReceipt(null);
     setFalconReceipt(null);
     setError(null);
-    if (signMode === "falcon-512" || signMode === "falcon-1024") {
-      // Falcon modes use desk-held ephemeral keys via /api/falcon-stamp (WASM on server).
+    if (signMode === "falcon-512" || signMode === "falcon-1024" || isFalconHybridMode(signMode)) {
+      // Falcon / Falcon-hybrid modes use desk-held ephemeral keys via API (WASM on server).
       setHybridKeys(null);
       setKeys({ publicKey: new Uint8Array(0), secretKey: new Uint8Array(0) });
       return;
@@ -135,7 +137,7 @@ function Stamp() {
     setHybridReceipt(null);
     setFalconReceipt(null);
     setError(null);
-    if (signMode === "falcon-512" || signMode === "falcon-1024") {
+    if (signMode === "falcon-512" || signMode === "falcon-1024" || isFalconHybridMode(signMode)) {
       setSignature(new Uint8Array([1])); // placeholder — real sig from desk API on stamp
       setSlhSignature(null);
       return;
@@ -154,6 +156,30 @@ function Stamp() {
 
   async function commit() {
     if (!job) return;
+    if (isFalconHybridMode(signMode)) {
+      if (!message) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const href = await fetch("/api/falcon-hybrid-stamp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            mode: signMode,
+            purpose: job.purpose,
+            messageHex: toHex(message),
+          }),
+        });
+        const fb = await href.json();
+        setFalconReceipt(JSON.stringify(fb, null, 2));
+        if (!fb.ok) setError(String(fb.detail ?? "Falcon hybrid desk stamp failed."));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Falcon hybrid stamp could not reach the operator.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (signMode === "falcon-512" || signMode === "falcon-1024") {
       if (!message) return;
       setBusy(true);
@@ -271,6 +297,11 @@ function Stamp() {
       {auditMode !== "document" ? <p className="font-mono text-[11px] text-muted">{AUDIT_STAMP_HONESTY}</p> : null}
       {signMode === "hybrid-mldsa65-slh128f" ? (
         <p className="font-mono text-[11px] text-muted">{HYBRID_SIGN_HONESTY}</p>
+      ) : null}
+      {isFalconHybrid ? (
+        <p className="font-mono text-[11px] text-muted">
+          {FALCON_HYBRID_HONESTY} Desk path: /api/falcon-hybrid-stamp. mldsa65 remains the default.
+        </p>
       ) : null}
       {isFalcon ? (
         <p className="font-mono text-[11px] text-muted">

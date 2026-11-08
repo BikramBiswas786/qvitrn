@@ -20,7 +20,7 @@ function LadderPage() {
   const [roundsJson, setRoundsJson] = useState("");
   const [activeCsv, setActiveCsv] = useState("0,1");
   const [mode, setMode] = useState<"rung-policy" | "rung-policy-w11">("rung-policy");
-  const [authMode, setAuthMode] = useState<"threshold-mldsa" | "hybrid-mldsa65-slh128f" | "falcon-512" | "falcon-1024">("threshold-mldsa");
+  const [authMode, setAuthMode] = useState<"threshold-mldsa" | "hybrid-mldsa65-slh128f" | "falcon-512" | "falcon-1024" | "hybrid-falcon512-slh128f" | "hybrid-falcon512-mldsa65">("threshold-mldsa");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(LADDER_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -65,14 +65,19 @@ function LadderPage() {
     setBusy(true);
     setReceipt(null);
     try {
-      const res = await fetch("/api/ladder", {
+      const hybrid = authMode === "hybrid-falcon512-slh128f" || authMode === "hybrid-falcon512-mldsa65";
+      const res = await fetch(hybrid ? "/api/falcon-hybrid-stamp" : "/api/ladder", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          op: "falcon-cover",
-          mode: authMode === "falcon-1024" ? "falcon-1024" : "falcon-512",
-          purpose: `ladder-ui/${nonce || "desk"}`,
-        }),
+        body: JSON.stringify(
+          hybrid
+            ? { mode: authMode, page: "ladder", purpose: `ladder-ui-hybrid/${nonce || "desk"}` }
+            : {
+                op: "falcon-cover",
+                mode: authMode === "falcon-1024" ? "falcon-1024" : "falcon-512",
+                purpose: `ladder-ui/${nonce || "desk"}`,
+              },
+        ),
       });
       const body = (await res.json()) as Record<string, unknown> & { ok: boolean; detail?: string };
       if (!body.ok) {
@@ -156,9 +161,11 @@ function LadderPage() {
           <option value="hybrid-mldsa65-slh128f">hybrid-mldsa65-slh128f</option>
           <option value="falcon-512">falcon-512 (Round-3 padded — not FIPS 206)</option>
           <option value="falcon-1024">falcon-1024 (Round-3 padded — not FIPS 206)</option>
+          <option value="hybrid-falcon512-slh128f">hybrid-falcon512-slh128f</option>
+          <option value="hybrid-falcon512-mldsa65">hybrid-falcon512-mldsa65</option>
         </select>
       </label>
-      {authMode === "falcon-512" || authMode === "falcon-1024" ? (
+      {authMode === "falcon-512" || authMode === "falcon-1024" || authMode === "hybrid-falcon512-slh128f" || authMode === "hybrid-falcon512-mldsa65" ? (
         <p className="mt-2 font-mono text-[11px] text-muted">
           Falcon ladder cover is additive. Default threshold-mldsa unchanged. Desk can POST /api/ladder op=falcon-cover.
         </p>
@@ -284,14 +291,14 @@ function LadderPage() {
         >
           Release ({shownRung})
         </button>
-        {(authMode === "falcon-512" || authMode === "falcon-1024") ? (
+        {(authMode === "falcon-512" || authMode === "falcon-1024" || authMode === "hybrid-falcon512-slh128f" || authMode === "hybrid-falcon512-mldsa65") ? (
           <button
             type="button"
             disabled={busy}
             onClick={falconCover}
             className="ml-2 rounded border border-line px-4 py-2 font-mono text-sm disabled:opacity-50"
           >
-            Anchor Falcon cover
+            Anchor Falcon / hybrid cover
           </button>
         ) : null}
         {receipt ? <pre className="overflow-x-auto rounded bg-ink/5 p-3 font-mono text-xs">{receipt}</pre> : null}

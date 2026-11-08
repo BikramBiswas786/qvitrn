@@ -19,7 +19,16 @@ function opKey() {
 export const Route = createFileRoute("/api/pq-accumulator")({
   server: {
     handlers: {
-      GET: async () => json({ ok: true, mode: "merkle-sha384", honesty: ACCUMULATOR_HONESTY }),
+      GET: async () => {
+          const { ACCUMULATOR_MODES, AJTAI_ACCUMULATOR_HONESTY } = await import("@/lib/qvitrn/pq-accumulator");
+          return json({
+            ok: true,
+            modes: ACCUMULATOR_MODES.map((m) => m.id),
+            defaultMode: "merkle-sha384",
+            honesty: ACCUMULATOR_HONESTY,
+            ajtaiHonesty: AJTAI_ACCUMULATOR_HONESTY,
+          });
+        },
       POST: async ({ request }) => {
         let body: Record<string, unknown>;
         try { body = (await request.json()) as Record<string, unknown>; } catch { return json({ ok: false, detail: "parse" }, 400); }
@@ -63,7 +72,43 @@ export const Route = createFileRoute("/api/pq-accumulator")({
           const proof = body.proof as Parameters<typeof verifyInclusion>[0];
           return json({ ok: true, verified: verifyInclusion(proof), honesty: ACCUMULATOR_HONESTY });
         }
-        return json({ ok: false, detail: "op commit|prove|verify" }, 400);
+        if (op === "ajtai-commit") {
+          const { AJTAI_ACCUMULATOR_HONESTY } = await import("@/lib/qvitrn/pq-accumulator");
+          const rootHex = String(body.rootHex ?? "");
+          const seedHex = String(body.seedHex ?? "");
+          const n = Number(body.n ?? 0);
+          if (!/^[0-9a-f]{64}$/i.test(rootHex) || !Number.isInteger(n) || n < 2) {
+            return json({ ok: false, detail: "Need rootHex (32-byte hex) and n>=2 from qvitrn-ajtai-acc CLI." }, 400);
+          }
+          if (!opKey()) return json({ ok: false, detail: "operator key missing" }, 400);
+          const sdk = await import("@hiero-ledger/sdk");
+          const client = sdk.Client.forTestnet();
+          client.setOperator(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID), sdk.PrivateKey.fromStringECDSA(opKey()));
+          client.setDefaultMaxTransactionFee(new sdk.Hbar(10));
+          const note = {
+            v: ACCUMULATOR_SCHEMA,
+            mode: "ajtai-sis-merkle",
+            n,
+            rootHex: rootHex.toLowerCase(),
+            seedHex: seedHex.toLowerCase() || null,
+            verifyOk: body.verifyOk === true,
+            honesty: "libQ-ajtai-sis-merkle-DRAFT-RED-param-pending-cleartext-membership-not-zk",
+            additiveTo: ["merkle-sha384"],
+          };
+          const submit = await new sdk.TopicMessageSubmitTransaction().setTopicId(TOPIC_ID).setMessage(JSON.stringify(note)).execute(client);
+          const receipt = await submit.getReceipt(client);
+          client.close();
+          return json({
+            ok: true,
+            mode: "ajtai-sis-merkle",
+            rootHex: note.rootHex,
+            n,
+            topicSequence: receipt.topicSequenceNumber?.toString() ?? "",
+            topicTx: submit.transactionId.toString(),
+            honesty: AJTAI_ACCUMULATOR_HONESTY,
+          });
+        }
+        return json({ ok: false, detail: "op commit|prove|verify|ajtai-commit" }, 400);
       },
     },
   },

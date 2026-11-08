@@ -1,0 +1,15 @@
+[package]
+name = "qvitrn-ajtai-acc"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Desk CLI: Enkom libQ Ajtai/SIS Merkle accumulator (CLEARTEXT membership; DRAFT params)"
+
+[dependencies]
+lib-q-lattice-zkp = { path = "../../../libQ/lib-q-lattice-zkp", default-features = true }
+lib-q-ring = { path = "../../../libQ/lib-q-ring", default-features = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"

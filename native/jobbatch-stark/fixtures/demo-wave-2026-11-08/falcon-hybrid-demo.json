@@ -1,0 +1,37 @@
+{
+  "label": "tested (desk-held agentUserA)",
+  "covers": [
+    {
+      "mode": "hybrid-falcon512-slh128f",
+      "page": "stamp",
+      "topicSequence": "117",
+      "topicTx": "0.0.11360721@1794113571.591385194",
+      "hybridRoot": "6e9b8d3bcf827ac6814e87c70fbf2c44b3a225b1e59e2748c7fbf1d56d5f47d4eff5af3e5226194348d024893db8e825",
+      "secondKind": "slh128f"
+    },
+    {
+      "mode": "hybrid-falcon512-slh128f",
+      "page": "ladder",
+      "topicSequence": "118",
+      "topicTx": "0.0.11360721@1794113575.826905234",
+      "hybridRoot": "6e9b8d3bcf827ac6814e87c70fbf2c44b3a225b1e59e2748c7fbf1d56d5f47d4eff5af3e5226194348d024893db8e825",
+      "secondKind": "slh128f"
+    },
+    {
+      "mode": "hybrid-falcon512-mldsa65",
+      "page": "stamp",
+      "topicSequence": "119",
+      "topicTx": "0.0.11360721@1794113576.969937359",
+      "hybridRoot": "58d54dd55e0faa010c84d0b1d364acdb629b49f370a353026defe20d0fec90b795b3e207ab28a38c9eb73d36aeef74aa",
+      "secondKind": "mldsa65"
+    },
+    {
+      "mode": "hybrid-falcon512-mldsa65",
+      "page": "ladder",
+      "topicSequence": "120",
+      "topicTx": "0.0.11360721@1794113576.477132441",
+      "hybridRoot": "58d54dd55e0faa010c84d0b1d364acdb629b49f370a353026defe20d0fec90b795b3e207ab28a38c9eb73d36aeef74aa",
+      "secondKind": "mldsa65"
+    }
+  ]
+}

@@ -148,11 +148,11 @@ function JobbatchPage() {
         Prover backend (additive)
         <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={proverBackend} onChange={(e) => setProverBackend(e.target.value as typeof proverBackend)}>
           <option value="risc0-stark">risc0-stark (default)</option>
-          <option value="sp1-stark">sp1-stark (intent — pqSound false until toolchain)</option>
+          <option value="sp1-stark">sp1-stark (SP1 compressed STARK — additive)</option>
         </select>
       </label>
       {proverBackend === "sp1-stark" ? (
-        <p className="mt-2 font-mono text-[11px] text-muted">sp1-stark selected: no SP1 guest/toolchain on desk yet — pqSound stays false. Default remains risc0-stark.</p>
+        <p className="mt-2 font-mono text-[11px] text-muted">sp1-stark: desk uses Succinct SP1 compressed STARK (native/jobbatch-sp1). pqSound=true only without Groth16/Plonk wrap. Default remains risc0-stark.</p>
       ) : null}
       </header>
 
