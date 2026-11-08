@@ -3,11 +3,12 @@ import { sha384Hex, sha384Text } from "./hash";
 import { fromHex, toHex, utf8 } from "./bytes";
 
 /** Additive job payload modes. Default plaintext-hash keeps prior behavior. */
-export type JobPayloadMode = "plaintext-hash" | "mlkem768-wrapped";
+export type JobPayloadMode = "plaintext-hash" | "mlkem768-wrapped" | "hqc-wrapped";
 
 export const JOB_PAYLOAD_MODES: { id: JobPayloadMode; label: string }[] = [
   { id: "plaintext-hash", label: "plaintext-hash (default — SHA-384 only on HCS)" },
   { id: "mlkem768-wrapped", label: "mlkem768-wrapped (ML-KEM-768 + AES-GCM ciphertext)" },
+  { id: "hqc-wrapped", label: "hqc-wrapped (HQC WASM + AES-GCM — experimental)" },
 ];
 
 export const KEM_PAYLOAD_HONESTY =

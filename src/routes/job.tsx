@@ -146,6 +146,9 @@ function JobPage() {
       {payloadMode === "mlkem768-wrapped" ? (
         <p className="font-mono text-[11px] text-muted">{KEM_PAYLOAD_HONESTY} Use POST /api/kem-payload (keygen|wrap|anchor). Desk demo: scripts/kem-payload-demo.mjs.</p>
       ) : null}
+      {payloadMode === "hqc-wrapped" ? (
+        <p className="font-mono text-[11px] text-muted">HQC WASM KEM + AES-GCM (experimental, not FIPS). Use POST /api/kem-payload op hqc-keygen|hqc-wrap|hqc-anchor. Desk demo: scripts/hqc-payload-demo.mjs.</p>
+      ) : null}
         <p className="mt-3 text-sm leading-6">
           Record via MCP <span className="font-mono">record_job</span> on{" "}
           <span className="font-mono">/api/mcp</span>, then pay {JOB_RECEIPT_PRICE_QVUSD} QVUSD here. Topic{" "}
