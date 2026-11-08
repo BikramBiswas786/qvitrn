@@ -7,6 +7,8 @@ import {
   checkpointHashOf,
   royaltyGateCanonical,
   verifyRoyaltyGateSig,
+  royaltyGateMessageBytes,
+  checkpointMessageBytes,
   type RoyaltyCheckpoint,
   type RoyaltyGatePayment,
 } from "./royalty-gate";
@@ -70,8 +72,8 @@ export async function anchorRoyaltyCheckpoint(input: {
   void paymentProbe;
 
   const note = {
-    v: ROYALTY_GATE_CHECKPOINT_SCHEMA,
     ...input.checkpoint,
+    v: ROYALTY_GATE_CHECKPOINT_SCHEMA,
     checkpointHash: checkpointHashOf(input.checkpoint),
     honesty: "w13-checkpoint-prototype-no-tvl",
   };
@@ -169,4 +171,119 @@ export async function payRoyaltyBehindCheckpoint(input: {
   } catch (err) {
     return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) };
   }
+}
+
+/** One-click desk path: mint ephemeral ML-DSA-65, anchor checkpoint, label signerType. */
+export async function deskRunCheckpoint(input: {
+  epoch?: number;
+  epochRoot?: string;
+  priorSequence?: string | null;
+  nonce?: string;
+  signerType: string;
+}): Promise<
+  | {
+      ok: true;
+      checkpoint: RoyaltyCheckpoint;
+      checkpointHash: string;
+      topicSequence: string;
+      topicTx: string;
+      signerType: string;
+      honesty: string;
+      detail: string;
+      pkHex: string;
+    }
+  | { ok: false; detail: string }
+> {
+  if (!operatorKeyHex()) return { ok: false, detail: "Operator key not loaded on the server." };
+  const { generateMlDsa65, signMlDsa65 } = await import("./mldsa");
+  const { toHex } = await import("./bytes");
+  const keys = generateMlDsa65();
+  const checkpoint: RoyaltyCheckpoint = {
+    v: ROYALTY_GATE_CHECKPOINT_SCHEMA,
+    epoch: Number.isInteger(input.epoch) ? (input.epoch as number) : 1,
+    epochRoot:
+      input.epochRoot && /^[0-9a-fA-F]{64}$/.test(input.epochRoot)
+        ? input.epochRoot.toLowerCase()
+        : (await import("node:crypto")).createHash("sha256").update(`epoch-${Date.now()}`).digest("hex"),
+    priorSequence: input.priorSequence ?? null,
+    nonce: input.nonce && input.nonce.length >= 4 ? input.nonce : `cp${Date.now().toString(36).slice(-8)}`,
+  };
+  const signatureHex = toHex(signMlDsa65(checkpointMessageBytes(checkpoint), keys.secretKey));
+  const pkHex = toHex(keys.publicKey);
+  const result = await anchorRoyaltyCheckpoint({ checkpoint, signatureHex, pkHex });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    checkpoint,
+    checkpointHash: result.checkpointHash,
+    topicSequence: result.topicSequence,
+    topicTx: result.topicTx,
+    signerType: input.signerType,
+    honesty: result.honesty,
+    detail: `Checkpoint anchored at seq ${result.topicSequence}. signerType=${input.signerType}.`,
+    pkHex,
+  };
+}
+
+/** Pay tiny QVUSD behind a checkpoint using desk-minted ML-DSA-65. */
+export async function deskRunPay(input: {
+  checkpoint: RoyaltyCheckpoint;
+  checkpointSequence: string;
+  beneficiary: string;
+  amount?: number;
+  nonce?: string;
+  signerType: string;
+}): Promise<
+  | {
+      ok: true;
+      topicSequence: string;
+      topicTx: string;
+      transferTx: string;
+      signerType: string;
+      honesty: string;
+      detail: string;
+      amount: number;
+      beneficiary: string;
+    }
+  | { ok: false; detail: string }
+> {
+  if (!operatorKeyHex()) return { ok: false, detail: "Operator key not loaded on the server." };
+  if (!/^0\.0\.\d+$/.test(input.beneficiary)) return { ok: false, detail: "beneficiary must be a Hedera account id." };
+  const amount = Number.isInteger(input.amount) ? (input.amount as number) : 1;
+  const { generateMlDsa65, signMlDsa65 } = await import("./mldsa");
+  const { toHex } = await import("./bytes");
+  const nonce = input.nonce && input.nonce.length >= 4 ? input.nonce : `ry${Date.now().toString(36).slice(-8)}`;
+  const keys = generateMlDsa65();
+  const secretKey = keys.secretKey;
+  const pkHex = toHex(keys.publicKey);
+  const payment: RoyaltyGatePayment = {
+    v: ROYALTY_GATE_SCHEMA,
+    checkpointHash: checkpointHashOf(input.checkpoint),
+    beneficiary: input.beneficiary,
+    amount,
+    tokenId: TOKEN_ID,
+    nonce,
+  };
+  const signatureHex = toHex(signMlDsa65(royaltyGateMessageBytes(payment), secretKey));
+  const result = await payRoyaltyBehindCheckpoint({
+    checkpoint: input.checkpoint,
+    checkpointSequence: input.checkpointSequence,
+    beneficiary: input.beneficiary,
+    amount,
+    nonce,
+    signatureHex,
+    pkHex,
+  });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    topicSequence: result.topicSequence,
+    topicTx: result.topicTx,
+    transferTx: result.transferTx,
+    signerType: input.signerType,
+    honesty: result.honesty,
+    detail: result.detail + ` signerType=${input.signerType}.`,
+    amount,
+    beneficiary: input.beneficiary,
+  };
 }

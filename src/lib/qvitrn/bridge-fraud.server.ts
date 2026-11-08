@@ -51,8 +51,8 @@ export async function openBridgeFraudClaim(input: {
     return { ok: false, detail: "Prototype bondAmount must be 1–2 QVUSD (tiny; no TVL)." };
   }
   const note = {
-    v: BRIDGE_FRAUD_SCHEMA,
     ...input.claim,
+    v: BRIDGE_FRAUD_SCHEMA,
     claimHash: claimHashOf(input.claim),
     honesty: "i5-optimistic-claim-prototype-no-tvl",
   };
@@ -150,4 +150,117 @@ export async function challengeBridgeFraud(input: {
   } catch (err) {
     return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) };
   }
+}
+
+/** Desk one-click: open an optimistic claim (no ML-DSA on claim itself). */
+export async function deskRunClaim(input: {
+  chain?: "ethereum-sepolia" | "bitcoin-testnet";
+  height?: number;
+  blockHash?: string;
+  bondAmount?: number;
+  challengeWindowSec?: number;
+  nonce?: string;
+  signerType: string;
+}): Promise<
+  | {
+      ok: true;
+      claim: BridgeFraudClaim;
+      claimHash: string;
+      topicSequence: string;
+      topicTx: string;
+      signerType: string;
+      honesty: string;
+      detail: string;
+    }
+  | { ok: false; detail: string }
+> {
+  if (!operatorKeyHex()) return { ok: false, detail: "Operator key not loaded on the server." };
+  const { randomBytes } = await import("node:crypto");
+  const claim: BridgeFraudClaim = {
+    v: BRIDGE_FRAUD_SCHEMA,
+    chain: input.chain === "bitcoin-testnet" ? "bitcoin-testnet" : "ethereum-sepolia",
+    height: Number.isInteger(input.height) ? (input.height as number) : 9_000_000 + Math.floor(Math.random() * 1000),
+    blockHash:
+      input.blockHash && /^[0-9a-fA-F]{64}$/.test(input.blockHash)
+        ? input.blockHash.toLowerCase()
+        : randomBytes(32).toString("hex"),
+    claimer: OPERATOR_ID,
+    bondAmount: Number.isInteger(input.bondAmount) ? (input.bondAmount as number) : 1,
+    challengeWindowSec: Number.isInteger(input.challengeWindowSec) ? (input.challengeWindowSec as number) : 60,
+    nonce: input.nonce && input.nonce.length >= 4 ? input.nonce : `bf${Date.now().toString(36).slice(-8)}`,
+  };
+  const result = await openBridgeFraudClaim({ claim });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    claim,
+    claimHash: result.claimHash,
+    topicSequence: result.topicSequence,
+    topicTx: result.topicTx,
+    signerType: input.signerType,
+    honesty: result.honesty,
+    detail: result.detail + ` signerType=${input.signerType}.`,
+  };
+}
+
+/** Desk one-click: challenge with ephemeral ML-DSA-65 and pay tiny bond to challenger account. */
+export async function deskRunChallenge(input: {
+  claim: BridgeFraudClaim;
+  challengerAccountId: string;
+  conflictingBlockHash?: string;
+  nonce?: string;
+  signerType: string;
+}): Promise<
+  | {
+      ok: true;
+      challenge: BridgeFraudChallenge;
+      topicSequence: string;
+      topicTx: string;
+      payoutTx: string | null;
+      signerType: string;
+      honesty: string;
+      detail: string;
+    }
+  | { ok: false; detail: string }
+> {
+  if (!operatorKeyHex()) return { ok: false, detail: "Operator key not loaded on the server." };
+  if (!/^0\.0\.\d+$/.test(input.challengerAccountId)) {
+    return { ok: false, detail: "challengerAccountId must be a Hedera account id." };
+  }
+  const { randomBytes } = await import("node:crypto");
+  const { generateMlDsa65, signMlDsa65 } = await import("./mldsa");
+  const { toHex } = await import("./bytes");
+  const { challengeMessageBytes, claimHashOf } = await import("./bridge-fraud");
+  const conflicting =
+    input.conflictingBlockHash && /^[0-9a-fA-F]{64}$/.test(input.conflictingBlockHash)
+      ? input.conflictingBlockHash.toLowerCase()
+      : randomBytes(32).toString("hex");
+  const challenge: BridgeFraudChallenge = {
+    v: BRIDGE_FRAUD_CHALLENGE_SCHEMA,
+    claimHash: claimHashOf(input.claim),
+    conflictingBlockHash: conflicting,
+    challenger: input.challengerAccountId,
+    nonce: input.nonce && input.nonce.length >= 4 ? input.nonce : `ch${Date.now().toString(36).slice(-8)}`,
+  };
+  const keys = generateMlDsa65();
+  const signatureHex = toHex(signMlDsa65(challengeMessageBytes(challenge), keys.secretKey));
+  const pkHex = toHex(keys.publicKey);
+  const result = await challengeBridgeFraud({
+    claim: input.claim,
+    challenge,
+    signatureHex,
+    pkHex,
+    challengerAccountId: input.challengerAccountId,
+  });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    challenge,
+    topicSequence: result.topicSequence,
+    topicTx: result.topicTx,
+    payoutTx: result.payoutTx,
+    signerType: input.signerType,
+    honesty: result.honesty,
+    detail: result.detail + ` signerType=${input.signerType}.`,
+  };
 }

@@ -41,6 +41,10 @@ export function checkpointHashOf(c: RoyaltyCheckpoint): string {
   return sha384Text(checkpointCanonical(c));
 }
 
+export function checkpointMessageBytes(c: RoyaltyCheckpoint): Uint8Array {
+  return utf8(checkpointCanonical(c));
+}
+
 export function royaltyGateCanonical(p: RoyaltyGatePayment): string {
   return [
     ROYALTY_GATE_SCHEMA,

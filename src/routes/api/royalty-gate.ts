@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { anchorRoyaltyCheckpoint, payRoyaltyBehindCheckpoint } from "@/lib/qvitrn/royalty-gate.server";
+import {
+  anchorRoyaltyCheckpoint,
+  payRoyaltyBehindCheckpoint,
+  deskRunCheckpoint,
+  deskRunPay,
+} from "@/lib/qvitrn/royalty-gate.server";
 import { ROYALTY_GATE_HONESTY, type RoyaltyCheckpoint } from "@/lib/qvitrn/royalty-gate";
+import { DESK_WALLETS, deskWalletById } from "@/lib/qvitrn/desk-wallets";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -9,7 +15,8 @@ function json(body: unknown, status = 200) {
 export const Route = createFileRoute("/api/royalty-gate")({
   server: {
     handlers: {
-      GET: async () => json({ ok: true, honesty: ROYALTY_GATE_HONESTY, prototype: true, noTvl: true }),
+      GET: async () =>
+        json({ ok: true, honesty: ROYALTY_GATE_HONESTY, prototype: true, noTvl: true, deskWallets: DESK_WALLETS }),
       POST: async ({ request }) => {
         let body: Record<string, unknown>;
         try {
@@ -39,7 +46,36 @@ export const Route = createFileRoute("/api/royalty-gate")({
           });
           return json({ ...result, mode: body.mode ? String(body.mode) : "checkpoint-gated" }, result.ok ? 200 : 400);
         }
-        return json({ ok: false, detail: "op must be checkpoint | pay." }, 400);
+        if (op === "desk-checkpoint") {
+          const wallet = deskWalletById(String(body.walletId ?? "")) ?? DESK_WALLETS[0];
+          const result = await deskRunCheckpoint({
+            epoch: body.epoch !== undefined ? Number(body.epoch) : undefined,
+            epochRoot: body.epochRoot ? String(body.epochRoot) : undefined,
+            priorSequence: body.priorSequence === null ? null : body.priorSequence ? String(body.priorSequence) : null,
+            nonce: body.nonce ? String(body.nonce) : undefined,
+            signerType: String(body.signerType ?? wallet.signerType),
+          });
+          return json(
+            { ...result, mode: "checkpoint-gated", walletId: wallet.id, beneficiary: wallet.accountId },
+            result.ok ? 200 : 400,
+          );
+        }
+        if (op === "desk-pay") {
+          const wallet = deskWalletById(String(body.walletId ?? "")) ?? DESK_WALLETS[0];
+          const result = await deskRunPay({
+            checkpoint: body.checkpoint as RoyaltyCheckpoint,
+            checkpointSequence: String(body.checkpointSequence ?? ""),
+            beneficiary: String(body.beneficiary ?? wallet.accountId),
+            amount: body.amount !== undefined ? Number(body.amount) : 1,
+            nonce: body.nonce ? String(body.nonce) : undefined,
+            signerType: String(body.signerType ?? wallet.signerType),
+          });
+          return json(
+            { ...result, mode: "checkpoint-gated", walletId: wallet.id },
+            result.ok ? 200 : 400,
+          );
+        }
+        return json({ ok: false, detail: "op must be checkpoint | pay | desk-checkpoint | desk-pay." }, 400);
       },
     },
   },

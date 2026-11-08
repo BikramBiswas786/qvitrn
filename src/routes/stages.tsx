@@ -1,7 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { runStages } from "@/lib/qvitrn/stages";
 
 export const Route = createFileRoute("/stages")({ component: Stages });
+
+const stageLinks: Record<number, string> = {
+  1: "/stamp",
+  2: "/rollup",
+  3: "/batch",
+  4: "/job",
+  5: "/relay",
+  6: "/escrow",
+  7: "/tescrow",
+  8: "/guard",
+  9: "/tthreshold",
+  10: "/fault",
+};
 
 function Stages() {
   const rows = runStages();
@@ -11,7 +24,9 @@ function Stages() {
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Ten stages</p>
         <h1 className="mt-2 font-serif text-4xl">What runs</h1>
         <p className="mt-3 text-sm leading-6">
-          Each row is a function in this repository. All ten are live under the owner rule of 8 November 2026; each detail line states the signer type. Topic 0.0.11345042. provesHardware and qrng stay false.
+          Each row is a function in this repository. All ten are live under the owner rule of 8 November 2026; each detail
+          line states the signer type. Topic 0.0.11345042. provesHardware and qrng stay false. Open the linked desk page
+          to operate that stage yourself.
         </p>
       </header>
       <ol className="flex flex-col gap-4">
@@ -27,10 +42,20 @@ function Stages() {
                 .map(([key, value]) => `${key}=${String(value)}`)
                 .join(" · ")}
             </p>
+            {stageLinks[row.stage] ? (
+              <p className="mt-2">
+                <a className="font-mono text-sm underline" href={stageLinks[row.stage]}>
+                  Open {stageLinks[row.stage]}
+                </a>
+              </p>
+            ) : null}
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-sm">The topic post for stage 2 is /rollup.</p>
+      <p className="mt-2 text-sm">
+        Research extras: <Link to="/royalty-gate">/royalty-gate</Link> · <Link to="/bridge-fraud">/bridge-fraud</Link> ·{" "}
+        <Link to="/ladder">/ladder</Link> · <Link to="/jobbatch">/jobbatch</Link>
+      </p>
     </main>
   );
 }
