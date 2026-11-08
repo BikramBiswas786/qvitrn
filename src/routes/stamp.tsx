@@ -15,7 +15,7 @@ import {
   type StampSignMode,
   type HybridKeys,
 } from "@/lib/qvitrn/hybrid-sign";
-import { FALCON_HONESTY, type FalconStampMode } from "@/lib/qvitrn/falcon";
+import { FALCON_HONESTY, type FalconStampMode } from "@/lib/qvitrn/falcon-meta";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";

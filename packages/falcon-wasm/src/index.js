@@ -46,11 +46,14 @@ async function resolveFactory() {
   if (typeof window === "undefined") {
     const { fileURLToPath } = await import("node:url");
     const { dirname, join } = await import("node:path");
+    const { pathToFileURL } = await import("node:url");
     const __dirname = dirname(fileURLToPath(import.meta.url));
     const jsPath = join(__dirname, "..", "dist", "falcon.js");
-    return (await import(jsPath)).default;
+    return (await import(pathToFileURL(jsPath).href)).default;
   }
-  return (await import("/falcon-wasm-factory.js")).default;
+  // Absolute public URL — keep as runtime string so bundlers do not resolve at build time.
+  const browserFactory = "/falcon-wasm-factory.js";
+  return (await import(/* @vite-ignore */ browserFactory)).default;
 }
 
 /**
