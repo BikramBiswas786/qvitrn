@@ -42,12 +42,25 @@ export const Route = createFileRoute("/api/migrate")({
           });
           if (!check.ok) return Response.json(check, { status: 400 });
           const result = await anchorMigration({
+            // default mode ecdsa-mldsa65
             intent: check.intent,
             mlDsaSignatureHex: String(body.mlDsaSignatureHex ?? ""),
             ecdsaSignatureHex: String(body.ecdsaSignatureHex ?? ""),
             label: typeof body.label === "string" ? body.label : "desk-held test key",
           });
           return Response.json(result, { status: result.ok ? 200 : 400 });
+        }
+        if (op === "anchor-threshold") {
+          const { anchorMigrationThreshold } = await import("@/lib/qvitrn/migrate.server");
+          const result = await anchorMigrationThreshold({
+            intent: body.intent as never,
+            thresholdPkHex: String(body.thresholdPkHex ?? ""),
+            thresholdSignatureHex: String(body.thresholdSignatureHex ?? ""),
+            ecdsaSignatureHex: String(body.ecdsaSignatureHex ?? ""),
+            active: Array.isArray(body.active) ? (body.active as number[]) : undefined,
+            roundsRoot: body.roundsRoot ? String(body.roundsRoot) : undefined,
+          });
+          return Response.json({ ...result, mode: "threshold-2of3-mldsa65" }, { status: result.ok ? 200 : 400 });
         }
         if (op === "verify") {
           const { readMigration } = await import("@/lib/qvitrn/migrate.server");

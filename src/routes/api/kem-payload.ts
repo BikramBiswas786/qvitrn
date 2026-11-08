@@ -28,6 +28,7 @@ export const Route = createFileRoute("/api/kem-payload")({
           ok: true,
           modes: JOB_PAYLOAD_MODES,
           defaultMode: "plaintext-hash",
+          also: ["hqc-wrapped"],
           honesty: KEM_PAYLOAD_HONESTY,
         }),
       POST: async ({ request }) => {
@@ -104,7 +105,43 @@ export const Route = createFileRoute("/api/kem-payload")({
             return json({ ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) }, 400);
           }
         }
-        return json({ ok: false, detail: "op must be keygen | wrap | unwrap | anchor." }, 400);
+        if (op === "hqc-keygen") {
+          const { hqcKeyPair } = await import("@/lib/qvitrn/hqc-kem");
+          const kp = await hqcKeyPair();
+          return json({ ok: true, mode: "hqc-wrapped", publicKeyHex: tx(kp.publicKey), privateKeyHex: tx(kp.privateKey) });
+        }
+        if (op === "hqc-wrap") {
+          const { wrapPayloadHqc } = await import("@/lib/qvitrn/hqc-kem");
+          try {
+            const wrapped = await wrapPayloadHqc({
+              plaintext: String(body.plaintext ?? ""),
+              recipientPublicKey: fx(String(body.recipientPublicKeyHex ?? "")),
+            });
+            return json({ ok: true, mode: "hqc-wrapped", wrapped });
+          } catch (err) {
+            return json({ ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 200) }, 400);
+          }
+        }
+        if (op === "hqc-anchor") {
+          const { hqcNote } = await import("@/lib/qvitrn/hqc-kem");
+          const wrapped = body.wrapped as import("@/lib/qvitrn/hqc-kem").HqcWrapped;
+          if (!wrapped || wrapped.mode !== "hqc-wrapped") return json({ ok: false, detail: "Need hqc wrapped" }, 400);
+          if (!operatorKeyHex()) return json({ ok: false, detail: "Operator key not loaded." }, 400);
+          const sdk = await import("@hiero-ledger/sdk");
+          const client = sdk.Client.forTestnet();
+          client.setOperator(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID), sdk.PrivateKey.fromStringECDSA(operatorKeyHex()));
+          client.setDefaultMaxTransactionFee(new sdk.Hbar(10));
+          const submit = await new sdk.TopicMessageSubmitTransaction().setTopicId(TOPIC_ID).setMessage(JSON.stringify(hqcNote(wrapped))).execute(client);
+          const receipt = await submit.getReceipt(client);
+          client.close();
+          return json({
+            ok: true,
+            mode: "hqc-wrapped",
+            topicSequence: receipt.topicSequenceNumber?.toString() ?? "",
+            topicTx: submit.transactionId.toString(),
+          });
+        }
+        return json({ ok: false, detail: "op must be keygen | wrap | unwrap | anchor | hqc-keygen | hqc-wrap | hqc-anchor." }, 400);
       },
     },
   },

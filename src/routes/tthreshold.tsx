@@ -8,6 +8,7 @@ export const Route = createFileRoute("/tthreshold")({ component: TthresholdPage 
 type ApiErr = { ok: false; detail: string };
 
 function TthresholdPage() {
+  const [authMode, setAuthMode] = useState<"threshold-mldsa" | "hybrid-mldsa65-slh128f">("threshold-mldsa");
   const [level, setLevel] = useState<ThresholdLevel>(65);
   const [pkHex, setPkHex] = useState("");
   const [policyId, setPolicyId] = useState("");
@@ -67,6 +68,7 @@ function TthresholdPage() {
           active,
           rounds,
           schedule: true,
+          authMode,
         }),
       });
       const body = (await res.json()) as Record<string, unknown> & { ok: boolean; detail?: string };
@@ -87,6 +89,13 @@ function TthresholdPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Relayer-TSaaS</p>
       <h1 className="mt-2 font-serif text-4xl">Threshold ML-DSA</h1>
+      <label className="mt-4 block font-mono text-xs">
+        Auth mode (additive — default threshold-mldsa)
+        <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={authMode} onChange={(e) => setAuthMode(e.target.value as typeof authMode)}>
+          <option value="threshold-mldsa">threshold-mldsa (default)</option>
+          <option value="hybrid-mldsa65-slh128f">hybrid-mldsa65-slh128f (extra SLH cover)</option>
+        </select>
+      </label>
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{TTHRESHOLD_HONESTY}</p>
       <p className="mt-2 font-mono text-xs text-muted">
         Topic {TOPIC_ID} · token {TOKEN_ID} · multi-sig MVP stays at <Link to="/tescrow">/tescrow</Link> (ML-DSA-65).

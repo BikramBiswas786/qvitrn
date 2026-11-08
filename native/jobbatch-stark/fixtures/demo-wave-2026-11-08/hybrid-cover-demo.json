@@ -1,0 +1,17 @@
+{
+  "label": "tested (desk-held test key)",
+  "covers": [
+    {
+      "page": "tthreshold",
+      "topicSequence": "104",
+      "topicTx": "0.0.10015230@1794110138.175799775"
+    },
+    {
+      "page": "ladder",
+      "topicSequence": "105",
+      "topicTx": "0.0.10015230@1794110142.950424899"
+    }
+  ],
+  "hybridRoot": "def840f2f0e88e0129cd7c9d04a3de13b13867ea91f89ef6df39bab3dfb2949e5b4f7a44b5ed453f6e39dd7cda2c80d3",
+  "honesty": "Hybrid ML-DSA-65+SLH cover notes for /tthreshold and /ladder authMode."
+}

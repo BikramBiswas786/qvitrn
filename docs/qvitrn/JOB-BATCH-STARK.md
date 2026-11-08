@@ -43,3 +43,13 @@ Academic PoC — not production. Guest does **not** yet verify ML-DSA inside the
 | **98** | **Real STARK** | `devMode: false`, `pqSound: true`, no Groth16. `supersedesSequence: "95"`. Prefer this for W11 / production-shaped demos. rootHex `8814e141…f86d`. |
 
 API/demo outputs for seq 95 must set `devMode: true` and `supersededBy` when a real receipt is anchored.
+
+## n>1 batches (2026-11-08)
+
+Guest accepts `1..=8` ML-DSA-44 signatures. Live desk check:
+
+- **DEV_MODE n=2** anchored HCS seq **107** (`scripts/jobbatch-mldsa-n2-demo.mjs`) — logic/verify path only; `pqSound` false.
+- **Real prove n=2** started separately (`RISC0_DEV_MODE=0 host selftest 2`); replace DEV note when receipt lands.
+
+Additive: does not change default `merkle-only` or single-sig real seq 98.
+

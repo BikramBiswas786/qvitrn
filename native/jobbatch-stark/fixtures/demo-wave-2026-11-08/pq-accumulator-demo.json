@@ -1,0 +1,9 @@
+{
+  "label": "tested (desk-held test key)",
+  "mode": "merkle-sha384",
+  "n": 4,
+  "rootHex": "c49676146fcba1913b6da8fdea10654da11ef1d2d69057c94c2730c6980395df6c3cb7d452374d20ac8630057f033951",
+  "topicSequence": "102",
+  "topicTx": "0.0.10015230@1794110137.086564527",
+  "honesty": "Hash-based Merkle membership — PQ-friendly assumptions; not Ajtai libQ."
+}

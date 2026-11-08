@@ -1,0 +1,12 @@
+{
+  "label": "tested (desk-held test key)",
+  "mode": "mlkem768-sealed",
+  "additiveTo": [
+    "plain-root"
+  ],
+  "packRoot": "4aa90f189074870d06a52f6363f07f036750093e257f80dbd87cbdc21945abec99cf8d5a30a4b31a30a2c641fce371a2",
+  "custodyTopic": "0.0.11361992",
+  "topicSequence": "2",
+  "topicTx": "0.0.10015230@1794110129.100318186",
+  "honesty": "Custody pack sealed with ML-KEM-768; root+digests on custody topic."
+}

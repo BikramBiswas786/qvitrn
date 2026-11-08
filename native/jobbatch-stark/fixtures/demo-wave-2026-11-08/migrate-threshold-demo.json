@@ -1,0 +1,12 @@
+{
+  "label": "tested (desk-held test key)",
+  "mode": "threshold-2of3-mldsa65",
+  "additiveTo": [
+    "ecdsa-mldsa65"
+  ],
+  "topicSequence": "99",
+  "topicTx": "0.0.10015230@1794110131.577523276",
+  "nobleOk": true,
+  "ecdsaCompactBytes": 64,
+  "honesty": "ECDSA control + 2-of-3 threshold ML-DSA-65 bind."
+}

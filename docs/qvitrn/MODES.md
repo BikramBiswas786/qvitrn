@@ -104,3 +104,69 @@ All modes are academic desk PoCs. Desk-held test keys only. Protected IDs untouc
 | `mlkem768-wrapped` | ML-KEM-768 encapsulates AES-256-GCM key; ciphertext + kem CT stay off HCS except digests. | Confidential job text with PQ KEM wrap for a recipient. |
 
 FN-DSA/Falcon remains unshipped as a JS selectable level (no `@noble` Falcon; Hedera ~2027 FN-DSA preference noted for later).
+
+---
+
+## Migrate (`/migrate`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `ecdsa-mldsa65` **(default)** | Old ECDSA proves control; single ML-DSA-65 binds the new key. | Standard ceremony. |
+| `threshold-2of3-mldsa65` | Same ECDSA control, but bind authorized by **2-of-3 threshold ML-DSA-65**. | Relayer / multi-clerk migration. |
+
+---
+
+## Custody packs (`/custody`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `plain-root` **(default)** | SHA-384 pack root on custody topic. | Open auditor packs. |
+| `mlkem768-sealed` | Pack JSON sealed to auditor via ML-KEM-768 + AES-GCM; HCS stores digests. | Confidential auditor delivery. |
+
+---
+
+## T-threshold / Ladder auth cover
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `threshold-mldsa` **(default)** | Stock threshold ML-DSA path. | Standard. |
+| `hybrid-mldsa65-slh128f` | Extra SLH-DSA-SHA2-128f cover over the same domain (dual assumption). | Want hash-based cover beside lattice threshold. |
+
+---
+
+## Stamp record schema
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `document` **(default)** | Existing document stamp job. | General. |
+| `health-audit` | Digest-only health audit record (no PHI on HCS). | Regulated health desk demos. |
+| `finance-audit` | Digest-only finance/KYC-style audit record. | Regulated finance desk demos. |
+
+---
+
+## Job KEM (extended)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `plaintext-hash` **(default)** | Digests only. | Public jobs. |
+| `mlkem768-wrapped` | ML-KEM-768 + AES-GCM. | NIST KEM. |
+| `hqc-wrapped` | HQC (WASM) + AES-GCM. | Code-based KEM experiment. |
+
+---
+
+## PQ accumulator (`/api/pq-accumulator`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `merkle-sha384` | Hash-based Merkle membership (PQ-friendly). | Attest set membership prototypes. |
+
+---
+
+## Prover backend (`/jobbatch`)
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `risc0-stark` **(default)** | Shipped Kaspa-style guest. | Production-shaped desk proofs. |
+| `sp1-stark` | Alternative backend selector; **pqSound=false** until SP1 guest+toolchain land. | Roadmap / comparison. |
+
+Jobbatch `stark-mldsa-verify` supports **n>1** (guest 1..=8). Prefer real (non-DEV_MODE) receipts.

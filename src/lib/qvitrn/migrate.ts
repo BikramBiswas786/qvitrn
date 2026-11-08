@@ -4,8 +4,15 @@ import { ML_DSA_65 } from "./constants";
 import { verifyMlDsa65 } from "./mldsa";
 
 export const MIGRATE_SCHEMA = "q-vitrn/migrate@1";
+export type MigrateMode = "ecdsa-mldsa65" | "threshold-2of3-mldsa65";
+
+export const MIGRATE_MODES: { id: MigrateMode; label: string }[] = [
+  { id: "ecdsa-mldsa65", label: "ecdsa-mldsa65 (default dual-sign)" },
+  { id: "threshold-2of3-mldsa65", label: "threshold-2of3-mldsa65 (bind key via threshold)" },
+];
+
 export const MIGRATE_HONESTY =
-  "Migration ceremony desk. An old ECDSA account proves control, binds a new ML-DSA-65 public key, and records a dual-signed receipt on HCS. Desk-held test keys only. Not a Hedera-native PQ account upgrade.";
+  "Migration ceremony desk. An old ECDSA account proves control, binds a new ML-DSA-65 public key, and records a dual-signed receipt on HCS. Desk-held test keys only. Not a Hedera-native PQ account upgrade. Additive mode threshold-2of3-mldsa65 authorizes the bind with a 2-of-3 threshold ML-DSA-65 instead of (or in addition to) a single clerk ML-DSA.";
 
 export type MigrateIntent = {
   v: typeof MIGRATE_SCHEMA;

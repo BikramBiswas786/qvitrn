@@ -1,0 +1,16 @@
+{
+  "label": "tested (desk-held test key)",
+  "modes": [
+    {
+      "mode": "health-audit",
+      "topicSequence": "100",
+      "topicTx": "0.0.10015230@1794110132.442885711"
+    },
+    {
+      "mode": "finance-audit",
+      "topicSequence": "101",
+      "topicTx": "0.0.10015230@1794110134.248525460"
+    }
+  ],
+  "honesty": "Regulated audit schemas — digests only; additive stamp modes."
+}

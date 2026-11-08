@@ -1,0 +1,12 @@
+{
+  "label": "tested (desk-held test key)",
+  "mode": "hqc-wrapped",
+  "additiveTo": [
+    "plaintext-hash",
+    "mlkem768-wrapped"
+  ],
+  "topicSequence": "103",
+  "topicTx": "0.0.10015230@1794110137.913571933",
+  "unwrapOk": true,
+  "honesty": "HQC WASM KEM + AES-GCM; digests on HCS."
+}

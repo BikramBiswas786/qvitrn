@@ -47,6 +47,7 @@ import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
+import { Route as ApiAuditStampRouteImport } from './routes/api/audit-stamp'
 import { Route as ApiBridgeFraudRouteImport } from './routes/api/bridge-fraud'
 import { Route as ApiCustodyRouteImport } from './routes/api/custody'
 import { Route as ApiGuardRouteImport } from './routes/api/guard'
@@ -57,6 +58,7 @@ import { Route as ApiKemPayloadRouteImport } from './routes/api/kem-payload'
 import { Route as ApiLadderRouteImport } from './routes/api/ladder'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
+import { Route as ApiPqAccumulatorRouteImport } from './routes/api/pq-accumulator'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiRoyaltyGateRouteImport } from './routes/api/royalty-gate'
@@ -254,6 +256,11 @@ const ApiAuction2Route = ApiAuction2RouteImport.update({
   path: '/api/auction2',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuditStampRoute = ApiAuditStampRouteImport.update({
+  id: '/api/audit-stamp',
+  path: '/api/audit-stamp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBridgeFraudRoute = ApiBridgeFraudRouteImport.update({
   id: '/api/bridge-fraud',
   path: '/api/bridge-fraud',
@@ -302,6 +309,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
 const ApiMigrateRoute = ApiMigrateRouteImport.update({
   id: '/api/migrate',
   path: '/api/migrate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPqAccumulatorRoute = ApiPqAccumulatorRouteImport.update({
+  id: '/api/pq-accumulator',
+  path: '/api/pq-accumulator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiQpuRoute = ApiQpuRouteImport.update({
@@ -374,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
+  '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
@@ -384,6 +397,7 @@ export interface FileRoutesByFullPath {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
@@ -430,6 +444,7 @@ export interface FileRoutesByTo {
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
+  '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
@@ -440,6 +455,7 @@ export interface FileRoutesByTo {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
@@ -487,6 +503,7 @@ export interface FileRoutesById {
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
+  '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/guard': typeof ApiGuardRoute
@@ -497,6 +514,7 @@ export interface FileRoutesById {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
@@ -545,6 +563,7 @@ export interface FileRouteTypes {
     | '/api/attest'
     | '/api/auction'
     | '/api/auction2'
+    | '/api/audit-stamp'
     | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
@@ -555,6 +574,7 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
@@ -601,6 +621,7 @@ export interface FileRouteTypes {
     | '/api/attest'
     | '/api/auction'
     | '/api/auction2'
+    | '/api/audit-stamp'
     | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
@@ -611,6 +632,7 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
@@ -657,6 +679,7 @@ export interface FileRouteTypes {
     | '/api/attest'
     | '/api/auction'
     | '/api/auction2'
+    | '/api/audit-stamp'
     | '/api/bridge-fraud'
     | '/api/custody'
     | '/api/guard'
@@ -667,6 +690,7 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
@@ -714,6 +738,7 @@ export interface RootRouteChildren {
   ApiAttestRoute: typeof ApiAttestRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiAuction2Route: typeof ApiAuction2Route
+  ApiAuditStampRoute: typeof ApiAuditStampRoute
   ApiBridgeFraudRoute: typeof ApiBridgeFraudRoute
   ApiCustodyRoute: typeof ApiCustodyRoute
   ApiGuardRoute: typeof ApiGuardRoute
@@ -724,6 +749,7 @@ export interface RootRouteChildren {
   ApiLadderRoute: typeof ApiLadderRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMigrateRoute: typeof ApiMigrateRoute
+  ApiPqAccumulatorRoute: typeof ApiPqAccumulatorRoute
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
@@ -1000,6 +1026,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuction2RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/audit-stamp': {
+      id: '/api/audit-stamp'
+      path: '/api/audit-stamp'
+      fullPath: '/api/audit-stamp'
+      preLoaderRoute: typeof ApiAuditStampRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/bridge-fraud': {
       id: '/api/bridge-fraud'
       path: '/api/bridge-fraud'
@@ -1068,6 +1101,13 @@ declare module '@tanstack/react-router' {
       path: '/api/migrate'
       fullPath: '/api/migrate'
       preLoaderRoute: typeof ApiMigrateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pq-accumulator': {
+      id: '/api/pq-accumulator'
+      path: '/api/pq-accumulator'
+      fullPath: '/api/pq-accumulator'
+      preLoaderRoute: typeof ApiPqAccumulatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/qpu': {
@@ -1154,6 +1194,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAttestRoute: ApiAttestRoute,
   ApiAuctionRoute: ApiAuctionRoute,
   ApiAuction2Route: ApiAuction2Route,
+  ApiAuditStampRoute: ApiAuditStampRoute,
   ApiBridgeFraudRoute: ApiBridgeFraudRoute,
   ApiCustodyRoute: ApiCustodyRoute,
   ApiGuardRoute: ApiGuardRoute,
@@ -1164,6 +1205,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLadderRoute: ApiLadderRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMigrateRoute: ApiMigrateRoute,
+  ApiPqAccumulatorRoute: ApiPqAccumulatorRoute,
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
@@ -1174,12 +1216,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

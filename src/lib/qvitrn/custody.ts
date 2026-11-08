@@ -76,3 +76,13 @@ export function validatePackShape(pack: CustodyPack): { ok: true } | { ok: false
 }
 
 export { TOPIC_ID, CUSTODY_TOPIC_ID, TOKEN_ID };
+
+export type CustodyPackMode = "plain-root" | "mlkem768-sealed";
+
+export const CUSTODY_PACK_MODES: { id: CustodyPackMode; label: string }[] = [
+  { id: "plain-root", label: "plain-root (default)" },
+  { id: "mlkem768-sealed", label: "mlkem768-sealed (encrypt pack JSON for auditor)" },
+];
+
+export const CUSTODY_SEAL_HONESTY =
+  "Additive custody pack mode: ML-KEM-768 seals the full pack JSON for an auditor recipient; HCS custody topic stores only packRoot + seal digests. Default plain-root unchanged.";

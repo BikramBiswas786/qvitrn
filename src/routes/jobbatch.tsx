@@ -18,6 +18,7 @@ function JobbatchPage() {
   const [dataOwnerAccountId, setOwner] = useState("0.0.11360722");
   const [gross, setGross] = useState(5);
   const [jobbatchMode, setJobbatchMode] = useState<"merkle-only" | "stark-digest" | "stark-mldsa-verify">("merkle-only");
+  const [proverBackend, setProverBackend] = useState<"risc0-stark" | "sp1-stark">("risc0-stark");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(
     "Batched job receipts: N q-vitrn/job@1 intent hashes fold into a sorted-pair SHA-384 Merkle root under q-vitrn/jobbatch@1. One topic anchor, one 90/10 QVUSD royalty transfer. This is a Merkle batch, not a STARK / CAPSS proof.",

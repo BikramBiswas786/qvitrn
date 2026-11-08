@@ -1,0 +1,17 @@
+{
+  "v": "q-vitrn/jobbatch-mldsa@1",
+  "rootHex": "c93e025cfd8e9a71ba6464dae70cde3f91dfde06e479a63bcd628623deee75ad",
+  "journalHex": "020000002c000000c93e025cfd8e9a71ba6464dae70cde3f91dfde06e479a63bcd628623deee75ad",
+  "imageIdHex": "548dc6232f6538f4812c7e45c78d76e646c19e41a0e2180160753577e6d90371",
+  "n": 2,
+  "level": 44,
+  "pqSound": true,
+  "scheme": "risc0-stark-mldsa44-batch",
+  "mode": "stark-mldsa-verify",
+  "batchSize": 2,
+  "unlocksLadderRung": "value-65",
+  "w11": true,
+  "devMode": true,
+  "honesty": "risc0-dev-mode-n2-logic-check-not-secure-proof",
+  "topicSequence": "107"
+}

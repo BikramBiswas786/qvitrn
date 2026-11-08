@@ -1,0 +1,12 @@
+{
+  "label": "tested (desk-held test key)",
+  "mode": "sp1-stark",
+  "additiveTo": [
+    "risc0-stark"
+  ],
+  "toolchainPresent": false,
+  "pqSound": false,
+  "topicSequence": "106",
+  "topicTx": "0.0.10015230@1794110145.032595100",
+  "honesty": "sp1-toolchain-absent-intent-only-no-pqSound"
+}

@@ -156,3 +156,89 @@ export async function readMigration(sequence: string): Promise<
     return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 200) };
   }
 }
+
+/** Additive: authorize migration bind with 2-of-3 threshold ML-DSA-65 (stock FIPS-204 verify). */
+export async function anchorMigrationThreshold(input: {
+  intent: MigrateIntent;
+  thresholdPkHex: string;
+  thresholdSignatureHex: string;
+  ecdsaSignatureHex: string;
+  active?: number[];
+  roundsRoot?: string;
+}): Promise<
+  | {
+      ok: true;
+      migrateHash: string;
+      topicSequence: string;
+      topicTx: string;
+      mode: "threshold-2of3-mldsa65";
+      honesty: string;
+      detail: string;
+    }
+  | { ok: false; detail: string }
+> {
+  const intentCheck = validateMigrateIntent(input.intent);
+  if (!intentCheck.ok) return intentCheck;
+
+  const { fromHex } = await import("./bytes");
+  const { verifyMlDsa65 } = await import("./mldsa");
+  const { migrateMessageBytes } = await import("./migrate");
+  const { ML_DSA_65 } = await import("./constants");
+  const msg = migrateMessageBytes(intentCheck.intent);
+  const pk = fromHex(input.thresholdPkHex.replace(/^0x/, "").toLowerCase());
+  const sig = fromHex(input.thresholdSignatureHex.replace(/^0x/, "").toLowerCase());
+  if (pk.length !== ML_DSA_65.publicKeyBytes || sig.length !== ML_DSA_65.signatureBytes) {
+    return { ok: false, detail: "threshold pk/sig must be ML-DSA-65 sizes." };
+  }
+  if (!verifyMlDsa65(sig, msg, pk)) return { ok: false, detail: "Threshold ML-DSA-65 verify failed." };
+
+  try {
+    const { secp256k1 } = await import("@noble/curves/secp256k1.js");
+    const { sha256 } = await import("@noble/hashes/sha2.js");
+    const digest = sha256(msg);
+    const sigBytes = Buffer.from(input.ecdsaSignatureHex.replace(/^0x/, "").toLowerCase(), "hex");
+    if (sigBytes.length !== 64) return { ok: false, detail: "ecdsaSignatureHex must be 64-byte compact." };
+    let pkBytes = Buffer.from(intentCheck.intent.oldEcdsaPkHex, "hex");
+    if (pkBytes.length === 32) pkBytes = Buffer.concat([Buffer.from([0x02]), pkBytes]);
+    if (!secp256k1.verify(sigBytes, digest, pkBytes)) {
+      return { ok: false, detail: "ECDSA verify failed." };
+    }
+  } catch (err) {
+    return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 180) };
+  }
+
+  if (!operatorKeyHex()) return { ok: false, detail: "Operator key not loaded." };
+  const migrateHash = migrateHashOf(intentCheck.intent);
+  const note = {
+    v: MIGRATE_SCHEMA,
+    mode: "threshold-2of3-mldsa65",
+    oldAccountId: intentCheck.intent.oldAccountId,
+    oldEcdsaPkPrefix: intentCheck.intent.oldEcdsaPkHex.slice(0, 16),
+    newMlDsa65PkPrefix: intentCheck.intent.newMlDsa65PkHex.slice(0, 16),
+    thresholdPkPrefix: input.thresholdPkHex.slice(0, 16),
+    migrateHash,
+    active: input.active ?? [0, 1],
+    roundsRoot: input.roundsRoot ?? null,
+    honesty: "migrate-threshold-2of3-mldsa65",
+  };
+  try {
+    return await withOperatorClient(async (sdk, client) => {
+      const submit = await new sdk.TopicMessageSubmitTransaction()
+        .setTopicId(TOPIC_ID)
+        .setMessage(JSON.stringify(note))
+        .execute(client as never);
+      const receipt = await submit.getReceipt(client as never);
+      return {
+        ok: true as const,
+        migrateHash,
+        topicSequence: receipt.topicSequenceNumber ? receipt.topicSequenceNumber.toString() : "",
+        topicTx: submit.transactionId.toString(),
+        mode: "threshold-2of3-mldsa65" as const,
+        honesty: MIGRATE_HONESTY,
+        detail: "Migration anchored with ECDSA control + 2-of-3 threshold ML-DSA-65 bind (additive mode).",
+      };
+    });
+  } catch (err) {
+    return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) };
+  }
+}

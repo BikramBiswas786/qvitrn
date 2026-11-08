@@ -7,6 +7,7 @@ export const Route = createFileRoute("/migrate")({ component: MigratePage });
 
 function MigratePage() {
   const [sequence, setSequence] = useState("");
+  const [migrateMode, setMigrateMode] = useState<"ecdsa-mldsa65" | "threshold-2of3-mldsa65">("ecdsa-mldsa65");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(MIGRATE_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -33,6 +34,13 @@ function MigratePage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Migration ceremony</p>
       <h1 className="mt-2 font-serif text-4xl">ECDSA → ML-DSA-65 bind</h1>
+      <label className="mt-4 block font-mono text-xs">
+        Mode (additive)
+        <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={migrateMode} onChange={(e) => setMigrateMode(e.target.value as typeof migrateMode)}>
+          <option value="ecdsa-mldsa65">ecdsa-mldsa65 (default)</option>
+          <option value="threshold-2of3-mldsa65">threshold-2of3-mldsa65</option>
+        </select>
+      </label>
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{MIGRATE_HONESTY}</p>
       <p className="mt-2 font-mono text-xs text-muted">
         Topic {TOPIC_ID} · dual-sign offline then anchor · see also <Link to="/custody">/custody</Link>

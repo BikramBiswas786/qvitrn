@@ -5,6 +5,7 @@ import { anchorJob } from "@/lib/qvitrn/fns";
 import { PAYEES, TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_SCHEMA, canonicalJobBytes, type Job } from "@/lib/qvitrn/job";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
+import { AUDIT_STAMP_MODES, AUDIT_STAMP_HONESTY, type AuditStampMode } from "@/lib/qvitrn/audit-stamp";
 import {
   STAMP_SIGN_MODES,
   HYBRID_SIGN_HONESTY,
@@ -46,6 +47,7 @@ function Stamp() {
   const [payee, setPayee] = useState<string>(PAYEES[0].id);
   const [nonce, setNonce] = useState("stamp0001");
   const [signMode, setSignMode] = useState<StampSignMode>("mldsa65");
+  const [auditMode, setAuditMode] = useState<AuditStampMode>("document");
   const [keys, setKeys] = useState<{ publicKey: Uint8Array; secretKey: Uint8Array } | null>(null);
   const [hybridKeys, setHybridKeys] = useState<HybridKeys | null>(null);
   const [signature, setSignature] = useState<Uint8Array | null>(null);
@@ -213,6 +215,15 @@ function Stamp() {
           ))}
         </select>
       </label>
+      <label className="mt-4 block font-mono text-xs">
+        Record schema (additive)
+        <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={auditMode} onChange={(e) => setAuditMode(e.target.value as AuditStampMode)}>
+          {AUDIT_STAMP_MODES.map((m) => (
+            <option key={m.id} value={m.id}>{m.label}</option>
+          ))}
+        </select>
+      </label>
+      {auditMode !== "document" ? <p className="font-mono text-[11px] text-muted">{AUDIT_STAMP_HONESTY}</p> : null}
       {signMode === "hybrid-mldsa65-slh128f" ? (
         <p className="font-mono text-[11px] text-muted">{HYBRID_SIGN_HONESTY}</p>
       ) : null}

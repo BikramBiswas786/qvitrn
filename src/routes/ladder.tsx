@@ -20,6 +20,7 @@ function LadderPage() {
   const [roundsJson, setRoundsJson] = useState("");
   const [activeCsv, setActiveCsv] = useState("0,1");
   const [mode, setMode] = useState<"rung-policy" | "rung-policy-w11">("rung-policy");
+  const [authMode, setAuthMode] = useState<"threshold-mldsa" | "hybrid-mldsa65-slh128f">("threshold-mldsa");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(LADDER_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -90,6 +91,7 @@ function LadderPage() {
           rounds,
           schedule: true,
           mode,
+          authMode,
         }),
       });
       const body = (await res.json()) as Record<string, unknown> & { ok: boolean; detail?: string };
@@ -117,6 +119,13 @@ function LadderPage() {
         <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={mode} onChange={(e) => setMode(e.target.value as "rung-policy" | "rung-policy-w11")}>
           <option value="rung-policy">rung-policy (default)</option>
           <option value="rung-policy-w11">rung-policy-w11 (value-65 needs ML-DSA batch STARK)</option>
+        </select>
+      </label>
+      <label className="mt-4 block font-mono text-xs">
+        Value-rung auth (additive)
+        <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={authMode} onChange={(e) => setAuthMode(e.target.value as typeof authMode)}>
+          <option value="threshold-mldsa">threshold-mldsa (default)</option>
+          <option value="hybrid-mldsa65-slh128f">hybrid-mldsa65-slh128f</option>
         </select>
       </label>
       <p className="mt-2 font-mono text-xs text-muted">
