@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ML_DSA_65, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { SEGWIT_HONESTY, SEGWIT_NOTE_MAX, messageSha384, segwitAuthMessage } from "@/lib/qvitrn/segwit";
-import { anchorSegwit } from "@/lib/qvitrn/segwit.server";
+import { anchorSegwit, readHfsFile } from "@/lib/qvitrn/segwit.server";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -10,8 +10,13 @@ function json(body: unknown, status = 200) {
 export const Route = createFileRoute("/api/segwit")({
   server: {
     handlers: {
-      GET: async () =>
-        json({
+      GET: async ({ request }) => {
+        const file = new URL(request.url).searchParams.get("file");
+        if (file) {
+          const result = await readHfsFile(file);
+          return json(result, result.ok ? 200 : 400);
+        }
+        return json({
           ok: true,
           topicId: TOPIC_ID,
           sigBytes: ML_DSA_65.signatureBytes,
@@ -21,7 +26,8 @@ export const Route = createFileRoute("/api/segwit")({
           da: "hcs-chunks",
           replacesTls: false,
           honesty: SEGWIT_HONESTY,
-        }),
+        });
+      },
       POST: async ({ request }) => {
         let body: Record<string, unknown>;
         try {

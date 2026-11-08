@@ -174,3 +174,58 @@ export async function anchorSegwit(input: {
     client.close();
   }
 }
+
+const FILE_ID = /^0\.0\.[1-9][0-9]{0,9}$/;
+
+/** The public mirror hides file bytes. A paid consensus query does not. */
+export async function readHfsFile(fileId: string): Promise<
+  | {
+      ok: true;
+      fileId: string;
+      bytes: number;
+      sha384: string;
+      source: "FileContentsQuery";
+      mirrorRest: false;
+      material: boolean;
+      message: string | null;
+      contentsBase64: string;
+    }
+  | { ok: false; detail: string }
+> {
+  if (!FILE_ID.test(fileId)) return { ok: false, detail: "File id looks like 0.0.123." };
+  if (!operatorKeyHex()) return { ok: false, detail: "Operator key is not loaded, so the file query cannot be paid." };
+  const sdk = await import("@hiero-ledger/sdk");
+  const client = sdk.Client.forTestnet() as unknown as SdkClient;
+  (client as unknown as { setOperator: (...args: unknown[]) => void }).setOperator(
+    sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
+    sdk.PrivateKey.fromStringECDSA(operatorKeyHex()),
+  );
+  try {
+    const raw = await new sdk.FileContentsQuery()
+      .setFileId(fileId)
+      .setMaxQueryPayment(new sdk.Hbar(1))
+      .execute(client as never);
+    const bytes = new Uint8Array(raw);
+    if (bytes.length > 262144) return { ok: false, detail: "File is larger than 256 KiB. Refusing to return it." };
+    const digest = sha384Hex(bytes);
+    const checked = checkWitnessFile(bytes, digest);
+    return {
+      ok: true,
+      fileId,
+      bytes: bytes.length,
+      sha384: digest,
+      source: "FileContentsQuery",
+      mirrorRest: false,
+      material: checked.ok,
+      message: checked.ok ? checked.message : null,
+      contentsBase64: Buffer.from(bytes).toString("base64"),
+    };
+  } catch (err) {
+    const secret = operatorKeyHex();
+    let message = err instanceof Error ? err.message : "query_failed";
+    if (secret && message.includes(secret)) message = message.split(secret).join("[redacted]");
+    return { ok: false, detail: message.slice(0, 280) };
+  } finally {
+    client.close();
+  }
+}

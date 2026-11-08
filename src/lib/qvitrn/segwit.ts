@@ -7,7 +7,7 @@ import { recoverPersonalSign } from "./payer";
 
 /** What this route is, and what it is not. Kept next to the bytes a funder can check. */
 export const SEGWIT_HONESTY =
-  "The 3,309-byte ML-DSA-65 signature does not fit in one consensus message. It is submitted as Hedera topic chunks, which the public mirror returns. A short note under 600 bytes names the first chunk, the chunk count, and the SHA-384 of the packed witness. The account's secp256k1 personal_sign and the lattice signature are both checked first. The free mirror does not serve File Service contents, so this path does not pretend a file URL is readable. This is not a ZK-STARK, not Celestia, and not a smart-contract account. Hedera consensus still checks only the classical signature on the topic fee. SLH-DSA on /api/hybrid-stamp is the hash-based seal. ML-KEM-768 on /api/kem-payload wraps a payload. It does not replace the host TLS.";
+  "The 3,309-byte ML-DSA-65 signature does not fit in one consensus message. It is submitted as Hedera topic chunks, which the public mirror returns. A file copy, when one exists, is invisible on that mirror. GET /api/segwit?file=0.0.123 pays a FileContentsQuery and returns the bytes. A short note under 600 bytes names the first chunk and the SHA-384. The account's secp256k1 personal_sign and the lattice signature are both checked first. This is not a ZK-STARK, not Celestia, and not a smart-contract account. Hedera accounts, schedules, and token transfers stay on classical keys. SLH-DSA on /api/hybrid-stamp is the hash-based seal. ML-KEM-768 on /api/kem-payload wraps a payload. It does not replace the host TLS.";
 
 export const SEGWIT_NOTE_MAX = 600;
 

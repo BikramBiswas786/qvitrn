@@ -14,7 +14,7 @@ function SegwitPage() {
   const [sig, setSig] = useState("");
   const [ecdsa, setEcdsa] = useState("");
   const [busy, setBusy] = useState(false);
-  const [receipt, setReceipt] = useState<string | null>(null);
+  const [fileId, setFileId] = useState("0.0.11370755");
 
   function cutLattice() {
     const keys = generateMlDsa65();
@@ -34,6 +34,24 @@ function SegwitPage() {
     const address = accounts[0];
     const signed = await eth.request({ method: "personal_sign", params: [auth, address] });
     setEcdsa(signed);
+  }
+
+  async function readFile() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/segwit?file=${encodeURIComponent(fileId)}`);
+      const body = await res.json();
+      if (body.contentsBase64) {
+        const { contentsBase64, ...rest } = body;
+        setReceipt(JSON.stringify({ ...rest, contentsBase64Bytes: contentsBase64.length }, null, 2));
+      } else {
+        setReceipt(JSON.stringify(body, null, 2));
+      }
+    } catch {
+      setReceipt("The file query did not answer.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function anchor() {
@@ -85,6 +103,17 @@ function SegwitPage() {
           <input className="mt-1 w-full rounded border border-line p-2" value={ecdsa} onChange={(e) => setEcdsa(e.target.value.trim())} />
         </label>
         {receipt ? <pre className="overflow-x-auto rounded bg-ink/5 p-3 font-mono text-xs">{receipt}</pre> : null}
+      </section>
+      <section className="mt-8 space-y-4 rounded border border-line bg-paper p-4">
+        <p className="font-serif text-2xl">Read a file the mirror hides</p>
+        <p className="text-lg leading-relaxed">The free mirror returns 404 for file contents. This query asks a consensus node and checks the lattice signature inside.</p>
+        <label className="block font-mono text-xs">
+          File id
+          <input className="mt-1 w-full rounded border border-line p-2" value={fileId} onChange={(e) => setFileId(e.target.value.trim())} />
+        </label>
+        <button type="button" disabled={busy || !fileId} onClick={readFile} className="rounded bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-50">
+          {busy ? "Reading" : "Read file"}
+        </button>
       </section>
     </main>
   );
