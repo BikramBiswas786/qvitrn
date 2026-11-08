@@ -13,6 +13,7 @@ const desk = [
   { to: "/stamp", label: "Stamp" },
   { to: "/batch", label: "Batch" },
   { to: "/rollup", label: "Rollup" },
+  { to: "/job", label: "Job" },
   { to: "/relay", label: "Relay" },
   { to: "/escrow", label: "Escrow" },
   { to: "/stages", label: "Stages" },

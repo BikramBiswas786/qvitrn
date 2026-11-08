@@ -48,7 +48,14 @@ const rows = [
     where: "Build",
     to: "/build" as const,
     price: "You set it, cap $1",
-    note: "POST /api/mcp. Tools: quote, submit_job. Gross above 1,000,000 micro-USD is refused.",
+    note: "POST /api/mcp. Tools: record_job, verify_job, get_job, quote, submit_job. Job receipt is 1 QVUSD via /job. Does not mint.",
+  },
+  {
+    name: "Job receipt",
+    where: "Job",
+    to: "/job" as const,
+    price: "1 QVUSD",
+    note: "MCP record_job anchors the hash. Pay 1 QVUSD from a non-desk key via /api/job. Operator never signs.",
   },
 ];
 

@@ -47,7 +47,7 @@ function Build() {
       </p>
       <p className="text-sm leading-relaxed text-muted">
         POST JSON-RPC to <span className="font-mono">/api/mcp</span>. Methods: initialize, tools/list, tools/call.
-        Tools: quote, submit_job. Payees that are already associated: 0.0.10729772, 0.0.10728892, 0.0.10721162,
+        Tools: record_job, verify_job, get_job, quote, submit_job. Payees that are already associated: 0.0.10729772, 0.0.10728892, 0.0.10721162,
         0.0.10012977. A prepared packet is not a receipt.
       </p>
       <pre className="ruled overflow-auto bg-paper p-4 font-mono text-xs leading-relaxed">{sample}</pre>

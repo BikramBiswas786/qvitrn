@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MAX_JOB_GROSS } from "@/lib/qvitrn/job";
 import { quoteRoyalty } from "@/lib/qvitrn/royalty";
+import { JOB_RECEIPT_PRICE_QVUSD, JOB_RECEIPT_TOOL } from "@/lib/qvitrn/job-payload";
 
 export const Route = createFileRoute("/api/mcp")({
   server: {
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/api/mcp")({
             capabilities: { tools: { listChanged: false } },
             serverInfo: { name: "q-vitrn", version: "1" },
             instructions:
-              "Testnet. Verifies an ML-DSA-65 signature, anchors a SHA-384 commitment, then settles integer micro-USD. The signature stays off the topic. A native Hedera account key is not ML-DSA. Gross cap is 1000000 micro-USD.",
+              "Testnet desk. record_job fingerprints an AI job under q-vitrn/job@1 with ML-DSA-65, anchors only the SHA-384 on topic 0.0.11345042, and labels it unpaid until a non-desk key pays 1 QVUSD. The stamp path does not mint. provesHardware and qrng stay false.",
           });
         }
         if (msg.method === "tools/list") {
@@ -49,6 +50,24 @@ export const Route = createFileRoute("/api/mcp")({
             }
             return toolText(msg.id, result);
           }
+          if (params.name === "record_job") {
+            const { recordJob } = await import("@/lib/qvitrn/job-record.server");
+            const result = await recordJob(args);
+            if (!result.ok) return toolError(msg.id, result.detail);
+            return toolText(msg.id, result);
+          }
+          if (params.name === "verify_job") {
+            const { verifyJob } = await import("@/lib/qvitrn/job-record.server");
+            const result = await verifyJob(String(args.sequence ?? ""));
+            if (!result.ok) return toolError(msg.id, result.detail);
+            return toolText(msg.id, result);
+          }
+          if (params.name === "get_job") {
+            const { getJob } = await import("@/lib/qvitrn/job-record.server");
+            const result = await getJob(String(args.sequence ?? ""));
+            if (!result.ok) return toolError(msg.id, result.detail);
+            return toolText(msg.id, result);
+          }
           return rpcError(msg.id, -32602, "Unknown tool.");
         }
         if (msg.method === "notifications/initialized") {
@@ -61,6 +80,47 @@ export const Route = createFileRoute("/api/mcp")({
 });
 
 const TOOLS = [
+  {
+    name: "record_job",
+    description: `Fingerprint an AI job (prompt, model, output or their SHA-384 hashes). Canonical under ${JOB_RECEIPT_TOOL} / q-vitrn/job@1, signed ML-DSA-65 by a desk key, SHA-384 only on the topic. Returns sequence + verify command. Labelled unpaid until a non-desk key pays ${JOB_RECEIPT_PRICE_QVUSD} QVUSD with the job hash as memo via /api/job.`,
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        prompt: { type: "string", description: "Raw prompt text (hashed; not stored on the topic)." },
+        model: { type: "string", description: "Model name or id." },
+        output: { type: "string", description: "Model output text." },
+        promptHash: { type: "string", description: "Optional SHA-384 hex of the prompt." },
+        modelHash: { type: "string", description: "Optional SHA-384 hex of the model id." },
+        outputHash: { type: "string", description: "Optional SHA-384 hex of the output." },
+        payerAccountId: {
+          type: "string",
+          description: "Optional Hedera account that will pay later (0.0.x). Named on the anchor as payee.",
+        },
+      },
+    },
+  },
+  {
+    name: "verify_job",
+    description: "Re-check a recorded job sequence: ML-DSA material vs topic commitments, and whether a non-desk 1 QVUSD payment with the job-hash memo is on the mirror.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        sequence: { type: "string", description: "Topic sequence number." },
+      },
+      required: ["sequence"],
+    },
+  },
+  {
+    name: "get_job",
+    description: "Fetch a recorded job by sequence: job hash, payload digest, paid flag, and verify command.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        sequence: { type: "string", description: "Topic sequence number." },
+      },
+      required: ["sequence"],
+    },
+  },
   {
     name: "quote",
     description: `Integer micro-USD quote. Fee is floor(gross * 150 / 10000). Jobs above ${MAX_JOB_GROSS} are rejected.`,
@@ -76,7 +136,7 @@ const TOOLS = [
   {
     name: "submit_job",
     description:
-      "Verify an ML-DSA-65 signature over q-vitrn/job@1, anchor the commitments on Hedera testnet topic 0.0.11345042, then mint and transfer QVUSD 0.0.11345194. The raw signature is not written to the topic.",
+      "Verify an ML-DSA-65 signature over q-vitrn/job@1 and anchor the commitments on Hedera testnet topic 0.0.11345042. Does not mint. Prefer record_job for AI job receipts.",
     inputSchema: {
       type: "object" as const,
       properties: {

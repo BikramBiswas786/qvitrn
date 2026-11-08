@@ -8,6 +8,7 @@
  *   node scripts/verify.mjs sequence 37
  *   node scripts/verify.mjs sequence 38
  *   node scripts/verify.mjs stage6
+ *   node scripts/verify.mjs job <sequence>
  *   node scripts/verify.mjs expected
  *
  * `expected` prints and checks the published outputs for sequences 37 and 38
@@ -178,12 +179,86 @@ async function expected() {
   if (!report.sequence37.match || !report.sequence38.match || !report.stage6.match) process.exit(1);
 }
 
+
+async function checkJob(sequence) {
+  if (!/^[1-9][0-9]{0,9}$/.test(String(sequence))) {
+    return { ok: false, detail: "Sequence must be a topic number." };
+  }
+  const row = await readSequence(sequence);
+  const note = row.note ?? {};
+  const jobHash = typeof note.intent === "string" ? note.intent : null;
+  const tool = typeof note.tool === "string" ? note.tool : null;
+  const payload = typeof note.payload === "string" ? note.payload : null;
+  if (!jobHash || !/^[0-9a-f]{96}$/.test(jobHash)) {
+    return { ok: false, sequence: row.sequence, detail: "No job hash (intent) on that sequence." };
+  }
+  let paid = false;
+  let payment = null;
+  try {
+    const body = await fetchJson(
+      `${MIRROR}/transactions?account.id=${OPERATOR}&transactiontype=CRYPTOTRANSFER&limit=25&order=desc`,
+    );
+    for (const tx of body.transactions ?? []) {
+      if (tx.result !== "SUCCESS") continue;
+      let memo = "";
+      if (typeof tx.memo_base64 === "string" && tx.memo_base64.length > 0) {
+        try {
+          memo = Buffer.from(tx.memo_base64, "base64").toString("utf8");
+        } catch {
+          continue;
+        }
+      }
+      if (memo !== jobHash) continue;
+      const credit = (tx.token_transfers ?? []).find(
+        (t) => t.token_id === TOKEN && t.account === OPERATOR && t.amount === 1,
+      );
+      const debit = (tx.token_transfers ?? []).find(
+        (t) => t.token_id === TOKEN && t.amount === -1 && t.account !== OPERATOR,
+      );
+      if (!credit || !debit) continue;
+      const payer = String(tx.transaction_id).split("-")[0] ?? "";
+      if (payer === OPERATOR || payer !== debit.account) continue;
+      paid = true;
+      payment = {
+        transactionId: tx.transaction_id,
+        payer,
+        consensus: tx.consensus_timestamp,
+        amount: 1,
+        memo,
+      };
+      break;
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      sequence: row.sequence,
+      jobHash,
+      detail: err instanceof Error ? err.message : String(err),
+    };
+  }
+  return {
+    ok: true,
+    sequence: row.sequence,
+    feePayer: row.feePayer,
+    tool,
+    payload,
+    jobHash,
+    paid,
+    payment,
+    clerkIsOperator: row.feePayer === OPERATOR,
+    detail: paid
+      ? "Job hash is on the topic. A non-desk 1 QVUSD payment with that memo is on the mirror."
+      : "Job hash is on the topic. Still unpaid (operator topic fee does not count as the job price).",
+  };
+}
+
 function usage() {
   console.error(`usage:
   node scripts/verify.mjs document "<text>" <sequence>
   node scripts/verify.mjs digest <sha384-hex> <sequence>
   node scripts/verify.mjs sequence <37|38|n>
   node scripts/verify.mjs stage6
+  node scripts/verify.mjs job <sequence>
   node scripts/verify.mjs expected`);
   process.exit(2);
 }
@@ -213,6 +288,12 @@ try {
   }
   if (cmd === "stage6") {
     const result = await checkStage6();
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ok ? 0 : 1);
+  }
+  if (cmd === "job") {
+    if (!a) usage();
+    const result = await checkJob(a);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }

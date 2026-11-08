@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as JobRouteImport } from './routes/job'
 import { Route as BatchRouteImport } from './routes/batch'
 import { Route as BooksRouteImport } from './routes/books'
 import { Route as BuildRouteImport } from './routes/build'
@@ -33,6 +34,7 @@ import { Route as StarstreamRouteImport } from './routes/starstream'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
+import { Route as ApiJobRouteImport } from './routes/api/job'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
@@ -41,6 +43,11 @@ import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobRoute = JobRouteImport.update({
+  id: '/job',
+  path: '/job',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BatchRoute = BatchRouteImport.update({
@@ -158,6 +165,11 @@ const ApiAuctionRoute = ApiAuctionRouteImport.update({
   path: '/api/auction',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiJobRoute = ApiJobRouteImport.update({
+  id: '/api/job',
+  path: '/api/job',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
   id: '/api/mcp',
   path: '/api/mcp',
@@ -195,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
+  '/job': typeof JobRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
@@ -206,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/job': typeof ApiJobRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/verify': typeof ApiVerifyRoute
 }
@@ -225,6 +239,7 @@ export interface FileRoutesByTo {
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
+  '/job': typeof JobRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
@@ -236,6 +251,7 @@ export interface FileRoutesByTo {
   '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/job': typeof ApiJobRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/verify': typeof ApiVerifyRoute
 }
@@ -256,6 +272,7 @@ export interface FileRoutesById {
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
   '/ready': typeof ReadyRoute
+  '/job': typeof JobRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/services': typeof ServicesRoute
@@ -267,6 +284,7 @@ export interface FileRoutesById {
   '/api/auction': typeof ApiAuctionRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/job': typeof ApiJobRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/verify': typeof ApiVerifyRoute
 }
@@ -288,6 +306,7 @@ export interface FileRouteTypes {
     | '/papers'
     | '/path'
     | '/ready'
+    | '/job'
     | '/relay'
     | '/rollup'
     | '/services'
@@ -299,6 +318,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/mcp'
     | '/api/qpu'
+    | '/api/job'
     | '/api/relay'
     | '/api/verify'
   fileRoutesByTo: FileRoutesByTo
@@ -318,6 +338,7 @@ export interface FileRouteTypes {
     | '/papers'
     | '/path'
     | '/ready'
+    | '/job'
     | '/relay'
     | '/rollup'
     | '/services'
@@ -329,6 +350,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/mcp'
     | '/api/qpu'
+    | '/api/job'
     | '/api/relay'
     | '/api/verify'
   id:
@@ -348,6 +370,7 @@ export interface FileRouteTypes {
     | '/papers'
     | '/path'
     | '/ready'
+    | '/job'
     | '/relay'
     | '/rollup'
     | '/services'
@@ -359,6 +382,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/mcp'
     | '/api/qpu'
+    | '/api/job'
     | '/api/relay'
     | '/api/verify'
   fileRoutesById: FileRoutesById
@@ -379,6 +403,7 @@ export interface RootRouteChildren {
   PapersRoute: typeof PapersRoute
   PathRoute: typeof PathRoute
   ReadyRoute: typeof ReadyRoute
+  JobRoute: typeof JobRoute
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   ServicesRoute: typeof ServicesRoute
@@ -390,6 +415,7 @@ export interface RootRouteChildren {
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiQpuRoute: typeof ApiQpuRoute
+  ApiJobRoute: typeof ApiJobRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
 }
@@ -501,6 +527,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReadyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/job': {
+      id: '/job'
+      path: '/job'
+      fullPath: '/job'
+      preLoaderRoute: typeof JobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/relay': {
       id: '/relay'
       path: '/relay'
@@ -578,6 +611,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiQpuRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/job': {
+      id: '/api/job'
+      path: '/api/job'
+      fullPath: '/api/job'
+      preLoaderRoute: typeof ApiJobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/relay': {
       id: '/api/relay'
       path: '/api/relay'
@@ -611,6 +651,7 @@ const rootRouteChildren: RootRouteChildren = {
   PapersRoute: PapersRoute,
   PathRoute: PathRoute,
   ReadyRoute: ReadyRoute,
+  JobRoute: JobRoute,
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   ServicesRoute: ServicesRoute,
@@ -622,6 +663,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuctionRoute: ApiAuctionRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiQpuRoute: ApiQpuRoute,
+  ApiJobRoute: ApiJobRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiVerifyRoute: ApiVerifyRoute,
 }
