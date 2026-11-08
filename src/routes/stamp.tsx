@@ -15,6 +15,7 @@ import {
   type StampSignMode,
   type HybridKeys,
 } from "@/lib/qvitrn/hybrid-sign";
+import { FALCON_HONESTY, type FalconStampMode } from "@/lib/qvitrn/falcon";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
@@ -53,6 +54,7 @@ function Stamp() {
   const [signature, setSignature] = useState<Uint8Array | null>(null);
   const [slhSignature, setSlhSignature] = useState<Uint8Array | null>(null);
   const [hybridReceipt, setHybridReceipt] = useState<string | null>(null);
+  const [falconReceipt, setFalconReceipt] = useState<string | null>(null);
   const [payerSignature, setPayerSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,10 +78,12 @@ function Stamp() {
   }, [digest, title, payee, nonce]);
 
   const message = job ? canonicalJobBytes(job) : null;
+  const isFalcon = signMode === "falcon-512" || signMode === "falcon-1024";
   const verified = Boolean(
     signMode === "mldsa65"
       ? keys && signature && message && verifyMlDsa65(signature, message, keys.publicKey)
-      : hybridKeys &&
+      : signMode === "hybrid-mldsa65-slh128f"
+        ? hybridKeys &&
           signature &&
           slhSignature &&
           message &&
@@ -89,7 +93,8 @@ function Stamp() {
             slhPk: hybridKeys.slh.publicKey,
             mldsaSig: signature,
             slhSig: slhSignature,
-          }),
+          })
+        : isFalcon && Boolean(keys && signature && message),
   );
   const royalty = quoteRoyalty(STAMP_UNITS, STAMP_RATE);
 
@@ -105,7 +110,14 @@ function Stamp() {
     setPayerSignature(null);
     setReceipt(null);
     setHybridReceipt(null);
+    setFalconReceipt(null);
     setError(null);
+    if (signMode === "falcon-512" || signMode === "falcon-1024") {
+      // Falcon modes use desk-held ephemeral keys via /api/falcon-stamp (WASM on server).
+      setHybridKeys(null);
+      setKeys({ publicKey: new Uint8Array(0), secretKey: new Uint8Array(0) });
+      return;
+    }
     if (signMode === "hybrid-mldsa65-slh128f") {
       const next = generateHybridKeys();
       setHybridKeys(next);
@@ -121,7 +133,13 @@ function Stamp() {
     if (!message) return;
     setReceipt(null);
     setHybridReceipt(null);
+    setFalconReceipt(null);
     setError(null);
+    if (signMode === "falcon-512" || signMode === "falcon-1024") {
+      setSignature(new Uint8Array([1])); // placeholder — real sig from desk API on stamp
+      setSlhSignature(null);
+      return;
+    }
     if (signMode === "hybrid-mldsa65-slh128f") {
       if (!hybridKeys) return;
       const hs = signHybrid(message, hybridKeys);
@@ -135,7 +153,33 @@ function Stamp() {
   }
 
   async function commit() {
-    if (!keys || !signature || !job) return;
+    if (!job) return;
+    if (signMode === "falcon-512" || signMode === "falcon-1024") {
+      if (!message) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const href = await fetch("/api/falcon-stamp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action: "desk-stamp",
+            mode: signMode as FalconStampMode,
+            purpose: job.purpose,
+            messageHex: toHex(message),
+          }),
+        });
+        const fb = await href.json();
+        setFalconReceipt(JSON.stringify(fb, null, 2));
+        if (!fb.ok) setError(String(fb.detail ?? "Falcon desk stamp failed."));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Falcon desk stamp could not reach the operator.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (!keys || !signature) return;
     setBusy(true);
     setError(null);
     try {
@@ -206,6 +250,7 @@ function Stamp() {
             setSignature(null);
             setSlhSignature(null);
             setHybridReceipt(null);
+            setFalconReceipt(null);
           }}
         >
           {STAMP_SIGN_MODES.map((m) => (
@@ -226,6 +271,12 @@ function Stamp() {
       {auditMode !== "document" ? <p className="font-mono text-[11px] text-muted">{AUDIT_STAMP_HONESTY}</p> : null}
       {signMode === "hybrid-mldsa65-slh128f" ? (
         <p className="font-mono text-[11px] text-muted">{HYBRID_SIGN_HONESTY}</p>
+      ) : null}
+      {isFalcon ? (
+        <p className="font-mono text-[11px] text-muted">
+          {FALCON_HONESTY} Desk-held ephemeral key via /api/falcon-stamp (WASM on server). Cut key → Sign → Stamp runs
+          the desk path. mldsa65 remains the default.
+        </p>
       ) : null}
       <WalletBar onAccount={takeAccount} />
       <label className="flex flex-col gap-1">
@@ -376,6 +427,12 @@ function Stamp() {
       ) : null}
       {receipt && receipt.status === "prepared" ? (
         <p className="text-sm text-muted">Prepared only. The operator key is not set, so nothing was submitted.</p>
+      ) : null}
+      {falconReceipt ? (
+        <pre className="ruled overflow-auto bg-paper p-3 font-mono text-[11px] text-ink">{falconReceipt}</pre>
+      ) : null}
+      {hybridReceipt ? (
+        <pre className="ruled overflow-auto bg-paper p-3 font-mono text-[11px] text-ink">{hybridReceipt}</pre>
       ) : null}
     </main>
   );

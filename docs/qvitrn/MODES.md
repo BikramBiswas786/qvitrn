@@ -2,7 +2,7 @@
 
 **Rule:** never make an existing mode obsolete. Each new approach is an **additional** user-selectable mode. APIs take a `mode` string; pages expose a mode selector. The **old default still works** when `mode` is omitted.
 
-Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production.
+Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production. Falcon-512/1024 additive modes shipped.
 
 ---
 
@@ -93,6 +93,8 @@ All modes are academic desk PoCs. Desk-held test keys only. Protected IDs untouc
 |---|---|---|
 | `mldsa65` **(default)** | Single ML-DSA-65 over the job/stamp message. | Standard Q-VITRN stamp path. |
 | `hybrid-mldsa65-slh128f` | Same message signed by **both** ML-DSA-65 and SLH-DSA-SHA2-128f; both must verify (dual assumption / HashSign-style). Compact HCS note stores `hybridRoot`. | Want hash-based + lattice coverage without dropping ML-DSA-65. |
+| `falcon-512` | Round-3 **Falcon-padded-512** (PQClean clean → WASM). Server verify + desk ephemeral key. **Not FIPS 206 FN-DSA.** See `FALCON.md`. | Want Falcon as an alternate lattice signature choice. |
+| `falcon-1024` | Round-3 **Falcon-padded-1024** (same package). | Higher Falcon security level. |
 
 ---
 
@@ -103,7 +105,7 @@ All modes are academic desk PoCs. Desk-held test keys only. Protected IDs untouc
 | `plaintext-hash` **(default)** | Only SHA-384 of prompt/model/output on HCS. | Public or already-encrypted off-chain payloads. |
 | `mlkem768-wrapped` | ML-KEM-768 encapsulates AES-256-GCM key; ciphertext + kem CT stay off HCS except digests. | Confidential job text with PQ KEM wrap for a recipient. |
 
-FN-DSA/Falcon remains unshipped as a JS selectable level (no `@noble` Falcon; Hedera ~2027 FN-DSA preference noted for later).
+Falcon Round-3 padded is now selectable on `/stamp` via `@qvitrn/falcon-wasm` (see `FALCON.md`). Still **not** final FIPS 206 FN-DSA.
 
 ---
 

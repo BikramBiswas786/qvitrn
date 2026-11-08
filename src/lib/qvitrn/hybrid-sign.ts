@@ -5,11 +5,13 @@ import { ML_DSA_65 } from "./constants";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "./mldsa";
 
 /** Additive stamp/identity signing modes. Default mldsa65 keeps prior behavior. */
-export type StampSignMode = "mldsa65" | "hybrid-mldsa65-slh128f";
+export type StampSignMode = "mldsa65" | "hybrid-mldsa65-slh128f" | "falcon-512" | "falcon-1024";
 
 export const STAMP_SIGN_MODES: { id: StampSignMode; label: string }[] = [
   { id: "mldsa65", label: "mldsa65 (default)" },
   { id: "hybrid-mldsa65-slh128f", label: "hybrid-mldsa65-slh128f (ML-DSA-65 + SLH-DSA-SHA2-128f)" },
+  { id: "falcon-512", label: "falcon-512 (Round-3 Falcon-padded — NOT FIPS 206 FN-DSA)" },
+  { id: "falcon-1024", label: "falcon-1024 (Round-3 Falcon-padded — NOT FIPS 206 FN-DSA)" },
 ];
 
 export const HYBRID_SIGN_HONESTY =
