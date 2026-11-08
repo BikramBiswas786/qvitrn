@@ -1,0 +1,161 @@
+import { OPERATOR_ID, TOPIC_ID } from "./constants";
+import { sha384Hex } from "./hash";
+import { fromHex } from "./bytes";
+import { checkSegwit, checkWitnessFile, compactSegwitNote, SEGWIT_HONESTY, witnessBytes, type SegwitCheck } from "./segwit";
+
+const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
+
+function operatorKeyHex(): string {
+  return (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
+}
+
+type SdkClient = { close(): void };
+
+async function mirrorAccount(accountId: string): Promise<{ evm: string } | { detail: string }> {
+  const res = await fetch(`${MIRROR}/accounts/${accountId}`);
+  if (!res.ok) return { detail: `Mirror account ${accountId} returned ${res.status}.` };
+  const body = (await res.json()) as { evm_address?: string; key?: { _type?: string } };
+  if (!body.evm_address) return { detail: "Mirror account has no evm_address." };
+  if (body.key?._type && body.key._type !== "ECDSA_SECP256K1") {
+    return { detail: `Account key is ${body.key._type}. This path needs ECDSA.` };
+  }
+  return { evm: body.evm_address };
+}
+
+async function readChunks(firstSequence: number, total: number): Promise<Uint8Array | null> {
+  const parts: Uint8Array[] = [];
+  for (let index = 0; index < total; index += 1) {
+    const res = await fetch(`${MIRROR}/topics/${TOPIC_ID}/messages/${firstSequence + index}`);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { message?: string; chunk_info?: { number?: number; total?: number } };
+    if (!body.message) return null;
+    if (body.chunk_info?.total !== total) return null;
+    if (body.chunk_info?.number !== index + 1) return null;
+    parts.push(Buffer.from(body.message, "base64"));
+  }
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+export async function anchorSegwit(input: {
+  message: string;
+  accountId: string;
+  mldsaPkHex: string;
+  mldsaSigHex: string;
+  ecdsaSigHex: string;
+}): Promise<
+  | {
+      ok: true;
+      topicId: string;
+      chunkSequence: string;
+      chunkTotal: number;
+      noteSequence: string;
+      topicTx: string;
+      noteTx: string;
+      witnessSha384: string;
+      noteBytes: number;
+      witnessBytes: number;
+      mirrorReadable: boolean;
+      zk: false;
+      da: "hcs-chunks";
+      honesty: string;
+    }
+  | { ok: false; detail: string }
+> {
+  if (!operatorKeyHex()) return { ok: false, detail: "Operator key is not loaded. Nothing was written." };
+  const account = await mirrorAccount(input.accountId);
+  if ("detail" in account) return { ok: false, detail: account.detail };
+  let checked: SegwitCheck;
+  try {
+    checked = checkSegwit({
+      message: input.message,
+      accountId: input.accountId,
+      expectedEvm: account.evm,
+      publicKey: fromHex(input.mldsaPkHex),
+      signature: fromHex(input.mldsaSigHex),
+      ecdsaSigHex: input.ecdsaSigHex,
+    });
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : "Bad hex." };
+  }
+  if (!checked.ok) return checked;
+  const packed = witnessBytes(input.message, fromHex(input.mldsaPkHex), fromHex(input.mldsaSigHex));
+  if (sha384Hex(packed) !== checked.witnessSha384) {
+    return { ok: false, detail: "Witness hash changed between check and write." };
+  }
+  const sdk = await import("@hiero-ledger/sdk");
+  const client = sdk.Client.forTestnet() as unknown as SdkClient;
+  (client as unknown as { setOperator: (...args: unknown[]) => void }).setOperator(
+    sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
+    sdk.PrivateKey.fromStringECDSA(operatorKeyHex()),
+  );
+  (client as unknown as { setDefaultMaxTransactionFee: (fee: unknown) => void }).setDefaultMaxTransactionFee(
+    new sdk.Hbar(20),
+  );
+  try {
+    const witnessSubmit = await new sdk.TopicMessageSubmitTransaction()
+      .setTopicId(TOPIC_ID)
+      .setMessage(Buffer.from(packed))
+      .setMaxChunks(20)
+      .execute(client as never);
+    const witnessReceipt = await witnessSubmit.getReceipt(client as never);
+    if (witnessReceipt.status.toString() !== "SUCCESS" || !witnessReceipt.topicSequenceNumber) {
+      return { ok: false, detail: witnessReceipt.status.toString() };
+    }
+    const chunkSequence = Number(witnessReceipt.topicSequenceNumber.toString());
+    const chunkTotal = Math.ceil(packed.length / 1024);
+    let mirrorReadable = false;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const bytes = await readChunks(chunkSequence, chunkTotal);
+      if (bytes) {
+        mirrorReadable = checkWitnessFile(bytes, checked.witnessSha384).ok;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    const note = compactSegwitNote({
+      chunkSequence: String(chunkSequence),
+      chunkTotal,
+      witnessSha384: checked.witnessSha384,
+      accountId: input.accountId,
+      ecdsaSigHex: input.ecdsaSigHex,
+    });
+    const noteSubmit = await new sdk.TopicMessageSubmitTransaction()
+      .setTopicId(TOPIC_ID)
+      .setMessage(note)
+      .execute(client as never);
+    const noteReceipt = await noteSubmit.getReceipt(client as never);
+    if (noteReceipt.status.toString() !== "SUCCESS" || !noteReceipt.topicSequenceNumber) {
+      return { ok: false, detail: noteReceipt.status.toString() };
+    }
+    return {
+      ok: true,
+      topicId: TOPIC_ID,
+      chunkSequence: String(chunkSequence),
+      chunkTotal,
+      noteSequence: noteReceipt.topicSequenceNumber.toString(),
+      topicTx: witnessSubmit.transactionId.toString(),
+      noteTx: noteSubmit.transactionId.toString(),
+      witnessSha384: checked.witnessSha384,
+      noteBytes: new TextEncoder().encode(note).length,
+      witnessBytes: packed.length,
+      mirrorReadable,
+      zk: false,
+      da: "hcs-chunks",
+      honesty: SEGWIT_HONESTY,
+    };
+  } catch (err) {
+    const secret = operatorKeyHex();
+    let message = err instanceof Error ? err.message : "network_error";
+    if (secret && message.includes(secret)) message = message.split(secret).join("[redacted]");
+    return { ok: false, detail: message.slice(0, 280) };
+  } finally {
+    client.close();
+  }
+}

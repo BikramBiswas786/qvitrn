@@ -54,6 +54,14 @@ async function writePublicFile(
     const appendReceipt = await appended.getReceipt(client as never);
     if (appendReceipt.status.toString() !== "SUCCESS") throw new Error(appendReceipt.status.toString());
   }
+  // A keyed file is not served by the public mirror. Drop the key after the last append.
+  const cleared = await new sdk.FileUpdateTransaction()
+    .setFileId(fileId)
+    .setKeys([])
+    .setMaxTransactionFee(new sdk.Hbar(5))
+    .execute(client as never);
+  const clearReceipt = await cleared.getReceipt(client as never);
+  if (clearReceipt.status.toString() !== "SUCCESS") throw new Error(clearReceipt.status.toString());
   return fileId.toString();
 }
 

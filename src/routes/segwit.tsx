@@ -1,0 +1,91 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { TOPIC_ID } from "@/lib/qvitrn/constants";
+import { SEGWIT_HONESTY, segwitAuthMessage, messageSha384 } from "@/lib/qvitrn/segwit";
+import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
+import { toHex } from "@/lib/qvitrn/bytes";
+
+export const Route = createFileRoute("/segwit")({ component: SegwitPage });
+
+function SegwitPage() {
+  const [message, setMessage] = useState("Witness for a lattice signature that does not fit in one topic message.");
+  const [accountId, setAccountId] = useState("");
+  const [pk, setPk] = useState("");
+  const [sig, setSig] = useState("");
+  const [ecdsa, setEcdsa] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<string | null>(null);
+
+  function cutLattice() {
+    const keys = generateMlDsa65();
+    const signature = signMlDsa65(new TextEncoder().encode(message), keys.secretKey);
+    setPk(toHex(keys.publicKey));
+    setSig(toHex(signature));
+  }
+
+  async function signAccount() {
+    const auth = segwitAuthMessage(accountId, messageSha384(message));
+    const eth = (window as unknown as { ethereum?: { request: (args: unknown) => Promise<string> } }).ethereum;
+    if (!eth) {
+      setReceipt("No wallet on this page. Paste a personal_sign of the auth line, or use MetaMask.");
+      return;
+    }
+    const accounts = (await eth.request({ method: "eth_requestAccounts" })) as unknown as string[];
+    const address = accounts[0];
+    const signed = await eth.request({ method: "personal_sign", params: [auth, address] });
+    setEcdsa(signed);
+  }
+
+  async function anchor() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/segwit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message, accountId, mldsaPkHex: pk, mldsaSigHex: sig, ecdsaSigHex: ecdsa }),
+      });
+      const body = await res.json();
+      setReceipt(JSON.stringify(body, null, 2));
+    } catch {
+      setReceipt("The witness route did not answer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-10">
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">Public witness</p>
+      <h1 className="mt-2 font-serif text-4xl">The signature stays whole</h1>
+      <p className="mt-4 text-lg leading-relaxed text-ink/90">{SEGWIT_HONESTY}</p>
+      <p className="mt-2 font-mono text-xs text-muted">Topic {TOPIC_ID}. zk is false. The mirror returns the chunks. The free mirror does not return file contents.</p>
+      <section className="mt-8 space-y-4 rounded border border-line bg-paper p-4">
+        <label className="block font-mono text-xs">
+          Account id
+          <input className="mt-1 w-full rounded border border-line p-2" value={accountId} onChange={(e) => setAccountId(e.target.value.trim())} placeholder="0.0.11353312" />
+        </label>
+        <label className="block font-mono text-xs">
+          Message
+          <textarea className="mt-1 w-full rounded border border-line p-2" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={cutLattice} className="rounded bg-ink px-4 py-2 font-mono text-sm text-paper">
+            Cut lattice signature
+          </button>
+          <button type="button" onClick={signAccount} className="rounded border border-ink px-4 py-2 font-mono text-sm">
+            Sign with MetaMask
+          </button>
+          <button type="button" disabled={busy || !pk || !sig || !ecdsa || !accountId} onClick={anchor} className="rounded bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-50">
+            {busy ? "Writing" : "Anchor"}
+          </button>
+        </div>
+        <p className="font-mono text-xs text-muted">Lattice signature {sig ? `${sig.length / 2} bytes` : "not cut"}. Account signature {ecdsa ? "present" : "missing"}.</p>
+        <label className="block font-mono text-xs">
+          Or paste the personal_sign hex
+          <input className="mt-1 w-full rounded border border-line p-2" value={ecdsa} onChange={(e) => setEcdsa(e.target.value.trim())} />
+        </label>
+        {receipt ? <pre className="overflow-x-auto rounded bg-ink/5 p-3 font-mono text-xs">{receipt}</pre> : null}
+      </section>
+    </main>
+  );
+}
