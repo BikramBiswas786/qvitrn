@@ -3,6 +3,7 @@ import { useState } from "react";
 
 const papers = [
   { to: "/guide", label: "Guide", note: "User guide with screenshots" },
+  { to: "/compare", label: "Compare", note: "Q-VITRN vs other PQ chains" },
   { to: "/papers", label: "Papers", note: "Guidebook and whitepaper only" },
   { href: "/papers/guidebook.pdf", label: "Guidebook", note: "Full how-to for every page" },
   { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "Long scientific explanation" },

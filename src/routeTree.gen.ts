@@ -18,6 +18,7 @@ import { Route as BridgeFraudRouteImport } from './routes/bridge-fraud'
 import { Route as BuildRouteImport } from './routes/build'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CheckRouteImport } from './routes/check'
+import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ConsumeRouteImport } from './routes/consume'
 import { Route as CustodyRouteImport } from './routes/custody'
 import { Route as EscrowRouteImport } from './routes/escrow'
@@ -112,6 +113,11 @@ const CardRoute = CardRouteImport.update({
 const CheckRoute = CheckRouteImport.update({
   id: '/check',
   path: '/check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConsumeRoute = ConsumeRouteImport.update({
@@ -375,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/build': typeof BuildRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
+  '/compare': typeof CompareRoute
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
@@ -436,6 +443,7 @@ export interface FileRoutesByTo {
   '/build': typeof BuildRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
+  '/compare': typeof CompareRoute
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
@@ -498,6 +506,7 @@ export interface FileRoutesById {
   '/build': typeof BuildRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
+  '/compare': typeof CompareRoute
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
@@ -561,6 +570,7 @@ export interface FileRouteTypes {
     | '/build'
     | '/card'
     | '/check'
+    | '/compare'
     | '/consume'
     | '/custody'
     | '/escrow'
@@ -622,6 +632,7 @@ export interface FileRouteTypes {
     | '/build'
     | '/card'
     | '/check'
+    | '/compare'
     | '/consume'
     | '/custody'
     | '/escrow'
@@ -683,6 +694,7 @@ export interface FileRouteTypes {
     | '/build'
     | '/card'
     | '/check'
+    | '/compare'
     | '/consume'
     | '/custody'
     | '/escrow'
@@ -745,6 +757,7 @@ export interface RootRouteChildren {
   BuildRoute: typeof BuildRoute
   CardRoute: typeof CardRoute
   CheckRoute: typeof CheckRoute
+  CompareRoute: typeof CompareRoute
   ConsumeRoute: typeof ConsumeRoute
   CustodyRoute: typeof CustodyRoute
   EscrowRoute: typeof EscrowRoute
@@ -860,6 +873,13 @@ declare module '@tanstack/react-router' {
       path: '/check'
       fullPath: '/check'
       preLoaderRoute: typeof CheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/consume': {
@@ -1225,6 +1245,7 @@ const rootRouteChildren: RootRouteChildren = {
   BuildRoute: BuildRoute,
   CardRoute: CardRoute,
   CheckRoute: CheckRoute,
+  CompareRoute: CompareRoute,
   ConsumeRoute: ConsumeRoute,
   CustodyRoute: CustodyRoute,
   EscrowRoute: EscrowRoute,
