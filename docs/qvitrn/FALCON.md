@@ -44,3 +44,15 @@ See package test output. Both padded-512 and padded-1024 KAT `.rsp` files match 
 2. Desk stamp uses **ephemeral** keys held only for that request (demo). Do not treat as durable identity.
 3. Falcon-1024 needs a large WASM stack (build uses 8 MiB); keep that when rebuilding.
 4. Browser can load `/falcon.wasm` + `/falcon-wasm-factory.js`; stamp UI currently prefers the server desk path for reliability on Vercel.
+
+
+## Ladder cover (additive)
+
+| Surface | Behavior |
+|---|---|
+| `/ladder` authMode | `falcon-512`, `falcon-1024` beside `threshold-mldsa` (default) and `hybrid-mldsa65-slh128f` |
+| `/api/ladder` | `op: "falcon-cover"` — ephemeral desk Falcon keygen+sign+verify+HCS note |
+| HCS | `q-vitrn/ladder-falcon-cover@1` (seqs **114** / **115** on 2026-11-08) |
+| Demo | `node scripts/ladder-falcon-demo.mjs` (desk agentUserA submit) |
+
+Does **not** replace the threshold value rung. Round-3 Falcon-padded only — not FIPS 206.

@@ -48,8 +48,10 @@ API/demo outputs for seq 95 must set `devMode: true` and `supersededBy` when a r
 
 Guest accepts `1..=8` ML-DSA-44 signatures. Live desk check:
 
-- **DEV_MODE n=2** anchored HCS seq **107** (`scripts/jobbatch-mldsa-n2-demo.mjs`) — logic/verify path only; `pqSound` false.
-- **Real prove n=2** started separately (`RISC0_DEV_MODE=0 host selftest 2`); replace DEV note when receipt lands.
+| Sequence | Kind | Note |
+|---|---|---|
+| **107** | **DEV_MODE n=2** | Logic/verify path only. `devMode: true`. **Superseded by seq 113.** |
+| **113** | **Real STARK n=2** | `devMode: false`, `pqSound: true`, no Groth16. `supersedesSequence: "107"`. rootHex `c93e025c…ee75ad`. Signer: desk-held agentUserA. Prefer this for W11. |
 
 Additive: does not change default `merkle-only` or single-sig real seq 98.
 

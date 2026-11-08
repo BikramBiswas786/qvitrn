@@ -122,8 +122,74 @@ export const Route = createFileRoute("/api/ladder")({
           const result = await readLadderAnchor(body.sequence);
           return Response.json(result, { status: result.ok ? 200 : 400 });
         }
+        if (op === "falcon-cover") {
+          const {
+            buildLadderFalconCover,
+            isLadderFalconAuthMode,
+            ladderFalconCoverMessage,
+            LADDER_FALCON_COVER_SCHEMA,
+            FALCON_HONESTY,
+          } = await import("@/lib/qvitrn/ladder-falcon");
+          const { OPERATOR_ID, TOPIC_ID } = await import("@/lib/qvitrn/constants");
+          const mode = String(body.mode ?? "falcon-512");
+          if (!isLadderFalconAuthMode(mode)) {
+            return Response.json({ ok: false, detail: "mode must be falcon-512 or falcon-1024." }, { status: 400 });
+          }
+          const purpose = String(body.purpose ?? "ladder-falcon-cover").slice(0, 160);
+          const messageHex = typeof body.messageHex === "string" ? body.messageHex : "";
+          const { fromHex } = await import("@/lib/qvitrn/bytes");
+          const message = messageHex ? fromHex(messageHex) : ladderFalconCoverMessage(purpose);
+          const cover = await buildLadderFalconCover({ mode, message, purpose });
+          const opHex = (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
+          if (!opHex) {
+            return Response.json({
+              ok: true,
+              anchored: false,
+              ...cover,
+              schema: LADDER_FALCON_COVER_SCHEMA,
+              honesty: FALCON_HONESTY,
+              detail: "Falcon ladder cover built (ephemeral desk key). Operator key missing — not anchored.",
+            });
+          }
+          const sdk = await import("@hiero-ledger/sdk");
+          const client = sdk.Client.forTestnet();
+          client.setOperator(
+            sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
+            sdk.PrivateKey.fromStringECDSA(opHex),
+          );
+          client.setDefaultMaxTransactionFee(new sdk.Hbar(10));
+          const note = {
+            v: LADDER_FALCON_COVER_SCHEMA,
+            page: "ladder",
+            authMode: mode,
+            level: cover.level,
+            purpose,
+            falconRoot: cover.falconRoot,
+            messageSha384: cover.messageSha384,
+            pkBytes: cover.pkBytes,
+            sigBytes: cover.sigBytes,
+            honesty: "round3-falcon-padded-ladder-cover-not-fips206",
+            label: "tested (desk-held ephemeral falcon key; sk not returned)",
+          };
+          const submit = await new sdk.TopicMessageSubmitTransaction()
+            .setTopicId(TOPIC_ID)
+            .setMessage(JSON.stringify(note))
+            .execute(client);
+          const receipt = await submit.getReceipt(client);
+          client.close();
+          return Response.json({
+            ok: true,
+            anchored: true,
+            ...cover,
+            schema: LADDER_FALCON_COVER_SCHEMA,
+            topicSequence: receipt.topicSequenceNumber ? receipt.topicSequenceNumber.toString() : null,
+            topicTx: submit.transactionId.toString(),
+            honesty: FALCON_HONESTY,
+            detail: "Falcon ladder auth cover anchored. Additive; threshold-mldsa default unchanged.",
+          });
+        }
         return Response.json(
-          { ok: false, detail: "op is preview, register, message, release, or verify." },
+          { ok: false, detail: "op is preview, register, message, release, verify, or falcon-cover." },
           { status: 400 },
         );
       },

@@ -27,3 +27,13 @@ node scripts/verify.mjs ladder <sequence>
 ```
 
 Desk-held test keys only. `provesHardware` / `qrng` stay false.
+
+
+## Additive Falcon cover (2026-11-08)
+
+`authMode` on `/ladder` may be `falcon-512` or `falcon-1024` in addition to `threshold-mldsa` (default) and `hybrid-mldsa65-slh128f`.
+
+- Schema: `q-vitrn/ladder-falcon-cover@1`
+- Demo: `node scripts/ladder-falcon-demo.mjs` (desk agent submit)
+- Live evidence: HCS seq **114** (512), **115** (1024)
+- Honesty: Round-3 Falcon-padded via WASM — **not** FIPS 206 FN-DSA. Does not replace the threshold value rung.

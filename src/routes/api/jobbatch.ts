@@ -107,13 +107,78 @@ export const Route = createFileRoute("/api/jobbatch")({
           }
         }
         if (op === "settle-mldsa" || (op === "settle-stark" && body.mode === "stark-mldsa-verify")) {
-          // Additive mode: ML-DSA-verify-in-guest STARK (alongside merkle-only + stark-digest).
-          return Response.json({
-            ok: false,
-            detail: "Use scripts/jobbatch-mldsa-demo.mjs to prove+anchor; API settle-mldsa accepts a pre-verified receipt summary.",
+          // Accept a pre-verified receipt summary (native CLI verify already done on the desk).
+          const rootHex = String(body.rootHex ?? "");
+          const journalHex = String(body.journalHex ?? "").slice(0, 80);
+          const imageIdHex = String(body.imageIdHex ?? "");
+          const n = Number(body.n ?? body.batchSize ?? 0);
+          const level = Number(body.level ?? 44);
+          const pqSound = body.pqSound === true;
+          const devMode = body.devMode === true;
+          const scheme = String(body.scheme ?? "risc0-stark-mldsa44-batch");
+          if (!/^[0-9a-f]{64}$/.test(rootHex) || !/^[0-9a-f]{64}$/.test(imageIdHex) || !Number.isInteger(n) || n < 1 || n > 8) {
+            return Response.json({
+              ok: false,
+              detail: "Need rootHex+imageIdHex (64 hex), n in 1..8, after native verify.",
+              mode: "stark-mldsa-verify",
+            }, { status: 400 });
+          }
+          if (!pqSound && !devMode) {
+            return Response.json({
+              ok: false,
+              detail: "Pass pqSound:true for real STARK, or label DEV with devMode:true.",
+              mode: "stark-mldsa-verify",
+            }, { status: 400 });
+          }
+          const opHex = (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
+          if (!opHex) {
+            return Response.json({ ok: false, detail: "Operator key not loaded." }, { status: 400 });
+          }
+          const { OPERATOR_ID, TOPIC_ID } = await import("@/lib/qvitrn/constants");
+          const sdk = await import("@hiero-ledger/sdk");
+          const client = sdk.Client.forTestnet();
+          client.setOperator(
+            sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
+            sdk.PrivateKey.fromStringECDSA(opHex),
+          );
+          client.setDefaultMaxTransactionFee(new sdk.Hbar(10));
+          const note: Record<string, unknown> = {
+            v: "q-vitrn/jobbatch-mldsa@1",
+            rootHex,
+            journalHex,
+            imageIdHex,
+            n,
+            level,
+            pqSound: pqSound && !devMode,
+            scheme,
             mode: "stark-mldsa-verify",
-            hint: "POST with rootHex, journalHex, imageIdHex, n, level, pqSound:true after native verify.",
-          }, { status: 501 });
+            batchSize: n,
+            unlocksLadderRung: "value-65",
+            w11: true,
+            devMode,
+            honesty: devMode
+              ? "risc0-dev-mode-logic-check-not-secure-proof"
+              : "risc0-stark-mldsa44-batch-no-groth16",
+            label: "tested (desk pre-verified summary via settle-mldsa)",
+          };
+          if (typeof body.supersedesSequence === "string") note.supersedesSequence = body.supersedesSequence;
+          const submit = await new sdk.TopicMessageSubmitTransaction()
+            .setTopicId(TOPIC_ID)
+            .setMessage(JSON.stringify(note))
+            .execute(client);
+          const receipt = await submit.getReceipt(client);
+          client.close();
+          return Response.json({
+            ok: true,
+            mode: "stark-mldsa-verify",
+            n,
+            rootHex,
+            pqSound: note.pqSound,
+            devMode,
+            topicSequence: receipt.topicSequenceNumber ? receipt.topicSequenceNumber.toString() : null,
+            topicTx: submit.transactionId.toString(),
+            detail: "Pre-verified ML-DSA batch STARK summary anchored. Prefer native CLI verify before calling.",
+          });
         }
         return Response.json({ ok: false, detail: "op is preview, settle, proof, verify, settle-stark, settle-mldsa, verify-mldsa, or verify-stark. mode: merkle-only | stark-digest | stark-mldsa-verify." }, { status: 400 });
       },

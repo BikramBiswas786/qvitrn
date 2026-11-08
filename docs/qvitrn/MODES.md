@@ -2,7 +2,7 @@
 
 **Rule:** never make an existing mode obsolete. Each new approach is an **additional** user-selectable mode. APIs take a `mode` string; pages expose a mode selector. The **old default still works** when `mode` is omitted.
 
-Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production. Falcon-512/1024 additive modes shipped.
+Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production. Falcon on /stamp and /ladder; real STARK n=2 seq 113.
 
 ---
 
@@ -133,6 +133,10 @@ Falcon Round-3 padded is now selectable on `/stamp` via `@qvitrn/falcon-wasm` (s
 |---|---|---|
 | `threshold-mldsa` **(default)** | Stock threshold ML-DSA path. | Standard. |
 | `hybrid-mldsa65-slh128f` | Extra SLH-DSA-SHA2-128f cover over the same domain (dual assumption). | Want hash-based cover beside lattice threshold. |
+| `falcon-512` (/ladder) | Round-3 Falcon-padded-512 cover note (`q-vitrn/ladder-falcon-cover@1`). **Not FIPS 206.** | Want Falcon as an additive ladder auth cover. |
+| `falcon-1024` (/ladder) | Round-3 Falcon-padded-1024 cover. | Higher Falcon level on ladder. |
+
+API: `POST /api/ladder` `op: "falcon-cover"` with `mode: "falcon-512"|"falcon-1024"`. Default `threshold-mldsa` unchanged.
 
 ---
 

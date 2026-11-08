@@ -1,0 +1,20 @@
+{
+  "label": "tested (desk-held agentUserA)",
+  "covers": [
+    {
+      "mode": "falcon-512",
+      "topicSequence": "114",
+      "topicTx": "0.0.11360721@1794113203.595812776",
+      "falconRoot": "d7c3ebe20e7b98fdf450b00eabdb9a18ef44725ac2c97c12fbaa3d19dbd5ffbb72055b0836ea4b52472e18d57d3e72b0",
+      "verifyOk": true
+    },
+    {
+      "mode": "falcon-1024",
+      "topicSequence": "115",
+      "topicTx": "0.0.11360721@1794113202.227091042",
+      "falconRoot": "a734407cb4c97faf14d63c3e3e508c518e9462d456291cc77b03cc769aade6a0b963bd40c3eab545a9cd4a8af27965a5",
+      "verifyOk": true
+    }
+  ],
+  "honesty": "Round-3 Falcon-padded (PQClean clean) via WASM — NOT final FIPS 206 FN-DSA. Desk PoC. Update when FIPS 206 ships if encodings differ."
+}

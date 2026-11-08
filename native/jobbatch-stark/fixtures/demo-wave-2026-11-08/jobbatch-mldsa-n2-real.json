@@ -1,0 +1,15 @@
+{
+  "label": "tested (desk-held agentUserA)",
+  "mode": "stark-mldsa-verify",
+  "n": 2,
+  "rootHex": "c93e025cfd8e9a71ba6464dae70cde3f91dfde06e479a63bcd628623deee75ad",
+  "verifyOk": true,
+  "topicSequence": "113",
+  "topicTx": "0.0.11360721@1794113125.904429409",
+  "realProve": true,
+  "devMode": false,
+  "supersedesSequence": "107",
+  "pqSound": true,
+  "honesty": "risc0-stark-mldsa44-batch-n2-no-groth16",
+  "signerType": "desk-held-agentUserA"
+}

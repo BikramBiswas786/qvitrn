@@ -20,7 +20,7 @@ function LadderPage() {
   const [roundsJson, setRoundsJson] = useState("");
   const [activeCsv, setActiveCsv] = useState("0,1");
   const [mode, setMode] = useState<"rung-policy" | "rung-policy-w11">("rung-policy");
-  const [authMode, setAuthMode] = useState<"threshold-mldsa" | "hybrid-mldsa65-slh128f">("threshold-mldsa");
+  const [authMode, setAuthMode] = useState<"threshold-mldsa" | "hybrid-mldsa65-slh128f" | "falcon-512" | "falcon-1024">("threshold-mldsa");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(LADDER_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -56,6 +56,34 @@ function LadderPage() {
       setNote(`Registered ${body.policyId}. ${body.honesty}`);
     } catch {
       setNote("The register route did not answer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function falconCover() {
+    setBusy(true);
+    setReceipt(null);
+    try {
+      const res = await fetch("/api/ladder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "falcon-cover",
+          mode: authMode === "falcon-1024" ? "falcon-1024" : "falcon-512",
+          purpose: `ladder-ui/${nonce || "desk"}`,
+        }),
+      });
+      const body = (await res.json()) as Record<string, unknown> & { ok: boolean; detail?: string };
+      if (!body.ok) {
+        setNote(String(body.detail ?? "falcon-cover failed"));
+        setReceipt(JSON.stringify(body, null, 2));
+        return;
+      }
+      setReceipt(JSON.stringify(body, null, 2));
+      setNote(String(body.detail ?? "falcon-cover ok"));
+    } catch (err) {
+      setNote(String(err instanceof Error ? err.message : err));
     } finally {
       setBusy(false);
     }
@@ -126,8 +154,15 @@ function LadderPage() {
         <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={authMode} onChange={(e) => setAuthMode(e.target.value as typeof authMode)}>
           <option value="threshold-mldsa">threshold-mldsa (default)</option>
           <option value="hybrid-mldsa65-slh128f">hybrid-mldsa65-slh128f</option>
+          <option value="falcon-512">falcon-512 (Round-3 padded — not FIPS 206)</option>
+          <option value="falcon-1024">falcon-1024 (Round-3 padded — not FIPS 206)</option>
         </select>
       </label>
+      {authMode === "falcon-512" || authMode === "falcon-1024" ? (
+        <p className="mt-2 font-mono text-[11px] text-muted">
+          Falcon ladder cover is additive. Default threshold-mldsa unchanged. Desk can POST /api/ladder op=falcon-cover.
+        </p>
+      ) : null}
       <p className="mt-2 font-mono text-xs text-muted">
         Topic {TOPIC_ID} · token {TOKEN_ID} · threshold Relayer at <Link to="/tthreshold">/tthreshold</Link> · docs
         PAYMENT-LADDER.md
@@ -249,6 +284,16 @@ function LadderPage() {
         >
           Release ({shownRung})
         </button>
+        {(authMode === "falcon-512" || authMode === "falcon-1024") ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={falconCover}
+            className="ml-2 rounded border border-line px-4 py-2 font-mono text-sm disabled:opacity-50"
+          >
+            Anchor Falcon cover
+          </button>
+        ) : null}
         {receipt ? <pre className="overflow-x-auto rounded bg-ink/5 p-3 font-mono text-xs">{receipt}</pre> : null}
       </section>
 
