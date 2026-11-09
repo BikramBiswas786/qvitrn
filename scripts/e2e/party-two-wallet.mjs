@@ -48,9 +48,9 @@ const rnd = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 // 1. Two brand-new wallets onboard from the faucet.
 const parties = {};
 // E2E_REUSE=labelA,labelB: wallets the faucet contract already set up (after the desk's 24-hour cap).
-const reuse = (process.env.E2E_REUSE ?? "").split(",").filter(Boolean).map((l) => JSON.parse(readFileSync(keysFile, "utf8"))[l]);
+const reuseWallets = (process.env.E2E_REUSE ?? "").split(",").filter(Boolean).map((l) => JSON.parse(readFileSync(keysFile, "utf8"))[l]);
 for (const name of ["A", "B"]) {
-  const r0 = reuse[name === "A" ? 0 : 1];
+  const r0 = reuseWallets[name === "A" ? 0 : 1];
   const w = r0 ? new Wallet(r0.privateKey) : Wallet.createRandom();
   if (!r0) saveKey(`party${name}-${Date.now()}`, w);
   const k = r0 ? pqKeys(new Uint8Array(Buffer.from(r0.pqSeedHex, "hex"))) : pqKeys();
@@ -112,7 +112,9 @@ for (const [n, p] of Object.entries(parties)) {
   const t = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${p.acct}/tokens?token.id=0.0.11345194`).then((r) => r.json());
   log(`balance-${n}`, { account: p.acct, qvusd: t.tokens?.[0]?.balance });
 }
-const pass = [out.steps.find((s) => s.k === "onboard-A").fundSource === "faucet", out.steps.find((s) => s.k === "onboard-B").fundSource === "faucet", c.ok, !reuse.ok, !selfR.ok, !wrongR.ok, chR.ok, !ch2R.ok, !fin.ok, cpR.ok, off.ok, !colA.ok, col.ok, !col2.ok];
+// A reused wallet was set up by the faucet contract in an earlier run; it answers "already".
+const fromFaucet = (k) => { const s = out.steps.find((x) => x.k === k); return s.fundSource === "faucet" || (reuseWallets.length > 0 && s.ok && /already set up/.test(s.detail ?? "")); };
+const pass = [fromFaucet("onboard-A"), fromFaucet("onboard-B"), c.ok, !reuse.ok, !selfR.ok, !wrongR.ok, chR.ok, !ch2R.ok, !fin.ok, cpR.ok, off.ok, !colA.ok, col.ok, !col2.ok];
 out.pass = pass.every(Boolean);
 out.checks = pass;
 writeFileSync(OUT, JSON.stringify(out, null, 1));

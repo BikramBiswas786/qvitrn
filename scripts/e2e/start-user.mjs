@@ -52,7 +52,8 @@ const evm = ((await page.getByText(/Wallet 0x/).textContent()) ?? "").match(/0x[
 note(`connected ${evm}`);
 
 const setupBtn = page.getByRole("button", { name: /Set up this wallet/ });
-if (await setupBtn.count()) await setupBtn.click();
+await page.waitForTimeout(3000); // let the page read the wallet's status first
+if ((await setupBtn.count()) && (await setupBtn.isEnabled())) await setupBtn.click();
 await page.getByRole("button", { name: /Set up ✓/ }).waitFor({ timeout: 240_000 }).catch(() => {});
 const setupText = await page.locator("section").nth(1).innerText();
 note(`setup: ${setupText.replace(/\s+/g, " ").slice(0, 300)}`);
