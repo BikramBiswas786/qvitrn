@@ -39,7 +39,6 @@ import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
 import { Route as RoyaltyGateRouteImport } from './routes/royalty-gate'
-import { Route as SealRouteImport } from './routes/seal'
 import { Route as SegwitRouteImport } from './routes/segwit'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as StagesRouteImport } from './routes/stages'
@@ -49,7 +48,6 @@ import { Route as StartRouteImport } from './routes/start'
 import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as TthresholdRouteImport } from './routes/tthreshold'
-import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
@@ -74,7 +72,6 @@ import { Route as ApiPqAccumulatorRouteImport } from './routes/api/pq-accumulato
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiRoyaltyGateRouteImport } from './routes/api/royalty-gate'
-import { Route as ApiSealRouteImport } from './routes/api/seal'
 import { Route as ApiSegwitRouteImport } from './routes/api/segwit'
 import { Route as ApiServiceRouteImport } from './routes/api/service'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
@@ -231,11 +228,6 @@ const RoyaltyGateRoute = RoyaltyGateRouteImport.update({
   path: '/royalty-gate',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SealRoute = SealRouteImport.update({
-  id: '/seal',
-  path: '/seal',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SegwitRoute = SegwitRouteImport.update({
   id: '/segwit',
   path: '/segwit',
@@ -279,11 +271,6 @@ const TimelineRoute = TimelineRouteImport.update({
 const TthresholdRoute = TthresholdRouteImport.update({
   id: '/tthreshold',
   path: '/tthreshold',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const VerifyRoute = VerifyRouteImport.update({
-  id: '/verify',
-  path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WhyRoute = WhyRouteImport.update({
@@ -406,11 +393,6 @@ const ApiRoyaltyGateRoute = ApiRoyaltyGateRouteImport.update({
   path: '/api/royalty-gate',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSealRoute = ApiSealRouteImport.update({
-  id: '/api/seal',
-  path: '/api/seal',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiSegwitRoute = ApiSegwitRouteImport.update({
   id: '/api/segwit',
   path: '/api/segwit',
@@ -468,7 +450,6 @@ export interface FileRoutesByFullPath {
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
-  '/seal': typeof SealRoute
   '/segwit': typeof SegwitRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
@@ -478,7 +459,6 @@ export interface FileRoutesByFullPath {
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
-  '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -503,7 +483,6 @@ export interface FileRoutesByFullPath {
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
-  '/api/seal': typeof ApiSealRoute
   '/api/segwit': typeof ApiSegwitRoute
   '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
@@ -541,7 +520,6 @@ export interface FileRoutesByTo {
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
-  '/seal': typeof SealRoute
   '/segwit': typeof SegwitRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
@@ -551,7 +529,6 @@ export interface FileRoutesByTo {
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
-  '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -576,7 +553,6 @@ export interface FileRoutesByTo {
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
-  '/api/seal': typeof ApiSealRoute
   '/api/segwit': typeof ApiSegwitRoute
   '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
@@ -615,7 +591,6 @@ export interface FileRoutesById {
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
-  '/seal': typeof SealRoute
   '/segwit': typeof SegwitRoute
   '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
@@ -625,7 +600,6 @@ export interface FileRoutesById {
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
-  '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -650,7 +624,6 @@ export interface FileRoutesById {
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
-  '/api/seal': typeof ApiSealRoute
   '/api/segwit': typeof ApiSegwitRoute
   '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
@@ -690,7 +663,6 @@ export interface FileRouteTypes {
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
-    | '/seal'
     | '/segwit'
     | '/services'
     | '/stages'
@@ -700,7 +672,6 @@ export interface FileRouteTypes {
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
-    | '/verify'
     | '/why'
     | '/api/attest'
     | '/api/auction'
@@ -725,7 +696,6 @@ export interface FileRouteTypes {
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
-    | '/api/seal'
     | '/api/segwit'
     | '/api/service'
     | '/api/tescrow'
@@ -763,7 +733,6 @@ export interface FileRouteTypes {
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
-    | '/seal'
     | '/segwit'
     | '/services'
     | '/stages'
@@ -773,7 +742,6 @@ export interface FileRouteTypes {
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
-    | '/verify'
     | '/why'
     | '/api/attest'
     | '/api/auction'
@@ -798,7 +766,6 @@ export interface FileRouteTypes {
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
-    | '/api/seal'
     | '/api/segwit'
     | '/api/service'
     | '/api/tescrow'
@@ -836,7 +803,6 @@ export interface FileRouteTypes {
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
-    | '/seal'
     | '/segwit'
     | '/services'
     | '/stages'
@@ -846,7 +812,6 @@ export interface FileRouteTypes {
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
-    | '/verify'
     | '/why'
     | '/api/attest'
     | '/api/auction'
@@ -871,7 +836,6 @@ export interface FileRouteTypes {
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
-    | '/api/seal'
     | '/api/segwit'
     | '/api/service'
     | '/api/tescrow'
@@ -910,7 +874,6 @@ export interface RootRouteChildren {
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   RoyaltyGateRoute: typeof RoyaltyGateRoute
-  SealRoute: typeof SealRoute
   SegwitRoute: typeof SegwitRoute
   ServicesRoute: typeof ServicesRoute
   StagesRoute: typeof StagesRoute
@@ -920,7 +883,6 @@ export interface RootRouteChildren {
   TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
   TthresholdRoute: typeof TthresholdRoute
-  VerifyRoute: typeof VerifyRoute
   WhyRoute: typeof WhyRoute
   ApiAttestRoute: typeof ApiAttestRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
@@ -945,7 +907,6 @@ export interface RootRouteChildren {
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
-  ApiSealRoute: typeof ApiSealRoute
   ApiSegwitRoute: typeof ApiSegwitRoute
   ApiServiceRoute: typeof ApiServiceRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
@@ -1165,13 +1126,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoyaltyGateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/seal': {
-      id: '/seal'
-      path: '/seal'
-      fullPath: '/seal'
-      preLoaderRoute: typeof SealRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/segwit': {
       id: '/segwit'
       path: '/segwit'
@@ -1233,13 +1187,6 @@ declare module '@tanstack/react-router' {
       path: '/tthreshold'
       fullPath: '/tthreshold'
       preLoaderRoute: typeof TthresholdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/verify': {
-      id: '/verify'
-      path: '/verify'
-      fullPath: '/verify'
-      preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/why': {
@@ -1410,13 +1357,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRoyaltyGateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/seal': {
-      id: '/api/seal'
-      path: '/api/seal'
-      fullPath: '/api/seal'
-      preLoaderRoute: typeof ApiSealRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/segwit': {
       id: '/api/segwit'
       path: '/api/segwit'
@@ -1486,7 +1426,6 @@ const rootRouteChildren: RootRouteChildren = {
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   RoyaltyGateRoute: RoyaltyGateRoute,
-  SealRoute: SealRoute,
   SegwitRoute: SegwitRoute,
   ServicesRoute: ServicesRoute,
   StagesRoute: StagesRoute,
@@ -1496,7 +1435,6 @@ const rootRouteChildren: RootRouteChildren = {
   TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,
   TthresholdRoute: TthresholdRoute,
-  VerifyRoute: VerifyRoute,
   WhyRoute: WhyRoute,
   ApiAttestRoute: ApiAttestRoute,
   ApiAuctionRoute: ApiAuctionRoute,
@@ -1521,7 +1459,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
-  ApiSealRoute: ApiSealRoute,
   ApiSegwitRoute: ApiSegwitRoute,
   ApiServiceRoute: ApiServiceRoute,
   ApiTescrowRoute: ApiTescrowRoute,

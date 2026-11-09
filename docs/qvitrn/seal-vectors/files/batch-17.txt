@@ -1,2 +1,0 @@
-q-vitrn seal@1 test vector file 17
-Every byte of this file is covered by its leaf.

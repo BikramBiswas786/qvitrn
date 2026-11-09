@@ -1,0 +1,5 @@
+(a) #694 expected PASS -> PASS 0.0.11345042#694 [exit code: 0]
+(b) #695 expected ROOT_MISMATCH -> FAIL ROOT_MISMATCH: the leaf list on the mirror does not rebuild the committed Merkle root [exit code: 1]
+(c) #697 expected MISSING_CHUNK -> FAIL MISSING_CHUNK: signature chunk 3 of 4 is not on the mirror in the stated range [exit code: 1]
+(d) #698 expected KEY_NOT_FIRST -> FAIL KEY_NOT_FIRST: the key announcement ends at 0.0.11381220#321, not before the seal's first witness message #319 [exit code: 1]
+(e) #699 expected EMPTY_COVERAGE -> FAIL EMPTY_COVERAGE: leaf 0 is SHA-384 of empty input (38b060a7…) but declares 3995383 bytes [exit code: 1]

@@ -1,143 +1,59 @@
-# q-vitrn/seal@1: full-file batch seal
+# q-vitrn/seal@1
 
-Status: testnet (Hedera testnet, main topic `0.0.11345042`, material topic `0.0.11381220`). Written 2026-11-09.
-Reference code: `src/lib/qvitrn/seal-core.mjs`. Standalone verifier: `tools/verify.mjs` (also served at `/tools/verify.mjs`).
-Test vectors: `docs/qvitrn/seal-vectors/`.
+Every rule below is checked by `tools/verify.mjs` and has a failure code. A seal passes only if every rule holds. The verifier takes two inputs, a mirror URL and a main-topic sequence, and reads nothing but the Hedera mirror. Each rule has a live test case on testnet: [seal-vectors/README.md](seal-vectors/README.md).
 
-A seal binds a batch of files to one lattice signature. Every byte of every file is covered. The signature, the public key
-and the leaf list are stored as topic messages, so a verifier needs only a Hedera mirror node.
+| | Value |
+|---|---|
+| Main topic | `0.0.11345042` (Hedera testnet) |
+| Material topic | `0.0.11381220` |
+| Signature | ML-DSA-65 (FIPS 204) only: public key 1,952 bytes, signature 3,309 bytes |
+| Hashes | SHA-384 |
 
-## 1. Leaf
+**L1 Leaf.** `leaf = SHA-384("q-vitrn/seal@1" || u64be(file length) || every byte of the file)`. The length is that of the whole file. To check a file, recompute its leaf from the whole file:
+`{ printf 'q-vitrn/seal@1'; perl -e 'print pack("Q>",shift)' $(stat -c %s F); cat F; } | sha384sum`.
+A leaf over part of a file does not match that file. A leaf over zero bytes fails, and so does `SHA-384("")` (`38b060a7…`) presented as any file's leaf, whatever length is declared. → `EMPTY_COVERAGE`
 
-```
-leaf = SHA-384( "q-vitrn/seal@1" || u64be(length) || file[0 .. length) )
-```
+**L2 Entry.** Each leaf is stored as an entry: `u64be(declared length) || leaf` (56 bytes). A declared length of 0 fails. → `EMPTY_COVERAGE`. The declared lengths must add up to the commitment's `bytes`. → `LENGTH_TOTAL`
 
-- `"q-vitrn/seal@1"` is 14 ASCII bytes, `u64be` is the file length in bytes as 8 bytes big-endian, then the entire file.
-- There is no exclusion range and no offset. A partial range is not a valid seal.
-- A file of length 0 cannot be sealed. A verifier refuses any batch that contains `SHA-384("")`
-  (`38b060a7…`) or the leaf of a zero-length range, whatever file it is offered for.
-- To check a file, a verifier hashes the file it holds, in full, with its real length, and looks for that leaf.
+**L3 Root.** The root is the RFC 9162 §2.1 Merkle tree over the entries, kept in order. A leaf node is `SHA-384(0x00 || entry)` and an inner node is `SHA-384(0x01 || left || right)`. The batch holds 1 to 4,096 leaves.
 
-## 2. Merkle tree
+**S1 One signature.** There is exactly one ML-DSA-65 signature per batch. It is over the UTF-8 bytes `"q-vitrn/seal@1\nalg=ML-DSA-65\nleaves=<n>\nbytes=<bytes>\nroot=<root hex>\n"`.
 
-RFC 9162 section 2.1 with SHA-384, over the leaves in batch order (no sorting):
+**W1 Witness on the material topic.** The signature chunks and the leaf list are written to `0.0.11381220`.
+- Each chunk is one message of at most 1,024 bytes: `"QS" 0x02 | kind (S, L or K) | tag (4 bytes) | index u16 | total u16 | payload ≤ 1,012 bytes`.
+- The tag of S and L chunks is the first 4 bytes of the root.
+- The signature takes 4 S chunks. The leaf list takes 18 entries per L chunk.
+- Every message in `first..last` must be on the mirror (`MIRROR_INCOMPLETE`). Every chunk must be present once and in sequence order (`MISSING_CHUNK`, `DUPLICATE_CHUNK`, `CHUNK_ORDER`). The range must start and end on this seal's chunks (`BAD_RANGE`).
+- The reassembled signature must be 3,309 bytes (`SIG_LENGTH`), and its SHA-384 must equal `sig` (`SIG_HASH_MISMATCH`).
+- The entries must rebuild `root` (`ROOT_MISMATCH`).
+- The signature must verify (`BAD_SIGNATURE`).
+- The witness messages must reach consensus before the commitment (`WITNESS_AFTER_COMMIT`).
 
-```
-MTH({d0})       = SHA-384(0x00 || d0)
-MTH(D[n]), n>1  = SHA-384(0x01 || MTH(D[0:k]) || MTH(D[k:n]))   k = largest power of two < n
-```
+**C1 One commitment on the main topic.** One unchunked message on `0.0.11345042`, under 1,024 bytes (`BAD_COMMITMENT`), in the form
+`{"v":"q-vitrn/seal@1","alg":"ML-DSA-65","root","n","bytes","topic":"0.0.11381220","first","last","key","kfirst","klast","sig"}`:
+- `root`: the Merkle root
+- `n`: the leaf count
+- `bytes`: the declared byte total
+- `topic`: the material topic id
+- `first`, `last`: the first and last witness sequences
+- `key`: the key id
+- `kfirst`, `klast`: the key announcement range
+- `sig`: the SHA-384 of the signature
 
-The `0x00` / `0x01` prefixes separate leaf hashes from node hashes. Inclusion proofs are RFC 9162 audit paths, checked with
-the algorithm of section 2.1.3.2. A proof file is JSON:
-`{"v":"q-vitrn/seal-proof@1","topic","seq","index","n","leaf","path":[hex…]}`.
+Another `v` (for example `q-vitrn/anchor@1`), another `alg`, or a draft seal written before this spec fails with `NOT_A_SEAL` or `BAD_COMMITMENT`.
 
-## 3. Signature
+**K1 Key announced first.** `key = SHA-384("q-vitrn/seal-key@1\nML-DSA-65\n" || public key)`.
+- The public key must already be on `0.0.11381220` as K chunks at `kfirst..klast`, in sequences earlier than `first` (`klast < first`).
+- The key must hash to `key` (`KEY_LENGTH`, `KEY_MISMATCH`).
+- A key first seen inside the seal fails, and so does a key that appears again inside the seal's range. → `KEY_NOT_FIRST`
 
-One signature per batch, over these exact UTF-8 bytes:
+**V1 Mirror only.** The verifier contacts only allowlisted mirror hosts (`testnet.mirrornode.hedera.com`). Any other host throws before a connection is made, including the Q-VITRN site. → `NON_MIRROR_HOST`, exit 2. Exit 0 means PASS and exit 1 means a rule failed.
 
-```
-q-vitrn/seal@1\n
-profile=<ML-DSA-65|ML-DSA-87>\n
-payer=<Hedera account id that paid for the batch>\n
-leaves=<leaf count>\n
-root=<root, lowercase hex>\n
-```
+**Profile.** ML-DSA-65 only (NIST category 3). National-security systems are expected to use ML-DSA-87 (CNSA 2.0). Q-VITRN is not bidding that work, and this spec does not define an ML-DSA-87 seal.
 
-FIPS 204 ML-DSA, pure mode, empty context string.
+**Boundary.** The seal's signature is ML-DSA-65, but the Hedera transactions that carry it are paid and signed by an ordinary Hedera account key (ECDSA secp256k1 or Ed25519). That key is not post-quantum. It stays that way until Hedera offers a post-quantum account key type. The seal proves who signed the batch and that the batch is on the ledger. It makes no claim about the paying account's key.
 
-| Profile | NIST category | Public key | Signature | Signature chunks |
-|---|---|---|---|---|
-| `ML-DSA-65` (default) | 3 | 1,952 bytes | 3,309 bytes | 4 |
-| `ML-DSA-87` | 5 | 2,592 bytes | 4,627 bytes | 5 |
-
-Sizes are from FIPS 204, Table 2. ML-DSA-87 is the parameter set CNSA 2.0 names for national security systems.
-
-Key id: `SHA-384( "q-vitrn/seal-key@1\n" || profile || "\n" || public key )`, hex.
-
-## 4. Frames on the material topic
-
-A Hedera topic message holds at most 1,024 bytes ([Hedera docs, submit a message](https://docs.hedera.com/hedera/sdks-and-apis/sdks/consensus-service/submit-a-message)).
-Each witness message is one frame, one message, no SDK chunking:
-
-```
-"QS" 0x01 | kind (1) | tag (4) | index u16be (0-based) | total u16be | payload (≤ 1,012 bytes)
-kind: 'K' public key, 'S' signature, 'L' leaf list
-tag:  first 4 bytes of the key id (K) or of the root (S, L)
-```
-
-- `K`: the public key, cut into 1,012-byte payloads (2 frames for ML-DSA-65, 3 for ML-DSA-87).
-- `S`: the signature, cut into 1,012-byte payloads.
-- `L`: the leaves in batch order, 21 leaves (1,008 bytes) per frame, the last frame shorter.
-- Order on the topic: all `S` frames, then all `L` frames. Within a kind, frames appear in index order.
-
-## 5. Key first
-
-The public key is announced (its `K` frames) on the material topic **in sequences before** the seal's first witness message.
-A key that first appears inside the seal's witness range does not count: the seal fails. Topic sequence order is the
-log; there is no certificate and no expiry. The key is in the record.
-
-## 6. Commitment on the main topic
-
-One message on the main topic, compact JSON, under 600 bytes (the vectors are 454 to 459 bytes):
-
-```json
-{"v":"q-vitrn/seal@1","profile":"ML-DSA-65","root":"<96 hex>","n":23,"payer":"0.0.x","mat":"0.0.11381220",
- "first":99,"last":104,"key":"<96 hex key id>","kfirst":94,"klast":95,"sig":"<96 hex SHA-384 of the signature>"}
-```
-
-`first..last` is the witness range (`S` then `L` frames), `kfirst..klast` the key announcement.
-
-## 7. Verification (fail closed)
-
-A verifier is given a mirror URL, the main topic and a sequence (and optionally files and proof files). It contacts only that
-mirror. It passes only if every rule holds:
-
-1. The message is `q-vitrn/seal@1` JSON under 600 bytes with well-formed fields (`NOT_A_SEAL`, `BAD_COMMITMENT`).
-2. `klast < first` (`KEY_NOT_FIRST`). Every message `kfirst..klast` is on the mirror (`MIRROR_INCOMPLETE`); the `K` frames
-   reassemble complete, unique, in order (`MISSING_CHUNK`, `DUPLICATE_CHUNK`, `CHUNK_ORDER`), to a key of the profile's length
-   whose key id equals `key` (`KEY_LENGTH`, `KEY_MISMATCH`).
-3. Every message `first..last` is on the mirror. `first` and `last` are frames of this seal. The signer's `K` frames do not
-   appear inside the range (`KEY_NOT_FIRST`).
-4. The `S` frames reassemble to exactly the profile's signature length (`SIG_LENGTH`) and `SHA-384(signature) = sig`
-   (`SIG_HASH_MISMATCH`). All `S` frames come before the first `L` frame.
-5. The `L` frames reassemble to exactly `48 × n` bytes (`LEAF_COUNT`). No leaf is an empty-coverage leaf (`EMPTY_COVERAGE`).
-   The RFC 9162 root over the leaves equals `root` (`ROOT_MISMATCH`).
-6. The commitment's consensus time is later than every witness frame's (`WITNESS_AFTER_COMMIT`).
-7. ML-DSA verifies the signature over section 3's bytes with the announced key (`BAD_SIGNATURE`).
-8. For each file: it is not empty (`EMPTY_FILE`), its leaf is in the list (`FILE_NOT_IN_BATCH`), and its inclusion path reaches
-   the root (`BAD_INCLUSION`). For each proof file: it names this seal and its path reaches the root (`BAD_PROOF`).
-
-`verify.mjs` exits 0 only when all rules pass, 1 on a failed rule, 2 on usage or mirror errors, 3 for a message that predates
-seal@1. Messages written by other services on the material topic may sit between frames; frames are matched by kind and tag.
-
-## 8. Boundary
-
-The seal is post-quantum: a signature under ML-DSA, over a root that covers every byte. The Hedera account that paid for the
-messages is not. It signs with ECDSA or Ed25519 until Hedera ships a post-quantum account key type (Hedera's April 2026 post
-targets FN-DSA around 2027). A party who later forges that account key can submit new messages, so it can write new seals
-under keys it controls. It cannot change an old root: topic messages are immutable, each carries the topic's running hash, and
-an old seal still verifies only against the key announced before it. Relying parties should pin the key id they trust.
-
-On testnet the material topic has an admin key and a submit key held by the desk operator; deleting the topic would remove the
-witness from the mirror. The mainnet plan (`MAINNET-PLAN.md`) uses a topic without an admin key.
-
-## 9. Cost
-
-Fees from Hedera's published schedule ([docs.hedera.com/networks/fees](https://docs.hedera.com/networks/fees), system file
-`0.0.113`, read 2026-11-09): `ConsensusSubmitMessage` $0.0008, plus `ConsensusSubmitMessageWithoutCustomFeeBytes` $0.00000068 per
-byte above the 100 bytes included in the base fee ([fee model](https://docs.hedera.com/learn/core-concepts/fee-model)). So a full
-1,024-byte frame is $0.0008 + 924 × $0.00000068 = **$0.00143**.
-
-| Item | Messages | By the published schedule | Measured on testnet |
-|---|---|---|---|
-| Key announcement, ML-DSA-65 (once per key) | 2 | $0.0028 | – |
-| Seal of 1 file, ML-DSA-65 (4 S + 1 L + commitment) | 6 | **$0.0071** | – |
-| Seal of 23 files (vector v01) | 7 | $0.0085 | 0.0597 HBAR = $0.0041 |
-| Seal of 1,000 files (vector v12: 4 S + 48 L + commitment) | 53 | **$0.0744**, $0.000074 per file | 0.6017 HBAR = $0.0410 |
-| Seal of 5 files, ML-DSA-87 (vector v10) | 7 | $0.0088 | 0.0643 HBAR = $0.0044 |
-
-"Measured" is the `charged_tx_fee` the testnet mirror reports for each message of the vector, summed, at the mirror's
-exchange rate at the time (`/api/v1/network/exchangerate`: 30,000 HBAR = 204,592 cents, so $0.0682 per HBAR). The measured
-fees fit about $0.0001 + $0.00000068 per byte per message, below the published base; the schedule column is the one to plan
-with. Raw numbers: `docs/qvitrn/seal-vectors/costs.json`.
+**Cost.** Hedera publishes ConsensusSubmitMessage at **$0.0008** base, plus **$0.00000068** per message byte (ConsensusSubmitMessageWithoutCustomFeeBytes extra), at [docs.hedera.com/networks/fees](https://docs.hedera.com/networks/fees), read 2026-11-09. The following figures are *our arithmetic, not a published fee*. They charge every byte and ignore any included-byte allowance, so they are an upper bound per message:
+- Test case (a): 21 files, 7 messages (1,024 + 1,024 + 1,024 + 285 + 1,020 + 180 + 447 bytes), about $0.0090.
+- One key announcement: 2 messages of 1,024 and 952 bytes, about $0.0029, paid once per key.
+- 1,000 files: 61 messages, about $0.090 (about $0.00009 per file).
