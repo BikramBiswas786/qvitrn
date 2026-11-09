@@ -7,7 +7,7 @@
   "adminRotate": "MODIFYING_IMMUTABLE_CONTRACT",
   "token": "0.0.11345194",
   "claimAmount": 10000,
-  "funded": 200000,
+  "funded": 1000000,
   "fundTx": "0.0.10729772@1794209630.202932722",
   "claimsLeftAtDeploy": 19,
   "classicalDrain": {
@@ -33,5 +33,35 @@
   "topic": "0.0.11345042",
   "sequence": "226",
   "onChainMldsa": false,
-  "baseLayerPostQuantum": false
+  "baseLayerPostQuantum": false,
+  "fundTxs": [
+    {
+      "tx": "0.0.10729772@1794209630.202932722",
+      "amount": 200000
+    },
+    {
+      "tx": "0.0.10729772@1794209864.230382973",
+      "amount": 800000
+    }
+  ],
+  "claims": [
+    {
+      "accountId": "0.0.10721162",
+      "tx": "0xa55e255a3fdc8b24c00e83d7e3d914c4d67c17c596be16d5ea4b0173cbba4c81"
+    },
+    {
+      "accountId": "0.0.11353312",
+      "tx": "0x625f3c82d585cfa4e17408e4b1dadbff4c439994c863de3aa9d1b0067cbfc135"
+    }
+  ],
+  "balance": 980000,
+  "claimsLeft": 98,
+  "balanceCheckedAt": "2026-11-09 (mirror /api/v1/accounts/0.0.11377253/tokens)",
+  "deskGate": {
+    "mldsaVerifiedOffChain": true,
+    "oneClaimPerAddress": true,
+    "perIpPerDay": 2,
+    "globalPerDay": 15,
+    "directCallsBypass": true
+  }
 }
