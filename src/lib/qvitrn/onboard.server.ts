@@ -451,7 +451,9 @@ export async function onboard(
     if (fromIp >= ONBOARD_LIMITS.perIpPerDay) {
       return { ok: false, status: 429, detail: `This network already set up ${fromIp} wallets in the last 24 hours (limit ${ONBOARD_LIMITS.perIpPerDay} per IP). This limit stops one machine from draining the faucet. Wallets already set up keep working.` };
     }
-    const ip = await rateLimit("onboard-ip", tag, ONBOARD_LIMITS.perIpPerDay - fromIp, DAY);
+    // Same budget as the durable count (not "limit minus durable count", which counted every
+    // set-up twice and cut the cap to about half). This layer only covers set-ups in flight.
+    const ip = await rateLimit("onboard-ip", tag, ONBOARD_LIMITS.perIpPerDay, DAY);
     if (!ip.ok) return { ok: false, status: 429, detail: `${ip.detail} This limit stops one machine from draining the faucet.` };
     if (!lock(`onboard-ip:${tag}`, 30_000)) return { ok: false, status: 429, detail: "Another wallet from this network is being set up right now. Wait 30 seconds and retry." };
   }

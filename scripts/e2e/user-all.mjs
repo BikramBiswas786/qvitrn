@@ -9,6 +9,7 @@
 import { createRequire } from "node:module";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { attach, makeSigner } from "./provider.mjs";
+import { deskHeader } from "./onboard-client.mjs";
 const require = createRequire(new URL("../../package.json", import.meta.url));
 const { chromium } = require("playwright");
 const { Wallet } = require("ethers");
@@ -32,6 +33,13 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const signer = mode === "metamask" ? makeSigner(fresh.privateKey) : null;
 if (signer) await attach(context, signer);
+// QV_DESK=1: repeat test runs from one machine send the desk stress header (same-origin only) so
+// the per-IP faucet cap, which is meant for real users, does not stop the test.
+if (process.env.QV_DESK === "1") {
+  const h = deskHeader();
+  const origin = new URL(base).origin;
+  await context.route(`${origin}/api/**`, (route) => route.continue({ headers: { ...route.request().headers(), ...h } }));
+}
 const page = await context.newPage();
 page.setDefaultTimeout(60_000);
 const pageErrors = [];
