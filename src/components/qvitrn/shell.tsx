@@ -30,6 +30,7 @@ const desk = [
   { to: "/bridge-fraud", label: "Bridge fraud" },
   { to: "/royalty-gate", label: "Royalty gate" },
   { to: "/segwit", label: "Witness" },
+  { to: "/cage", label: "Cage" },
   { to: "/stages", label: "Stages" },
   { to: "/fault", label: "Fault" },
   { to: "/check", label: "Check" },
