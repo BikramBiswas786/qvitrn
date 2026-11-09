@@ -23,11 +23,17 @@ const t0 = Date.now();
 const rec = (k, v) => { R.steps.push({ k, t: ((Date.now() - t0) / 1000).toFixed(1), ...v }); console.log(k, JSON.stringify(v).slice(0, 500)); writeFileSync(out, JSON.stringify(R, null, 1)); };
 const browser = await chromium.launch();
 
+// E2E_REUSE=labelA,labelB: wallets the faucet contract already set up (after the desk's 24-hour cap).
+const reuse = (process.env.E2E_REUSE ?? "").split(",").filter(Boolean).map((l) => store[l]);
 async function person(name) {
-  const w = Wallet.createRandom();
-  store[`party-ui-${name}-${Date.now()}`] = { address: w.address, privateKey: w.privateKey, mode: "metamask" };
-  writeFileSync(secretFile, JSON.stringify(store, null, 2), { mode: 0o600 });
+  const r0 = reuse[name === "A" ? 0 : 1];
+  const w = r0 ? new Wallet(r0.privateKey) : Wallet.createRandom();
+  if (!r0) {
+    store[`party-ui-${name}-${Date.now()}`] = { address: w.address, privateKey: w.privateKey, mode: "metamask" };
+    writeFileSync(secretFile, JSON.stringify(store, null, 2), { mode: 0o600 });
+  }
   const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  if (r0) await context.addInitScript(([k, v]) => localStorage.setItem(k, v), [`qvitrn.pq65.${w.address.toLowerCase()}`, r0.pqSeedHex]);
   await attach(context, makeSigner(w.privateKey));
   if (process.env.QV_DESK === "1") {
     const h = deskHeader();
@@ -38,7 +44,10 @@ async function person(name) {
   await page.goto(`${base}/start`, { waitUntil: "networkidle", timeout: 90_000 });
   await page.getByRole("button", { name: /Connect MetaMask/ }).first().click();
   await page.getByTestId("wallet-line").first().waitFor();
-  await page.getByRole("button", { name: /Set up this wallet/ }).first().click();
+  await page.getByTestId("wallet-line").first().waitFor();
+  await page.waitForTimeout(2500);
+  const setup = page.getByRole("button", { name: /Set up this wallet/ });
+  if (await setup.count()) await setup.first().click();
   await page.waitForFunction(() => /account 0\.0\.\d+/.test(document.querySelector('[data-testid="wallet-line"]')?.textContent ?? ""), null, { timeout: 240_000 });
   const line = ((await page.getByTestId("wallet-line").first().textContent()) ?? "").replace(/\s+/g, " ");
   const evidence = await page.locator("a[href*='hashscan'], a[href*='mirrornode']").evaluateAll((as) => as.map((a) => a.href));

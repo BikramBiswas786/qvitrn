@@ -19,9 +19,14 @@ mkdirSync(shots, { recursive: true });
 
 const secretFile = "/workspace/secrets/e2e-fresh-keys.json";
 const store = existsSync(secretFile) ? JSON.parse(readFileSync(secretFile, "utf8")) : {};
-const fresh = Wallet.createRandom();
-store[`start-${Date.now()}`] = { address: fresh.address, privateKey: fresh.privateKey, mode };
-writeFileSync(secretFile, JSON.stringify(store, null, 2), { mode: 0o600 });
+// E2E_REUSE=<label>: a wallet the faucet contract already set up (keys file entry with pqSeedHex),
+// for runs after the desk's 24-hour setup cap is used up. The lattice seed goes into the page's storage.
+const reuse = process.env.E2E_REUSE ? store[process.env.E2E_REUSE] : null;
+const fresh = reuse ? new Wallet(reuse.privateKey) : Wallet.createRandom();
+if (!reuse) {
+  store[`start-${Date.now()}`] = { address: fresh.address, privateKey: fresh.privateKey, mode };
+  writeFileSync(secretFile, JSON.stringify(store, null, 2), { mode: 0o600 });
+}
 
 const t0 = Date.now();
 const log = [];
@@ -34,6 +39,7 @@ if (mode === "metamask") {
   signer = makeSigner(fresh.privateKey);
   await attach(context, signer);
 }
+if (reuse) await context.addInitScript(([k, v]) => localStorage.setItem(k, v), [`qvitrn.pq65.${fresh.address.toLowerCase()}`, reuse.pqSeedHex]);
 const page = await context.newPage();
 const consoleErrors = [];
 page.on("pageerror", (e) => consoleErrors.push(String(e).slice(0, 200)));
@@ -46,7 +52,7 @@ const evm = ((await page.getByText(/Wallet 0x/).textContent()) ?? "").match(/0x[
 note(`connected ${evm}`);
 
 const setupBtn = page.getByRole("button", { name: /Set up this wallet/ });
-await setupBtn.click();
+if (await setupBtn.count()) await setupBtn.click();
 await page.getByRole("button", { name: /Set up ✓/ }).waitFor({ timeout: 240_000 }).catch(() => {});
 const setupText = await page.locator("section").nth(1).innerText();
 note(`setup: ${setupText.replace(/\s+/g, " ").slice(0, 300)}`);

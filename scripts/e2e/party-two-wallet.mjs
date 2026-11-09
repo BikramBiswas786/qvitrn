@@ -47,10 +47,13 @@ const rnd = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 
 // 1. Two brand-new wallets onboard from the faucet.
 const parties = {};
+// E2E_REUSE=labelA,labelB: wallets the faucet contract already set up (after the desk's 24-hour cap).
+const reuse = (process.env.E2E_REUSE ?? "").split(",").filter(Boolean).map((l) => JSON.parse(readFileSync(keysFile, "utf8"))[l]);
 for (const name of ["A", "B"]) {
-  const w = Wallet.createRandom();
-  saveKey(`party${name}-${Date.now()}`, w);
-  const k = pqKeys();
+  const r0 = reuse[name === "A" ? 0 : 1];
+  const w = r0 ? new Wallet(r0.privateKey) : Wallet.createRandom();
+  if (!r0) saveKey(`party${name}-${Date.now()}`, w);
+  const k = r0 ? pqKeys(new Uint8Array(Buffer.from(r0.pqSeedHex, "hex"))) : pqKeys();
   const r = await onboardWallet(BASE, w, k, H);
   log(`onboard-${name}`, { evm: w.address, ok: r.ok, fundSource: r.fundSource, fundTx: r.fundTx, bindTx: r.bindTx, sequence: r.sequence, account: r.status?.accountId, credit: r.status?.credit, detail: r.detail });
   if (!r.ok) throw new Error("onboard failed");
