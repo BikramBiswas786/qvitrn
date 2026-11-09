@@ -6,6 +6,17 @@ Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production. Falcon hy
 
 ---
 
+## Seal (`/seal`, `/verify`, `/api/seal`, `tools/verify.mjs`) — the product
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `ML-DSA-65` **(default)** | q-vitrn/seal@1: full-file leaves (SHA-384 of domain, length, every byte), RFC 9162 Merkle root, one ML-DSA-65 signature per batch, witness in 1,024-byte frames on the material topic, key announced first, commitment under 600 bytes on the main topic. NIST category 3. | Default for every batch. |
+| `ML-DSA-87` | Same format, ML-DSA-87 (2,592-byte key, 4,627-byte signature in 5 frames). NIST category 5; the parameter set CNSA 2.0 names. | National-security-style requirements. |
+
+API: `POST /api/seal` `{op:"precheck"|"seal", payer, profile?, leaves[], publicKeyHex, signatureHex, announcement?, payment?}`. Omitting `profile` keeps `ML-DSA-65`. Verification is mirror-only (`/verify` in the browser, `verify.mjs` on the command line). Spec: `SEAL-SPEC.md`. The older stamp (`q-vitrn/anchor@1`, `/stamp`) stays as it was; verify.mjs reports it as `LEGACY`.
+
+---
+
 ## Job batch (`/jobbatch`, `/api/jobbatch`, STARK variants)
 
 | Mode | Theory | When to choose |

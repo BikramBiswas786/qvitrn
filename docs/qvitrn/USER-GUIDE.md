@@ -10,6 +10,26 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ---
 
+## Seal files and Verify (start here)
+
+These two pages are the product. Everything under **Demos** in the sidebar is a testnet demo of the same mechanism.
+
+**/seal** (https://qvitrn.vercel.app/seal)
+1. Connect MetaMask (or the testnet browser wallet) and press **Set up this wallet (free)** once.
+2. Pick 1 to 256 files. Each file is hashed in your browser, in full: leaf = SHA-384 over `q-vitrn/seal@1`, the file length and every byte. An empty file is refused. Files never leave the browser.
+3. Pick a profile: **ML-DSA-65** (default) or **ML-DSA-87**.
+4. Press **Seal N files (1 QVUSD)**. The page signs the batch root with your lattice key, checks the batch with the desk for free, pays 1 QVUSD of credit once for the whole batch, and the desk writes the witness (signature and leaf list) to the material topic `0.0.11381220` and one commitment to the main topic `0.0.11345042`. The first seal with a key announces the key first, in earlier sequences.
+5. You get the commitment sequence (Hashscan and mirror links), the witness range, the root, and one inclusion proof per file (**proof.json**). If the desk refuses after payment, the credit is refunded automatically, once.
+
+**/verify** (https://qvitrn.vercel.app/verify)
+1. Enter the sequence (the /seal result links here with it filled in). The mirror defaults to `https://testnet.mirrornode.hedera.com`.
+2. Optionally add the files and their proof.json files.
+3. Press **Verify from the mirror**. The page runs the same code as `verify.mjs`, in the browser, and asks only the mirror; the report lists the hosts it contacted. It shows each rule that passed, or `FAIL <CODE>` with the reason (for example `FILE_NOT_IN_BATCH` for an edited file).
+
+**Without the website:** download `verify.mjs` (link on both pages, or `tools/verify.mjs` in the repo), run `npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0`, then `node verify.mjs --seq <sequence> --file <yourfile>`. Exit 0 means every rule passed. Format: `SEAL-SPEC.md`. Test vectors: `docs/qvitrn/seal-vectors/`.
+
+Boundary: the seal is ML-DSA; your Hedera account key is still ECDSA, because Hedera has no post-quantum account key yet.
+
 ## Getting started (fresh wallet, about 2 minutes)
 
 ![Setup done on /start](screenshots/getting-started-setup.png)
