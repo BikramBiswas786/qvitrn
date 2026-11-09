@@ -6,6 +6,11 @@ import { runServiceChecks } from "@/lib/qvitrn/catalog-check";
 import { verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { ML_DSA_65, TOKEN_ID } from "@/lib/qvitrn/constants";
 import pass from "../../../public/papers/service-pass.json";
+import { clientIp, countRecentContractCalls, rateLimit } from "@/lib/qvitrn/rate-limit.server";
+
+/** Desk-side sybil limits. The v1 contract itself cannot enforce these. */
+const PASS_LIMITS = { perIpPerDay: 2, desksClaimsPerDay: 15 } as const;
+const DAY = 24 * 60 * 60 * 1000;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -85,6 +90,8 @@ export const Route = createFileRoute("/api/pass")({
           claimAmount: report.claimAmount ?? PASS_CLAIM_AMOUNT,
           claimsLeft,
           claimed,
+          limits: PASS_LIMITS,
+          deskGateOnly: true,
           demo: report.demo ?? null,
           classicalDrain: report.classicalDrain?.status ?? "",
           replay: report.replay?.status ?? "",
@@ -117,6 +124,20 @@ export const Route = createFileRoute("/api/pass")({
         if (!verifyMlDsa65(signature, utf8(message), publicKey)) {
           return json({ ok: false, detail: "ML-DSA-65 did not verify. Nothing was prepared." }, 400);
         }
+        const report0 = pass as { contractEvm?: string; contractId?: string };
+        if (report0.contractEvm) {
+          const already = await alreadyClaimed(report0.contractEvm, evm);
+          if (already === true) return json({ ok: false, detail: "This address already claimed. A second claim reverts." }, 409);
+        }
+        if (report0.contractId) {
+          const recent = await countRecentContractCalls(report0.contractId);
+          if (recent === null) return json({ ok: false, detail: "The mirror did not answer, so the daily cap could not be checked." }, 503);
+          if (recent >= PASS_LIMITS.desksClaimsPerDay) {
+            return json({ ok: false, detail: `The desk already handed out ${recent} claims in the last 24 hours. The cap is ${PASS_LIMITS.desksClaimsPerDay}.` }, 429);
+          }
+        }
+        const limited = rateLimit("pass-claim", clientIp(request), PASS_LIMITS.perIpPerDay, DAY);
+        if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429);
         const sigHash = toHex(keccak_256(signature));
         const report = pass as { contractEvm?: string; contractId?: string; deployed?: boolean };
         return json({
@@ -132,7 +153,7 @@ export const Route = createFileRoute("/api/pass")({
           claimAmount: PASS_CLAIM_AMOUNT,
           onChainMldsa: false,
           detail: report.deployed
-            ? "The lattice signature checks. Your wallet still has to send the claim. The contract stores the hash only."
+            ? "The desk verified the ML-DSA-65 signature here, on the server. The contract will not: it stores only the hash and accepts any non-zero value. Your wallet still has to send the claim."
             : "The lattice signature checks. The claim contract is not recorded yet.",
         });
       },

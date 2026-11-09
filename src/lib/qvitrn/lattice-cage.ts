@@ -3,7 +3,7 @@ import { verifyMlDsa65 } from "./mldsa";
 import { cageLeaf, cageMessage, CAGE_SCHEMA, signatureHash, toHex } from "./lattice-cage-core.mjs";
 
 export const CAGE_HONESTY =
-  "These tokens sit in a Hedera contract with no admin key. The operator ECDSA key cannot transfer them out. The only exit is one leaf sealed at deployment: recipient, amount, nonce, and keccak256 of an ML-DSA-65 signature. The contract does not run the lattice math. A public file holds the signature so anyone can check it. Hedera accounts are still classical. This does not make the base layer post-quantum. A stolen operator key can still move every other account this desk can sign.";
+  "These tokens sit in a Hedera contract with no admin key. The operator ECDSA key cannot transfer them out directly. The only exit is one leaf sealed at deployment: recipient, amount, nonce, and keccak256 of an ML-DSA-65 signature. The contract does not verify ML-DSA on-chain; the signature is checked off-chain. The operator chose the sealed leaf, so the lattice signature adds no on-chain protection. A public file holds the signature so anyone can check it. Hedera accounts are still classical. This does not make the base layer post-quantum. A stolen operator key can still move every other account this desk can sign.";
 
 export { CAGE_SCHEMA, cageLeaf, cageMessage, signatureHash };
 

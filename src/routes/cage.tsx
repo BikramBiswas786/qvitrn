@@ -29,7 +29,15 @@ function CagePage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Lattice cage</p>
-      <h1 className="mt-2 font-serif text-4xl">The classical key cannot take it</h1>
+      <h1 className="mt-2 font-serif text-4xl">A no-admin contract with one pre-sealed exit</h1>
+      <p className="mt-4 text-lg leading-relaxed">
+        The contract does not verify ML-DSA on-chain. At deployment the operator sealed one Merkle leaf: recipient,
+        amount, nonce, and keccak256 of an ML-DSA-65 signature. Anyone can call release with that leaf, and it pays
+        only that recipient, once. The lattice signature is checked off-chain, by this page's server route and by
+        anyone who reads the public file. The operator chose the sealed leaf, so the lattice signature adds no
+        on-chain protection. What the contract does show is narrower: with no admin key, the operator's ECDSA key
+        could not pull the token or change the code.
+      </p>
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{CAGE_HONESTY}</p>
       <p className="mt-4 text-base leading-relaxed">
         One QVUSD was locked in contract 0.0.11375395. The operator account tried to pull it back and the network
@@ -60,7 +68,7 @@ function CagePage() {
         disabled={busy}
         onClick={check}
       >
-        {busy ? "Checking" : "Check the signature"}
+        {busy ? "Checking" : "Check the signature off-chain"}
       </button>
       {receipt ? <pre className="mt-4 overflow-x-auto border border-line bg-paper p-4 font-mono text-xs">{receipt}</pre> : null}
     </main>

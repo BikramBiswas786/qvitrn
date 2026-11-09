@@ -288,9 +288,11 @@ function StartPage() {
       <section className="flex flex-col gap-3">
         <h2 className="font-serif text-2xl">2. Take the starter tokens, once</h2>
         <p className="text-sm leading-relaxed text-muted">
-          One button cuts the lattice key, checks it, and asks MetaMask to claim. The secret stays in this tab.
-          Reloading the page deletes it. If this address already claimed, the button will not send another
-          transaction.
+          One button cuts an ML-DSA-65 key in this tab and signs the claim line. The desk server verifies that
+          signature off-chain, checks the per-IP and daily limits, and only then hands back the claim data for
+          MetaMask. The contract does not verify ML-DSA on-chain. It stores only a hash and accepts any non-zero
+          value, so the lattice check is a desk gate, not a chain rule. The secret stays in this tab and reloading
+          deletes it. If this address already claimed, the button will not send another transaction.
         </p>
         <button
           type="button"
@@ -300,7 +302,7 @@ function StartPage() {
         >
           {claimed ? "Already claimed" : busy === "Waiting for the wallet" ? "Waiting" : `Get ${PASS_CLAIM_AMOUNT} QVUSD`}
         </button>
-        {localOk ? <p className="font-mono text-xs text-muted">Signature checks. Hash {sigHash.slice(0, 16)}…</p> : null}
+        {localOk ? <p className="font-mono text-xs text-muted">Signature checks in this tab. Hash {sigHash.slice(0, 16)}… The server checks it again. The contract does not.</p> : null}
         {prepared?.detail ? <p className="text-sm">{prepared.detail}</p> : null}
         {claimNote ? <p className="text-sm">{claimNote}</p> : null}
         {info?.contractId ? (

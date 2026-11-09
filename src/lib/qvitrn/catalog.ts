@@ -3,7 +3,7 @@ export const PASS_CLAIM_AMOUNT = 10_000;
 export const PASS_CLAIM_SELECTOR = "0xbd66528a";
 
 export const PASS_HONESTY =
-  "This contract holds QVUSD and has no withdraw. Each address can take 10,000 units once, which is one document stamp at $0.01. The bytes it stores are keccak256 of an ML-DSA-65 signature. The contract does not check that signature. The desk does, on this page, before it will treat the claim as a pass. Anyone can still call the contract with a random hash and take a unit if the balance remains. That is a testnet faucet, not a lattice account. Hedera moves the token with a classical key. This does not make the base layer post-quantum.";
+  "The claim contract holds QVUSD (a test token) and has no withdraw. Each address can take 10,000 units once. The contract does not verify ML-DSA on-chain: it stores keccak256 of whatever 32 bytes it is given and accepts any non-zero value. The lattice signature is verified off-chain, by this desk's server, before the page prepares a claim. The desk also allows 2 claims per IP per day and 15 for the whole desk per day. Those limits apply only to this page. Anyone who calls the contract directly can skip them, so this is a testnet faucet, not a lattice account. Hedera moves the token with a classical key. This does not make the base layer post-quantum.";
 
 export type ServiceGate = "free" | "qvusd" | "two-keys" | "read" | "wallet";
 
