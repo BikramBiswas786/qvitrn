@@ -54,14 +54,24 @@ async function writePublicFile(
     const appendReceipt = await appended.getReceipt(client as never);
     if (appendReceipt.status.toString() !== "SUCCESS") throw new Error(appendReceipt.status.toString());
   }
-  // A keyed file is not served by the public mirror. Drop the key after the last append.
-  const cleared = await new sdk.FileUpdateTransaction()
-    .setFileId(fileId)
-    .setKeys([])
-    .setMaxTransactionFee(new sdk.Hbar(5))
-    .execute(client as never);
-  const clearReceipt = await cleared.getReceipt(client as never);
-  if (clearReceipt.status.toString() !== "SUCCESS") throw new Error(clearReceipt.status.toString());
+  // Optional freeze. Commit ac41aa4 dropped the key on every file because it assumed the public mirror
+  // serves keyless files. It does not: the mirror REST API returns no file contents either way
+  // (see /api/segwit?file= for the paid query). Freezing only adds one FileUpdate per stamp, makes the
+  // file impossible to delete, and turned a stamp into a failure if that extra transaction failed.
+  // The SHA-384 on the topic already detects any change to the bytes. So the default is the prior
+  // behaviour (operator-keyed file). Set QVITRN_FREEZE_PUBLIC_FILES=1 to freeze, best effort.
+  if (process.env.QVITRN_FREEZE_PUBLIC_FILES === "1") {
+    try {
+      const cleared = await new sdk.FileUpdateTransaction()
+        .setFileId(fileId)
+        .setKeys([])
+        .setMaxTransactionFee(new sdk.Hbar(5))
+        .execute(client as never);
+      await cleared.getReceipt(client as never);
+    } catch {
+      // The file and its topic hash are already written. A failed freeze must not fail the stamp.
+    }
+  }
   return fileId.toString();
 }
 
