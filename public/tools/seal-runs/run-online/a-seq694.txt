@@ -1,0 +1,33 @@
+$ node tools/verify.mjs https://testnet.mirrornode.hedera.com 694
+# case (a), expected PASS, run 2026-11-09 21:54:45 IST
+verify.mjs q-vitrn/seal@1  mirror=https://testnet.mirrornode.hedera.com  seq=0.0.11345042#694
+  ok  R1 commitment 0.0.11345042#694: one 447-byte message; 21 leaves, 5887 declared bytes, witness 0.0.11381220#300..#305, key 2344ba71d5c799a1… at #298..#299
+  ok  R2 key announced first: 0.0.11381220#298..#299, 1952 bytes, hashes to the key id
+  ok  R3 witness complete: all 6 messages #300..#305 on the mirror; signature 4/4 chunks (#300, #301, #302, #303), leaf list 2/2 chunks (#304, #305)
+  ok  R4 leaf list: 21 leaves, none empty, declared lengths total 5887 bytes; RFC 9162 Merkle root rebuilt and matches
+  ok  R5 one ML-DSA-65 signature verifies over the root (q-vitrn/seal@1, 21 leaves, 5887 bytes)
+  leaves (index, declared bytes, leaf):
+       0         89  cd642d2ae1dcbb0302700e1f515a701034e38b2154e4802831ac8766d752930b9df908ee4133b56ed935e4bf51a841c7
+       1         89  ca37702702174abb8dadedd7e37d33b04eaca79a0033fb5843e6af5e0cf184fabc766912519ccc53e20086db7df6dd80
+       2         89  f95d9f55abf7adeff90412bccf795d9d29a67d37bcc318bc1581c4934565a11fff3412b79f5f107257774e352b310354
+       3         89  16334cb666a7619975905553c16baa5852d51978276b096ef8b731ff8dc3d1b3f3244a0d9cd52e133ae0292aa94dc91f
+       4         89  a1e9b948904e33aa04e174abe0053769649bf53003cb197a18748572edf214e804d581bc98453ae40f01f1f8c5fbac0f
+       5         89  795c2a57b94f72769fa34a9476f8356d3a2c29e6d86b49116a6b5dacb700750903b52e29b7c4f1eaaaeaabba99245f34
+       6         89  57cb94fab226828a2b4288e8668982e091c0134361cba807940a495f93a465a5f35387847ee0766b6a40eeb60aa93ac0
+       7         89  a3d3f164f10a04a571f54ec5949af31f883a3b97c5b53c354f4352714e4d89fd52db8aa1c6a0475f01b4b3884faf30e7
+       8         89  d2c7b8eda63a536422f691a82a26ddddc9b88395fffe3fd3eb91fd57a002f96cd8b1ff503041ac5fe89e8f287bac3c1c
+       9         90  7fce9b6f8558f38999fa1a57fc8e4412af5ab49f2c31b9f45fafd27dc1027e8d927012f22b75b15753b426b6317819eb
+      10         90  438bfb430ae0125d51e190daff2cd484f95ffcfd07092da75768673e171f1287419d79c52692f7de45f342634af50d53
+      11         90  f2f4c8c64469247d910c62a81f32a9bd6d919f46e77e81cd8f2d57a845b9799134eec3442433b5ada182646ba20cdc09
+      12         90  b1481fd42998ea131b0d6ec93c95cf20a1674f1a51293a1f301f3e77043fec56198f10859d5415254fd661218c544276
+      13         90  252c6b15d05ca1c43fba63f03436a48685aa6ac67d2e1e2c99991a4bb83936fc74f0a8df2e0245e18387a6889fe6408d
+      14         90  4fb495c5131cd602e855293a97df67b3f2b3d3203a9361c3b2f9bb9d9a668ed069668c7053aef51111d01ab63e3a43f5
+      15         90  e0dc370e38d082fb35422291d00fabcf4e5d225f713caca5f4772c14a029bc17475bf47011fec427fa7706608559f733
+      16         90  fd48216c14f4bb0c00e2e6eb28cbac4f77670ad342b182702e56958a7aa7a677f981010ad89e5b2010d2c1918f0aad05
+      17         90  8620bd4ed98c9eb0ce3429777c54dd8213690839980d1912bb73e507adce8065137be683200807fdcdb7da89fa92f833
+      18         90  b2b7bb8a44050c6a12fe150f5f4f21fe0d7fb341eed52f404d904cb9d2941c17ece42426cb95d07b89eec98879deec2f
+      19         90  3fd96d31d98904840841b20186630517a4590d3cf3f77b194549c3ad3db27bb530f64b6ce4419ba6ebb6bd924f19bdb6
+      20       4096  691f82306d27281c42dc77585a6f6920783a3f3e5afb13fc95d1843cd97e61f628098517811a25b2bde092f2e5385b70
+  hosts contacted: testnet.mirrornode.hedera.com (3 requests)
+PASS 0.0.11345042#694
+exit code: 0

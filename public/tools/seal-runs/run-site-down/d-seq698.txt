@@ -1,0 +1,5 @@
+$ node tools/verify.mjs https://testnet.mirrornode.hedera.com 698
+# case (d), expected KEY_NOT_FIRST, run 2026-11-09 21:55:06 IST
+verify.mjs q-vitrn/seal@1  mirror=https://testnet.mirrornode.hedera.com  seq=0.0.11345042#698
+FAIL KEY_NOT_FIRST: the key announcement ends at 0.0.11381220#321, not before the seal's first witness message #319
+exit code: 1

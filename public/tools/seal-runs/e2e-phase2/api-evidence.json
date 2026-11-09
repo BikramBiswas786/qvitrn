@@ -1,0 +1,146 @@
+{
+  "base": "https://qvitrn.vercel.app",
+  "at": "2026-11-09T16:31:52.867Z",
+  "checks": [
+    {
+      "name": "onboard fresh wallet",
+      "ok": true,
+      "evm": "0x7a7044a73b46f33c6578ac239a6581cf1a058258",
+      "detail": "Account 0.0.11383263 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattice key is bound in the gate.",
+      "sequence": "796",
+      "fundTx": "0.0.10015230@1794241911.145774687"
+    },
+    {
+      "name": "account on mirror",
+      "ok": true,
+      "payer": "0.0.11383263",
+      "credit": 50
+    },
+    {
+      "name": "precheck refuses SHA-384(\"\") presented for a 3,995,383-byte file",
+      "ok": true,
+      "status": 400,
+      "detail": "Leaf 0 is SHA-384 of empty input (38b060a7…), which covers no bytes. A seal must cover every byte of a non-empty file."
+    },
+    {
+      "name": "precheck refuses a zero-length leaf",
+      "ok": true,
+      "status": 400,
+      "detail": "Leaf 0 declares a length of 0 bytes. A seal must cover every byte of a non-empty file."
+    },
+    {
+      "name": "precheck refuses flipped signature byte",
+      "ok": true,
+      "status": 400,
+      "detail": "The ML-DSA-65 signature does not verify over q-vitrn/seal@1, the leaf count, the byte total and the root."
+    },
+    {
+      "name": "precheck refuses a declared length the signature does not cover",
+      "ok": true,
+      "status": 400,
+      "detail": "root does not match the entries (RFC 9162 tree over u64be(length) || leaf)."
+    },
+    {
+      "name": "precheck refuses 257 leaves",
+      "ok": true,
+      "status": 400,
+      "detail": "Send 1 to 256 file leaves per batch."
+    },
+    {
+      "name": "precheck refuses an ML-DSA-87 request (ML-DSA-65 only)",
+      "ok": true,
+      "status": 400,
+      "detail": "Only ML-DSA-65 seals are accepted (see SEAL-SPEC.md)."
+    },
+    {
+      "name": "precheck ok, request hash matches client",
+      "ok": true,
+      "messages": 8,
+      "price": 1
+    },
+    {
+      "name": "no charge for prechecks",
+      "ok": true,
+      "credit0": 50,
+      "creditAfterPrecheck": 50
+    },
+    {
+      "name": "pay 1 QVUSD for the batch",
+      "ok": true,
+      "spendTx": "0.0.10015230@1794241925.532821857",
+      "sequence": "799",
+      "authHash": "b3e10e0889b53f205f7d0ad638a460d8b997560e469b4df50806223c98ce28d3",
+      "detail": "Paid 1 QVUSD for seal. The desk checked your ML-DSA-65 signature; the gate checked the key hash, the number and the caps."
+    },
+    {
+      "name": "seal batch of 10 files",
+      "ok": true,
+      "ms": 8949,
+      "sequence": "729",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 369,
+        "last": 375
+      },
+      "announcement": {
+        "kfirst": 365,
+        "klast": 367,
+        "announcedNow": true
+      },
+      "messages": 8,
+      "detail": "Sealed 10 files with one ML-DSA-65 signature at 0.0.11345042 #729. Witness 0.0.11381220 #369..#375."
+    },
+    {
+      "name": "replay of the same payment returns the same seal, no second write",
+      "ok": true,
+      "status": 200,
+      "sequence": "729"
+    },
+    {
+      "name": "seal refuses a payment for a different batch",
+      "ok": true,
+      "status": 402,
+      "detail": "The payment authorized a different batch (request hash differs).",
+      "paySequence": "800"
+    },
+    {
+      "name": "automatic refund",
+      "ok": true,
+      "refundSequence": "802",
+      "refundCreditTx": "0.0.10015230@1794241946.527684951",
+      "detail": "Refunded 1 QVUSD of credit for seal because the service refused after payment."
+    },
+    {
+      "name": "second refund is refused as already done",
+      "ok": true,
+      "detail": "This payment was already refunded. Nothing was sent twice."
+    },
+    {
+      "name": "tools/verify.mjs (mirror only) passes the API-made seal",
+      "ok": true,
+      "exit": 0,
+      "last": "PASS 0.0.11345042#729"
+    },
+    {
+      "name": "credit: 2 paid, 1 refunded",
+      "ok": true,
+      "credit0": 50,
+      "credit1": 49
+    }
+  ],
+  "sealSeq": "729",
+  "files": [
+    "/workspace/e2e/seal2-api/files/dev-0.txt",
+    "/workspace/e2e/seal2-api/files/dev-1.txt",
+    "/workspace/e2e/seal2-api/files/dev-2.txt",
+    "/workspace/e2e/seal2-api/files/dev-3.txt",
+    "/workspace/e2e/seal2-api/files/dev-4.txt",
+    "/workspace/e2e/seal2-api/files/dev-5.txt",
+    "/workspace/e2e/seal2-api/files/dev-6.txt",
+    "/workspace/e2e/seal2-api/files/dev-7.txt",
+    "/workspace/e2e/seal2-api/files/dev-8.txt",
+    "/workspace/e2e/seal2-api/files/dev-9.bin"
+  ],
+  "payer": "0.0.11383263",
+  "ok": true
+}

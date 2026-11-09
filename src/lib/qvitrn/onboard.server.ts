@@ -21,8 +21,11 @@ import {
   FAUCET_CLAIMS_PER_DAY,
   FAUCET_EVM,
   FAUCET_ID,
+  FAUCET_V1_EVM,
   faucetClaimCalldata,
   faucetClaimedCalldata,
+  faucetFundGateCalldata,
+  faucetPayOutCalldata,
   SELECTORS,
   gateOnboardCalldata,
   explainGateRevert,
@@ -77,8 +80,87 @@ async function faucetWord(selector: string): Promise<bigint | null> {
 }
 
 export async function faucetClaimed(evm: string): Promise<boolean | null> {
-  const r = await ethCall(faucetClaimedCalldata(evm), FAUCET_EVM).catch(() => null);
-  return r?.ok && r.result.length > 2 ? BigInt(r.result) === 1n : null;
+  // A wallet that claimed from PQFaucet v1 (paused and empty since the v2 migration) does not claim again.
+  const [v2, v1] = await Promise.all([FAUCET_EVM, FAUCET_V1_EVM].map((to) => ethCall(faucetClaimedCalldata(evm), to).catch(() => null)));
+  const read = (r: { ok: boolean; result: string } | null) => (r?.ok && r.result.length > 2 ? BigInt(r.result) === 1n : null);
+  const a = read(v2);
+  const b = read(v1);
+  if (a === true || b === true) return true;
+  return a === null ? null : false;
+}
+
+/** keccak256 of a namespaced string: the once-only reference for fundGate and payOut. */
+function faucetRef(kind: string, id: string): string {
+  return keccakHex(utf8(`q-vitrn/faucet-ref@1\n${kind}\n${id}`));
+}
+
+const BACKUP_DESK_ID = (process.env.HEDERA_BACKUP_DESK_ID ?? "").trim();
+function backupKeyHex(): string {
+  const raw = (process.env.HEDERA_BACKUP_DESK_KEY ?? "").replace(/^0x/, "").trim();
+  return raw.length > 64 ? raw.slice(-64) : raw;
+}
+export function backupDeskConfigured(): boolean {
+  return /^0\.0\.\d+$/.test(BACKUP_DESK_ID) && /^[0-9a-fA-F]{64}$/.test(backupKeyHex());
+}
+const gb = globalThis as typeof globalThis & { __qvBackupClient__?: SdkClient };
+async function backupClient() {
+  const sdk = await import("@hiero-ledger/sdk");
+  if (!backupDeskConfigured()) throw new Error("Backup desk not configured.");
+  if (!gb.__qvBackupClient__) {
+    const c = sdk.Client.forTestnet();
+    c.setOperator(sdk.AccountId.fromString(BACKUP_DESK_ID), sdk.PrivateKey.fromStringECDSA(backupKeyHex()));
+    c.setDefaultMaxTransactionFee(new sdk.Hbar(5));
+    c.setRequestTimeout(20_000);
+    gb.__qvBackupClient__ = c;
+  }
+  return { sdk, c: gb.__qvBackupClient__ };
+}
+
+/** Statuses that mean the operator key itself failed (not the contract): fail over to the backup desk. */
+const OPERATOR_KEY_FAILED = /INVALID_SIGNATURE|INSUFFICIENT_PAYER_BALANCE|PAYER_ACCOUNT_NOT_FOUND|ACCOUNT_DELETED|KEY_PREFIX_MISMATCH|INVALID_PAYER|ACCOUNT_EXPIRED|Operator key not loaded/;
+
+/**
+ * Call PQFaucet2 as a desk. The operator sends it; if the operator key fails (bad key, no HBAR,
+ * no key loaded) the backup desk that 2 of 3 guardians added sends the same call. Safe to repeat:
+ * the contract pays a claim once per address and a fundGate / payOut once per ref.
+ */
+export async function faucetExec(data: string, gas: number, memo: string, opts: { forceBackup?: boolean } = {}): Promise<{ id: string; status: string; desk: "operator" | "backup"; operatorError?: string }> {
+  const send = async (which: "operator" | "backup") => {
+    const { sdk, c } = which === "backup" ? await backupClient() : await client();
+    return submitTx(sdk, c, () =>
+      new sdk.ContractExecuteTransaction()
+        .setContractId(FAUCET_ID)
+        .setGas(gas)
+        .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
+        .setTransactionMemo(memo),
+    );
+  };
+  let operatorError = "";
+  if (!opts.forceBackup) {
+    try {
+      const r = await send("operator");
+      if (!OPERATOR_KEY_FAILED.test(r.status)) return { ...r, desk: "operator" };
+      operatorError = r.status;
+    } catch (err) {
+      operatorError = err instanceof Error ? err.message.slice(0, 160) : String(err);
+      if (!OPERATOR_KEY_FAILED.test(operatorError) && !/retry failed|max(imum)? attempts|UNAVAILABLE|timeout/i.test(operatorError)) throw err;
+    }
+    if (!backupDeskConfigured()) throw new Error(`Operator desk failed (${operatorError}) and no backup desk is configured.`);
+  } else operatorError = "forced failover test";
+  const r = await send("backup");
+  return { ...r, desk: "backup", operatorError };
+}
+
+/** A failover drill: the desk stress header plus x-qvitrn-failover-test: 1 skips the operator for faucet calls. */
+/** Drill only (desk header required): a shorter seal write budget, to exercise the multi-request path with a small batch. */
+export function sealBudgetDrill(request: Request | null): number | null {
+  if (!request || !deskBypass(request)) return null;
+  const ms = Number(request.headers.get("x-qvitrn-seal-budget") ?? "");
+  return Number.isFinite(ms) && ms >= 0 && ms < 20_000 ? ms : null;
+}
+
+function forceBackup(request: Request | null): boolean {
+  return Boolean(request && request.headers.get("x-qvitrn-failover-test") === "1" && deskBypass(request));
 }
 
 /** Public, read-only view of the faucet: balance, per-claim amounts, counters and runway. */
@@ -117,7 +199,20 @@ export async function faucetStatus() {
     claimsPerDay: perDay === null ? null : Number(perDay),
     perClaim: { hbar: Number(hbarPerClaim ?? 0n) / 1e8, deskRebateHbar: Number(deskRebate ?? 0n) / 1e8, qvusdToWallet: Number(toWallet ?? 0n), qvusdToGate: Number(toGate ?? 0n) },
     runwayClaims: Number.isFinite(runway) ? runway : null,
+    flows: await faucetFlows(),
+    desks: { operator: OPERATOR_ID, backup: BACKUP_DESK_ID || null, backupLoaded: backupDeskConfigured() },
   };
+}
+
+async function faucetFlows() {
+  const [gateToday, payoutToday, totalToGate, totalPaidOut] = await Promise.all([
+    faucetWord(SELECTORS.faucetGateToday),
+    faucetWord(SELECTORS.faucetPayoutToday),
+    faucetWord(SELECTORS.faucetTotalToGate),
+    faucetWord(SELECTORS.faucetTotalPaidOut),
+  ]);
+  const n = (x: bigint | null) => (x === null ? null : Number(x));
+  return { gateToday: n(gateToday), payoutToday: n(payoutToday), totalToGate: n(totalToGate), totalPaidOut: n(totalPaidOut) };
 }
 
 type Ok<T> = { ok: true } & T;
@@ -226,16 +321,38 @@ async function topUpGate(): Promise<string> {
     const total = await ethCall("0x" + keccakHex(utf8("totalCredit()")).slice(0, 8));
     const allocated = total.ok && total.result.length > 2 ? Number(BigInt(total.result)) : held;
     if (held - allocated >= 300) return "";
+    // The backing comes from PQFaucet2 (fundGate, once per ref, per-call and per-day ceilings), not the operator.
+    const ref = faucetRef("gate-topup", `${Date.now()}-${randomBytes(6).toString("hex")}`);
+    const tx = await faucetExec(faucetFundGateCalldata(1000, ref), 150_000, "qvitrn/gate-topup@2");
+    return tx.status === "SUCCESS" ? tx.id : "";
+  } catch {
+    unlock("gate-topup");
+    return "";
+  }
+}
+
+/**
+ * PQSpendGate is immutable and sends every spend to its treasury, the operator account. Keep only a
+ * small float there (desk demos pay from it) and move the rest of that income into PQFaucet2.
+ */
+const OPERATOR_QVUSD_FLOAT = 300;
+export async function sweepIncome(): Promise<string> {
+  if (!lock("sweep-income", 10 * 60_000)) return "";
+  try {
+    const tokens = await mirrorJson<{ tokens?: { balance: number }[] }>(`/accounts/${OPERATOR_ID}/tokens?token.id=${TOKEN_ID}&limit=1`);
+    const held = Number(tokens?.tokens?.[0]?.balance ?? 0);
+    const move = held - OPERATOR_QVUSD_FLOAT;
+    if (move < 100) return "";
     const { sdk, c } = await client();
     const tx = await submitTx(sdk, c, () =>
       new sdk.TransferTransaction()
-        .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -1000)
-        .addTokenTransfer(TOKEN_ID, GATE_ID, 1000)
-        .setTransactionMemo("qvitrn/gate-topup@1"),
+        .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -move)
+        .addTokenTransfer(TOKEN_ID, FAUCET_ID, move)
+        .setTransactionMemo("qvitrn/sweep-income@1 -> PQFaucet2"),
     );
-    return tx.id;
+    return tx.status === "SUCCESS" ? tx.id : "";
   } catch {
-    unlock("gate-topup");
+    unlock("sweep-income");
     return "";
   }
 }
@@ -305,7 +422,8 @@ async function submitTx(
   build: () => AnyTx,
   txId?: InstanceType<Sdk["TransactionId"]>,
 ): Promise<{ id: string; status: string; sequence: string }> {
-  const newId = () => sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
+  const payer = c.operatorAccountId ?? sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID);
+  const newId = () => sdk.TransactionId.generate(payer);
   let id = txId ?? newId();
   let lastErr: unknown = null;
   // Statuses that mean "not executed, try again": safe to resend under a new transaction id.
@@ -545,6 +663,8 @@ export async function onboard(
     const { sdk, c } = await client();
     let fundTx = "";
     let fundSource: "faucet" | "operator" = ONBOARD_SOURCE;
+    let fundDesk: "operator" | "backup" | "" = "";
+    let fundDeskNote = "";
     const claimedOnChain = await faucetClaimed(evm);
     if (claimedOnChain === true) {
       fundSource = "faucet";
@@ -564,13 +684,9 @@ export async function onboard(
         return { ok: false, status: 503, detail: explainFaucetRevert("paused"), step: "fund" };
       }
       const data = faucetClaimCalldata(evm, pkKeccak);
-      const claimed = await submitTx(sdk, c, () =>
-        new sdk.ContractExecuteTransaction()
-          .setContractId(FAUCET_ID)
-          .setGas(FAUCET_CLAIM_GAS)
-          .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
-          .setTransactionMemo("qvitrn/faucet-claim@1"),
-      );
+      const claimed = await faucetExec(data, FAUCET_CLAIM_GAS, "qvitrn/faucet-claim@1", { forceBackup: forceBackup(request) });
+      fundDesk = claimed.desk;
+      fundDeskNote = claimed.operatorError ?? "";
       if (claimed.status !== "SUCCESS") {
         await rateLimitRelease("onboard-evm", evm, 10 * 60 * 1000);
         const again = await faucetClaimed(evm);
@@ -635,9 +751,15 @@ export async function onboard(
       source: fundSource,
       faucet: fundSource === "faucet" ? FAUCET_ID : undefined,
       fundTx,
+      fundDesk: fundDesk || undefined,
       bindTx,
     });
-    const anchored = await anchorSide(note);
+    // The wallet's lattice key is also its seal key: announce it on the material topic now, in
+    // parallel with the receipt, so the first seal reuses a clean, earlier announcement.
+    const [anchored, sealKey] = await Promise.all([
+      anchorSide(note),
+      import("./seal-key.server").then((m) => m.announceSealKey(pk)).catch(() => null),
+    ]);
     void topUpGate();
     await rememberGate(evm, 0, ONBOARD_CREDIT);
     // The mirror needs a few seconds to show a brand-new account; poll so the page gets the id.
@@ -652,7 +774,10 @@ export async function onboard(
       fundTx,
       fundSource,
       faucet: FAUCET_ID,
+      fundDesk,
+      fundDeskNote: fundDeskNote || undefined,
       bindTx,
+      sealKey: sealKey ? { kfirst: sealKey.kfirst, klast: sealKey.klast, announcedNow: sealKey.announcedNow } : null,
       sequence: anchored?.sequence ?? "",
       topicTx: anchored?.tx ?? "",
       topic: ONBOARD_TOPIC_ID,
@@ -673,6 +798,7 @@ export async function onboard(
 export async function spend(
   request: Request,
   input: { evm?: unknown; service?: unknown; amount?: unknown; nonce?: unknown; request?: unknown; publicKeyHex?: unknown; signatureHex?: unknown },
+  opts: { deferSide?: (receipt: Promise<{ sequence: string; tx: string } | null>) => void } = {},
 ): Promise<Ok<Record<string, unknown>> | Fail> {
   const evm = String(input.evm ?? "").toLowerCase();
   const service = String(input.service ?? "");
@@ -745,12 +871,19 @@ export async function spend(
       return { ok: false, status: 409, detail: `${why} Nothing was spent. Press retry.`, step: /REVERT/.test(raw) ? "spend" : "net", spendTx };
     }
     await rememberGate(evm, nonce, chainCredit - amount);
+    void sweepIncome();
     const spentRecord = { evm, amount, service, request: requestHash, nonce, spendTx, at: Math.floor(Date.now() / 1000) };
     await sharedSet(`spent:${authHash}`, spentRecord, REFUND_WINDOW_SEC);
     spentMemory.set(authHash, spentRecord);
-    const anchored = await anchorSide(
+    const sideP = anchorSide(
       JSON.stringify({ v: SPEND_SCHEMA, evm, service, amount, nonce, request: requestHash, pkKeccak, authHash, sigSha384: createHash("sha384").update(sig).digest("hex"), spendTx }),
     );
+    if (opts.deferSide) {
+      // The caller (one combined pay-and-seal request) awaits the side-topic receipt in parallel with its own writes.
+      opts.deferSide(sideP);
+      return { ok: true, spendTx, authHash, nonce, amount, service, creditLeft: chainCredit - amount, sequence: "", topic: ONBOARD_TOPIC_ID, detail: `Paid ${amount} QVUSD for ${service}.` };
+    }
+    const anchored = await sideP;
     return {
       ok: true,
       spendTx,
@@ -850,6 +983,9 @@ export async function refund(
   try {
     const done = (await sharedGet(`refunded:${authHash}`)) as Record<string, unknown> | undefined;
     if (done) return { ok: true, already: true, ...done, detail: "This payment was already refunded. Nothing was sent twice." };
+    if (await sharedGet(`seal-paid:${authHash}`)) return { ok: false, status: 409, detail: "This payment produced a seal, so there is nothing to refund." };
+    const sealJob = (await sharedGet(`seal-job:${authHash}`)) as { lease?: { until: number } } | undefined;
+    if (sealJob?.lease && sealJob.lease.until > Date.now()) return { ok: false, status: 409, detail: "The seal for this payment is still being written. Refund only if it stops.", step: "busy" };
     const priorRefund = await spendReceipt(authHash, REFUND_SCHEMA);
     if (priorRefund) return { ok: true, already: true, refundSequence: priorRefund.sequence, detail: "This payment was already refunded. Nothing was sent twice." };
     let spent: SpentRecord | undefined = spentMemory.get(authHash) ?? ((await sharedGet(`spent:${authHash}`)) as SpentRecord | undefined);
@@ -876,13 +1012,15 @@ export async function refund(
     if (doneNow) return { ok: true, already: true, ...doneNow, detail: "This payment was already refunded. Nothing was sent twice." };
     const amount = Math.max(1, Math.min(GATE_MAX_PER_SPEND, Math.floor(spent.amount)));
     const { sdk, c } = await client();
-    const back = await submitTx(sdk, c, () =>
-      new sdk.TransferTransaction()
-        .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -amount)
-        .addTokenTransfer(TOKEN_ID, GATE_ID, amount)
-        .setTransactionMemo("qvitrn/refund@1"),
-    );
-    if (back.status !== "SUCCESS") return { ok: false, status: 502, detail: `The refund transfer returned ${back.status}. Press retry.` };
+    // The refund's backing comes from PQFaucet2 (fundGate, once per payment), not the operator account.
+    const refundData = faucetFundGateCalldata(amount, faucetRef("refund", authHash));
+    let back = await faucetExec(refundData, 150_000, "qvitrn/refund@2");
+    if (back.status !== "SUCCESS") {
+      // "ref" means an earlier attempt already moved this backing (and then stopped before the credit).
+      const sim = await ethCall(refundData, FAUCET_EVM).catch(() => null);
+      if (!(sim && !sim.ok && sim.revert === "ref")) return { ok: false, status: 502, detail: `The refund backing from the faucet returned ${back.status}. Press retry.` };
+      back = { ...back, status: "SUCCESS", id: `${back.id} (backing already moved)` };
+    }
     const data = "0x" + keccakHex(utf8("credit(address,uint256)")).slice(0, 8) + evm.slice(2).padStart(64, "0") + amount.toString(16).padStart(64, "0");
     const credited = await submitTx(sdk, c, () =>
       new sdk.ContractExecuteTransaction()
@@ -891,7 +1029,7 @@ export async function refund(
         .setFunctionParameters(Buffer.from(data.slice(2), "hex")),
     );
     if (credited.status !== "SUCCESS") return { ok: false, status: 502, detail: `The gate credit returned ${credited.status}.` };
-    const result = { refundTransferTx: back.id, refundCreditTx: credited.id, amount, service: spent.service };
+    const result = { refundTransferTx: back.id, refundSource: FAUCET_ID, refundDesk: back.desk, refundCreditTx: credited.id, amount, service: spent.service };
     await sharedSet(`refunded:${authHash}`, result, 7 * 86400);
     const anchored = await anchorSide(JSON.stringify({ v: REFUND_SCHEMA, evm, authHash, spendTx: spent.spendTx, reason, ...result }));
     // Re-read from a consensus node so every instance shows the refunded credit at once (the
@@ -917,6 +1055,14 @@ export const GATE_HONESTY =
 // ---------------------------------------------------------------------------------------------
 // Helpers for two-wallet modes (bridge-fraud, royalty-gate). Additive; nothing above changed.
 
+/** A gate payment this desk made, from this instance or the shared cache only (no mirror wait). */
+export async function cachedSpend(authHash: string): Promise<(SpentRecord & { authHash: string }) | null> {
+  const h = authHash.toLowerCase().replace(/^0x/, "");
+  if (!/^[0-9a-f]{64}$/.test(h)) return null;
+  const mem = spentMemory.get(h) ?? ((await sharedGet(`spent:${h}`).catch(() => undefined)) as SpentRecord | undefined);
+  return mem ? { ...mem, authHash: h } : null;
+}
+
 export type SpendRecordView = { evm: string; amount: number; service: string; request: string; nonce: number; spendTx: string; sequence?: string };
 
 /** A gate payment by its authorization hash: this instance, the shared cache, then the side-topic receipt. */
@@ -938,17 +1084,17 @@ export async function winOnce(kind: string, id: string): Promise<boolean | null>
   return winRefundClaim(`${kind}:${id}`);
 }
 
-/** Pay QVUSD from the gate treasury (the operator account that received the payer's spend) to an account. */
-export async function treasuryPay(accountId: string, amount: number, memo: string): Promise<{ ok: boolean; tx: string; status: string }> {
+/**
+ * Pay a small amount of QVUSD to an account from PQFaucet2 (payOut, once per ref, under the per-call
+ * and per-day ceilings), not from the operator account. `ref` names the payout (one claim, one offer).
+ */
+export async function treasuryPay(accountId: string, amount: number, memo: string, ref?: string): Promise<{ ok: boolean; tx: string; status: string; desk?: string }> {
   if (!/^0\.0\.\d+$/.test(accountId) || !Number.isInteger(amount) || amount < 1 || amount > MAX_PRICE) return { ok: false, tx: "", status: "INPUT" };
-  const { sdk, c } = await client();
-  const r = await submitTx(sdk, c, () =>
-    new sdk.TransferTransaction()
-      .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -amount)
-      .addTokenTransfer(TOKEN_ID, accountId, amount)
-      .setTransactionMemo(memo.slice(0, 90)),
-  );
-  return { ok: r.status === "SUCCESS", tx: r.id, status: r.status };
+  const acct = await mirrorJson<{ evm_address?: string }>(`/accounts/${accountId}?transactions=false`);
+  const to = String(acct?.evm_address ?? "").toLowerCase();
+  if (!EVM_RE.test(to)) return { ok: false, tx: "", status: "NO_EVM_ADDRESS" };
+  const r = await faucetExec(faucetPayOutCalldata(to, amount, faucetRef("payout", ref ?? `${memo}|${accountId}|${Date.now()}`)), 150_000, memo.slice(0, 90));
+  return { ok: r.status === "SUCCESS", tx: r.id, status: r.status, desk: r.desk };
 }
 
 /** Anchor a JSON note on a topic with the desk's retrying submitter. */

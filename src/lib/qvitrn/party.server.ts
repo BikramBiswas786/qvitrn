@@ -164,7 +164,7 @@ export async function partyChallenge(body: Record<string, unknown>): Promise<Ok 
   const won = await winOnce("bridge-settle", claimHash);
   if (!won) return fail(409, "This claim was already settled, or another request is settling it right now.");
   if (await sharedGet(`bridge-settled:${claimHash}`).catch(() => undefined)) return fail(409, "This claim was already settled.");
-  const pay = await treasuryPay(signer.accountId, claim.bondAmount, "qvitrn/bridge-fraud bond to challenger");
+  const pay = await treasuryPay(signer.accountId, claim.bondAmount, "qvitrn/bridge-fraud bond to challenger", `bridge-settle:${claimHash}`);
   if (!pay.ok) return fail(502, `The bond payout returned ${pay.status}. Press retry.`);
   await sharedSet(`bridge-settled:${claimHash}`, { by: "challenge", payoutTx: pay.tx }, 7 * 86400);
   const note = { v: BRIDGE_FRAUD_RESOLVE_SCHEMA, mode: PARTY_BRIDGE_MODE, claimHash, claimSequence: seq, conflictingBlockHash: challenge.conflictingBlockHash, challenger: signer.accountId, challengerEvm: signer.evm, claimer: claim.claimer, pkKeccak: signer.pkKeccak, sigSha384: sigSha384(signer.sig), bondAmount: claim.bondAmount, payoutTx: pay.tx };
@@ -188,7 +188,7 @@ export async function partyFinalize(body: Record<string, unknown>): Promise<Ok |
   const won = await winOnce("bridge-settle", claimHash);
   if (!won) return fail(409, "This claim was already settled, or another request is settling it right now.");
   if (await sharedGet(`bridge-settled:${claimHash}`).catch(() => undefined)) return fail(409, "This claim was already settled.");
-  const pay = await treasuryPay(signer.accountId, claim.bondAmount, "qvitrn/bridge-fraud bond back to claimer");
+  const pay = await treasuryPay(signer.accountId, claim.bondAmount, "qvitrn/bridge-fraud bond back to claimer", `bridge-settle:${claimHash}`);
   if (!pay.ok) return fail(502, `The bond refund returned ${pay.status}. Press retry.`);
   await sharedSet(`bridge-settled:${claimHash}`, { by: "finalize", payoutTx: pay.tx }, 7 * 86400);
   const a = await anchorTopic(TOPIC_ID, { v: BRIDGE_FINALIZE_SCHEMA, mode: PARTY_BRIDGE_MODE, claimHash, claimSequence: seq, claimer: claim.claimer, bondAmount: claim.bondAmount, payoutTx: pay.tx, sigSha384: sigSha384(signer.sig) });
@@ -258,7 +258,7 @@ export async function partyCollect(body: Record<string, unknown>): Promise<Ok | 
   if (!(await winOnce("royalty-collect", seq))) return fail(409, "Already collected, or another request is collecting it right now.");
   if (await sharedGet(`royalty-collected:${seq}`).catch(() => undefined)) return fail(409, "Already collected.");
   const amount = Number(m.note.amount);
-  const pay = await treasuryPay(signer.accountId, amount, "qvitrn/royalty-gate collect");
+  const pay = await treasuryPay(signer.accountId, amount, "qvitrn/royalty-gate collect", `royalty-collect:${seq}`);
   if (!pay.ok) return fail(502, `The royalty payout returned ${pay.status}. Press retry.`);
   await sharedSet(`royalty-collected:${seq}`, { payoutTx: pay.tx }, 7 * 86400);
   const a = await anchorTopic(TOPIC_ID, { v: ROYALTY_COLLECT_SCHEMA, mode: PARTY_BRIDGE_MODE, offerSequence: seq, checkpointSequence: String(m.note.checkpointSequence), checkpointHash, beneficiary, payer: String(m.note.payer), amount, payoutTx: pay.tx, pkKeccak: signer.pkKeccak, sigSha384: sigSha384(signer.sig) });

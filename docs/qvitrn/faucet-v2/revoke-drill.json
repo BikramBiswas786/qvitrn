@@ -1,0 +1,58 @@
+{
+  "stray": {
+    "tx": "0x16de319d4ce482ab163bf6d8bea2cb792e32b17fafaae36c7608b7e53d63d16d",
+    "contract": "0.0.11382694",
+    "evm": "0x792e314ac4a5c2aaccf4c97519347af0fd7f2627",
+    "args": [
+      "0x620b69e63699Edf397146d1306e38fc9F289f981",
+      "100000000",
+      "1",
+      "1794240118405"
+    ],
+    "paused": true,
+    "hbarTinybars": 0,
+    "tokens": [
+      {
+        "token_id": "0.0.11345194",
+        "balance": 0
+      }
+    ],
+    "secondApprovalDryRun": "reverts: hbar-send"
+  },
+  "drill": [
+    {
+      "k": "approve-0.0.11353312",
+      "tx": "0x2feeb7ac1aaecf6b1b9171a527497ddf9e8460c58f58ef481973db77fdf56b56",
+      "status": 1,
+      "approvals": "1"
+    },
+    {
+      "k": "revoke-0.0.11353312",
+      "tx": "0xcbbdbaf11f5b80bc7cd0c695f37b09500714d348ba22cf4ed7f001573b0bd936",
+      "status": 1,
+      "approvals": "0"
+    },
+    {
+      "k": "revoke-by-guardian-without-approval (dry run)",
+      "result": "reverts: not-approved"
+    },
+    {
+      "k": "approve-0.0.11353344",
+      "tx": "0xb572ca257a88307c69983a431e2891d3107c4b5d5f98a004e29873f38c01aa0c",
+      "status": 1,
+      "approvals": "1"
+    },
+    {
+      "k": "executed-after-two-separate-approvals-with-a-revoke-between",
+      "executed": false
+    },
+    {
+      "k": "revoke-0.0.11353344",
+      "tx": "0x4516519300512c873096c614ff5b736c2483affb95898ada9094f2371b6b0426",
+      "status": 1,
+      "approvals": "0"
+    }
+  ],
+  "id": "0x88aae6b639cb5f63bb16eb5343c4edf3a06771dca5ac2a8005ff88ee0ed389fe",
+  "tag": "1794244145379"
+}

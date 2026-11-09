@@ -1,0 +1,5 @@
+$ node tools/verify.mjs https://testnet.mirrornode.hedera.com 695
+# case (b), expected ROOT_MISMATCH, run 2026-11-09 21:54:48 IST
+verify.mjs q-vitrn/seal@1  mirror=https://testnet.mirrornode.hedera.com  seq=0.0.11345042#695
+FAIL ROOT_MISMATCH: the leaf list on the mirror does not rebuild the committed Merkle root
+exit code: 1

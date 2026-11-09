@@ -54,6 +54,9 @@ const desk = deskHeader();
 await ctx.route("**/api/onboard**", (route) => route.continue({ headers: { ...route.request().headers(), ...desk } }));
 const page = await ctx.newPage();
 let sealResponse = null;
+page.on("request", (r) => {
+  if (/\/api\/(seal|onboard)/.test(r.url())) log(`request ${r.method()} ${r.url().replace(BASE, "")}`);
+});
 page.on("response", async (r) => {
   if (!/\/api\/(seal|onboard)/.test(r.url())) return;
   const body = await r.text().catch(() => "");
@@ -64,7 +67,10 @@ page.on("response", async (r) => {
     op = "";
   }
   ev.api.push({ status: r.status(), url: r.url().replace(BASE, ""), op, body: body.slice(0, 400) });
-  if (/\/api\/seal/.test(r.url()) && op === "seal") sealResponse = JSON.parse(body);
+  if (/\/api\/seal/.test(r.url()) && op === "seal") {
+    sealResponse = JSON.parse(body);
+    log(`api/seal answered http ${r.status()} step ${sealResponse.step ?? "done"} timing ${JSON.stringify(sealResponse.timing ?? null)}`);
+  }
 });
 
 await page.goto(`${BASE}/seal`, { waitUntil: "networkidle" });
@@ -86,7 +92,16 @@ log(`picked ${files.length} files; leaves computed in the browser`);
 await page.waitForFunction(() => !document.querySelector("[data-testid=seal-run]")?.hasAttribute("disabled"), null, { timeout: 60_000 });
 await page.locator("[data-testid=seal-run]").click();
 log("pressed Seal");
+const pressedAt = Date.now();
+const stepWatch = setInterval(async () => {
+  const t = await page.locator("main p", { hasText: /^… / }).first().innerText({ timeout: 300 }).catch(() => "");
+  if (t && t !== stepWatch.last) log("step: " + t.slice(0, 120));
+  stepWatch.last = t;
+}, 500);
 await page.waitForSelector("[data-testid=seal-result], [data-testid=seal-error]", { timeout: 240_000 });
+clearInterval(stepWatch);
+log("result or error shown on the page");
+ev.sealSeconds = Number(((Date.now() - pressedAt) / 1000).toFixed(1));
 await page.screenshot({ path: join(OUT, "2-seal-result.png"), fullPage: true });
 const err = await page.locator("[data-testid=seal-error]").innerText().catch(() => "");
 if (err) {
@@ -97,7 +112,7 @@ if (err) {
   process.exit(1);
 }
 const seq = await page.locator("[data-testid=seal-result]").getAttribute("data-seq");
-ev.seal = sealResponse && { sequence: sealResponse.sequence, transactionId: sealResponse.transactionId, root: sealResponse.root, n: sealResponse.n, bytes: sealResponse.bytes, alg: sealResponse.alg, material: sealResponse.material, announcement: sealResponse.announcement, payment: sealResponse.payment, commitment: sealResponse.commitment, messages: sealResponse.messages };
+ev.seal = sealResponse && { sequence: sealResponse.sequence, transactionId: sealResponse.transactionId, root: sealResponse.root, n: sealResponse.n, bytes: sealResponse.bytes, alg: sealResponse.alg, material: sealResponse.material, announcement: sealResponse.announcement, payment: sealResponse.payment, commitment: sealResponse.commitment, messages: sealResponse.messages, timing: sealResponse.timing };
 log(`sealed at main #${seq}: ${(await page.locator("[data-testid=seal-result] p").first().innerText()).slice(0, 200)}`);
 const proofFiles = (sealResponse?.proofs ?? []).map((p, i) => {
   const f = join(OUT, `proof-${i}.json`);

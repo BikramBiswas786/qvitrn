@@ -10,11 +10,13 @@
  * refund, which runs at most once per payment.
  */
 import { sha384 } from "@noble/hashes/sha2.js";
+import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { MATERIAL_TOPIC_ID, OPERATOR_ID, TOPIC_ID } from "./constants";
 import * as S from "./seal-batch.mjs";
 import { SEAL_MAX_FILES, SEAL_PRICE_QVUSD, SEAL_SERVICE, sealRequest, sealRequestHash } from "./seal-request";
 import { rateLimit, sharedGet, sharedSet } from "./rate-limit.server";
+import { announceSealKey, checkAnnouncement, inOrder, knownAnnouncement, writeFrames, type Written } from "./seal-key.server";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com";
 const SIDE_TOPIC = "0.0.11380093";
@@ -22,7 +24,12 @@ const ACCT = /^0\.0\.\d{1,10}$/;
 const HEX96 = /^[0-9a-f]{96}$/;
 const PAY_WINDOW_SEC = 30 * 60;
 const MAX_FILE_BYTES = 2 ** 50;
-export const SEAL_LIMITS = { perAccountPerHour: 12, maxFiles: SEAL_MAX_FILES, price: SEAL_PRICE_QVUSD } as const;
+/** Writing time per request. A bigger batch continues in the next request (op=seal again), one root and one signature throughout. */
+const WRITE_BUDGET_MS = 20_000;
+const BURST = 48;
+/** tools/verify.mjs reads at most 401 messages per witness range. */
+const MAX_RANGE = 400;
+export const SEAL_LIMITS = { perAccountPerHour: 12, maxFiles: SEAL_MAX_FILES, price: SEAL_PRICE_QVUSD, filesPerRequest: "all; witness writing continues across requests for big batches" } as const;
 
 type Fail = { ok: false; status: number; detail: string; step?: string };
 type Checked = {
@@ -86,11 +93,13 @@ export async function checkRequest(body: Record<string, unknown>): Promise<({ ok
   }
   if (!good) return { ok: false, status: 400, detail: `The ${S.ALG} signature does not verify over q-vitrn/seal@1, the leaf count, the byte total and the root.` };
   const keyId = S.keyId(publicKey);
-  let announcement: Checked["announcement"] = null;
+  // A key announcement the desk already knows (or the browser remembered and the mirror confirms) is
+  // reused; otherwise the seal announces the key first, once (see seal-key.server.ts).
+  let announcement: Checked["announcement"] = await knownAnnouncement(keyId);
   const ann = body.announcement as { kfirst?: unknown; klast?: unknown } | undefined;
-  if (ann && Number.isInteger(ann.kfirst) && Number.isInteger(ann.klast)) {
-    const ok = await S.checkKeyAnnouncement(MIRROR, Number(ann.kfirst), Number(ann.klast), publicKey).catch(() => false);
-    announcement = ok ? { kfirst: Number(ann.kfirst), klast: Number(ann.klast) } : null; // otherwise the seal announces the key again, first
+  if (!announcement && ann && Number.isInteger(ann.kfirst) && Number.isInteger(ann.klast)) {
+    const ok = await checkAnnouncement(Number(ann.kfirst), Number(ann.klast), publicKey).catch(() => false);
+    announcement = ok ? { kfirst: Number(ann.kfirst), klast: Number(ann.klast) } : null;
   }
   return { ok: true, payer, n: entries.length, bytes, entries, root, rootHex, publicKey, signature, keyId, announcement };
 }
@@ -152,96 +161,205 @@ async function checkPayment(paymentSequence: string, authHash: string, requestHa
 const g = globalThis as typeof globalThis & { __qvSealLocks__?: Set<string> };
 const locks: Set<string> = (g.__qvSealLocks__ ??= new Set());
 
-export async function sealBatch(body: Record<string, unknown>) {
-  const c = await checkRequest(body);
-  if (!c.ok) return c;
-  const payment = (body.payment ?? {}) as { sequence?: unknown; authHash?: unknown };
+type Job = {
+  requestHash: string;
+  payer: string;
+  evm: string;
+  spendTx: string;
+  paymentSequence: string;
+  ann: { kfirst: number; klast: number; announcedNow: boolean };
+  written: Written[];
+  restarts: number;
+  startedAt: number;
+  lease?: { token: string; until: number };
+};
+const JOB = (authHash: string) => `seal-job:${authHash}`;
+
+type PaymentOk = { ok: true; authHash: string; evm: string; spendTx: string; sequence: string; side?: Promise<{ sequence: string; tx: string } | null> };
+
+/** Pay inside this request: the same PQSpendGate spend as /api/onboard op=spend, checked before any charge. */
+async function payHere(request: Request, c: Checked, requestHash: string, input: Record<string, unknown>): Promise<PaymentOk | (Fail & { expectedNonce?: number; charged: false })> {
+  if (String(input.request ?? "") !== requestHash) return { ok: false, status: 400, charged: false, detail: "The payment signs a different request hash than this batch. Nothing was charged." };
+  const { spend } = await import("./onboard.server");
+  let side: Promise<{ sequence: string; tx: string } | null> | undefined;
+  const r = await spend(request, { ...input, service: SEAL_SERVICE, amount: SEAL_PRICE_QVUSD, request: requestHash }, { deferSide: (p) => (side = p) });
+  if (!r.ok) return { ...(r as Fail & { expectedNonce?: number }), charged: false };
+  const evm = String(input.evm ?? "").toLowerCase();
+  const acct = await mirrorJson(`/api/v1/accounts/${evm}`);
+  if (!acct || acct.account !== c.payer) return { ok: true, authHash: String(r.authHash), evm, spendTx: String(r.spendTx), sequence: "", side, payerMismatch: true } as PaymentOk;
+  return { ok: true, authHash: String(r.authHash), evm, spendTx: String(r.spendTx), sequence: "", side };
+}
+
+/** A payment made earlier: the desk's own record first (no mirror wait), else the side-topic receipt. */
+async function paidBefore(c: Checked, requestHash: string, payment: { sequence?: unknown; authHash?: unknown }): Promise<PaymentOk | Fail> {
   const authHash = hex(payment.authHash);
-  const request = sealRequest({ payer: c.payer, n: c.n, bytes: c.bytes, root: c.rootHex, key: c.keyId });
-  const requestHash = sealRequestHash(request);
-  const done = (await sharedGet(`seal-paid:${authHash}`)) as Record<string, unknown> | undefined;
-  if (done) return { ...done, already: true };
-  if (locks.has(authHash)) return { ok: false as const, status: 409, detail: "This payment is already sealing. Wait a moment.", step: "busy" };
-  locks.add(authHash);
-  try {
-    const paid = await checkPayment(String(payment.sequence ?? ""), authHash, requestHash, c.payer);
+  const { cachedSpend } = await import("./onboard.server");
+  const rec = await cachedSpend(authHash);
+  if (rec) {
+    if (rec.service !== SEAL_SERVICE || rec.amount < SEAL_PRICE_QVUSD) return { ok: false, status: 402, detail: `The payment was not ${SEAL_PRICE_QVUSD} QVUSD for the seal service.` };
+    if (rec.request !== requestHash) return { ok: false, status: 402, detail: "The payment authorized a different batch (request hash differs)." };
+    if (Date.now() / 1000 - rec.at > PAY_WINDOW_SEC) return { ok: false, status: 402, detail: "The payment is older than 30 minutes." };
+    const acct = await mirrorJson(`/api/v1/accounts/${rec.evm}`);
+    if (!acct || acct.account !== c.payer) return { ok: false, status: 403, detail: "The paying wallet is not the payer account in the batch." };
+    return { ok: true, authHash, evm: rec.evm, spendTx: rec.spendTx, sequence: String(payment.sequence ?? "") };
+  }
+  const paid = await checkPayment(String(payment.sequence ?? ""), authHash, requestHash, c.payer);
+  if (!paid.ok) return paid;
+  return { ok: true, authHash, evm: paid.evm, spendTx: paid.spendTx, sequence: String(payment.sequence ?? "") };
+}
+
+/**
+ * Seal one paid batch. The first request pays (body.spend, checked before any charge) or names an
+ * earlier payment (body.payment), announces the key if needed, then writes witness frames for up to
+ * WRITE_BUDGET_MS. A batch that needs more time answers step "continue"; the browser sends the same
+ * body with payment.authHash again and the desk carries on where it stopped. The commitment is
+ * written once, after the whole witness, in a later sequence than every witness frame.
+ */
+export async function sealBatch(body: Record<string, unknown>, request?: Request) {
+  const tStart = Date.now();
+  const marks: Record<string, number> = {};
+  const mark = (k: string) => (marks[k] = Date.now() - tStart);
+  const c = await checkRequest(body);
+  mark("checked");
+  if (!c.ok) return { ...c, charged: body.payment ? undefined : false };
+  const request0 = sealRequest({ payer: c.payer, n: c.n, bytes: c.bytes, root: c.rootHex, key: c.keyId });
+  const requestHash = sealRequestHash(request0);
+  const spendInput = body.spend as Record<string, unknown> | undefined;
+  const payment = (body.payment ?? {}) as { sequence?: unknown; authHash?: unknown };
+  let authHash = hex(payment.authHash);
+  // A repeated spend (same signature, so the same authHash) is the same payment: answer with its
+  // seal or continue its job instead of asking the browser to pay again.
+  const sigHex = spendInput && typeof spendInput.signatureHex === "string" ? spendInput.signatureHex.replace(/^0x/, "") : "";
+  if (!authHash && /^[0-9a-fA-F]+$/.test(sigHex) && sigHex.length % 2 === 0) {
+    const replay = Buffer.from(keccak_256(Buffer.from(sigHex, "hex"))).toString("hex");
+    if ((await sharedGet(`seal-paid:${replay}`)) || (await sharedGet(JOB(replay))) || (await (await import("./onboard.server")).cachedSpend(replay))) authHash = replay;
+  }
+  if (authHash) {
+    const done = (await sharedGet(`seal-paid:${authHash}`)) as Record<string, unknown> | undefined;
+    if (done && (done.root !== c.rootHex || done.n !== c.n || done.bytes !== c.bytes)) return { ok: false as const, status: 409, charged: true, authHash, detail: "That payment already sealed a different batch. One payment seals one batch." };
+    if (done) return { ...done, already: true };
+  }
+  if (!process.env.HEDERA_OPERATOR_KEY) return { ok: false as const, status: 503, charged: false, detail: "The desk cannot write to the topic right now. Nothing was charged." };
+  if (authHash && (await sharedGet(`refunded:${authHash}`))) return { ok: false as const, status: 409, charged: false, authHash, detail: "This payment was refunded, so it cannot seal. Pay again to seal." };
+
+  let job: Job | null = authHash ? (((await sharedGet(JOB(authHash))) as Job | undefined) ?? null) : null;
+  let side: PaymentOk["side"];
+  if (!job) {
+    // Free checks before any charge: the hourly limit for this account.
+    const used = (await sharedGet(`seal-rate:${c.payer}`)) as number[] | undefined;
+    const recent = (used ?? []).filter((t) => Date.now() - t < 3_600_000);
+    if (!authHash && recent.length >= SEAL_LIMITS.perAccountPerHour) return { ok: false as const, status: 429, charged: false, detail: `This account sealed ${recent.length} batches in the last hour (limit ${SEAL_LIMITS.perAccountPerHour}). Nothing was charged.` };
+    let paid: PaymentOk | Fail;
+    if (!authHash && spendInput && request) paid = await payHere(request, c, requestHash, spendInput);
+    else if (authHash) paid = await paidBefore(c, requestHash, payment);
+    else return { ok: false as const, status: 400, charged: false, detail: "Send spend (pay in this request) or payment.authHash (an earlier payment)." };
+    mark("paid");
     if (!paid.ok) return paid;
-    const limited = await rateLimit("seal-batch", c.payer, SEAL_LIMITS.perAccountPerHour, 3_600_000);
-    if (!limited.ok) return { ok: false as const, status: 429, detail: limited.detail };
-    const raw = (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
-    if (!raw) return { ok: false as const, status: 503, detail: "Operator key not loaded." };
-    const sdk = await import("@hiero-ledger/sdk");
-    const client = sdk.Client.forTestnet();
-    client.setOperator(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID), sdk.PrivateKey.fromStringECDSA(raw.length > 64 ? raw.slice(-64) : raw));
-    client.setDefaultMaxTransactionFee(new sdk.Hbar(2));
-    const txs: string[] = [];
-    const submit = async (topic: string, bytes: Uint8Array) => {
-      for (let attempt = 0; ; attempt++) {
-        try {
-          const tx = await new sdk.TopicMessageSubmitTransaction().setTopicId(topic).setMessage(Buffer.from(bytes)).execute(client);
-          const rc = await tx.getReceipt(client);
-          if (rc.status.toString() !== "SUCCESS" || !rc.topicSequenceNumber) throw new Error(rc.status.toString());
-          txs.push(tx.transactionId.toString());
-          return { seq: Number(rc.topicSequenceNumber.toString()), tx: tx.transactionId.toString() };
-        } catch (err) {
-          if (attempt >= 2) throw err;
-          await new Promise((r) => setTimeout(r, 1200));
-        }
-      }
-    };
-    try {
-      let ann = c.announcement;
-      let announcedNow = false;
-      if (!ann) {
-        const seqs: number[] = [];
-        for (const f of S.keyFrames(c.publicKey)) seqs.push((await submit(MATERIAL_TOPIC_ID, f)).seq);
-        ann = { kfirst: seqs[0], klast: seqs[seqs.length - 1] };
-        announcedNow = true;
-      }
-      const seqs: number[] = [];
-      for (const f of [...S.sigFrames(c.root, c.signature), ...S.leafFrames(c.root, c.entries)]) seqs.push((await submit(MATERIAL_TOPIC_ID, f)).seq);
-      const commitment = S.commitment({
-        root: c.rootHex,
-        n: c.n,
-        bytes: c.bytes,
-        topic: MATERIAL_TOPIC_ID,
-        first: seqs[0],
-        last: seqs[seqs.length - 1],
-        key: c.keyId,
-        kfirst: ann.kfirst,
-        klast: ann.klast,
-        sig: S.toHex(sha384(c.signature)),
-      });
-      const main = await submit(TOPIC_ID, S.utf8(commitment));
-      const proofs = c.entries.map((_, index) => S.proofFor({ topic: TOPIC_ID, seq: main.seq, entries: c.entries, index }));
-      const result = {
-        ok: true as const,
-        sequence: String(main.seq),
-        topic: TOPIC_ID,
-        transactionId: main.tx,
-        root: c.rootHex,
-        n: c.n,
-        bytes: c.bytes,
-        alg: S.ALG,
-        keyId: c.keyId,
-        announcement: { ...ann, announcedNow },
-        material: { topic: MATERIAL_TOPIC_ID, first: seqs[0], last: seqs[seqs.length - 1] },
-        commitment,
-        proofs,
-        messages: txs.length,
-        payment: { sequence: String(payment.sequence), spendTx: paid.spendTx, authHash },
-        detail: `Sealed ${c.n} file${c.n === 1 ? "" : "s"} with one ${S.ALG} signature at ${TOPIC_ID} #${main.seq}. Witness ${MATERIAL_TOPIC_ID} #${seqs[0]}..#${seqs[seqs.length - 1]}.`,
-      };
-      await sharedSet(`seal-paid:${authHash}`, result, 7 * 86400);
-      const used = ((await sharedGet(`seal-rate:${c.payer}`)) as number[] | undefined) ?? [];
-      await sharedSet(`seal-rate:${c.payer}`, [...used.filter((t) => Date.now() - t < 3_600_000), Date.now()], 3600);
-      return result;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message.slice(0, 200) : "submit failed";
-      return { ok: false as const, status: 503, detail: `The network did not take the seal (${msg}). Your payment is refunded automatically.`, partial: txs };
-    } finally {
-      client.close();
+    authHash = paid.authHash;
+    side = paid.side;
+    if ((paid as PaymentOk & { payerMismatch?: boolean }).payerMismatch) return { ok: false as const, status: 403, charged: true, authHash, detail: "The paying wallet is not the payer account in the batch. Your payment is refunded automatically." };
+    const again = (await sharedGet(JOB(authHash))) as Job | undefined;
+    if (again) job = again;
+    else {
+      const limited = await rateLimit("seal-batch", c.payer, SEAL_LIMITS.perAccountPerHour, 3_600_000);
+      if (!limited.ok) return { ok: false as const, status: 429, charged: true, authHash, detail: `${limited.detail} Your payment is refunded automatically.` };
+      job = { requestHash, payer: c.payer, evm: paid.evm, spendTx: paid.spendTx, paymentSequence: paid.sequence, ann: { kfirst: 0, klast: 0, announcedNow: false }, written: [], restarts: 0, startedAt: Date.now() };
     }
+  }
+  if (job.requestHash !== requestHash) return { ok: false as const, status: 409, charged: true, authHash, detail: "That payment belongs to a different batch." };
+  if (locks.has(authHash)) return { ok: false as const, status: 409, step: "busy", charged: true, authHash, detail: "This batch is already being written. Wait a moment." };
+  const token = Math.random().toString(36).slice(2);
+  if (job.lease && job.lease.until > Date.now()) return { ok: false as const, status: 409, step: "busy", charged: true, authHash, detail: "This batch is being written by another request. Wait a moment." };
+  locks.add(authHash);
+  const t0 = Date.now();
+  const budget = request ? ((await import("./onboard.server")).sealBudgetDrill(request) ?? WRITE_BUDGET_MS) : WRITE_BUDGET_MS;
+  const save = async () => sharedSet(JOB(authHash), job, 2 * 3600);
+  try {
+    job.lease = { token, until: Date.now() + WRITE_BUDGET_MS + 30_000 };
+    await save();
+    if (!job.ann.kfirst) {
+      const a = await announceSealKey(c.publicKey, c.announcement ?? (body.announcement as { kfirst?: unknown; klast?: unknown } | undefined));
+      job.ann = { kfirst: a.kfirst, klast: a.klast, announcedNow: a.announcedNow };
+      await save();
+    }
+    mark("key");
+    const frames = [...S.sigFrames(c.root, c.signature), ...S.leafFrames(c.root, c.entries)];
+    let bursts = 0; // every request writes at least one burst, so a batch always makes progress
+    while (job.written.length < frames.length) {
+      if (bursts > 0 && Date.now() - t0 > budget) {
+        job.lease = undefined;
+        await save();
+        if (side) await side;
+        return { ok: false as const, status: 202, step: "continue", charged: true, authHash, written: job.written.length, total: frames.length, payment: { spendTx: job.spendTx }, detail: `Wrote ${job.written.length} of ${frames.length} witness messages. Continuing.` };
+      }
+      const from = job.written.length;
+      let burst: Written[];
+      try {
+        burst = await writeFrames(MATERIAL_TOPIC_ID, frames.slice(from, from + BURST));
+      } catch {
+        burst = await writeFrames(MATERIAL_TOPIC_ID, frames.slice(from, from + BURST)); // once more, on another node
+      }
+      bursts += 1;
+      const seqs = [...job.written.map((w) => w.seq), ...burst.map((w) => w.seq)];
+      const tooWide = seqs[seqs.length - 1] - seqs[0] > MAX_RANGE;
+      if (!inOrder(seqs) || seqs[0] <= job.ann.klast || tooWide) {
+        // Out of order (or the range grew past what the verifier reads): start the witness again
+        // further on. The earlier frames then lie before the new range and do not count.
+        job.restarts += 1;
+        job.written = [];
+        if (job.restarts > 3) throw new Error("the witness kept arriving out of order");
+        await save();
+        continue;
+      }
+      job.written.push(...burst);
+      await save();
+    }
+    mark("witness");
+    const first = job.written[0].seq;
+    const last = job.written[job.written.length - 1].seq;
+    const commitment = S.commitment({ root: c.rootHex, n: c.n, bytes: c.bytes, topic: MATERIAL_TOPIC_ID, first, last, key: c.keyId, kfirst: job.ann.kfirst, klast: job.ann.klast, sig: S.toHex(sha384(c.signature)) });
+    const [main] = await writeFrames(TOPIC_ID, [S.utf8(commitment)]);
+    mark("commitment");
+    const sideReceipt = side ? await side : null;
+    mark("sideReceipt");
+    const paymentSequence = job.paymentSequence || sideReceipt?.sequence || "";
+    const proofs = c.n <= 64 ? c.entries.map((_, index) => S.proofFor({ topic: TOPIC_ID, seq: main.seq, entries: c.entries, index })) : [];
+    const result = {
+      ok: true as const,
+      sequence: String(main.seq),
+      topic: TOPIC_ID,
+      transactionId: main.tx,
+      root: c.rootHex,
+      n: c.n,
+      bytes: c.bytes,
+      alg: S.ALG,
+      keyId: c.keyId,
+      announcement: job.ann,
+      material: { topic: MATERIAL_TOPIC_ID, first, last },
+      commitment,
+      proofs,
+      proofsOmitted: proofs.length ? undefined : "computed in the browser for batches over 64 files",
+      messages: job.written.length + 1 + (job.ann.announcedNow ? 2 : 0),
+      requests: undefined as number | undefined,
+      restarts: job.restarts,
+      payment: { sequence: paymentSequence, spendTx: job.spendTx, authHash },
+      timing: { thisRequestMs: Date.now() - tStart, sinceStartMs: Date.now() - job.startedAt, marks },
+      detail: `Sealed ${c.n} file${c.n === 1 ? "" : "s"} with one ${S.ALG} signature at ${TOPIC_ID} #${main.seq}. Witness ${MATERIAL_TOPIC_ID} #${first}..#${last}.`,
+    };
+    await sharedSet(`seal-paid:${authHash}`, { ...result, proofs: [] }, 7 * 86400);
+    const used = ((await sharedGet(`seal-rate:${c.payer}`)) as number[] | undefined) ?? [];
+    await sharedSet(`seal-rate:${c.payer}`, [...used.filter((t) => Date.now() - t < 3_600_000), Date.now()], 3600);
+    job.lease = undefined;
+    await save();
+    return result;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.slice(0, 200) : "submit failed";
+    if (job) {
+      job.lease = undefined;
+      await save();
+    }
+    if (side) await side.catch(() => null);
+    return { ok: false as const, status: 503, charged: true, authHash, detail: `The network did not take the seal (${msg}). Your payment is refunded automatically.` };
   } finally {
     locks.delete(authHash);
   }

@@ -19,6 +19,10 @@ export const FAUCET_EVM = faucet.contractEvm.toLowerCase();
 export const FAUCET_GUARDIANS = faucet.guardians;
 export const FAUCET_THRESHOLD = faucet.threshold;
 export const FAUCET_CLAIMS_PER_DAY = faucet.claimsPerDay;
+export const FAUCET_DESKS = faucet.desks;
+/** PQFaucet v1 (paused, empty): wallets that claimed there must not claim again from v2. */
+export const FAUCET_V1_EVM = faucet.migratedFrom.contractEvm.toLowerCase();
+export const FAUCET_V1_ID = faucet.migratedFrom.contractId;
 export const TOKEN_EVM = "0x" + (11345194).toString(16).padStart(40, "0");
 /** HBAR sent for the wallet's own gas. A full 24-service run used about 0.05 HBAR of it (E2E 9 Nov), but an EVM transfer needs gas limit x gas price (about 0.16 HBAR at 120k gas, up to twice that with a wallet fee buffer) up front, so 0.25 was too little. */
 export const ONBOARD_HBAR = 0.5;
@@ -95,11 +99,28 @@ export const SELECTORS = {
   faucetQvusdToWallet: selector("qvusdToWallet()"),
   faucetQvusdToGate: selector("qvusdToGate()"),
   faucetClaimsPerDay: selector("claimsPerDay()"),
+  faucetFundGate: selector("fundGate(uint256,bytes32)"),
+  faucetPayOut: selector("payOut(address,uint256,bytes32)"),
+  faucetUsedRef: selector("usedRef(bytes32)"),
+  faucetGateToday: selector("gateToday()"),
+  faucetPayoutToday: selector("payoutToday()"),
+  faucetTotalToGate: selector("totalToGate()"),
+  faucetTotalPaidOut: selector("totalPaidOut()"),
 };
 
 /** PQFaucet.claim(user, keccak256(ML-DSA-65 public key)). @param {string} user @param {string} pkKeccak */
 export function faucetClaimCalldata(user, pkKeccak) {
   return "0x" + SELECTORS.faucetClaim + word(user) + word(pkKeccak);
+}
+
+/** fundGate(amount, ref): QVUSD from the faucet into PQSpendGate, once per ref. @param {number} amount @param {string} ref */
+export function faucetFundGateCalldata(amount, ref) {
+  return "0x" + SELECTORS.faucetFundGate + BigInt(amount).toString(16).padStart(64, "0") + word(ref);
+}
+
+/** payOut(to, amount, ref): a small QVUSD payout from the faucet, once per ref. @param {string} to @param {number} amount @param {string} ref */
+export function faucetPayOutCalldata(to, amount, ref) {
+  return "0x" + SELECTORS.faucetPayOut + word(to) + BigInt(amount).toString(16).padStart(64, "0") + word(ref);
 }
 
 /** @param {string} user */
@@ -173,6 +194,12 @@ export function explainGateRevert(reason) {
     "hts-user": "The faucet could not send QVUSD to this wallet (token association).",
     "hts-gate": "The faucet could not move the credit backing into the gate.",
     "hbar-send": "The faucet could not send HBAR to this wallet.",
+    ref: "The faucet already paid this reference once (refund, top-up or payout). Nothing was sent twice.",
+    "gate-call": "That gate top-up is above the faucet's per-call ceiling.",
+    "gate-day": "The faucet reached its daily ceiling for refunds and gate top-ups. A guardian can raise it with 2 of 3.",
+    "payout-call": "That payout is above the faucet's per-call ceiling (5 QVUSD).",
+    "payout-day": "The faucet reached its daily payout ceiling. Try tomorrow.",
+    "hts-pay": "The faucet could not send QVUSD to that account (token association).",
   };
   return /** @type {Record<string, string>} */ (map)[reason] ?? (reason ? `The contract refused: ${reason}.` : "The contract refused.");
 }

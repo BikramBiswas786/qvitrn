@@ -1,27 +1,157 @@
 {
-  "v": "q-vitrn/faucet@1",
-  "contractId": "0.0.11382694",
-  "contractEvm": "0x792e314ac4a5c2aaccf4c97519347af0fd7f2627",
-  "deployTx": "0x8cb5f32cf5de68a5fc4b2da3d67bff0bb007a742e8d48a1c345fb94cfd541698",
-  "associateTx": "0xe30144175c5262e5708ba3fa97ff11daa258f827874423031e10e3ed93881417",
+  "v": "q-vitrn/faucet@2",
+  "contract": "PQFaucet2",
+  "source": "contracts/PQFaucet2.sol",
+  "contractId": "0.0.11383404",
+  "contractEvm": "0xec7296bc15f667a4269adb768733e28751788f7d",
+  "deployTx": "0x50a51e9f129d935d00137eee00fedfa5edc003d0a86d855732a68166153a23fc",
+  "associateTx": "0xe057899c502299cc1788d57c51b5583fc7ae7bb7ec8b5368d69e8bb8a0a273f4",
   "token": "0.0.11345194",
   "gate": "0.0.11380194",
   "gateEvm": "0x2fe108246ebff690629837415473e39294914e61",
   "guardians": [
-    { "accountId": "0.0.10015230", "evm": "0x620b69e63699edf397146d1306e38fc9f289f981", "role": "operator (also the desk)" },
-    { "accountId": "0.0.11353312", "evm": "0xe05b27daacb0a787a2b4b16c5adaac3b93121d36", "role": "owner test wallet" },
-    { "accountId": "0.0.11353344", "evm": "0xbd28cc18f4beeaa4da484d3d3a153871f2887649", "role": "owner test wallet" }
+    {
+      "accountId": "0.0.10015230",
+      "evm": "0x620b69e63699edf397146d1306e38fc9f289f981",
+      "role": "operator (also the desk)"
+    },
+    {
+      "accountId": "0.0.11353312",
+      "evm": "0xe05b27daacb0a787a2b4b16c5adaac3b93121d36",
+      "role": "owner test wallet"
+    },
+    {
+      "accountId": "0.0.11353344",
+      "evm": "0xbd28cc18f4beeaa4da484d3d3a153871f2887649",
+      "role": "owner test wallet"
+    }
   ],
   "threshold": 2,
+  "desks": [
+    {
+      "accountId": "0.0.10015230",
+      "evm": "0x620b69e63699edf397146d1306e38fc9f289f981",
+      "role": "operator (primary desk)",
+      "added": "constructor"
+    },
+    {
+      "accountId": "0.0.11383399",
+      "evm": "0x71d1b8b513bfb25e0deca429b04b34291cd6058c",
+      "role": "backup desk (server fails over to it when the operator key fails)",
+      "added": "setDesk by 2 of 3 guardians: 0.0.11353312 + 0.0.11353344, no operator",
+      "txs": [
+        "0x68014bf88958b5167d3f9d0abef2bf26d2d275771f18bff0b217fa8a3427a4dc",
+        "0x768288b9a609aa04116b1af43538335ab0fda9c4ddb0430f96898acc57d1f5e9"
+      ],
+      "createdBy": "0.0.11353344",
+      "createTx": "0xe278236459b52632e1a21d66500b4b8b923af5415d61e6a86df6bcbfde8d602e"
+    }
+  ],
   "desk": "0x620b69e63699edf397146d1306e38fc9f289f981",
-  "perClaim": { "tinybars": 50000000, "qvusdToWallet": 10, "qvusdToGate": 50, "deskRebateTinybars": 200000000 },
+  "perClaim": {
+    "tinybars": 50000000,
+    "qvusdToWallet": 10,
+    "qvusdToGate": 50,
+    "deskRebateTinybars": 200000000
+  },
   "claimsPerDay": 150,
-  "ceilings": { "hbarPerClaim": 2, "qvusdPerClaim": 100, "deskRebateHbar": 3, "claimsPerDay": 500 },
+  "flows": {
+    "fundGate": {
+      "perCall": 2000,
+      "perDay": 10000,
+      "use": "automatic refunds and gate top-ups (credit backing in PQSpendGate)"
+    },
+    "payOut": {
+      "perCall": 5,
+      "perDay": 300,
+      "use": "two-wallet bridge bonds and royalty collects"
+    },
+    "oncePerRef": true
+  },
+  "ceilings": {
+    "hbarPerClaim": 2,
+    "qvusdPerClaim": 100,
+    "deskRebateHbar": 3,
+    "claimsPerDay": 500,
+    "gatePerCall": 2000,
+    "gatePerDay": 20000,
+    "payoutPerCall": 5,
+    "payoutPerDay": 1000
+  },
   "adminKey": "none (deployed from an EVM account; no Hedera admin key)",
+  "migratedFrom": {
+    "contractId": "0.0.11382694",
+    "contractEvm": "0x792e314ac4a5c2aaccf4c97519347af0fd7f2627",
+    "deployTx": "0x8cb5f32cf5de68a5fc4b2da3d67bff0bb007a742e8d48a1c345fb94cfd541698",
+    "why": "PQFaucet v1: no refund/top-up/payout path, one desk, no revoke. Paused by 0.0.11353312 and emptied into v2 by a 2-of-3 withdraw signed by the two owner guardians (no operator).",
+    "pauseTx": "0x57181eab3f5d5e80a091afa0548e145350ed56abc62128120aabcbe215bcd046",
+    "withdrawTxs": [
+      "0x3e6b35257a349d839ce72769cfae07d7afb1d0d00a6a91e059c9dd542d0a1042",
+      "0xda2fe55eca67a5d368e6ae3733a6ef0ab55e77b996690f096cbfb9bdc8d10c1b"
+    ],
+    "strayApproval": "0x16de319d4ce482ab163bf6d8bea2cb792e32b17fafaae36c7608b7e53d63d16d: a 1-of-3 operator withdraw approval on v1 0.0.11382694 (1 HBAR + 1 QVUSD to the operator). v1 has no revoke function. v1 is paused and holds 0 HBAR and 0 QVUSD; a dry run of the second approval by guardian 0.0.11353312 reverts with 'hbar-send', so it can never move funds. PQFaucet2 adds revoke() (see revokeDrill)."
+  },
   "superseded": [
-    { "contractId": "0.0.11382663", "why": "test deploy: pointed at the gate's long-zero address, which HTS refused (INVALID_ALIAS_KEY); emptied into 0.0.11382694 by a 2-of-3 withdraw" },
-    { "contractId": "0.0.11382682", "why": "test deploy without the desk gas rebate; one test claim (0.0.11382684); emptied into 0.0.11382694 by a 2-of-3 withdraw" }
+    {
+      "contractId": "0.0.11382694",
+      "contractEvm": "0x792e314ac4a5c2aaccf4c97519347af0fd7f2627",
+      "deployTx": "0x8cb5f32cf5de68a5fc4b2da3d67bff0bb007a742e8d48a1c345fb94cfd541698",
+      "why": "PQFaucet v1: no refund/top-up/payout path, one desk, no revoke. Paused by 0.0.11353312 and emptied into v2 by a 2-of-3 withdraw signed by the two owner guardians (no operator).",
+      "pauseTx": "0x57181eab3f5d5e80a091afa0548e145350ed56abc62128120aabcbe215bcd046",
+      "withdrawTxs": [
+        "0x3e6b35257a349d839ce72769cfae07d7afb1d0d00a6a91e059c9dd542d0a1042",
+        "0xda2fe55eca67a5d368e6ae3733a6ef0ab55e77b996690f096cbfb9bdc8d10c1b"
+      ],
+      "strayApproval": "0x16de319d4ce482ab163bf6d8bea2cb792e32b17fafaae36c7608b7e53d63d16d: a 1-of-3 operator withdraw approval on v1 0.0.11382694 (1 HBAR + 1 QVUSD to the operator). v1 has no revoke function. v1 is paused and holds 0 HBAR and 0 QVUSD; a dry run of the second approval by guardian 0.0.11353312 reverts with 'hbar-send', so it can never move funds. PQFaucet2 adds revoke() (see revokeDrill)."
+    },
+    {
+      "contractId": "0.0.11382663",
+      "why": "test deploy: pointed at the gate's long-zero address, which HTS refused (INVALID_ALIAS_KEY); emptied into 0.0.11382694 by a 2-of-3 withdraw"
+    },
+    {
+      "contractId": "0.0.11382682",
+      "why": "test deploy without the desk gas rebate; one test claim (0.0.11382684); emptied into 0.0.11382694 by a 2-of-3 withdraw"
+    }
   ],
   "onChainMldsa": false,
-  "honesty": "The faucet contract holds the starter HBAR and QVUSD and enforces one claim per address, a daily claim cap, hard ceilings on every amount, desk-only claims, pause by any one guardian and 2-of-3 guardians for unpause, desk, amount, guardian changes and withdrawals. It cannot verify ML-DSA-65 and does not know who the user is: the desk checks the wallet's ECDSA signature and the ML-DSA-65 signature off-chain before it calls claim. The operator still pays the network fee for the claim and is refunded by the contract's desk rebate."
+  "honesty": "The contract holds the starter HBAR and QVUSD, the QVUSD that backs refunds and gate top-ups, and the QVUSD for two-wallet payouts. It enforces one claim per address, once-per-reference refunds, top-ups and payouts, per-call and per-day ceilings, desk-only calls, pause by any one guardian and 2-of-3 guardians for unpause, desks, amounts, limits, guardian changes and withdrawals; a guardian can revoke its own pending approval. It cannot verify ML-DSA-65 and does not know who the user is: the desk checks the wallet's ECDSA signature and the ML-DSA-65 signature off-chain. PQSpendGate is immutable: its desk (key bind, credit, spend) and the account that receives spends are still the operator 0.0.10015230; the desk sweeps that spend income above a 300 QVUSD float back into this contract.",
+  "revokeDrill": {
+    "note": "PQFaucet2 revoke(): a guardian takes back its own approval before the action runs. Two owner guardians approved the same withdraw one after the other with a revoke in between; it never executed.",
+    "withdrawId": "0x88aae6b639cb5f63bb16eb5343c4edf3a06771dca5ac2a8005ff88ee0ed389fe",
+    "tag": "1794244145379",
+    "steps": [
+      {
+        "k": "approve-0.0.11353312",
+        "tx": "0x2feeb7ac1aaecf6b1b9171a527497ddf9e8460c58f58ef481973db77fdf56b56",
+        "status": 1,
+        "approvals": "1"
+      },
+      {
+        "k": "revoke-0.0.11353312",
+        "tx": "0xcbbdbaf11f5b80bc7cd0c695f37b09500714d348ba22cf4ed7f001573b0bd936",
+        "status": 1,
+        "approvals": "0"
+      },
+      {
+        "k": "revoke-by-guardian-without-approval (dry run)",
+        "result": "reverts: not-approved"
+      },
+      {
+        "k": "approve-0.0.11353344",
+        "tx": "0xb572ca257a88307c69983a431e2891d3107c4b5d5f98a004e29873f38c01aa0c",
+        "status": 1,
+        "approvals": "1"
+      },
+      {
+        "k": "executed-after-two-separate-approvals-with-a-revoke-between",
+        "executed": false
+      },
+      {
+        "k": "revoke-0.0.11353344",
+        "tx": "0x4516519300512c873096c614ff5b736c2483affb95898ada9094f2371b6b0426",
+        "status": 1,
+        "approvals": "0"
+      }
+    ]
+  }
 }

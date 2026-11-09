@@ -1,0 +1,23 @@
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync } from "node:fs";
+const require = createRequire("/workspace/qvitrn/package.json");
+const { ContractFactory, JsonRpcProvider, Wallet, Contract } = require("ethers");
+const { abi, bytecode } = JSON.parse(readFileSync("/workspace/faucet/PQFaucet2.json", "utf8"));
+const raw = process.env.HEDERA_TESTNET_PRIVATE_KEY.replace(/^0x/, ""); const key = raw.length > 64 ? raw.slice(-64) : raw;
+const provider = new JsonRpcProvider("https://testnet.hashio.io/api", 296, { staticNetwork: true });
+const wallet = new Wallet(key, provider);
+const TOKEN = "0x" + (11345194).toString(16).padStart(40, "0");
+const GATE = "0x2fe108246ebff690629837415473e39294914e61";
+const guardians = ["0x620b69e63699edf397146d1306e38fc9f289f981", "0xe05b27daacb0a787a2b4b16c5adaac3b93121d36", "0xbd28cc18f4beeaa4da484d3d3a153871f2887649"];
+const f = new ContractFactory(abi, "0x" + bytecode, wallet);
+const d = await f.deploy(TOKEN, GATE, guardians, 2, [guardians[0]], 50_000_000n, 10n, 50n, 150n, 200_000_000n, 2000n, 10000n, 300n, { gasLimit: 4_000_000 });
+const rc = await d.deploymentTransaction().wait();
+const evm = (await d.getAddress()).toLowerCase();
+console.log("deployed", evm, rc.hash, rc.status);
+let id = "";
+for (let i = 0; i < 20 && !id; i++) { await new Promise(r => setTimeout(r, 2000)); const m = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/contracts/${evm}`).then(r => r.json()); id = m.contract_id ?? ""; }
+console.log("id", id);
+const c = new Contract(evm, abi, wallet);
+const a = await (await c.associate({ gasLimit: 1_000_000 })).wait();
+console.log("assoc", a.hash, a.status);
+writeFileSync("/workspace/faucet/deployed2.json", JSON.stringify({ id, evm, deployTx: rc.hash, assocTx: a.hash, guardians }, null, 2));

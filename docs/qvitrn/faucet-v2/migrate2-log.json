@@ -1,0 +1,43 @@
+{
+  "v1": "0.0.11382694",
+  "v2": "0.0.11383404",
+  "backupDesk": {
+    "id": "0.0.11383399",
+    "evm": "0x71d1b8b513bfb25e0deca429b04b34291cd6058c",
+    "createTx": "0xe278236459b52632e1a21d66500b4b8b923af5415d61e6a86df6bcbfde8d602e"
+  },
+  "tag": "1794242687695",
+  "dtag": "1794242697581",
+  "log": [
+    {
+      "k": "v1-pause-by-0.0.11353312",
+      "tx": "0x57181eab3f5d5e80a091afa0548e145350ed56abc62128120aabcbe215bcd046",
+      "status": 1
+    },
+    {
+      "k": "v1-balance-before",
+      "tinybars": "152689425248",
+      "qvusd": "988120"
+    },
+    {
+      "k": "v1-withdraw-approve-0.0.11353312",
+      "tx": "0x3e6b35257a349d839ce72769cfae07d7afb1d0d00a6a91e059c9dd542d0a1042",
+      "status": 1
+    },
+    {
+      "k": "v1-withdraw-approve-0.0.11353344-executes",
+      "tx": "0xda2fe55eca67a5d368e6ae3733a6ef0ab55e77b996690f096cbfb9bdc8d10c1b",
+      "status": 1
+    },
+    {
+      "k": "v2-setDesk-backup-approve-0.0.11353312",
+      "tx": "0x68014bf88958b5167d3f9d0abef2bf26d2d275771f18bff0b217fa8a3427a4dc",
+      "status": 1
+    },
+    {
+      "k": "v2-setDesk-backup-approve-0.0.11353344-executes",
+      "tx": "0x768288b9a609aa04116b1af43538335ab0fda9c4ddb0430f96898acc57d1f5e9",
+      "status": 1
+    }
+  ]
+}

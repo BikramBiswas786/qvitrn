@@ -1,0 +1,504 @@
+{
+  "generatedAt": "2026-11-09T16:20:24.579Z",
+  "mainTopic": "0.0.11345042",
+  "materialTopic": "0.0.11381220",
+  "payer": "0.0.10015230",
+  "vectors": {
+    "a": {
+      "title": "Real batch: 21 files (a-01.txt .. a-21.bin), ML-DSA-65, key announced first",
+      "expect": "PASS",
+      "files": [
+        "a-01.txt",
+        "a-02.txt",
+        "a-03.txt",
+        "a-04.txt",
+        "a-05.txt",
+        "a-06.txt",
+        "a-07.txt",
+        "a-08.txt",
+        "a-09.txt",
+        "a-10.txt",
+        "a-11.txt",
+        "a-12.txt",
+        "a-13.txt",
+        "a-14.txt",
+        "a-15.txt",
+        "a-16.txt",
+        "a-17.txt",
+        "a-18.txt",
+        "a-19.txt",
+        "a-20.txt",
+        "a-21.bin"
+      ],
+      "seq": 694,
+      "commitment": {
+        "v": "q-vitrn/seal@1",
+        "alg": "ML-DSA-65",
+        "root": "8cccbeffcb5c7b79b3c100c93ab659f01ca595f2b18c65afc627b8db52901b49906873efcb312f7f30f3e76d6896b26b",
+        "n": 21,
+        "bytes": 5887,
+        "topic": "0.0.11381220",
+        "first": 300,
+        "last": 305,
+        "key": "2344ba71d5c799a1a0fa800fb7b2c651726e99c32852f13278264d325496a30bd3cb3482ef6262c0ed42652eaa26a574",
+        "kfirst": 298,
+        "klast": 299,
+        "sig": "f918cf2558af9595abd821b35667a9d4341ac3309948c9844a8d86da3f68484702bfa02055087e992693fd4ff595a25c"
+      },
+      "commitmentBytes": 447,
+      "witness": [
+        {
+          "seq": 300,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 301,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 302,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 303,
+          "kind": "S",
+          "bytes": 285
+        },
+        {
+          "seq": 304,
+          "kind": "L",
+          "bytes": 1020
+        },
+        {
+          "seq": 305,
+          "kind": "L",
+          "bytes": 180
+        }
+      ]
+    },
+    "b": {
+      "title": "One flipped byte: byte 20 of leaf 1 in the leaf-list chunk flipped after signing; commitment keeps the signed root",
+      "expect": "ROOT_MISMATCH",
+      "files": [
+        "b-1.txt",
+        "a-01.txt",
+        "a-02.txt"
+      ],
+      "seq": 695,
+      "commitment": {
+        "v": "q-vitrn/seal@1",
+        "alg": "ML-DSA-65",
+        "root": "48a79caceb0553e1dc345b2dc16de25d34a277bfb3f0ef23a9f1f13e0b548b595385d6b56b4aa9e84d2b1d4a69a23153",
+        "n": 3,
+        "bytes": 217,
+        "topic": "0.0.11381220",
+        "first": 306,
+        "last": 310,
+        "key": "2344ba71d5c799a1a0fa800fb7b2c651726e99c32852f13278264d325496a30bd3cb3482ef6262c0ed42652eaa26a574",
+        "kfirst": 298,
+        "klast": 299,
+        "sig": "831ef22753c79b8066b18a9e9117706262f068a3a486ad349e4fdf363bc1bb42668de661e19bfbec4b9d502e036dc933"
+      },
+      "commitmentBytes": 445,
+      "witness": [
+        {
+          "seq": 306,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 307,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 308,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 309,
+          "kind": "S",
+          "bytes": 285
+        },
+        {
+          "seq": 310,
+          "kind": "L",
+          "bytes": 180
+        }
+      ]
+    },
+    "c": {
+      "title": "Missing chunk: signature chunk 3 of 4 never written",
+      "expect": "MISSING_CHUNK",
+      "files": [
+        "c-1.txt",
+        "a-03.txt"
+      ],
+      "seq": 697,
+      "commitment": {
+        "v": "q-vitrn/seal@1",
+        "alg": "ML-DSA-65",
+        "root": "01088cdd1ab85dbe8feb1efb532a0afec32bf1292ff25713c04e815ff8398fa369176b1f7d63fd4042d7215bba637978",
+        "n": 2,
+        "bytes": 128,
+        "topic": "0.0.11381220",
+        "first": 315,
+        "last": 318,
+        "key": "2344ba71d5c799a1a0fa800fb7b2c651726e99c32852f13278264d325496a30bd3cb3482ef6262c0ed42652eaa26a574",
+        "kfirst": 298,
+        "klast": 299,
+        "sig": "882e8d2298021cc84678783e2e08ad88b92d19fd15cd61a3195ab6c263bd1afccc428d0573ea32e10be00e142310b2a7"
+      },
+      "commitmentBytes": 445,
+      "witness": [
+        {
+          "seq": 315,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 316,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 317,
+          "kind": "S",
+          "bytes": 285
+        },
+        {
+          "seq": 318,
+          "kind": "L",
+          "bytes": 124
+        }
+      ]
+    },
+    "d": {
+      "title": "Key not announced first: the signer key's chunks are written inside the seal, after signature chunk 1",
+      "expect": "KEY_NOT_FIRST",
+      "files": [
+        "d-1.txt",
+        "a-04.txt"
+      ],
+      "seq": 698,
+      "commitment": {
+        "v": "q-vitrn/seal@1",
+        "alg": "ML-DSA-65",
+        "root": "9462153f4beace34279a5ef7f7c1e941b558a13c9d5afab4e2f2ee02e8c61009231b99fec0f6b47125e88b9d1f22eee2",
+        "n": 2,
+        "bytes": 128,
+        "topic": "0.0.11381220",
+        "first": 319,
+        "last": 325,
+        "key": "07a3dab98d0b5483f87f7cfdce98a8423019f3e791b5c00c1c6c2b6022b2b9fbd167d79caf717e1bad12fc57f186d30a",
+        "kfirst": 320,
+        "klast": 321,
+        "sig": "0117d16615f9ba3b485743b026f2d0f7398e5cecaff0442d3f9ea920f87c90d60ea38f655509686c621c5527fca32cdc"
+      },
+      "commitmentBytes": 445,
+      "witness": [
+        {
+          "seq": 319,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 320,
+          "kind": "K",
+          "bytes": 1024
+        },
+        {
+          "seq": 321,
+          "kind": "K",
+          "bytes": 952
+        },
+        {
+          "seq": 322,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 323,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 324,
+          "kind": "S",
+          "bytes": 285
+        },
+        {
+          "seq": 325,
+          "kind": "L",
+          "bytes": 124
+        }
+      ]
+    },
+    "e": {
+      "title": "Empty-file hash for a real file: leaf 0 is SHA-384 of empty input (38b060a7...) with declared length 3995383 (the real file's seal leaf is 6f86af4a6310055f...); signed validly",
+      "expect": "EMPTY_COVERAGE",
+      "files": [
+        "e-big.bin (3995383 bytes, generated by stream(\"e-big\"), not committed)",
+        "e-1.txt"
+      ],
+      "seq": 699,
+      "commitment": {
+        "v": "q-vitrn/seal@1",
+        "alg": "ML-DSA-65",
+        "root": "8e2677f2e2d7aae3647c0f80290ff0adcb834c64f95ea9ac83fdeee8b550c25c95974e0f36337ea72e539395059c48ea",
+        "n": 2,
+        "bytes": 3995422,
+        "topic": "0.0.11381220",
+        "first": 326,
+        "last": 330,
+        "key": "2344ba71d5c799a1a0fa800fb7b2c651726e99c32852f13278264d325496a30bd3cb3482ef6262c0ed42652eaa26a574",
+        "kfirst": 298,
+        "klast": 299,
+        "sig": "5930b1c0a13f8975c6f5da56bc0940fb5e2ae1b2f688f1ab3dc348a174b4689ca02323fd79bb985916b5f85dcaba1504"
+      },
+      "commitmentBytes": 449,
+      "witness": [
+        {
+          "seq": 326,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 327,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 328,
+          "kind": "S",
+          "bytes": 1024
+        },
+        {
+          "seq": 329,
+          "kind": "S",
+          "bytes": 285
+        },
+        {
+          "seq": 330,
+          "kind": "L",
+          "bytes": 124
+        }
+      ]
+    }
+  },
+  "key": {
+    "id": "2344ba71d5c799a1a0fa800fb7b2c651726e99c32852f13278264d325496a30bd3cb3482ef6262c0ed42652eaa26a574",
+    "kfirst": 298,
+    "klast": 299
+  },
+  "transactions": [
+    {
+      "topic": "0.0.11381220",
+      "seq": 298,
+      "tx": "0.0.10015230@1794241177.060940396",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 299,
+      "tx": "0.0.10015230@1794241177.242852001",
+      "bytes": 952
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 300,
+      "tx": "0.0.10015230@1794241180.003669094",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 301,
+      "tx": "0.0.10015230@1794241179.478260843",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 302,
+      "tx": "0.0.10015230@1794241183.762989440",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 303,
+      "tx": "0.0.10015230@1794241182.629851988",
+      "bytes": 285
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 304,
+      "tx": "0.0.10015230@1794241182.437859098",
+      "bytes": 1020
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 305,
+      "tx": "0.0.10015230@1794241185.609793466",
+      "bytes": 180
+    },
+    {
+      "topic": "0.0.11345042",
+      "seq": 694,
+      "tx": "0.0.10015230@1794241186.155223861",
+      "bytes": 447
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 306,
+      "tx": "0.0.10015230@1794241184.898070156",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 307,
+      "tx": "0.0.10015230@1794241185.742254943",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 308,
+      "tx": "0.0.10015230@1794241186.284027675",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 309,
+      "tx": "0.0.10015230@1794241188.454347064",
+      "bytes": 285
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 310,
+      "tx": "0.0.10015230@1794241187.883632037",
+      "bytes": 180
+    },
+    {
+      "topic": "0.0.11345042",
+      "seq": 695,
+      "tx": "0.0.10015230@1794241189.439275953",
+      "bytes": 445
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 315,
+      "tx": "0.0.10015230@1794241219.200060884",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 316,
+      "tx": "0.0.10015230@1794241218.113555664",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 317,
+      "tx": "0.0.10015230@1794241221.793517566",
+      "bytes": 285
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 318,
+      "tx": "0.0.10015230@1794241223.136894228",
+      "bytes": 124
+    },
+    {
+      "topic": "0.0.11345042",
+      "seq": 697,
+      "tx": "0.0.10015230@1794241220.508015532",
+      "bytes": 445
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 319,
+      "tx": "0.0.10015230@1794241223.441342864",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 320,
+      "tx": "0.0.10015230@1794241224.948129025",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 321,
+      "tx": "0.0.10015230@1794241225.041671722",
+      "bytes": 952
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 322,
+      "tx": "0.0.10015230@1794241225.588389373",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 323,
+      "tx": "0.0.10015230@1794241226.293166018",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 324,
+      "tx": "0.0.10015230@1794241224.842809496",
+      "bytes": 285
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 325,
+      "tx": "0.0.10015230@1794241225.597368220",
+      "bytes": 124
+    },
+    {
+      "topic": "0.0.11345042",
+      "seq": 698,
+      "tx": "0.0.10015230@1794241228.644383249",
+      "bytes": 445
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 326,
+      "tx": "0.0.10015230@1794241228.428138282",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 327,
+      "tx": "0.0.10015230@1794241232.004168054",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 328,
+      "tx": "0.0.10015230@1794241229.420373831",
+      "bytes": 1024
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 329,
+      "tx": "0.0.10015230@1794241230.754717146",
+      "bytes": 285
+    },
+    {
+      "topic": "0.0.11381220",
+      "seq": 330,
+      "tx": "0.0.10015230@1794241233.249511798",
+      "bytes": 124
+    },
+    {
+      "topic": "0.0.11345042",
+      "seq": 699,
+      "tx": "0.0.10015230@1794241231.765352218",
+      "bytes": 449
+    }
+  ]
+}

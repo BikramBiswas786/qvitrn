@@ -24,12 +24,12 @@ export const Route = createFileRoute("/api/seal")({
           limits: SEAL_LIMITS,
           ops: {
             precheck: "{op, payer, leaves: [{length, leaf}], root?, publicKeyHex, signatureHex, announcement?} -> request + requestHash to pay (free)",
-            seal: "same + payment {sequence, authHash} from /api/onboard op=spend service=seal -> sequence, root, proofs[]",
+            seal: "same + spend {evm, nonce, request, publicKeyHex, signatureHex} (pay in this request, checked before any charge) or payment {authHash, sequence?} (an earlier payment) -> sequence, root, proofs[]; a big batch answers 202 step=continue: send the same body with payment.authHash again",
           },
         });
       },
       POST: async ({ request }) => {
-        if (Number(request.headers.get("content-length") ?? 0) > 200_000) return json({ ok: false, detail: "Body too large." }, 413);
+        if (Number(request.headers.get("content-length") ?? 0) > 1_500_000) return json({ ok: false, detail: "Body too large." }, 413);
         let body: Record<string, unknown>;
         try {
           body = (await request.json()) as Record<string, unknown>;
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/seal")({
           return json({ ok: false, detail: "Send JSON." }, 400);
         }
         const { clientIp, rateLimit } = await import("@/lib/qvitrn/rate-limit.server");
-        const limited = await rateLimit("seal-ip", clientIp(request), 120, 3_600_000);
+        const limited = await rateLimit("seal-ip", clientIp(request), 600, 3_600_000);
         if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429);
         const seal = await import("@/lib/qvitrn/seal.server");
         if (body.op === "precheck") {
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/seal")({
           return json(r, r.ok ? 200 : (r as { status: number }).status);
         }
         if (body.op === "seal") {
-          const r = await seal.sealBatch(body);
+          const r = await seal.sealBatch(body, request);
           return json(r, r.ok ? 200 : (r as { status: number }).status);
         }
         return json({ ok: false, detail: "op is precheck or seal." }, 400);
