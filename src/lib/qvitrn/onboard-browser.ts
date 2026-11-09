@@ -50,7 +50,7 @@ export async function personalSign(evm: string, message: string): Promise<string
   }
 }
 
-export type OnboardResult = { ok: boolean; detail: string; fundTx?: string; bindTx?: string; sequence?: string; status?: GateStatus; already?: boolean };
+export type OnboardResult = { ok: boolean; detail: string; fundTx?: string; fundSource?: "faucet" | "operator"; faucet?: string; bindTx?: string; sequence?: string; status?: GateStatus; already?: boolean };
 
 /** One-click setup. Safe to press twice: the server never funds an address twice. */
 export async function onboardBrowser(evm: string, onStep?: (s: string) => void): Promise<OnboardResult> {
@@ -70,7 +70,7 @@ export async function onboardBrowser(evm: string, onStep?: (s: string) => void):
     onStep?.("Approve one signature in your wallet (free, no gas)");
     const ecdsaSignature = await personalSign(e, message);
     const signatureHex = toHex(ml_dsa65.sign(utf8(message), keys.secretKey));
-    onStep?.("Sending HBAR, QVUSD and service credit (about 15 s)");
+    onStep?.("The PQFaucet contract is sending HBAR, QVUSD and service credit (about 20 s)");
     const res = await fetch("/api/onboard", {
       method: "POST",
       headers: { "content-type": "application/json" },

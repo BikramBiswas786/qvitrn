@@ -16,7 +16,7 @@ export const Route = createFileRoute("/api/royalty-gate")({
   server: {
     handlers: {
       GET: async () =>
-        json({ ok: true, honesty: ROYALTY_GATE_HONESTY, prototype: true, noTvl: true, deskWallets: DESK_WALLETS }),
+        json({ ok: true, honesty: ROYALTY_GATE_HONESTY, prototype: true, noTvl: true, deskWallets: DESK_WALLETS, modes: ["desk-wallet (default)", "two-wallet"] }),
       POST: async ({ request }) => {
         let body: Record<string, unknown>;
         try {
@@ -75,7 +75,15 @@ export const Route = createFileRoute("/api/royalty-gate")({
             result.ok ? 200 : 400,
           );
         }
-        return json({ ok: false, detail: "op must be checkpoint | pay | desk-checkpoint | desk-pay." }, 400);
+        if (op.startsWith("party-")) {
+          // Two-wallet mode (additive): a second real user wallet is the beneficiary and collects with its own key.
+          const { partyCheckpoint, partyCollect, partyLoadOffer, partyOffer } = await import("@/lib/qvitrn/party.server");
+          const r =
+            op === "party-checkpoint" ? await partyCheckpoint(body) : op === "party-offer" ? await partyOffer(body) : op === "party-collect" ? await partyCollect(body) : op === "party-load-offer" ? await partyLoadOffer(String(body.offerSequence ?? "")) : null;
+          if (!r) return json({ ok: false, detail: "op must be party-checkpoint | party-offer | party-load-offer | party-collect." }, 400);
+          return json({ ...r, mode: "two-wallet" }, r.ok ? 200 : (r as { status: number }).status);
+        }
+        return json({ ok: false, detail: "op must be checkpoint | pay | desk-checkpoint | desk-pay | party-checkpoint | party-offer | party-load-offer | party-collect." }, 400);
       },
     },
   },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { EvidenceLinks } from "@/components/qvitrn/evidence";
-import { GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
+import { FAUCET_ID, GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
 import { gateStatus, onboardBrowser, type GateStatus } from "@/lib/qvitrn/onboard-browser";
 import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
 import { runRecipe } from "@/lib/qvitrn/recipe-runner";
@@ -97,7 +97,7 @@ export function useUserWallet() {
       if (r.status) setStatus(r.status);
       if (r.status?.accountId) writeAccount(r.status.accountId);
       const ev: Evidence[] = [];
-      if (r.fundTx) ev.push({ label: "HBAR + QVUSD sent", tx: r.fundTx });
+      if (r.fundTx) ev.push(r.fundSource === "faucet" ? { label: "Starter HBAR + QVUSD paid by PQFaucet", tx: r.fundTx, contract: r.faucet || FAUCET_ID } : { label: "HBAR + QVUSD sent", tx: r.fundTx });
       if (r.bindTx) ev.push({ label: "Key bound + credit (PQSpendGate)", tx: r.bindTx, contract: GATE_ID });
       if (r.sequence) ev.push({ label: "Setup receipt", sequence: r.sequence, topic: ONBOARD_TOPIC_ID });
       setSetupEvidence(ev);
@@ -121,6 +121,49 @@ export function useUserWallet() {
 
   const ready = Boolean(status?.onboarded && status.accountId);
   return { evm, hasMetaMask, status, note, setNote, busy, setBusy, setupEvidence, connect, setup, refresh: () => refresh(evm), ready };
+}
+
+type FaucetView = {
+  contractId: string;
+  hbar: number;
+  qvusd: number;
+  paused: boolean | null;
+  totalClaims: number | null;
+  claimsToday: number | null;
+  claimsPerDay: number | null;
+  runwayClaims: number | null;
+  source: string;
+};
+
+/** Live, read-only view of the PQFaucet contract that pays every new wallet's starter funds. */
+export function FaucetPanel() {
+  const [f, setF] = useState<FaucetView | null>(null);
+  const [guardians, setGuardians] = useState<{ accountId: string; role: string }[]>([]);
+  useEffect(() => {
+    void fetch("/api/onboard?faucet=1", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b: { faucetStatus?: FaucetView; faucet?: { guardians?: { accountId: string; role: string }[] } }) => {
+        if (b.faucetStatus) setF(b.faucetStatus);
+        setGuardians(b.faucet?.guardians ?? []);
+      })
+      .catch(() => undefined);
+  }, []);
+  return (
+    <div className="mt-3 border border-line p-3 font-mono text-xs" data-testid="faucet-panel">
+      Starter funds come from the{" "}
+      <a className="underline" href={`${HS}/contract/${FAUCET_ID}`} target="_blank" rel="noreferrer">
+        PQFaucet contract {FAUCET_ID}
+      </a>
+      , not from the operator's own account. One claim per wallet, enforced on chain.
+      {f ? (
+        <>
+          {" "}Holds {f.hbar.toFixed(1)} ℏ and {f.qvusd.toLocaleString("en-US")} QVUSD · {f.totalClaims ?? "?"} claims so far · today{" "}
+          {f.claimsToday ?? "?"}/{f.claimsPerDay ?? "?"} · runway about {f.runwayClaims ?? "?"} more set-ups{f.paused ? " · PAUSED by a guardian" : ""}.
+        </>
+      ) : null}
+      {guardians.length ? <> Guardians (any one can pause; 2 of {guardians.length} to unpause, change or withdraw): {guardians.map((g) => g.accountId).join(", ")}.</> : null}
+    </div>
+  );
 }
 
 /** The connected account id for autofill (updates when a wallet connects on this page). */
@@ -169,7 +212,7 @@ export function WalletBar({ w }: { w: ReturnType<typeof useUserWallet> }) {
               · {w.status.hbar.toFixed(2)} ℏ · {w.status.qvusd} QVUSD in wallet · {w.status.credit} QVUSD credit
             </>
           ) : (
-            ` · not on testnet yet (Set up creates it: ${ONBOARD_HBAR} HBAR, ${ONBOARD_QVUSD} QVUSD, ${ONBOARD_CREDIT} QVUSD credit, free)`
+            ` · not on testnet yet (Set up creates it: ${ONBOARD_HBAR} HBAR, ${ONBOARD_QVUSD} QVUSD, ${ONBOARD_CREDIT} QVUSD credit, free, paid by the PQFaucet contract ${FAUCET_ID})`
           )}{" "}
           <button type="button" className="underline" onClick={() => void w.refresh()}>
             refresh

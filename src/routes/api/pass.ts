@@ -81,6 +81,9 @@ export const Route = createFileRoute("/api/pass")({
             : null;
         const body: Record<string, unknown> = {
           ok: true,
+          deprecated: true,
+          supersededBy: (pass as { supersededBy?: string }).supersededBy ?? "",
+          deprecation: (pass as { deprecation?: string }).deprecation ?? "",
           honesty: PASS_HONESTY,
           services: SERVICES.length,
           deployed: Boolean(report.deployed && report.contractId),
@@ -103,6 +106,10 @@ export const Route = createFileRoute("/api/pass")({
         return json(body);
       },
       POST: async ({ request }) => {
+        // Retired: the contract is empty (every remaining claim was made and forwarded to PQFaucet), so a claim reverts.
+        if ((pass as { deprecated?: boolean }).deprecated) {
+          return json({ ok: false, deprecated: true, supersededBy: (pass as { supersededBy?: string }).supersededBy ?? "", detail: "ServicePass 0.0.11377253 is deprecated and empty. New wallets get starter funds from PQFaucet on /start (Set up this wallet)." }, 410);
+        }
         let input: { accountId?: string; evm?: string; publicKeyHex?: string; signatureHex?: string };
         try {
           input = (await request.json()) as typeof input;

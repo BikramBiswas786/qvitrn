@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { SERVICE_PRICE_QVUSD as SERVICE_PRICE } from "@/lib/qvitrn/wallet";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
-import { GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
-import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
+import { FAUCET_ID, GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
+import { FaucetPanel, useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
 import { runRecipe } from "@/lib/qvitrn/recipe-runner";
 import { EvidenceLinks } from "@/components/qvitrn/evidence";
 import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
@@ -47,7 +47,7 @@ function StartPage() {
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here</p>
         <h1 className="mt-2 font-serif text-4xl">Three steps. No HBAR, no tokens, no setup needed.</h1>
         <p className="mt-4 text-lg leading-relaxed">
-          1 Connect a wallet. 2 Press Set up: the desk sends {ONBOARD_HBAR} HBAR for fees, {ONBOARD_QVUSD} QVUSD to your wallet and{" "}
+          1 Connect a wallet. 2 Press Set up: the PQFaucet contract {FAUCET_ID} sends {ONBOARD_HBAR} HBAR for fees, {ONBOARD_QVUSD} QVUSD to your wallet and{" "}
           {ONBOARD_CREDIT} QVUSD of service credit, and binds a lattice (ML-DSA-65) key made in this browser. 3 Run any service. Each paid
           run costs {SERVICE_PRICE} QVUSD of credit, signed with your lattice key.
         </p>
@@ -58,6 +58,7 @@ function StartPage() {
           receipted on topic {ONBOARD_TOPIC_ID}. You can withdraw unspent credit to your wallet at any time. Hedera itself still uses
           classical keys.
         </p>
+        <FaucetPanel />
         <ol className="mt-4 flex gap-2 font-mono text-xs">
           {["Connect", "Set up", "Run services"].map((label, i) => (
             <li key={label} className={`border px-2 py-1 ${step > i + 1 ? "border-ink bg-ink text-paper" : step === i + 1 ? "border-ink" : "border-line text-faint"}`}>
@@ -125,7 +126,8 @@ function StartPage() {
         </ul>
         <p className="text-xs text-muted">
           Main topic {TOPIC_ID}. Receipts for setup and payments: topic {ONBOARD_TOPIC_ID}. Desk test keys play the second signer, worker or
-          challenger where a service needs two parties; each result says so.
+          challenger where a service needs two parties; each result says so. On /bridge-fraud and /royalty-gate a second real wallet can take
+          that role instead (two-wallet mode).
         </p>
       </section>
     </main>

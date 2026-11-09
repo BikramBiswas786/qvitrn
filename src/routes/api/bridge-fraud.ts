@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/bridge-fraud")({
   server: {
     handlers: {
       GET: async () =>
-        json({ ok: true, honesty: BRIDGE_FRAUD_HONESTY, prototype: true, noTvl: true, deskWallets: DESK_WALLETS }),
+        json({ ok: true, honesty: BRIDGE_FRAUD_HONESTY, prototype: true, noTvl: true, deskWallets: DESK_WALLETS, modes: ["desk-wallet (default)", "two-wallet"] }),
       POST: async ({ request }) => {
         let body: Record<string, unknown>;
         try {
@@ -73,7 +73,15 @@ export const Route = createFileRoute("/api/bridge-fraud")({
             result.ok ? 200 : 400,
           );
         }
-        return json({ ok: false, detail: "op must be claim | challenge | desk-claim | desk-challenge." }, 400);
+        if (op.startsWith("party-")) {
+          // Two-wallet mode (additive): a second real user wallet is the challenger.
+          const { partyChallenge, partyClaim, partyFinalize, partyLoadClaim } = await import("@/lib/qvitrn/party.server");
+          const r =
+            op === "party-claim" ? await partyClaim(body) : op === "party-challenge" ? await partyChallenge(body) : op === "party-finalize" ? await partyFinalize(body) : op === "party-load" ? await partyLoadClaim(String(body.claimSequence ?? "")) : null;
+          if (!r) return json({ ok: false, detail: "op must be party-claim | party-load | party-challenge | party-finalize." }, 400);
+          return json({ ...r, mode: "two-wallet" }, r.ok ? 200 : (r as { status: number }).status);
+        }
+        return json({ ok: false, detail: "op must be claim | challenge | desk-claim | desk-challenge | party-claim | party-load | party-challenge | party-finalize." }, 400);
       },
     },
   },

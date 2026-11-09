@@ -63,5 +63,15 @@
     "perIpPerDay": 2,
     "globalPerDay": 15,
     "directCallsBypass": true
+  },
+  "deprecated": true,
+  "deprecatedAt": "2026-11-09",
+  "supersededBy": "0.0.11382694",
+  "deprecation": "Deprecated 9 Nov 2026. Replaced by PQFaucet 0.0.11382694 (contract-held starter HBAR + QVUSD, one claim per address, 2-of-3 guardian controls). ServicePass has no admin, pause or withdraw, so it was retired by emptying it: the remaining 98 one-time claims were made by owner and desk test accounts and every 10,000 QVUSD was forwarded to PQFaucet. Balance is 0; a claim now reverts. The /start claim button stays hidden.",
+  "retire": {
+    "claims": 98,
+    "forwardedTo": "0.0.11382694",
+    "balanceAfter": 0,
+    "log": "docs/qvitrn/FAUCET.md"
   }
 }

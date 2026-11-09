@@ -18,6 +18,12 @@ import { verifyMlDsa65 } from "./mldsa";
 import { recoverPersonalSign } from "./payer";
 import { checkNonce, clientIp, countRecentTopicSchema, issueNonce, rateLimit, rateLimitRelease, sharedGet, sharedSet } from "./rate-limit.server";
 import {
+  FAUCET_CLAIMS_PER_DAY,
+  FAUCET_EVM,
+  FAUCET_ID,
+  faucetClaimCalldata,
+  faucetClaimedCalldata,
+  SELECTORS,
   gateOnboardCalldata,
   explainGateRevert,
   GATE_EVM,
@@ -48,6 +54,71 @@ const REFUND_SCHEMA = "q-vitrn/refund@1";
 const MAX_PRICE = Math.min(2, GATE_MAX_PER_SPEND);
 const REFUND_WINDOW_SEC = 30 * 60;
 const ONBOARD_MEMO = "qvitrn/onboard@1";
+
+/**
+ * Where the starter funds come from (additive modes):
+ *  - "faucet" (default): PQFaucet pays the HBAR, the wallet QVUSD and the credit backing from its own
+ *    balance; the chain enforces one claim per address and a daily cap. The operator only sends the call.
+ *  - "operator": the original path, one operator TransferTransaction. Only when QVITRN_ONBOARD_SOURCE=operator.
+ */
+export const ONBOARD_SOURCE: "faucet" | "operator" = process.env.QVITRN_ONBOARD_SOURCE === "operator" ? "operator" : "faucet";
+/** Lazy account creation (about 587k gas) plus the token auto-association (about 719k gas) dominate the claim. */
+const FAUCET_CLAIM_GAS = 1_700_000;
+
+function explainFaucetRevert(reason: string): string {
+  if (reason === "day") return `The faucet contract already paid its ${FAUCET_CLAIMS_PER_DAY} claims today (on-chain cap). Try tomorrow.`;
+  if (reason === "desk") return "Only a desk address may call the faucet.";
+  return explainGateRevert(reason);
+}
+
+async function faucetWord(selector: string): Promise<bigint | null> {
+  const r = await ethCall("0x" + selector, FAUCET_EVM).catch(() => null);
+  return r?.ok && r.result.length > 2 ? BigInt(r.result) : null;
+}
+
+export async function faucetClaimed(evm: string): Promise<boolean | null> {
+  const r = await ethCall(faucetClaimedCalldata(evm), FAUCET_EVM).catch(() => null);
+  return r?.ok && r.result.length > 2 ? BigInt(r.result) === 1n : null;
+}
+
+/** Public, read-only view of the faucet: balance, per-claim amounts, counters and runway. */
+export async function faucetStatus() {
+  const [acct, paused, totalClaims, claimsToday, currentDay, hbarPerClaim, deskRebate, toWallet, toGate, perDay] = await Promise.all([
+    mirrorJson<{ balance?: { balance?: number; tokens?: { token_id: string; balance: number }[] } }>(`/accounts/${FAUCET_ID}?transactions=false`),
+    faucetWord(SELECTORS.faucetPaused),
+    faucetWord(SELECTORS.faucetTotalClaims),
+    faucetWord(SELECTORS.faucetClaimsToday),
+    faucetWord(SELECTORS.faucetCurrentDay),
+    faucetWord(SELECTORS.faucetHbarPerClaim),
+    faucetWord(SELECTORS.faucetDeskRebate),
+    faucetWord(SELECTORS.faucetQvusdToWallet),
+    faucetWord(SELECTORS.faucetQvusdToGate),
+    faucetWord(SELECTORS.faucetClaimsPerDay),
+  ]);
+  const tinybars = Number(acct?.balance?.balance ?? 0);
+  let qvusd = Number(acct?.balance?.tokens?.find((t) => t.token_id === TOKEN_ID)?.balance ?? NaN);
+  if (!Number.isFinite(qvusd)) {
+    const t = await mirrorJson<{ tokens?: { balance: number }[] }>(`/accounts/${FAUCET_ID}/tokens?token.id=${TOKEN_ID}&limit=1`);
+    qvusd = Number(t?.tokens?.[0]?.balance ?? 0);
+  }
+  const perClaimTinybars = Number((hbarPerClaim ?? 0n) + (deskRebate ?? 0n));
+  const perClaimQvusd = Number((toWallet ?? 0n) + (toGate ?? 0n));
+  const today = Math.floor(Date.now() / 86_400_000);
+  const runway = Math.min(perClaimTinybars ? Math.floor(tinybars / perClaimTinybars) : Infinity, perClaimQvusd ? Math.floor(qvusd / perClaimQvusd) : Infinity);
+  return {
+    contractId: FAUCET_ID,
+    contractEvm: FAUCET_EVM,
+    source: ONBOARD_SOURCE,
+    hbar: tinybars / 1e8,
+    qvusd,
+    paused: paused === null ? null : paused === 1n,
+    totalClaims: totalClaims === null ? null : Number(totalClaims),
+    claimsToday: claimsToday === null ? null : Number(currentDay) === today ? Number(claimsToday) : 0,
+    claimsPerDay: perDay === null ? null : Number(perDay),
+    perClaim: { hbar: Number(hbarPerClaim ?? 0n) / 1e8, deskRebateHbar: Number(deskRebate ?? 0n) / 1e8, qvusdToWallet: Number(toWallet ?? 0n), qvusdToGate: Number(toGate ?? 0n) },
+    runwayClaims: Number.isFinite(runway) ? runway : null,
+  };
+}
 
 type Ok<T> = { ok: true } & T;
 type Fail = { ok: false; status: number; detail: string; step?: string; expectedNonce?: number; spendTx?: string };
@@ -473,10 +544,49 @@ export async function onboard(
   try {
     const { sdk, c } = await client();
     let fundTx = "";
-    if (!(await alreadyFunded(status.accountId))) {
+    let fundSource: "faucet" | "operator" = ONBOARD_SOURCE;
+    const claimedOnChain = await faucetClaimed(evm);
+    if (claimedOnChain === true) {
+      fundSource = "faucet";
+    } else if (await alreadyFunded(status.accountId)) {
+      fundSource = "operator";
+    } else if (ONBOARD_SOURCE === "faucet") {
+      if (claimedOnChain === null) {
+        await rateLimitRelease("onboard-evm", evm, 10 * 60 * 1000);
+        return { ok: false, status: 503, detail: "The relay did not answer, so the faucet's one-claim check could not run. Press retry.", step: "net" };
+      }
+      // PQFaucet pays from its own balance. The chain enforces one claim per address and the daily cap;
+      // a second claim reverts with "claimed". (A dry run cannot model the lazy account creation, so the
+      // desk checks the cheap conditions first and lets the chain decide the rest.)
+      const paused = await faucetWord(SELECTORS.faucetPaused);
+      if (paused === 1n) {
+        await rateLimitRelease("onboard-evm", evm, 10 * 60 * 1000);
+        return { ok: false, status: 503, detail: explainFaucetRevert("paused"), step: "fund" };
+      }
+      const data = faucetClaimCalldata(evm, pkKeccak);
+      const claimed = await submitTx(sdk, c, () =>
+        new sdk.ContractExecuteTransaction()
+          .setContractId(FAUCET_ID)
+          .setGas(FAUCET_CLAIM_GAS)
+          .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
+          .setTransactionMemo("qvitrn/faucet-claim@1"),
+      );
+      if (claimed.status !== "SUCCESS") {
+        await rateLimitRelease("onboard-evm", evm, 10 * 60 * 1000);
+        const again = await faucetClaimed(evm);
+        if (again !== true) {
+          const sim = await ethCall(data, FAUCET_EVM).catch(() => null);
+          const why = sim && !sim.ok && sim.revert && !/^hts-user$/.test(sim.revert) ? explainFaucetRevert(sim.revert) : `The faucet claim returned ${claimed.status}.`;
+          return { ok: false, status: 502, detail: `${why} Nothing was sent; press retry.`, step: "fund" };
+        }
+      }
+      fundTx = claimed.id;
+      fundSource = "faucet";
+    } else {
       const to = sdk.AccountId.fromEvmAddress(0, 0, evm);
-      // One atomic transfer: HBAR for fees and a little QVUSD to the wallet (Hedera creates the
-      // account from the alias and auto-associates the token), plus the starter credit into the gate.
+      // Operator mode (QVITRN_ONBOARD_SOURCE=operator): one atomic transfer: HBAR for fees and a little
+      // QVUSD to the wallet (Hedera creates the account from the alias and auto-associates the token),
+      // plus the starter credit into the gate.
       const funded = await submitTx(sdk, c, () =>
         new sdk.TransferTransaction()
           .addHbarTransfer(OPERATOR_ID, new sdk.Hbar(-ONBOARD_HBAR))
@@ -522,6 +632,8 @@ export async function onboard(
       qvusd: ONBOARD_QVUSD,
       credit: ONBOARD_CREDIT,
       gate: GATE_ID,
+      source: fundSource,
+      faucet: fundSource === "faucet" ? FAUCET_ID : undefined,
       fundTx,
       bindTx,
     });
@@ -538,12 +650,14 @@ export async function onboard(
       ok: true,
       already: false,
       fundTx,
+      fundSource,
+      faucet: FAUCET_ID,
       bindTx,
       sequence: anchored?.sequence ?? "",
       topicTx: anchored?.tx ?? "",
       topic: ONBOARD_TOPIC_ID,
       status: after,
-      detail: `Account ${after.accountId || "(the mirror is catching up)"} is ready: ${ONBOARD_HBAR} HBAR for fees, ${ONBOARD_QVUSD} QVUSD in the wallet and ${ONBOARD_CREDIT} QVUSD of service credit. Your lattice key is bound in the gate.`,
+      detail: `Account ${after.accountId || "(the mirror is catching up)"} is ready: ${ONBOARD_HBAR} HBAR for fees, ${ONBOARD_QVUSD} QVUSD in the wallet and ${ONBOARD_CREDIT} QVUSD of service credit${fundSource === "faucet" ? `, paid by the PQFaucet contract ${FAUCET_ID}` : ""}. Your lattice key is bound in the gate.`,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 200) : "unknown error";
@@ -799,3 +913,48 @@ export async function refund(
 
 export const GATE_HONESTY =
   "PQSpendGate holds the QVUSD behind every credit (it refuses credit it cannot back) and enforces the bound key hash, a strictly increasing payment number, one use per authorization, a 5 QVUSD per-payment cap and a 60 QVUSD per-day cap. You can withdraw unspent credit at any time. The EVM cannot verify ML-DSA-65: the desk verifies the lattice signature off-chain before it calls the gate, and the signature hash is in the Spent event and the side-topic receipt. Hedera still moves the token with classical keys.";
+
+// ---------------------------------------------------------------------------------------------
+// Helpers for two-wallet modes (bridge-fraud, royalty-gate). Additive; nothing above changed.
+
+export type SpendRecordView = { evm: string; amount: number; service: string; request: string; nonce: number; spendTx: string; sequence?: string };
+
+/** A gate payment by its authorization hash: this instance, the shared cache, then the side-topic receipt. */
+export async function findSpend(authHash: string): Promise<SpendRecordView | null> {
+  const h = authHash.toLowerCase().replace(/^0x/, "");
+  if (!/^[0-9a-f]{64}$/.test(h)) return null;
+  const mem = spentMemory.get(h) ?? ((await sharedGet(`spent:${h}`).catch(() => undefined)) as SpentRecord | undefined);
+  if (mem) return { evm: mem.evm, amount: mem.amount, service: mem.service, request: mem.request, nonce: mem.nonce, spendTx: mem.spendTx };
+  for (let i = 0; i < 4; i++) {
+    const r = await spendReceipt(h, SPEND_SCHEMA).catch(() => null);
+    if (r) return { evm: String(r.evm), amount: Number(r.amount), service: String(r.service), request: String(r.request), nonce: Number(r.nonce), spendTx: String(r.spendTx), sequence: String(r.sequence ?? "") };
+    await new Promise((res) => setTimeout(res, 2500));
+  }
+  return null;
+}
+
+/** Exactly-once across function instances (lowest side-topic claim wins). */
+export async function winOnce(kind: string, id: string): Promise<boolean | null> {
+  return winRefundClaim(`${kind}:${id}`);
+}
+
+/** Pay QVUSD from the gate treasury (the operator account that received the payer's spend) to an account. */
+export async function treasuryPay(accountId: string, amount: number, memo: string): Promise<{ ok: boolean; tx: string; status: string }> {
+  if (!/^0\.0\.\d+$/.test(accountId) || !Number.isInteger(amount) || amount < 1 || amount > MAX_PRICE) return { ok: false, tx: "", status: "INPUT" };
+  const { sdk, c } = await client();
+  const r = await submitTx(sdk, c, () =>
+    new sdk.TransferTransaction()
+      .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -amount)
+      .addTokenTransfer(TOKEN_ID, accountId, amount)
+      .setTransactionMemo(memo.slice(0, 90)),
+  );
+  return { ok: r.status === "SUCCESS", tx: r.id, status: r.status };
+}
+
+/** Anchor a JSON note on a topic with the desk's retrying submitter. */
+export async function anchorTopic(topicId: string, note: unknown): Promise<{ sequence: string; tx: string }> {
+  const { sdk, c } = await client();
+  const r = await submitTx(sdk, c, () => new sdk.TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(JSON.stringify(note)));
+  if (r.status !== "SUCCESS") throw new Error(`topic submit ${r.status}`);
+  return { sequence: r.sequence, tx: r.id };
+}

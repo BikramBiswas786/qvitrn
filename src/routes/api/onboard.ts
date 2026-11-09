@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { GATE_EVM, GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
+import { FAUCET_EVM, FAUCET_GUARDIANS, FAUCET_ID, FAUCET_THRESHOLD, GATE_EVM, GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -9,8 +9,9 @@ export const Route = createFileRoute("/api/onboard")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { GATE_HONESTY, newOnboardNonce, ONBOARD_LIMITS, walletStatus } = await import("@/lib/qvitrn/onboard.server");
-        const evm = (new URL(request.url).searchParams.get("evm") ?? "").toLowerCase();
+        const { faucetStatus, GATE_HONESTY, newOnboardNonce, ONBOARD_LIMITS, ONBOARD_SOURCE, walletStatus } = await import("@/lib/qvitrn/onboard.server");
+        const params = new URL(request.url).searchParams;
+        const evm = (params.get("evm") ?? "").toLowerCase();
         const base = {
           gate: GATE_ID,
           gateEvm: GATE_EVM,
@@ -18,7 +19,16 @@ export const Route = createFileRoute("/api/onboard")({
           starter: { hbar: ONBOARD_HBAR, qvusd: ONBOARD_QVUSD, credit: ONBOARD_CREDIT },
           limits: ONBOARD_LIMITS,
           honesty: GATE_HONESTY,
+          source: ONBOARD_SOURCE,
+          faucet: { id: FAUCET_ID, evm: FAUCET_EVM, guardians: FAUCET_GUARDIANS, threshold: FAUCET_THRESHOLD },
         };
+        if (params.get("faucet") === "1") {
+          try {
+            return json({ ok: true, ...base, faucetStatus: await faucetStatus() });
+          } catch {
+            return json({ ok: false, detail: "The mirror or the relay did not answer. Try again." }, 503);
+          }
+        }
         if (!/^0x[0-9a-f]{40}$/.test(evm)) return json({ ok: true, ...base });
         try {
           const status = await walletStatus(evm);

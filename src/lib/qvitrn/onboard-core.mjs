@@ -4,6 +4,7 @@
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import gate from "../../../public/papers/spend-gate.json" with { type: "json" };
+import faucet from "../../../public/papers/faucet.json" with { type: "json" };
 
 export const ONBOARD_SCHEMA = "q-vitrn/onboard@1";
 export const SPEND_SCHEMA = "q-vitrn/spend@1";
@@ -12,6 +13,12 @@ export const GATE_EVM = gate.contractEvm.toLowerCase();
 export const ONBOARD_TOPIC_ID = gate.onboardTopic;
 export const GATE_MAX_PER_SPEND = gate.maxPerSpend;
 export const GATE_MAX_PER_DAY = gate.maxPerDay;
+/** PQFaucet: the contract that holds and pays the starter HBAR and QVUSD (one claim per address). */
+export const FAUCET_ID = faucet.contractId;
+export const FAUCET_EVM = faucet.contractEvm.toLowerCase();
+export const FAUCET_GUARDIANS = faucet.guardians;
+export const FAUCET_THRESHOLD = faucet.threshold;
+export const FAUCET_CLAIMS_PER_DAY = faucet.claimsPerDay;
 export const TOKEN_EVM = "0x" + (11345194).toString(16).padStart(40, "0");
 /** HBAR sent for the wallet's own gas. A full 24-service run used about 0.05 HBAR of it (E2E 9 Nov), but an EVM transfer needs gas limit x gas price (about 0.16 HBAR at 120k gas, up to twice that with a wallet fee buffer) up front, so 0.25 was too little. */
 export const ONBOARD_HBAR = 0.5;
@@ -77,7 +84,28 @@ export const SELECTORS = {
   approve: selector("approve(address,uint256)"),
   allowance: selector("allowance(address,address)"),
   balanceOf: selector("balanceOf(address)"),
+  faucetClaim: selector("claim(address,bytes32)"),
+  faucetClaimed: selector("claimed(address)"),
+  faucetPaused: selector("paused()"),
+  faucetTotalClaims: selector("totalClaims()"),
+  faucetClaimsToday: selector("claimsToday()"),
+  faucetCurrentDay: selector("currentDay()"),
+  faucetHbarPerClaim: selector("hbarPerClaim()"),
+  faucetDeskRebate: selector("deskRebate()"),
+  faucetQvusdToWallet: selector("qvusdToWallet()"),
+  faucetQvusdToGate: selector("qvusdToGate()"),
+  faucetClaimsPerDay: selector("claimsPerDay()"),
 };
+
+/** PQFaucet.claim(user, keccak256(ML-DSA-65 public key)). @param {string} user @param {string} pkKeccak */
+export function faucetClaimCalldata(user, pkKeccak) {
+  return "0x" + SELECTORS.faucetClaim + word(user) + word(pkKeccak);
+}
+
+/** @param {string} user */
+export function faucetClaimedCalldata(user) {
+  return "0x" + SELECTORS.faucetClaimed + word(user);
+}
 
 /** @param {string} user @param {string} pkKeccak */
 export function deskBindCalldata(user, pkKeccak) {
@@ -138,6 +166,13 @@ export function explainGateRevert(reason) {
     hts: "The token transfer inside the gate failed.",
     credit: "Not enough service credit left. Top up on /start.",
     backing: "The gate does not hold enough QVUSD to back this credit. The desk tops it up first.",
+    claimed: "This wallet already took its one starter claim from the faucet.",
+    paused: "The faucet is paused by a guardian. Wallets already set up keep working.",
+    hbar: "The faucet contract is out of HBAR. A guardian has to refill it.",
+    input: "The faucet refused the address or key hash.",
+    "hts-user": "The faucet could not send QVUSD to this wallet (token association).",
+    "hts-gate": "The faucet could not move the credit backing into the gate.",
+    "hbar-send": "The faucet could not send HBAR to this wallet.",
   };
   return /** @type {Record<string, string>} */ (map)[reason] ?? (reason ? `The contract refused: ${reason}.` : "The contract refused.");
 }

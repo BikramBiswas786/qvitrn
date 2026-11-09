@@ -1,0 +1,27 @@
+{
+  "v": "q-vitrn/faucet@1",
+  "contractId": "0.0.11382694",
+  "contractEvm": "0x792e314ac4a5c2aaccf4c97519347af0fd7f2627",
+  "deployTx": "0x8cb5f32cf5de68a5fc4b2da3d67bff0bb007a742e8d48a1c345fb94cfd541698",
+  "associateTx": "0xe30144175c5262e5708ba3fa97ff11daa258f827874423031e10e3ed93881417",
+  "token": "0.0.11345194",
+  "gate": "0.0.11380194",
+  "gateEvm": "0x2fe108246ebff690629837415473e39294914e61",
+  "guardians": [
+    { "accountId": "0.0.10015230", "evm": "0x620b69e63699edf397146d1306e38fc9f289f981", "role": "operator (also the desk)" },
+    { "accountId": "0.0.11353312", "evm": "0xe05b27daacb0a787a2b4b16c5adaac3b93121d36", "role": "owner test wallet" },
+    { "accountId": "0.0.11353344", "evm": "0xbd28cc18f4beeaa4da484d3d3a153871f2887649", "role": "owner test wallet" }
+  ],
+  "threshold": 2,
+  "desk": "0x620b69e63699edf397146d1306e38fc9f289f981",
+  "perClaim": { "tinybars": 50000000, "qvusdToWallet": 10, "qvusdToGate": 50, "deskRebateTinybars": 200000000 },
+  "claimsPerDay": 150,
+  "ceilings": { "hbarPerClaim": 2, "qvusdPerClaim": 100, "deskRebateHbar": 3, "claimsPerDay": 500 },
+  "adminKey": "none (deployed from an EVM account; no Hedera admin key)",
+  "superseded": [
+    { "contractId": "0.0.11382663", "why": "test deploy: pointed at the gate's long-zero address, which HTS refused (INVALID_ALIAS_KEY); emptied into 0.0.11382694 by a 2-of-3 withdraw" },
+    { "contractId": "0.0.11382682", "why": "test deploy without the desk gas rebate; one test claim (0.0.11382684); emptied into 0.0.11382694 by a 2-of-3 withdraw" }
+  ],
+  "onChainMldsa": false,
+  "honesty": "The faucet contract holds the starter HBAR and QVUSD and enforces one claim per address, a daily claim cap, hard ceilings on every amount, desk-only claims, pause by any one guardian and 2-of-3 guardians for unpause, desk, amount, guardian changes and withdrawals. It cannot verify ML-DSA-65 and does not know who the user is: the desk checks the wallet's ECDSA signature and the ML-DSA-65 signature off-chain before it calls claim. The operator still pays the network fee for the claim and is refunded by the contract's desk rebate."
+}
