@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ML_DSA_65, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { SEGWIT_HONESTY, SEGWIT_LIMITS, SEGWIT_NOTE_MAX, messageSha384, segwitAuthMessage } from "@/lib/qvitrn/segwit";
 import { anchorSegwit, readHfsFile } from "@/lib/qvitrn/segwit.server";
-import { clientIp, issueNonce, rateLimit } from "@/lib/qvitrn/rate-limit.server";
+import { clientIp, issueNonce, limitDiag, rateLimit } from "@/lib/qvitrn/rate-limit.server";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/segwit")({
           const limited = await rateLimit("segwit-file", clientIp(request), SEGWIT_LIMITS.fileReadsPerIpPerHour, HOUR);
           if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429, { "retry-after": String(limited.retryAfterSec) });
           const result = await readHfsFile(file);
-          return json(result, result.ok ? 200 : 400);
+          return json(result, result.ok ? 200 : 400, { "x-qv-limit": limitDiag(request) });
         }
         return json({
           ok: true,

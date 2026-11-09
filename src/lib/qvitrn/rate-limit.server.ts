@@ -28,6 +28,13 @@ type Cache = {
   set(key: string, value: unknown, options?: { ttl?: number; tags?: string[]; name?: string }): Promise<void>;
 };
 
+export let lastLimitDiag = "";
+export function limitDiag(request: Request): string {
+  const ipHash = createHash("sha256").update(clientIp(request)).digest("hex").slice(0, 8);
+  return `${lastLimitDiag}; ip=${ipHash}; inst=${instanceId}`;
+}
+const instanceId = randomBytes(3).toString("hex");
+
 let cachePromise: Promise<Cache | null> | null = null;
 
 /** Vercel Runtime Cache, shared by every instance in a region. Null when unavailable. */
@@ -75,7 +82,10 @@ export async function rateLimit(
   const local = memoryLimit(id, limit, windowMs, now);
   if (local !== null) return refuse(local);
   const cache = await sharedCache();
-  if (!cache) return { ok: true, remaining: limit };
+  if (!cache) {
+    lastLimitDiag = "memory-only";
+    return { ok: true, remaining: limit };
+  }
   const windowIndex = Math.floor(now / windowMs);
   const cacheKey = `${id}:${windowIndex}`;
   const retryAfterSec = Math.max(1, Math.ceil(((windowIndex + 1) * windowMs - now) / 1000));
@@ -83,8 +93,10 @@ export async function rateLimit(
     const seen = Number((await cache.get(cacheKey)) ?? 0);
     if (seen >= limit) return refuse(retryAfterSec);
     await cache.set(cacheKey, seen + 1, { ttl: Math.ceil(windowMs / 1000), tags: ["qvitrn-limits"], name: scope });
+    lastLimitDiag = `cache seen=${seen}`;
     return { ok: true, remaining: limit - seen - 1 };
-  } catch {
+  } catch (err) {
+    lastLimitDiag = `cache-error ${String(err instanceof Error ? err.message : err).slice(0, 80)}`;
     return { ok: true, remaining: limit };
   }
 }
