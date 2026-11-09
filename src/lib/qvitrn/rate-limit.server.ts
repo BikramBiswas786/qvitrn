@@ -29,11 +29,6 @@ type Cache = {
 };
 
 export let lastLimitDiag = "";
-export function limitDiag(request: Request): string {
-  const ipHash = createHash("sha256").update(clientIp(request)).digest("hex").slice(0, 8);
-  return `${lastLimitDiag}; ip=${ipHash}; inst=${instanceId}`;
-}
-const instanceId = randomBytes(3).toString("hex");
 
 let cachePromise: Promise<Cache | null> | null = null;
 
