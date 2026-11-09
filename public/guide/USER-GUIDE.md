@@ -31,11 +31,12 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 
 **Limits you may see.** 4 wallet set-ups per network per day and 120 for the whole desk; 20 seals per account per hour and 6 per signing key (other accounts are not affected); 1 to 2 QVUSD per payment (desk) and 60 per day (gate). Messages say what to do and whether anything was charged.
 
-**Evidence (9 Nov 2026, fresh MetaMask user, 24/24 services passed).**
+**Evidence (9 Nov 2026, 20:11 IST, fresh MetaMask user, 24/24 services passed).**
 
-- Account [0.0.11381174](https://hashscan.io/testnet/account/0.0.11381174) · funding `0.0.10015230@1794230353.791505232` ([mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794230353-791505232)) · key bind + credit `0.0.10015230@1794230356.962311389` ([mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794230356-962311389)) · setup receipt side #442 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/442))
-- Stamp paid with credit: side #170 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/170)), seal topic `0.0.11345042` seq **417** ([Hashscan](https://hashscan.io/testnet/topic/0.0.11345042/message/417) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/417))
-- Automatic refund after a refused witness: side #421 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/421))
+- Account [0.0.11382016](https://hashscan.io/testnet/account/0.0.11382016) · funding `0.0.10015230@1794235143.639520699` ([mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794235143-639520699)) · key bind + credit `0.0.10015230@1794235143.335811312` ([mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794235143-335811312)) · setup receipt side #502 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/502))
+- Stamp paid with credit, seal topic `0.0.11345042` seq **578** ([Hashscan](https://hashscan.io/testnet/topic/0.0.11345042/message/578) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/578)); its ML-DSA-65 material is on material topic `0.0.11381220` and `/api/verify?sequence=578` returns `verified: true`
+- Every sidebar page via its Quick run panel: 30/30 the same evening (account 0.0.11381945)
+- Automatic refund, exactly once even with 3 parallel requests: side #677 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/677))
 - Full run tables and stress numbers: `docs/qvitrn/E2E-REPORT.md`.
 
 ---
@@ -109,7 +110,7 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 
 **Legacy faucet.** The older ServicePass claim (10,000 test QVUSD once per address, contract `0.0.11377253`, `/api/pass`) still exists on chain; it is a test-token grant, not a price, and /start no longer shows it.
 
-**Evidence.** See Getting started above (account 0.0.11381174, side #442, seal 417) and `docs/qvitrn/E2E-REPORT.md`. Legacy ServicePass records:
+**Evidence.** See Getting started above (account 0.0.11382016, side #502, seal 578) and `docs/qvitrn/E2E-REPORT.md`. Legacy ServicePass records:
 
 - Claim contract (v1, no withdraw): `0.0.11377253` — [Hashscan](https://hashscan.io/testnet/contract/0.0.11377253) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/0.0.11377253)
 - ServicePass deployment record: topic `0.0.11345042` seq **226** — [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/226)
