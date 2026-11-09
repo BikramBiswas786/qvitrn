@@ -16,6 +16,7 @@ import { Route as BatchRouteImport } from './routes/batch'
 import { Route as BooksRouteImport } from './routes/books'
 import { Route as BridgeFraudRouteImport } from './routes/bridge-fraud'
 import { Route as BuildRouteImport } from './routes/build'
+import { Route as CageRouteImport } from './routes/cage'
 import { Route as CardRouteImport } from './routes/card'
 import { Route as CheckRouteImport } from './routes/check'
 import { Route as CompareRouteImport } from './routes/compare'
@@ -38,13 +39,12 @@ import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
 import { Route as RoyaltyGateRouteImport } from './routes/royalty-gate'
-import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SegwitRouteImport } from './routes/segwit'
-import { Route as CageRouteImport } from './routes/cage'
-import { Route as StartRouteImport } from './routes/start'
+import { Route as ServicesRouteImport } from './routes/services'
 import { Route as StagesRouteImport } from './routes/stages'
 import { Route as StampRouteImport } from './routes/stamp'
 import { Route as StarstreamRouteImport } from './routes/starstream'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as TthresholdRouteImport } from './routes/tthreshold'
@@ -54,6 +54,7 @@ import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
 import { Route as ApiAuditStampRouteImport } from './routes/api/audit-stamp'
 import { Route as ApiBridgeFraudRouteImport } from './routes/api/bridge-fraud'
+import { Route as ApiCageRouteImport } from './routes/api/cage'
 import { Route as ApiCustodyRouteImport } from './routes/api/custody'
 import { Route as ApiFalconHybridStampRouteImport } from './routes/api/falcon-hybrid-stamp'
 import { Route as ApiFalconStampRouteImport } from './routes/api/falcon-stamp'
@@ -65,13 +66,12 @@ import { Route as ApiKemPayloadRouteImport } from './routes/api/kem-payload'
 import { Route as ApiLadderRouteImport } from './routes/api/ladder'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
+import { Route as ApiPassRouteImport } from './routes/api/pass'
 import { Route as ApiPqAccumulatorRouteImport } from './routes/api/pq-accumulator'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiRoyaltyGateRouteImport } from './routes/api/royalty-gate'
 import { Route as ApiSegwitRouteImport } from './routes/api/segwit'
-import { Route as ApiCageRouteImport } from './routes/api/cage'
-import { Route as ApiPassRouteImport } from './routes/api/pass'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
@@ -109,6 +109,11 @@ const BridgeFraudRoute = BridgeFraudRouteImport.update({
 const BuildRoute = BuildRouteImport.update({
   id: '/build',
   path: '/build',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CageRoute = CageRouteImport.update({
+  id: '/cage',
+  path: '/cage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CardRoute = CardRouteImport.update({
@@ -221,24 +226,14 @@ const RoyaltyGateRoute = RoyaltyGateRouteImport.update({
   path: '/royalty-gate',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ServicesRoute = ServicesRouteImport.update({
-  id: '/services',
-  path: '/services',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SegwitRoute = SegwitRouteImport.update({
   id: '/segwit',
   path: '/segwit',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CageRoute = CageRouteImport.update({
-  id: '/cage',
-  path: '/cage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StartRoute = StartRouteImport.update({
-  id: '/start',
-  path: '/start',
+const ServicesRoute = ServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StagesRoute = StagesRouteImport.update({
@@ -254,6 +249,11 @@ const StampRoute = StampRouteImport.update({
 const StarstreamRoute = StarstreamRouteImport.update({
   id: '/starstream',
   path: '/starstream',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TescrowRoute = TescrowRouteImport.update({
@@ -299,6 +299,11 @@ const ApiAuditStampRoute = ApiAuditStampRouteImport.update({
 const ApiBridgeFraudRoute = ApiBridgeFraudRouteImport.update({
   id: '/api/bridge-fraud',
   path: '/api/bridge-fraud',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCageRoute = ApiCageRouteImport.update({
+  id: '/api/cage',
+  path: '/api/cage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCustodyRoute = ApiCustodyRouteImport.update({
@@ -356,6 +361,11 @@ const ApiMigrateRoute = ApiMigrateRouteImport.update({
   path: '/api/migrate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPassRoute = ApiPassRouteImport.update({
+  id: '/api/pass',
+  path: '/api/pass',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPqAccumulatorRoute = ApiPqAccumulatorRouteImport.update({
   id: '/api/pq-accumulator',
   path: '/api/pq-accumulator',
@@ -379,16 +389,6 @@ const ApiRoyaltyGateRoute = ApiRoyaltyGateRouteImport.update({
 const ApiSegwitRoute = ApiSegwitRouteImport.update({
   id: '/api/segwit',
   path: '/api/segwit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiCageRoute = ApiCageRouteImport.update({
-  id: '/api/cage',
-  path: '/api/cage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPassRoute = ApiPassRouteImport.update({
-  id: '/api/pass',
-  path: '/api/pass',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTescrowRoute = ApiTescrowRouteImport.update({
@@ -415,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/books': typeof BooksRoute
   '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
+  '/cage': typeof CageRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/compare': typeof CompareRoute
@@ -437,13 +438,12 @@ export interface FileRoutesByFullPath {
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
-  '/services': typeof ServicesRoute
   '/segwit': typeof SegwitRoute
-  '/cage': typeof CageRoute
-  '/start': typeof StartRoute
+  '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
+  '/start': typeof StartRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
@@ -453,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
+  '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/falcon-hybrid-stamp': typeof ApiFalconHybridStampRoute
   '/api/falcon-stamp': typeof ApiFalconStampRoute
@@ -464,13 +465,12 @@ export interface FileRoutesByFullPath {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
-  '/api/cage': typeof ApiCageRoute
-  '/api/pass': typeof ApiPassRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -483,6 +483,7 @@ export interface FileRoutesByTo {
   '/books': typeof BooksRoute
   '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
+  '/cage': typeof CageRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/compare': typeof CompareRoute
@@ -505,13 +506,12 @@ export interface FileRoutesByTo {
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
-  '/services': typeof ServicesRoute
   '/segwit': typeof SegwitRoute
-  '/cage': typeof CageRoute
-  '/start': typeof StartRoute
+  '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
+  '/start': typeof StartRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
@@ -521,6 +521,7 @@ export interface FileRoutesByTo {
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
+  '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/falcon-hybrid-stamp': typeof ApiFalconHybridStampRoute
   '/api/falcon-stamp': typeof ApiFalconStampRoute
@@ -532,13 +533,12 @@ export interface FileRoutesByTo {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
-  '/api/cage': typeof ApiCageRoute
-  '/api/pass': typeof ApiPassRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -552,6 +552,7 @@ export interface FileRoutesById {
   '/books': typeof BooksRoute
   '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
+  '/cage': typeof CageRoute
   '/card': typeof CardRoute
   '/check': typeof CheckRoute
   '/compare': typeof CompareRoute
@@ -574,13 +575,12 @@ export interface FileRoutesById {
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
-  '/services': typeof ServicesRoute
   '/segwit': typeof SegwitRoute
-  '/cage': typeof CageRoute
-  '/start': typeof StartRoute
+  '/services': typeof ServicesRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
+  '/start': typeof StartRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
@@ -590,6 +590,7 @@ export interface FileRoutesById {
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
+  '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
   '/api/falcon-hybrid-stamp': typeof ApiFalconHybridStampRoute
   '/api/falcon-stamp': typeof ApiFalconStampRoute
@@ -601,13 +602,12 @@ export interface FileRoutesById {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
-  '/api/cage': typeof ApiCageRoute
-  '/api/pass': typeof ApiPassRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -622,6 +622,7 @@ export interface FileRouteTypes {
     | '/books'
     | '/bridge-fraud'
     | '/build'
+    | '/cage'
     | '/card'
     | '/check'
     | '/compare'
@@ -644,13 +645,12 @@ export interface FileRouteTypes {
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
-    | '/services'
     | '/segwit'
-    | '/cage'
-    | '/start'
+    | '/services'
     | '/stages'
     | '/stamp'
     | '/starstream'
+    | '/start'
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
@@ -660,6 +660,7 @@ export interface FileRouteTypes {
     | '/api/auction2'
     | '/api/audit-stamp'
     | '/api/bridge-fraud'
+    | '/api/cage'
     | '/api/custody'
     | '/api/falcon-hybrid-stamp'
     | '/api/falcon-stamp'
@@ -671,13 +672,12 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/segwit'
-    | '/api/cage'
-    | '/api/pass'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -690,6 +690,7 @@ export interface FileRouteTypes {
     | '/books'
     | '/bridge-fraud'
     | '/build'
+    | '/cage'
     | '/card'
     | '/check'
     | '/compare'
@@ -712,13 +713,12 @@ export interface FileRouteTypes {
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
-    | '/services'
     | '/segwit'
-    | '/cage'
-    | '/start'
+    | '/services'
     | '/stages'
     | '/stamp'
     | '/starstream'
+    | '/start'
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
@@ -728,6 +728,7 @@ export interface FileRouteTypes {
     | '/api/auction2'
     | '/api/audit-stamp'
     | '/api/bridge-fraud'
+    | '/api/cage'
     | '/api/custody'
     | '/api/falcon-hybrid-stamp'
     | '/api/falcon-stamp'
@@ -739,13 +740,12 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/segwit'
-    | '/api/cage'
-    | '/api/pass'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -758,6 +758,7 @@ export interface FileRouteTypes {
     | '/books'
     | '/bridge-fraud'
     | '/build'
+    | '/cage'
     | '/card'
     | '/check'
     | '/compare'
@@ -780,13 +781,12 @@ export interface FileRouteTypes {
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
-    | '/services'
     | '/segwit'
-    | '/cage'
-    | '/start'
+    | '/services'
     | '/stages'
     | '/stamp'
     | '/starstream'
+    | '/start'
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
@@ -796,6 +796,7 @@ export interface FileRouteTypes {
     | '/api/auction2'
     | '/api/audit-stamp'
     | '/api/bridge-fraud'
+    | '/api/cage'
     | '/api/custody'
     | '/api/falcon-hybrid-stamp'
     | '/api/falcon-stamp'
@@ -807,13 +808,12 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/segwit'
-    | '/api/cage'
-    | '/api/pass'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -827,6 +827,7 @@ export interface RootRouteChildren {
   BooksRoute: typeof BooksRoute
   BridgeFraudRoute: typeof BridgeFraudRoute
   BuildRoute: typeof BuildRoute
+  CageRoute: typeof CageRoute
   CardRoute: typeof CardRoute
   CheckRoute: typeof CheckRoute
   CompareRoute: typeof CompareRoute
@@ -849,13 +850,12 @@ export interface RootRouteChildren {
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   RoyaltyGateRoute: typeof RoyaltyGateRoute
-  ServicesRoute: typeof ServicesRoute
   SegwitRoute: typeof SegwitRoute
-  CageRoute: typeof CageRoute
-  StartRoute: typeof StartRoute
+  ServicesRoute: typeof ServicesRoute
   StagesRoute: typeof StagesRoute
   StampRoute: typeof StampRoute
   StarstreamRoute: typeof StarstreamRoute
+  StartRoute: typeof StartRoute
   TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
   TthresholdRoute: typeof TthresholdRoute
@@ -865,6 +865,7 @@ export interface RootRouteChildren {
   ApiAuction2Route: typeof ApiAuction2Route
   ApiAuditStampRoute: typeof ApiAuditStampRoute
   ApiBridgeFraudRoute: typeof ApiBridgeFraudRoute
+  ApiCageRoute: typeof ApiCageRoute
   ApiCustodyRoute: typeof ApiCustodyRoute
   ApiFalconHybridStampRoute: typeof ApiFalconHybridStampRoute
   ApiFalconStampRoute: typeof ApiFalconStampRoute
@@ -876,13 +877,12 @@ export interface RootRouteChildren {
   ApiLadderRoute: typeof ApiLadderRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMigrateRoute: typeof ApiMigrateRoute
+  ApiPassRoute: typeof ApiPassRoute
   ApiPqAccumulatorRoute: typeof ApiPqAccumulatorRoute
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
   ApiSegwitRoute: typeof ApiSegwitRoute
-  ApiCageRoute: typeof ApiCageRoute
-  ApiPassRoute: typeof ApiPassRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
   ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
@@ -937,6 +937,13 @@ declare module '@tanstack/react-router' {
       path: '/build'
       fullPath: '/build'
       preLoaderRoute: typeof BuildRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cage': {
+      id: '/cage'
+      path: '/cage'
+      fullPath: '/cage'
+      preLoaderRoute: typeof CageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/card': {
@@ -1093,13 +1100,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoyaltyGateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/services': {
-      id: '/services'
-      path: '/services'
-      fullPath: '/services'
-      preLoaderRoute: typeof ServicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/segwit': {
       id: '/segwit'
       path: '/segwit'
@@ -1107,18 +1107,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SegwitRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cage': {
-      id: '/cage'
-      path: '/cage'
-      fullPath: '/cage'
-      preLoaderRoute: typeof CageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/start': {
-      id: '/start'
-      path: '/start'
-      fullPath: '/start'
-      preLoaderRoute: typeof StartRouteImport
+    '/services': {
+      id: '/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof ServicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stages': {
@@ -1140,6 +1133,13 @@ declare module '@tanstack/react-router' {
       path: '/starstream'
       fullPath: '/starstream'
       preLoaderRoute: typeof StarstreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tescrow': {
@@ -1203,6 +1203,13 @@ declare module '@tanstack/react-router' {
       path: '/api/bridge-fraud'
       fullPath: '/api/bridge-fraud'
       preLoaderRoute: typeof ApiBridgeFraudRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cage': {
+      id: '/api/cage'
+      path: '/api/cage'
+      fullPath: '/api/cage'
+      preLoaderRoute: typeof ApiCageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/custody': {
@@ -1282,6 +1289,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMigrateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pass': {
+      id: '/api/pass'
+      path: '/api/pass'
+      fullPath: '/api/pass'
+      preLoaderRoute: typeof ApiPassRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pq-accumulator': {
       id: '/api/pq-accumulator'
       path: '/api/pq-accumulator'
@@ -1317,20 +1331,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSegwitRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/cage': {
-      id: '/api/cage'
-      path: '/api/cage'
-      fullPath: '/api/cage'
-      preLoaderRoute: typeof ApiCageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/pass': {
-      id: '/api/pass'
-      path: '/api/pass'
-      fullPath: '/api/pass'
-      preLoaderRoute: typeof ApiPassRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/tescrow': {
       id: '/api/tescrow'
       path: '/api/tescrow'
@@ -1363,6 +1363,7 @@ const rootRouteChildren: RootRouteChildren = {
   BooksRoute: BooksRoute,
   BridgeFraudRoute: BridgeFraudRoute,
   BuildRoute: BuildRoute,
+  CageRoute: CageRoute,
   CardRoute: CardRoute,
   CheckRoute: CheckRoute,
   CompareRoute: CompareRoute,
@@ -1385,13 +1386,12 @@ const rootRouteChildren: RootRouteChildren = {
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   RoyaltyGateRoute: RoyaltyGateRoute,
-  ServicesRoute: ServicesRoute,
   SegwitRoute: SegwitRoute,
-  CageRoute: CageRoute,
-  StartRoute: StartRoute,
+  ServicesRoute: ServicesRoute,
   StagesRoute: StagesRoute,
   StampRoute: StampRoute,
   StarstreamRoute: StarstreamRoute,
+  StartRoute: StartRoute,
   TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,
   TthresholdRoute: TthresholdRoute,
@@ -1401,6 +1401,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuction2Route: ApiAuction2Route,
   ApiAuditStampRoute: ApiAuditStampRoute,
   ApiBridgeFraudRoute: ApiBridgeFraudRoute,
+  ApiCageRoute: ApiCageRoute,
   ApiCustodyRoute: ApiCustodyRoute,
   ApiFalconHybridStampRoute: ApiFalconHybridStampRoute,
   ApiFalconStampRoute: ApiFalconStampRoute,
@@ -1412,13 +1413,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLadderRoute: ApiLadderRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMigrateRoute: ApiMigrateRoute,
+  ApiPassRoute: ApiPassRoute,
   ApiPqAccumulatorRoute: ApiPqAccumulatorRoute,
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
   ApiSegwitRoute: ApiSegwitRoute,
-  ApiCageRoute: ApiCageRoute,
-  ApiPassRoute: ApiPassRoute,
   ApiTescrowRoute: ApiTescrowRoute,
   ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVerifyRoute: ApiVerifyRoute,
@@ -1426,3 +1426,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

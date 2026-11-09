@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { runStages } from "@/lib/qvitrn/stages";
 
-export const Route = createFileRoute("/stages")({ component: Stages });
+// runStages() cuts fresh keys and nonces, so running it once on the server and again in the browser
+// produced different text and React hydration error #418. Run it once in the loader; the client
+// reuses the dehydrated result.
+export const Route = createFileRoute("/stages")({ loader: () => runStages(), component: Stages });
 
 const stageLinks: Record<number, string> = {
   1: "/stamp",
@@ -17,7 +20,7 @@ const stageLinks: Record<number, string> = {
 };
 
 function Stages() {
-  const rows = runStages();
+  const rows = Route.useLoaderData();
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-16">
       <header>

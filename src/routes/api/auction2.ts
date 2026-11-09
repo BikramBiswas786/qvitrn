@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/auction2")({
           };
           const anchored = await anchorAuction2Note(note);
           if (!anchored.ok) return json(anchored, 400);
-          return json({ ok: true, ...anchored, note, mode: "dual-path" });
+          return json({ ...anchored, ok: true, note, mode: "dual-path" });
         }
 
         if (op === "preview-commitment") {
