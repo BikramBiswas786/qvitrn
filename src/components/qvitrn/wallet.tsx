@@ -4,7 +4,15 @@ import { resolveAccount } from "@/lib/qvitrn/fns";
 import { ACCOUNT_RE, EVM_RE, readAccount, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 
-export function WalletBar({ onAccount, refresh = 0 }: { onAccount: (id: string) => void; refresh?: number }) {
+export function WalletBar({
+  onAccount,
+  onWallet,
+  refresh = 0,
+}: {
+  onAccount: (id: string) => void;
+  onWallet?: (wallet: { id: string; evm: string; qvusd: string }) => void;
+  refresh?: number;
+}) {
   const lookup = useServerFn(resolveAccount);
   const [draft, setDraft] = useState("");
   const [account, setAccount] = useState("");
@@ -40,6 +48,7 @@ export function WalletBar({ onAccount, refresh = 0 }: { onAccount: (id: string) 
       setAccount(result.id);
       setDraft(result.id);
       onAccount(result.id);
+      onWallet?.({ id: result.id, evm: result.evm, qvusd: result.qvusd });
       setNote(
         result.keyType && result.keyType !== "ECDSA_SECP256K1"
           ? `On testnet. ${result.balanceHbar} ℏ and ${result.qvusd} QVUSD. MetaMask can sign only an ECDSA account. This account is ${result.keyType}.`

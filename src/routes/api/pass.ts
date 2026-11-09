@@ -11,6 +11,29 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+async function alreadyClaimed(contractEvm: string, evm: string): Promise<boolean | null> {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(contractEvm) || !/^0x[0-9a-fA-F]{40}$/.test(evm)) return null;
+  const data = `0xc884ef83${evm.replace(/^0x/, "").toLowerCase().padStart(64, "0")}`;
+  try {
+    const res = await fetch("https://testnet.hashio.io/api", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "eth_call",
+        params: [{ to: contractEvm, data }, "latest"],
+      }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { result?: string };
+    if (typeof body.result !== "string" || !body.result.startsWith("0x")) return null;
+    return BigInt(body.result) === 1n;
+  } catch {
+    return null;
+  }
+}
+
 async function remaining(contractId: string): Promise<number | null> {
   if (!contractId) return null;
   try {
@@ -46,6 +69,11 @@ export const Route = createFileRoute("/api/pass")({
           baseLayerPostQuantum?: boolean;
         };
         const claimsLeft = report.contractId ? await remaining(report.contractId) : null;
+        const evm = url.searchParams.get("evm") ?? "";
+        const claimed =
+          report.contractEvm && /^0x[0-9a-fA-F]{40}$/.test(evm)
+            ? await alreadyClaimed(report.contractEvm, evm)
+            : null;
         const body: Record<string, unknown> = {
           ok: true,
           honesty: PASS_HONESTY,
@@ -56,6 +84,7 @@ export const Route = createFileRoute("/api/pass")({
           token: report.token ?? TOKEN_ID,
           claimAmount: report.claimAmount ?? PASS_CLAIM_AMOUNT,
           claimsLeft,
+          claimed,
           demo: report.demo ?? null,
           classicalDrain: report.classicalDrain?.status ?? "",
           replay: report.replay?.status ?? "",

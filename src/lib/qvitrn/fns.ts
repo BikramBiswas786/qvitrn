@@ -51,6 +51,7 @@ export const resolveAccount = createServerFn({ method: "POST" })
       if (!response.ok) return { ok: false as const, detail: "That account is not on testnet." };
       const body = (await response.json()) as {
         account?: string;
+        evm_address?: string;
         balance?: { balance?: number };
         key?: { _type?: string };
       };
@@ -73,7 +74,8 @@ export const resolveAccount = createServerFn({ method: "POST" })
       } catch {
         qvusd = "0";
       }
-      return { ok: true as const, id, balanceHbar, qvusd, keyType: body.key?._type ?? "" };
+      const evm = typeof body.evm_address === "string" ? body.evm_address.toLowerCase() : "";
+      return { ok: true as const, id, evm, balanceHbar, qvusd, keyType: body.key?._type ?? "" };
     } catch {
       return { ok: false as const, detail: "The mirror node did not answer." };
     }
