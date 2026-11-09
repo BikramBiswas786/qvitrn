@@ -1,7 +1,17 @@
 import { OPERATOR_ID, TOPIC_ID } from "./constants";
 import { sha384Hex } from "./hash";
 import { fromHex } from "./bytes";
-import { checkSegwit, checkWitnessFile, compactSegwitNote, SEGWIT_HONESTY, witnessBytes, type SegwitCheck } from "./segwit";
+import {
+  checkSegwit,
+  checkWitnessFile,
+  compactSegwitNote,
+  messageSha384,
+  SEGWIT_HONESTY,
+  SEGWIT_LIMITS,
+  witnessBytes,
+  type SegwitCheck,
+} from "./segwit";
+import { checkNonce, countRecentTopicSchema } from "./rate-limit.server";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
 
@@ -62,6 +72,7 @@ export async function anchorSegwit(input: {
   mldsaPkHex: string;
   mldsaSigHex: string;
   ecdsaSigHex: string;
+  nonce: string;
 }): Promise<
   | {
       ok: true;
@@ -82,6 +93,16 @@ export async function anchorSegwit(input: {
   | { ok: false; detail: string }
 > {
   if (!operatorKeyHex()) return { ok: false, detail: "Operator key is not loaded. Nothing was written." };
+  if (input.message.length < 1 || input.message.length > SEGWIT_LIMITS.messageMaxChars) {
+    return { ok: false, detail: `Message must be 1 to ${SEGWIT_LIMITS.messageMaxChars} characters.` };
+  }
+  const nonceOk = checkNonce("segwit", `${input.accountId}\n${messageSha384(input.message)}`, input.nonce);
+  if (!nonceOk.ok) return nonceOk;
+  const today = await countRecentTopicSchema(TOPIC_ID, "q-vitrn/segwit@1");
+  if (today === null) return { ok: false, detail: "The mirror did not answer, so the daily cap could not be checked. Nothing was written." };
+  if (today >= SEGWIT_LIMITS.writesPerDayGlobal) {
+    return { ok: false, detail: `The desk already wrote ${today} witnesses in the last 24 hours. The cap is ${SEGWIT_LIMITS.writesPerDayGlobal}.` };
+  }
   const account = await mirrorAccount(input.accountId);
   if ("detail" in account) return { ok: false, detail: account.detail };
   let checked: SegwitCheck;
@@ -93,11 +114,16 @@ export async function anchorSegwit(input: {
       publicKey: fromHex(input.mldsaPkHex),
       signature: fromHex(input.mldsaSigHex),
       ecdsaSigHex: input.ecdsaSigHex,
+      nonce: input.nonce,
     });
   } catch (err) {
     return { ok: false, detail: err instanceof Error ? err.message : "Bad hex." };
   }
   if (!checked.ok) return checked;
+  const packedSize = witnessBytes(input.message, fromHex(input.mldsaPkHex), fromHex(input.mldsaSigHex)).length;
+  if (Math.ceil(packedSize / 1024) > SEGWIT_LIMITS.maxChunks) {
+    return { ok: false, detail: `Witness needs more than ${SEGWIT_LIMITS.maxChunks} chunks.` };
+  }
   const packed = witnessBytes(input.message, fromHex(input.mldsaPkHex), fromHex(input.mldsaSigHex));
   if (sha384Hex(packed) !== checked.witnessSha384) {
     return { ok: false, detail: "Witness hash changed between check and write." };
@@ -109,13 +135,13 @@ export async function anchorSegwit(input: {
     sdk.PrivateKey.fromStringECDSA(operatorKeyHex()),
   );
   (client as unknown as { setDefaultMaxTransactionFee: (fee: unknown) => void }).setDefaultMaxTransactionFee(
-    new sdk.Hbar(20),
+    new sdk.Hbar(5),
   );
   try {
     const witnessSubmit = await new sdk.TopicMessageSubmitTransaction()
       .setTopicId(TOPIC_ID)
       .setMessage(Buffer.from(packed))
-      .setMaxChunks(20)
+      .setMaxChunks(SEGWIT_LIMITS.maxChunks)
       .execute(client as never);
     const witnessReceipt = await witnessSubmit.getReceipt(client as never);
     if (witnessReceipt.status.toString() !== "SUCCESS" || !witnessReceipt.topicSequenceNumber) {
@@ -177,6 +203,33 @@ export async function anchorSegwit(input: {
 
 const FILE_ID = /^0\.0\.[1-9][0-9]{0,9}$/;
 
+type FileRead = Awaited<ReturnType<typeof readHfsFile>>;
+const fileCache = new Map<string, { at: number; result: FileRead }>();
+let fileIdCache: { at: number; ids: Set<string> } | null = null;
+
+/** File ids the desk itself wrote, as named in topic messages ("file":"0.0.x"). Cached 10 minutes. */
+async function topicFileIds(): Promise<Set<string> | null> {
+  if (fileIdCache && Date.now() - fileIdCache.at < 10 * 60 * 1000) return fileIdCache.ids;
+  const ids = new Set<string>();
+  let url: string | null = `${MIRROR}/topics/${TOPIC_ID}/messages?limit=100&order=desc`;
+  try {
+    for (let page = 0; url && page < 10; page += 1) {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const body = (await res.json()) as { messages?: { message: string }[]; links?: { next?: string | null } };
+      for (const m of body.messages ?? []) {
+        const text = Buffer.from(m.message, "base64").toString("utf8");
+        for (const hit of text.matchAll(/"file(?:Id)?":"(0\.0\.[0-9]+)"/g)) ids.add(hit[1]);
+      }
+      url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
+    }
+  } catch {
+    return null;
+  }
+  fileIdCache = { at: Date.now(), ids };
+  return ids;
+}
+
 /** The public mirror hides file bytes. A paid consensus query does not. */
 export async function readHfsFile(fileId: string): Promise<
   | {
@@ -193,7 +246,14 @@ export async function readHfsFile(fileId: string): Promise<
   | { ok: false; detail: string }
 > {
   if (!FILE_ID.test(fileId)) return { ok: false, detail: "File id looks like 0.0.123." };
+  const cached = fileCache.get(fileId);
+  if (cached && Date.now() - cached.at < 60 * 60 * 1000) return cached.result;
   if (!operatorKeyHex()) return { ok: false, detail: "Operator key is not loaded, so the file query cannot be paid." };
+  const known = await topicFileIds();
+  if (!known) return { ok: false, detail: "The mirror did not answer, so the file id could not be checked." };
+  if (!known.has(fileId)) {
+    return { ok: false, detail: `File ${fileId} is not named by any message on topic ${TOPIC_ID}. The desk pays only for files it wrote.` };
+  }
   const sdk = await import("@hiero-ledger/sdk");
   const client = sdk.Client.forTestnet() as unknown as SdkClient;
   (client as unknown as { setOperator: (...args: unknown[]) => void }).setOperator(
@@ -203,23 +263,26 @@ export async function readHfsFile(fileId: string): Promise<
   try {
     const raw = await new sdk.FileContentsQuery()
       .setFileId(fileId)
-      .setMaxQueryPayment(new sdk.Hbar(1))
+      .setMaxQueryPayment(sdk.Hbar.fromTinybars(Math.round(SEGWIT_LIMITS.fileQueryMaxHbar * 1e8)))
       .execute(client as never);
     const bytes = new Uint8Array(raw);
-    if (bytes.length > 262144) return { ok: false, detail: "File is larger than 256 KiB. Refusing to return it." };
+    if (bytes.length > SEGWIT_LIMITS.fileMaxBytes) return { ok: false, detail: "File is larger than 64 KiB. Refusing to return it." };
     const digest = sha384Hex(bytes);
     const checked = checkWitnessFile(bytes, digest);
-    return {
-      ok: true,
+    const result = {
+      ok: true as const,
       fileId,
       bytes: bytes.length,
       sha384: digest,
-      source: "FileContentsQuery",
-      mirrorRest: false,
+      source: "FileContentsQuery" as const,
+      mirrorRest: false as const,
       material: checked.ok,
       message: checked.ok ? checked.message : null,
       contentsBase64: Buffer.from(bytes).toString("base64"),
     };
+    fileCache.set(fileId, { at: Date.now(), result });
+    if (fileCache.size > 200) fileCache.delete(fileCache.keys().next().value as string);
+    return result;
   } catch (err) {
     const secret = operatorKeyHex();
     let message = err instanceof Error ? err.message : "query_failed";
