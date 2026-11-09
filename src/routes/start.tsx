@@ -1,411 +1,247 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { keccak_256 } from "@noble/hashes/sha3.js";
-import { WalletBar } from "@/components/qvitrn/wallet";
-import { toHex, utf8 } from "@/lib/qvitrn/bytes";
-import { PASS_CLAIM_AMOUNT, PASS_HONESTY, passMessage, SERVICES, type ServiceGate } from "@/lib/qvitrn/catalog";
-import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
-import { sha384Text } from "@/lib/qvitrn/hash";
-import { canonicalJobJson, JOB_SCHEMA, type Job } from "@/lib/qvitrn/job";
-import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
-import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
-import { formatMicroUsd } from "@/lib/qvitrn/royalty";
-import { claimWithMetaMask, payServiceWithMetaMask, SERVICE_PRICE_QVUSD, signPayment } from "@/lib/qvitrn/wallet";
+import { useEffect, useState } from "react";
+import { SERVICE_PRICE_QVUSD as SERVICE_PRICE } from "@/lib/qvitrn/wallet";
+import { TOPIC_ID } from "@/lib/qvitrn/constants";
+import { GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
+import { gateStatus, onboardBrowser, payCredit, personalSign, type GateStatus } from "@/lib/qvitrn/onboard-browser";
+import { EvidenceLinks } from "@/components/qvitrn/evidence";
+import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
+
+const HS = "https://hashscan.io/testnet";
+import { metaMaskInstalled, tryBrowserWallet, tryMetaMask, walletProvider, waitReceipt, writeAccount } from "@/lib/qvitrn/wallet";
 
 export const Route = createFileRoute("/start")({ component: StartPage });
 
-type Prepared = {
-  ok: boolean;
-  detail?: string;
-  sigHash?: string;
-  calldata?: string;
-  contractEvm?: string;
-  contractId?: string;
-  deployed?: boolean;
-};
-
-type PassInfo = {
-  deployed?: boolean;
-  contractId?: string;
-  contractEvm?: string;
-  claimsLeft?: number | null;
-  claimed?: boolean | null;
-  classicalDrain?: string;
-  honesty?: string;
-  stress?: { ok: boolean; passed: number; failed: number; checks: { id: string; name: string; ok: boolean; detail: string }[] };
-};
-
-const GATE_LABEL: Record<ServiceGate, string> = {
-  free: "Free",
-  qvusd: "Uses QVUSD",
-  "two-keys": "Needs a second signer",
-  read: "Read and check",
-  wallet: "Your wallet signs",
-};
-
-function freshNonce(): string {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
-}
-
-function hashscanTx(id: string): string {
-  const [account, rest] = id.split("@");
-  if (!rest) return `https://hashscan.io/testnet/transaction/${id}`;
-  const [secs, nanos] = rest.split(".");
-  return `https://hashscan.io/testnet/transaction/${account}-${secs}-${nanos}`;
-}
+type Run = { state: "idle" | "running" | "ok" | "fail"; step?: string; result?: RecipeResult; error?: string };
 
 function StartPage() {
-  const [account, setAccount] = useState("");
   const [evm, setEvm] = useState("");
-  const [qvusd, setQvusd] = useState("");
-  const [claimed, setClaimed] = useState<boolean | null>(null);
-  const [keys, setKeys] = useState<{ publicKey: Uint8Array; secretKey: Uint8Array } | null>(null);
-  const [signature, setSignature] = useState<Uint8Array | null>(null);
-  const [prepared, setPrepared] = useState<Prepared | null>(null);
-  const [info, setInfo] = useState<PassInfo | null>(null);
-  const [claimNote, setClaimNote] = useState("");
-  const [stampText, setStampText] = useState("First stamp from this account.");
-  const [stampNote, setStampNote] = useState("");
+  const [hasMetaMask, setHasMetaMask] = useState(false);
+  const [status, setStatus] = useState<GateStatus | null>(null);
+  const [setupNote, setSetupNote] = useState("");
+  const [setupEvidence, setSetupEvidence] = useState<Evidence[]>([]);
   const [busy, setBusy] = useState("");
-  const [gate, setGate] = useState<ServiceGate | "all">("all");
-
-  const message = account && evm ? passMessage(account, evm, PASS_CLAIM_AMOUNT) : "";
-  const localOk = useMemo(() => {
-    if (!keys || !signature || !message) return false;
-    return verifyMlDsa65(signature, utf8(message), keys.publicKey);
-  }, [keys, signature, message]);
-  const sigHash = signature ? toHex(keccak_256(signature)) : "";
-  const holdsEnough = Number(qvusd) >= PASS_CLAIM_AMOUNT;
-
-  async function loadInfo(withCheck: boolean) {
-    setBusy(withCheck ? "Running the 24 checks" : "Reading the contract");
-    try {
-      const query = evm ? `?evm=${encodeURIComponent(evm)}${withCheck ? "&check=1" : ""}` : withCheck ? "?check=1" : "";
-      const res = await fetch(`/api/pass${query}`);
-      const body = (await res.json()) as PassInfo;
-      setInfo(body);
-      if (typeof body.claimed === "boolean") setClaimed(body.claimed);
-    } catch {
-      setClaimNote("The pass route did not answer.");
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function prepareClaim(nextKeys: { publicKey: Uint8Array; secretKey: Uint8Array }, nextSignature: Uint8Array) {
-    const res = await fetch("/api/pass", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        accountId: account,
-        evm,
-        publicKeyHex: toHex(nextKeys.publicKey),
-        signatureHex: toHex(nextSignature),
-      }),
-    });
-    const body = (await res.json()) as Prepared;
-    setPrepared(body);
-    return body;
-  }
-
-  async function getTokens() {
-    if (!account || !evm) {
-      setClaimNote("Connect the account first. The address fills in from the mirror. Sign stays off until it does.");
-      return;
-    }
-    if (claimed) {
-      setClaimNote("This address already claimed. A second claim reverts. Pay 1 QVUSD and open a service.");
-      return;
-    }
-    const nextKeys = keys ?? generateMlDsa65();
-    const nextSignature = signMlDsa65(utf8(message), nextKeys.secretKey);
-    setKeys(nextKeys);
-    setSignature(nextSignature);
-    setBusy("Checking the lattice signature");
-    try {
-      const body = await prepareClaim(nextKeys, nextSignature);
-      if (!body.ok || !body.contractEvm || !body.sigHash) {
-        setClaimNote(body.detail ?? "The signature was refused.");
-        return;
-      }
-      setBusy("Waiting for the wallet");
-      const sent = await claimWithMetaMask(body.contractEvm, body.sigHash);
-      setClaimNote(sent.hash ? `Submitted ${sent.hash}. ${sent.detail}` : sent.detail);
-    } catch {
-      setClaimNote("The wallet did not send the claim.");
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function payAndOpen(href?: string) {
-    if (!evm) {
-      setClaimNote("Connect the account first.");
-      return;
-    }
-    if (!holdsEnough && !claimed) {
-      setClaimNote(`This account holds ${qvusd || "0"} QVUSD. Claim ${PASS_CLAIM_AMOUNT} first. A service price is ${SERVICE_PRICE_QVUSD}.`);
-      return;
-    }
-    setBusy("Waiting for the wallet");
-    try {
-      const sent = await payServiceWithMetaMask(evm);
-      setClaimNote(sent.hash ? `${sent.detail} ${sent.hash}` : sent.detail);
-      if (sent.ok && href) window.location.assign(href);
-    } catch {
-      setClaimNote("The wallet did not send the 1 QVUSD payment.");
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function stampNow() {
-    if (!account || !evm) {
-      setStampNote("Connect the account first.");
-      return;
-    }
-    const nextKeys = keys ?? generateMlDsa65();
-    setKeys(nextKeys);
-    const digest = sha384Text(stampText);
-    const nonce = freshNonce();
-    const job: Job = {
-      schema: JOB_SCHEMA,
-      tool: "document_stamp",
-      payeeAccountId: account,
-      computeUnits: 1,
-      rateMicroUsd: 10_000,
-      purpose: "User stamp",
-      nonce,
-      payloadSha384: digest,
-    };
-    const jobSignature = signMlDsa65(utf8(canonicalJobJson(job)), nextKeys.secretKey);
-    setBusy("Waiting for the wallet");
-    try {
-      const paid = await payServiceWithMetaMask(evm);
-      if (!paid.ok) {
-        setStampNote(paid.detail);
-        return;
-      }
-      const payer = await signPayment(transferAuthorizationMessage(account, job.computeUnits * job.rateMicroUsd, nonce));
-      if (!payer) {
-        setStampNote(`The 1 QVUSD payment was sent${paid.hash ? ` (${paid.hash})` : ""}, but MetaMask did not sign the stamp.`);
-        return;
-      }
-      const res = await fetch("/api/mcp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: {
-            name: "submit_job",
-            arguments: {
-              job,
-              publicKeyHex: toHex(nextKeys.publicKey),
-              signatureHex: toHex(jobSignature),
-              payerSignatureHex: payer,
-            },
-          },
-        }),
-      });
-      const body = (await res.json()) as { result?: { isError?: boolean; content?: { text?: string }[] } };
-      const text = body.result?.content?.[0]?.text ?? "The stamp route did not answer.";
-      if (body.result?.isError) {
-        setStampNote(text);
-        return;
-      }
-      let sequence = "";
-      let transactionId = "";
-      try {
-        const parsed = JSON.parse(text) as { sequence?: string; transactionId?: string };
-        sequence = parsed.sequence ?? "";
-        transactionId = parsed.transactionId ?? "";
-      } catch {
-        sequence = "";
-      }
-      setStampNote(
-        sequence
-          ? `Stamped. Sequence ${sequence} on topic ${TOPIC_ID}. Payment ${paid.hash}.${transactionId ? ` ${hashscanTx(transactionId)}` : ""} The route does not mint.`
-          : text,
-      );
-    } catch {
-      setStampNote("The stamp did not finish.");
-    } finally {
-      setBusy("");
-    }
-  }
-
-  const visible = SERVICES.filter((item) => gate === "all" || item.gate === gate);
+  const [runs, setRuns] = useState<Record<string, Run>>({});
 
   useEffect(() => {
-    void loadInfo(false);
-  }, [evm]);
+    void metaMaskInstalled().then(setHasMetaMask);
+  }, []);
+
+  async function refresh(address = evm) {
+    if (!address) return;
+    try {
+      const st = await gateStatus(address);
+      if (st.status) {
+        setStatus(st.status);
+        if (st.status.accountId) writeAccount(st.status.accountId);
+      }
+    } catch {
+      setSetupNote("The mirror did not answer. Press Refresh in a moment.");
+    }
+  }
+
+  async function connect(kind: "metamask" | "browser") {
+    setBusy("connect");
+    setSetupNote("");
+    try {
+      const address = kind === "browser" ? await tryBrowserWallet() : await tryMetaMask();
+      if (!address) {
+        setSetupNote(kind === "metamask" ? "MetaMask did not return an account. Unlock it, or use the browser wallet instead." : "The browser wallet did not start.");
+        return;
+      }
+      setEvm(address.toLowerCase());
+      await refresh(address.toLowerCase());
+    } catch (err) {
+      setSetupNote(err instanceof Error ? err.message : "The wallet did not connect.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function setup() {
+    setBusy("setup");
+    try {
+      const r = await onboardBrowser(evm, setSetupNote);
+      setSetupNote(r.detail);
+      if (r.status) setStatus(r.status);
+      if (r.status?.accountId) writeAccount(r.status.accountId);
+      const ev: Evidence[] = [];
+      if (r.fundTx) ev.push({ label: `HBAR + QVUSD sent`, tx: r.fundTx });
+      if (r.bindTx) ev.push({ label: "Key bound + credit (PQSpendGate)", tx: r.bindTx, contract: GATE_ID });
+      if (r.sequence) ev.push({ label: "Setup receipt", sequence: r.sequence, topic: ONBOARD_TOPIC_ID });
+      setSetupEvidence(ev);
+      if (r.ok) setTimeout(() => void refresh(), 5000);
+    } catch (err) {
+      setSetupNote(err instanceof Error ? err.message : "Setup stopped.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function runOne(id: string) {
+    const recipe = RECIPES.find((r) => r.id === id);
+    if (!recipe || !status?.accountId) return;
+    setRuns((prev) => ({ ...prev, [id]: { state: "running", step: "Starting" } }));
+    const onStep = (step: string) => setRuns((prev) => ({ ...prev, [id]: { state: "running", step } }));
+    try {
+      const result = await recipe.run({
+        accountId: status.accountId,
+        evm,
+        onStep,
+        pay: async (service, request) => {
+          onStep(`Paying ${SERVICE_PRICE} QVUSD credit (lattice-signed)`);
+          return payCredit(evm, service, request, SERVICE_PRICE);
+        },
+        personalSign: async (message) => {
+          onStep("Approve the signature in your wallet");
+          return personalSign(evm, message);
+        },
+        sendEvm: async (tx) => {
+          onStep("Approve the transaction in your wallet");
+          const provider = await walletProvider();
+          if (!provider?.request) throw new Error("No wallet in this browser.");
+          const hash = await provider.request({ method: "eth_sendTransaction", params: [{ from: evm, ...tx }] });
+          if (typeof hash !== "string") throw new Error("The wallet did not send.");
+          const mined = await waitReceipt(hash);
+          if (!mined.ok) throw new Error(mined.status === "timeout" ? "Still pending; check HashScan in a minute." : "The transaction failed on-chain.");
+          return hash;
+        },
+      });
+      setRuns((prev) => ({ ...prev, [id]: { state: result.ok ? "ok" : "fail", result } }));
+    } catch (err) {
+      setRuns((prev) => ({ ...prev, [id]: { state: "fail", error: err instanceof Error ? err.message : String(err) } }));
+    }
+    void refresh();
+  }
+
+  async function runAll() {
+    setBusy("all");
+    for (const r of RECIPES) {
+      if (runs[r.id]?.state === "ok") continue;
+      await runOne(r.id);
+    }
+    setBusy("");
+  }
+
+  const ready = Boolean(status?.onboarded && status.accountId);
+  const step = !evm ? 1 : !ready ? 2 : 3;
+  const passed = Object.values(runs).filter((r) => r.state === "ok").length;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
       <header>
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">Start</p>
-        <h1 className="mt-2 font-serif text-4xl">Connect. Take tokens once. Open a service.</h1>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here</p>
+        <h1 className="mt-2 font-serif text-4xl">Three steps. No HBAR, no tokens, no setup needed.</h1>
         <p className="mt-4 text-lg leading-relaxed">
-          The address fills in from the mirror. You do not type it. A claim is once per address and adds{" "}
-          {PASS_CLAIM_AMOUNT} QVUSD. After that, each paid service moves {SERVICE_PRICE_QVUSD} QVUSD to {OPERATOR_ID}.
-          The lattice key stays in this tab.
+          1 Connect a wallet. 2 Press Set up: the desk sends {ONBOARD_HBAR} HBAR for fees, {ONBOARD_QVUSD} QVUSD to your wallet and{" "}
+          {ONBOARD_CREDIT} QVUSD of service credit, and binds a lattice (ML-DSA-65) key made in this browser. 3 Run any service. Each paid
+          run costs {SERVICE_PRICE} QVUSD of credit, signed with your lattice key.
         </p>
-        <p className="mt-4 text-base leading-relaxed text-muted">{PASS_HONESTY}</p>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          Testnet only. QVUSD is a test token. The gate contract {GATE_ID} cannot verify ML-DSA itself: the desk checks the lattice
+          signature, the contract enforces the bound key hash, a fresh number per payment, caps and your credit, and every payment is
+          receipted on topic {ONBOARD_TOPIC_ID}. You can withdraw unspent credit to your wallet at any time. Hedera itself still uses
+          classical keys.
+        </p>
+        <ol className="mt-4 flex gap-2 font-mono text-xs">
+          {["Connect", "Set up", "Run services"].map((label, i) => (
+            <li key={label} className={`border px-2 py-1 ${step > i + 1 ? "border-ink bg-ink text-paper" : step === i + 1 ? "border-ink" : "border-line text-faint"}`}>
+              {i + 1}. {label}
+              {step > i + 1 ? " ✓" : ""}
+            </li>
+          ))}
+        </ol>
       </header>
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 border border-line p-4">
         <h2 className="font-serif text-2xl">1. Connect</h2>
-        <WalletBar
-          onAccount={() => {
-            setSignature(null);
-            setPrepared(null);
-          }}
-          onWallet={(wallet) => {
-            setAccount(wallet.id);
-            setEvm(wallet.evm);
-            setQvusd(wallet.qvusd);
-            setSignature(null);
-            setPrepared(null);
-          }}
-        />
-        <p className="font-mono text-sm">
-          {account ? `${account}` : "No account yet"}
-          {evm ? ` · ${evm}` : " · waiting for the mirror address"}
-          {qvusd ? ` · ${qvusd} QVUSD` : ""}
-          {claimed === true ? " · already claimed" : claimed === false ? " · not claimed yet" : ""}
-        </p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={busy !== ""} onClick={() => void connect("metamask")}>
+            {hasMetaMask ? "Connect MetaMask" : "MetaMask not found"}
+          </button>
+          <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={busy !== ""} onClick={() => void connect("browser")}>
+            Use a browser wallet (testnet)
+          </button>
+        </div>
         <p className="text-sm text-muted">
-          {holdsEnough
-            ? "This balance can pay for services. Do not claim again if the line says already claimed."
-            : `A paid service needs tokens. Claim adds ${PASS_CLAIM_AMOUNT}. You hold ${qvusd || "0"}.`}
+          No MetaMask? The browser wallet makes a fresh testnet key and keeps it in this browser only. Do not put real funds on it.
         </p>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-serif text-2xl">2. Take the starter tokens, once</h2>
-        <p className="text-sm leading-relaxed text-muted">
-          One button cuts an ML-DSA-65 key in this tab and signs the claim line. The desk server verifies that
-          signature off-chain, checks the per-IP and daily limits, and only then hands back the claim data for
-          MetaMask. The contract does not verify ML-DSA on-chain. It stores only a hash and accepts any non-zero
-          value, so the lattice check is a desk gate, not a chain rule. The secret stays in this tab and reloading
-          deletes it. If this address already claimed, the button will not send another transaction.
-        </p>
-        <button
-          type="button"
-          className="min-h-11 self-start border border-ink bg-ink px-4 font-mono text-sm text-paper disabled:opacity-40"
-          disabled={!account || !evm || claimed === true || busy !== ""}
-          onClick={() => void getTokens()}
-        >
-          {claimed ? "Already claimed" : busy === "Waiting for the wallet" ? "Waiting" : `Get ${PASS_CLAIM_AMOUNT} QVUSD`}
-        </button>
-        {localOk ? <p className="font-mono text-xs text-muted">Signature checks in this tab. Hash {sigHash.slice(0, 16)}… The server checks it again. The contract does not.</p> : null}
-        {prepared?.detail ? <p className="text-sm">{prepared.detail}</p> : null}
-        {claimNote ? <p className="text-sm">{claimNote}</p> : null}
-        {info?.contractId ? (
-          <p className="font-mono text-xs leading-relaxed">
-            Contract{" "}
-            <a className="underline" href={`https://hashscan.io/testnet/contract/${info.contractId}`}>
-              {info.contractId}
-            </a>
-            {typeof info.claimsLeft === "number" ? ` · about ${info.claimsLeft} claims left` : ""}
-            {info.classicalDrain ? " · an operator pull of the contract balance already returned INVALID_SIGNATURE" : ""}
+        {evm ? (
+          <p className="font-mono text-xs">
+            Wallet {evm}
+            {status?.accountId ? (
+              <>
+                {" "}· account{" "}
+                <a className="underline" href={`${HS}/account/${status.accountId}`} target="_blank" rel="noreferrer">
+                  {status.accountId}
+                </a>{" "}
+                · {status.hbar.toFixed(2)} ℏ · {status.qvusd} QVUSD in wallet · {status.credit} QVUSD credit
+              </>
+            ) : (
+              " · not on testnet yet (Set up creates it)"
+            )}
           </p>
         ) : null}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-serif text-2xl">3. Stamp, and pay 1 QVUSD</h2>
-        <p className="text-sm leading-relaxed text-muted">
-          MetaMask sends {SERVICE_PRICE_QVUSD} QVUSD, then signs the payment line. The desk anchors a SHA-384 of the
-          text on topic {TOPIC_ID}. The stamp route does not mint. The quote on the seal is{" "}
-          {formatMicroUsd(10_000)}. The token that moves is {SERVICE_PRICE_QVUSD} QVUSD.
-        </p>
-        <textarea
-          className="min-h-28 border border-line bg-paper px-3 py-2 text-sm"
-          value={stampText}
-          onChange={(event) => setStampText(event.target.value)}
-        />
-        <button
-          type="button"
-          className="min-h-11 self-start border border-ink bg-ink px-4 font-mono text-sm text-paper disabled:opacity-40"
-          disabled={!account || !evm || busy !== ""}
-          onClick={() => void stampNow()}
-        >
-          {busy === "Waiting for the wallet" ? "Waiting" : "Pay 1 and stamp"}
+      <section className="flex flex-col gap-3 border border-line p-4">
+        <h2 className="font-serif text-2xl">2. Set up</h2>
+        <button type="button" className="self-start border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={!evm || busy !== "" || ready} onClick={() => void setup()}>
+          {ready ? "Set up ✓" : busy === "setup" ? "Setting up…" : "Set up this wallet (free)"}
         </button>
-        {stampNote ? <p className="text-sm">{stampNote}</p> : null}
+        {setupNote ? <p className="text-sm">{setupNote}</p> : null}
+        <EvidenceLinks items={setupEvidence} />
+        {evm ? (
+          <button type="button" className="self-start font-mono text-xs underline" onClick={() => void refresh()}>
+            Refresh balances
+          </button>
+        ) : null}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-serif text-2xl">4. The other services</h2>
-        <p className="text-sm leading-relaxed text-muted">
-          A paid card moves {SERVICE_PRICE_QVUSD} QVUSD, then opens that page. A free card opens immediately. A card
-          that needs a second signer still needs someone else. This page cannot invent that signature.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {(["all", "free", "qvusd", "wallet", "read", "two-keys"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={`min-h-11 border px-3 font-mono text-xs ${gate === item ? "border-ink bg-ink text-paper" : "border-line bg-paper"}`}
-              onClick={() => setGate(item)}
-            >
-              {item === "all" ? "All 24" : GATE_LABEL[item]}
-            </button>
-          ))}
+      <section className="flex flex-col gap-3 border border-line p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-serif text-2xl">3. Run a service</h2>
+          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!ready || busy !== ""} onClick={() => void runAll()}>
+            {busy === "all" ? `Running… ${passed}/${RECIPES.length}` : `Run all ${RECIPES.length}`}
+          </button>
         </div>
-        <ul className="flex flex-col gap-3">
-          {visible.map((item) => (
-            <li key={item.id} className="border border-line bg-paper px-3 py-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-serif text-2xl">{item.name}</h3>
-                <span className="font-mono text-xs">{item.cost}</span>
-              </div>
-              <p className="mt-2 text-sm leading-relaxed">{item.youDo}</p>
-              <p className="mt-2 font-mono text-xs text-muted">{GATE_LABEL[item.gate]}</p>
-              {item.gate === "qvusd" || item.gate === "wallet" ? (
-                <button
-                  type="button"
-                  className="mt-2 min-h-11 font-mono text-sm underline disabled:opacity-40"
-                  disabled={busy !== ""}
-                  onClick={() => void payAndOpen(item.href)}
-                >
-                  Pay {SERVICE_PRICE_QVUSD} and open
-                </button>
-              ) : (
-                <a href={item.href} className="mt-2 inline-block min-h-11 font-mono text-sm underline">
-                  Open
-                </a>
-              )}
-            </li>
-          ))}
+        {!ready ? <p className="text-sm text-muted">Finish step 2 first. Every button here works for a brand-new wallet.</p> : null}
+        <ul className="flex flex-col divide-y divide-line">
+          {RECIPES.map((r) => {
+            const run = runs[r.id] ?? { state: "idle" };
+            return (
+              <li key={r.id} className="flex flex-col gap-1 py-3" data-recipe={r.id} data-state={run.state}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-serif text-lg">
+                    {r.name}{" "}
+                    <span className="font-mono text-xs text-muted">{r.paid ? `${SERVICE_PRICE} QVUSD` : "free"}</span>
+                  </span>
+                  <span className="flex gap-2">
+                    <a className="font-mono text-xs underline" href={r.href}>
+                      full page
+                    </a>
+                    <button type="button" className="border border-ink px-2 py-0.5 font-mono text-xs disabled:opacity-40" disabled={!ready || run.state === "running" || (busy !== "" && busy !== "all")} onClick={() => void runOne(r.id)}>
+                      {run.state === "running" ? "Running…" : run.state === "ok" ? "Run again" : run.state === "fail" ? "Retry" : "Run"}
+                    </button>
+                  </span>
+                </div>
+                <p className="text-sm text-muted">{r.what}</p>
+                {run.state === "running" ? <p className="font-mono text-xs">… {run.step}</p> : null}
+                {run.state === "ok" && run.result ? (
+                  <>
+                    <p className="text-sm">✓ {run.result.detail}</p>
+                    <EvidenceLinks items={run.result.evidence} />
+                  </>
+                ) : null}
+                {run.state === "fail" ? <p className="text-sm text-red-700">✗ {run.error ?? run.result?.detail}</p> : null}
+              </li>
+            );
+          })}
         </ul>
-        <button
-          type="button"
-          className="min-h-11 self-start border border-ink px-4 font-mono text-sm"
-          disabled={busy !== ""}
-          onClick={() => void loadInfo(true)}
-        >
-          {busy === "Running the 24 checks" ? "Running" : "Run the 24 checks"}
-        </button>
-        {info?.stress ? (
-          <div className="border border-line bg-paper p-3">
-            <p className="font-mono text-sm">
-              {info.stress.passed} passed, {info.stress.failed} failed.
-            </p>
-            <ul className="mt-3 flex flex-col gap-2">
-              {info.stress.checks.map((item) => (
-                <li key={item.id} className="text-sm leading-relaxed">
-                  <span className="font-mono text-xs">{item.ok ? "ok" : "no"}</span> {item.name}. {item.detail}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        <p className="text-xs text-muted">
+          Main topic {TOPIC_ID}. Receipts for setup and payments: topic {ONBOARD_TOPIC_ID}. Desk test keys play the second signer, worker or
+          challenger where a service needs two parties; each result says so.
+        </p>
       </section>
     </main>
   );

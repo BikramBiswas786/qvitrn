@@ -75,8 +75,16 @@ export async function anchorMigration(input: {
     const sigHex = input.ecdsaSignatureHex.replace(/^0x/, "").toLowerCase();
     const pkHex = intentCheck.intent.oldEcdsaPkHex;
     let sigBytes = Buffer.from(sigHex, "hex");
-    // Accept compact 64-byte r||s
-    if (sigBytes.length !== 64) {
+    // Additive mode for browser wallets (MetaMask cannot sign a raw digest): a 65-byte
+    // personal_sign over the same canonical text. The recovered key must be the declared old key.
+    if (sigBytes.length === 65) {
+      const { recoverPersonalSignPublicKey } = await import("./payer");
+      const { migrateCanonical } = await import("./migrate");
+      const recovered = recoverPersonalSignPublicKey(migrateCanonical(intentCheck.intent), sigHex);
+      if (!recovered || recovered.toLowerCase() !== pkHex.toLowerCase()) {
+        return { ok: false, detail: "The wallet signature does not recover to the declared old ECDSA key." };
+      }
+    } else if (sigBytes.length !== 64) {
       return { ok: false, detail: "ecdsaSignatureHex must be 64-byte compact r||s hex." };
     }
     let pkBytes = Buffer.from(pkHex, "hex");
@@ -84,7 +92,7 @@ export async function anchorMigration(input: {
     if (pkBytes.length === 32) {
       pkBytes = Buffer.concat([Buffer.from([0x02]), pkBytes]);
     }
-    const ok = secp256k1.verify(sigBytes, digest, pkBytes);
+    const ok = sigBytes.length === 65 ? true : secp256k1.verify(sigBytes, digest, pkBytes);
     if (!ok) return { ok: false, detail: "ECDSA verify failed over migrate canonical (SHA-256 digest)." };
     void msg;
   } catch (err) {

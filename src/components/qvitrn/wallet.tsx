@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveAccount } from "@/lib/qvitrn/fns";
-import { ACCOUNT_RE, EVM_RE, readAccount, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
+import { ACCOUNT_RE, EVM_RE, metaMaskInstalled, readAccount, setWalletMode, tryBrowserWallet, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 
 export function WalletBar({
@@ -41,7 +41,11 @@ export function WalletBar({
     try {
       const result = await lookup({ data: { id } });
       if (!result.ok) {
-        setNote(result.detail);
+        setNote(
+          EVM_RE.test(id)
+            ? `New wallet ${id.slice(0, 8)}… has no Hedera account yet. Open Start (/start) and press "Set up my account": the desk creates it and sends free test HBAR and QVUSD.`
+            : result.detail,
+        );
         return;
       }
       writeAccount(result.id);
@@ -89,10 +93,14 @@ export function WalletBar({
           className="min-h-11 border border-ink px-3 text-sm disabled:opacity-40"
           disabled={busy}
           onClick={() => {
-            void tryMetaMask()
+            void (async () => {
+              if (!(await metaMaskInstalled())) return null;
+              setWalletMode("metamask");
+              return tryMetaMask();
+            })()
               .then((id) => {
                 if (!id) {
-                  setNote("MetaMask is not installed in this browser. Paste a 0.0 id or a 0x address.");
+                  setNote('MetaMask is not installed in this browser. Press "Browser wallet" to make a testnet wallet here instead.');
                   return;
                 }
                 setDraft(id);
@@ -104,6 +112,23 @@ export function WalletBar({
           }}
         >
           MetaMask
+        </button>
+        <button
+          type="button"
+          className="min-h-11 border border-line px-3 text-sm disabled:opacity-40"
+          disabled={busy}
+          title="Testnet only. A key is created and kept in this browser."
+          onClick={() => {
+            void tryBrowserWallet()
+              .then((id) => {
+                if (!id) return;
+                setDraft(id);
+                void accept(id);
+              })
+              .catch(() => setNote("This browser could not keep a wallet (local storage is blocked)."));
+          }}
+        >
+          Browser wallet
         </button>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import { OPERATOR_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
+import { browserWalletProvider, hasBrowserWallet } from "@/lib/qvitrn/embedded-wallet";
 
 export const ACCOUNT_RE = /^0\.0\.[1-9][0-9]{0,9}$/;
 export const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -48,15 +49,44 @@ async function firstAddress(provider: RequestProvider | undefined): Promise<stri
 
 export async function signPayment(message: string): Promise<string | null> {
   if (typeof window === "undefined") return null;
-  const list = await announced();
-  const match = list.find((item) => /metamask/.test(label(item.info)));
-  const ethereum = (window as Window & { ethereum?: RequestProvider }).ethereum;
-  const provider = match?.provider ?? (ethereum?.isMetaMask ? ethereum : undefined);
+  const provider = await walletProvider();
   if (!provider?.request) return null;
   const account = await firstAddress(provider);
   if (!account) return null;
   const signature = await provider.request({ method: "personal_sign", params: [message, account] });
   return typeof signature === "string" ? signature : null;
+}
+
+const MODE_KEY = "qvitrn.walletMode";
+export type WalletMode = "metamask" | "browser";
+
+export function walletMode(): WalletMode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "browser" ? "browser" : "metamask";
+  } catch {
+    return "metamask";
+  }
+}
+
+export function setWalletMode(mode: WalletMode) {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // Private mode: the choice lasts for this page only.
+  }
+}
+
+export async function metaMaskInstalled(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const list = await announced();
+  if (list.some((item) => /metamask/.test(label(item.info)))) return true;
+  return Boolean((window as Window & { ethereum?: RequestProvider }).ethereum?.isMetaMask);
+}
+
+/** Connect the browser wallet (testnet-only key kept in this browser). */
+export async function tryBrowserWallet(): Promise<string | null> {
+  setWalletMode("browser");
+  return firstAddress(browserWalletProvider());
 }
 
 export async function tryMetaMask(): Promise<string | null> {
@@ -77,12 +107,13 @@ const HEDERA_TESTNET = {
   blockExplorerUrls: ["https://hashscan.io/testnet"],
 };
 
-async function walletProvider(): Promise<RequestProvider | null> {
+export async function walletProvider(): Promise<RequestProvider | null> {
   if (typeof window === "undefined") return null;
+  if (walletMode() === "browser") return browserWalletProvider();
   const list = await announced();
   const match = list.find((item) => /metamask/.test(label(item.info)));
   const ethereum = (window as Window & { ethereum?: RequestProvider }).ethereum;
-  return match?.provider ?? (ethereum?.isMetaMask ? ethereum : null) ?? null;
+  return match?.provider ?? (ethereum?.isMetaMask ? ethereum : null) ?? (hasBrowserWallet() ? browserWalletProvider() : null);
 }
 
 export async function claimWithMetaMask(
@@ -109,7 +140,7 @@ export async function claimWithMetaMask(
         from,
         to: contractEvm,
         data: `0xbd66528a${body}`,
-        gas: "0x16e360",
+        gas: "0x30d40",
       },
     ],
   });
@@ -125,6 +156,51 @@ export const HTS_PRECOMPILE = "0x0000000000000000000000000000000000000167";
 export const TRANSFER_TOKEN_SELECTOR = "0xeca36917";
 export const SERVICE_PRICE_QVUSD = 1;
 export const OPERATOR_EVM = "0x620b69e63699edf397146d1306e38fc9f289f981";
+
+const HTS_CODES: Record<number, string> = {
+  22: "SUCCESS",
+  178: "This wallet does not hold enough QVUSD.",
+  184: "This wallet is not associated with QVUSD yet. Finish step 2 on /start.",
+  15: "The account is missing or not yet created. Finish step 2 on /start.",
+};
+
+async function rpcCall(method: string, params: unknown[]): Promise<{ result?: string; error?: { message?: string } }> {
+  const res = await fetch(HEDERA_TESTNET.rpcUrls[0], {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  return (await res.json()) as { result?: string; error?: { message?: string } };
+}
+
+/** Simulate an HTS precompile call; Hedera returns a response code instead of reverting. */
+async function simulateHts(from: string, data: string): Promise<{ ok: boolean; detail: string }> {
+  try {
+    const out = await rpcCall("eth_call", [{ from, to: HTS_PRECOMPILE, data, gas: "0x30d40" }, "latest"]);
+    if (typeof out.result !== "string" || out.result.length < 66) return { ok: true, detail: "" };
+    const code = Number(BigInt("0x" + out.result.slice(2, 66)));
+    if (code === 22) return { ok: true, detail: "" };
+    return { ok: false, detail: HTS_CODES[code] ?? `Hedera refused the transfer (code ${code}).` };
+  } catch {
+    return { ok: true, detail: "" };
+  }
+}
+
+/** Wait until the relay has a receipt for the hash. */
+export async function waitReceipt(hash: string, timeoutMs = 40_000): Promise<{ ok: boolean; status: string }> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const out = (await rpcCall("eth_getTransactionReceipt", [hash])) as { result?: { status?: string } | null };
+      const status = (out.result as { status?: string } | null | undefined)?.status;
+      if (status) return { ok: status === "0x1", status };
+    } catch {
+      // keep polling
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  return { ok: false, status: "timeout" };
+}
 
 export function entityAddress(id: string): string {
   const [shard, realm, num] = id.split(".").map((part) => BigInt(part));
@@ -170,17 +246,18 @@ export async function payServiceWithMetaMask(
       detail: `MetaMask is ${from}. This page is using ${expectedEvm}. Switch accounts, or the payment leaves the wrong wallet.`,
     };
   }
+  const data = transferTokenCalldata(from, SERVICE_PRICE_QVUSD);
+  const sim = await simulateHts(from, data);
+  if (!sim.ok) return { ok: false, hash: "", detail: `${sim.detail} Nothing was sent.` };
   const hash = await provider.request({
     method: "eth_sendTransaction",
-    params: [
-      {
-        from,
-        to: HTS_PRECOMPILE,
-        data: transferTokenCalldata(from, SERVICE_PRICE_QVUSD),
-        gas: "0x61a80",
-      },
-    ],
+    params: [{ from, to: HTS_PRECOMPILE, data, gas: "0x1d4c0" }],
   });
+  if (typeof hash !== "string") return { ok: false, hash: "", detail: "The wallet did not send the payment." };
+  const mined = await waitReceipt(hash);
+  if (!mined.ok) {
+    return { ok: false, hash, detail: mined.status === "timeout" ? "The payment is still pending. Check HashScan in a minute." : "The payment failed on-chain." };
+  }
   return {
     ok: typeof hash === "string",
     hash: typeof hash === "string" ? hash : "",

@@ -1,0 +1,142 @@
+// Plain JS shared by the browser, the server routes and the Node E2E scripts.
+// Onboarding (one click: Hedera account + starter HBAR + QVUSD + lattice key bind)
+// and the PQ spend gate (one ML-DSA-65 authorization per service payment).
+import { keccak_256 } from "@noble/hashes/sha3.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import gate from "../../../public/papers/spend-gate.json" with { type: "json" };
+
+export const ONBOARD_SCHEMA = "q-vitrn/onboard@1";
+export const SPEND_SCHEMA = "q-vitrn/spend@1";
+export const GATE_ID = gate.contractId;
+export const GATE_EVM = gate.contractEvm.toLowerCase();
+export const ONBOARD_TOPIC_ID = gate.onboardTopic;
+export const GATE_MAX_PER_SPEND = gate.maxPerSpend;
+export const GATE_MAX_PER_DAY = gate.maxPerDay;
+export const TOKEN_EVM = "0x" + (11345194).toString(16).padStart(40, "0");
+export const ONBOARD_HBAR = 1;
+/** QVUSD sent to the wallet itself (for pages that pay straight from the wallet). */
+export const ONBOARD_QVUSD = 10;
+/** QVUSD credited inside the gate (pays services with one lattice signature, no gas). */
+export const ONBOARD_CREDIT = 50;
+
+/** @param {string} hex */
+export function strip0x(hex) {
+  return String(hex).replace(/^0x/, "").toLowerCase();
+}
+
+/** keccak256 of bytes, lowercase hex without 0x. @param {Uint8Array} bytes */
+export function keccakHex(bytes) {
+  return bytesToHex(keccak_256(bytes));
+}
+
+/** bytes32 service id. @param {string} service */
+export function serviceId(service) {
+  return keccakHex(utf8ToBytes(`q-vitrn/service/${service}`));
+}
+
+/** @param {{ evm: string, nonce: string, pkKeccak: string }} input */
+export function onboardMessage(input) {
+  return [ONBOARD_SCHEMA, `evm=${strip0x(input.evm)}`, `nonce=${input.nonce}`, `pk=${strip0x(input.pkKeccak)}`, "network=testnet"].join("\n");
+}
+
+/** @param {{ evm: string, service: string, amount: number, nonce: number | bigint, request: string }} input */
+export function spendMessage(input) {
+  return [
+    SPEND_SCHEMA,
+    `gate=${GATE_EVM.slice(2)}`,
+    `evm=${strip0x(input.evm)}`,
+    `service=${input.service}`,
+    `amount=${input.amount}`,
+    `nonce=${input.nonce}`,
+    `request=${strip0x(input.request)}`,
+  ].join("\n");
+}
+
+/** @param {string} signature */
+function selector(signature) {
+  return keccakHex(utf8ToBytes(signature)).slice(0, 8);
+}
+
+/** @param {string | bigint | number} value */
+function word(value) {
+  if (typeof value === "string") return strip0x(value).padStart(64, "0");
+  return BigInt(value).toString(16).padStart(64, "0");
+}
+
+export const SELECTORS = {
+  deskBind: selector("deskBind(address,bytes32)"),
+  onboard: selector("onboard(address,bytes32,uint256)"),
+  creditOf: selector("creditOf(address)"),
+  withdraw: selector("withdraw(uint256)"),
+  bindKey: selector("bindKey(bytes32)"),
+  spend: selector("spend(address,uint256,bytes32,bytes32,uint64)"),
+  pqKeyOf: selector("pqKeyOf(address)"),
+  nonceOf: selector("nonceOf(address)"),
+  spentToday: selector("spentToday(address)"),
+  approve: selector("approve(address,uint256)"),
+  allowance: selector("allowance(address,address)"),
+  balanceOf: selector("balanceOf(address)"),
+};
+
+/** @param {string} user @param {string} pkKeccak */
+export function deskBindCalldata(user, pkKeccak) {
+  return "0x" + SELECTORS.deskBind + word(user) + word(pkKeccak);
+}
+
+/** @param {{ user: string, amount: number, service: string, authHash: string, nonce: number | bigint }} input */
+export function spendCalldata(input) {
+  return "0x" + SELECTORS.spend + word(input.user) + word(input.amount) + word(serviceId(input.service)) + word(input.authHash) + word(input.nonce);
+}
+
+/** @param {string} user @param {string} pkKeccak @param {number} amount */
+export function gateOnboardCalldata(user, pkKeccak, amount) {
+  return "0x" + SELECTORS.onboard + word(user) + word(pkKeccak) + word(amount);
+}
+
+/** User escape hatch: take back unspent credit. @param {number} amount */
+export function withdrawCalldata(amount) {
+  return "0x" + SELECTORS.withdraw + word(amount);
+}
+
+/** @param {"pqKeyOf" | "nonceOf" | "spentToday" | "creditOf"} name @param {string} user */
+export function gateReadCalldata(name, user) {
+  return "0x" + SELECTORS[name] + word(user);
+}
+
+/** @param {string} owner */
+export function allowanceCalldata(owner) {
+  return "0x" + SELECTORS.allowance + word(owner) + word(GATE_EVM);
+}
+
+/** @param {string} owner */
+export function balanceCalldata(owner) {
+  return "0x" + SELECTORS.balanceOf + word(owner);
+}
+
+/** Decode a revert payload Error(string) when present. @param {string} data */
+export function revertReason(data) {
+  const hex = strip0x(data ?? "");
+  if (!hex.startsWith("08c379a0") || hex.length < 8 + 128) return "";
+  const len = Number.parseInt(hex.slice(8 + 64, 8 + 128), 16);
+  const body = hex.slice(8 + 128, 8 + 128 + len * 2);
+  let out = "";
+  for (let i = 0; i < body.length; i += 2) out += String.fromCharCode(Number.parseInt(body.slice(i, i + 2), 16));
+  return out;
+}
+
+/** Plain-language text for a gate revert reason. @param {string} reason */
+export function explainGateRevert(reason) {
+  const map = {
+    desk: "Only the desk can call this.",
+    unbound: "This wallet has no lattice key bound yet. Run step 2 first.",
+    bound: "A lattice key is already bound to this wallet.",
+    cap: `A single payment is capped at ${GATE_MAX_PER_SPEND} QVUSD.`,
+    nonce: "That payment number was already used. Refresh and try again.",
+    replay: "That exact authorization was already used.",
+    day: `Daily limit reached (${GATE_MAX_PER_DAY} QVUSD per wallet per day).`,
+    hts: "The token transfer inside the gate failed.",
+    credit: "Not enough service credit left. Top up on /start.",
+    backing: "The gate does not hold enough QVUSD to back this credit. The desk tops it up first.",
+  };
+  return /** @type {Record<string, string>} */ (map)[reason] ?? (reason ? `The contract refused: ${reason}.` : "The contract refused.");
+}

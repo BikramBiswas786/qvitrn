@@ -16,13 +16,19 @@ export async function assertPayerSigned(input: {
   if (!recovered) {
     return { ok: false, detail: "The payment signature is not a 65-byte secp256k1 signature." };
   }
-  let body: { key?: { _type?: string; key?: string } };
+  let body: { key?: { _type?: string; key?: string } | null; evm_address?: string };
   try {
     const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${input.accountId}`);
     if (!response.ok) return { ok: false, detail: "That payee is not on testnet." };
-    body = (await response.json()) as { key?: { _type?: string; key?: string } };
+    body = (await response.json()) as { key?: { _type?: string; key?: string } | null; evm_address?: string };
   } catch {
     return { ok: false, detail: "The mirror node did not answer." };
+  }
+  // A brand-new account created from an EVM alias has no key on the mirror until its
+  // first transaction. Its alias is the keccak address of its ECDSA key, so match on that.
+  if (!body.key && typeof body.evm_address === "string" && /^0x[0-9a-fA-F]{40}$/.test(body.evm_address)) {
+    if (body.evm_address.toLowerCase() === recovered.toLowerCase()) return { ok: true, address: body.evm_address.toLowerCase() };
+    return { ok: false, detail: "The signature does not match this account's address." };
   }
   if (body.key?._type !== "ECDSA_SECP256K1" || typeof body.key.key !== "string") {
     return { ok: false, detail: "This account is not an ECDSA key. Hedera cannot use a post-quantum account key." };

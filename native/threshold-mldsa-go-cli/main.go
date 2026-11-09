@@ -18,10 +18,16 @@ import (
 	"github.com/cloudflare/circl/sign/thmldsa/thmldsa87"
 )
 
-func die(msg string) {
-	fmt.Fprintln(os.Stderr, msg)
-	os.Exit(1)
-}
+var (
+	out   io.Writer = os.Stdout
+	in    io.Reader = os.Stdin
+	dieFn           = func(msg string) {
+		fmt.Fprintln(os.Stderr, msg)
+		os.Exit(1)
+	}
+)
+
+func die(msg string) { dieFn(msg) }
 
 func sha384Hex(parts ...[]byte) string {
 	h := sha512.New384()
@@ -170,7 +176,7 @@ func keygen(level, t, n int) {
 }
 
 func emit(v any) {
-	enc := json.NewEncoder(os.Stdout)
+	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(v)
 }
@@ -195,7 +201,7 @@ func activeMask(active []int) uint8 {
 }
 
 func signJSON() {
-	raw, err := io.ReadAll(os.Stdin)
+	raw, err := io.ReadAll(in)
 	if err != nil {
 		die(err.Error())
 	}
@@ -477,62 +483,6 @@ func usage() {
   qvitrn-threshold-mldsa-go keygen --level 65 --t 2 --n 3
   qvitrn-threshold-mldsa-go sign-json   # stdin JSON
   qvitrn-threshold-mldsa-go verify --level 65 --pk HEX --msg HEX --sig HEX`)
-}
-
-func main() {
-	args := os.Args[1:]
-	if len(args) == 0 {
-		usage()
-	}
-	switch args[0] {
-	case "keygen":
-		level, t, n := 65, 2, 3
-		for i := 1; i < len(args); i++ {
-			switch args[i] {
-			case "--level":
-				i++
-				fmt.Sscanf(args[i], "%d", &level)
-			case "--t":
-				i++
-				fmt.Sscanf(args[i], "%d", &t)
-			case "--n":
-				i++
-				fmt.Sscanf(args[i], "%d", &n)
-			default:
-				die("unknown " + args[i])
-			}
-		}
-		keygen(level, t, n)
-	case "sign-json":
-		signJSON()
-	case "verify":
-		level := 65
-		var pk, msg, sig string
-		for i := 1; i < len(args); i++ {
-			switch args[i] {
-			case "--level":
-				i++
-				fmt.Sscanf(args[i], "%d", &level)
-			case "--pk":
-				i++
-				pk = args[i]
-			case "--msg":
-				i++
-				msg = args[i]
-			case "--sig":
-				i++
-				sig = args[i]
-			default:
-				die("unknown " + args[i])
-			}
-		}
-		if pk == "" || msg == "" || sig == "" {
-			die("need --pk --msg --sig")
-		}
-		verifyCmd(level, pk, msg, sig)
-	default:
-		usage()
-	}
 }
 
 var _ = errors.New

@@ -59,3 +59,18 @@ export function addressFromCompressedKey(compressedHex: string): string | null {
     return null;
   }
 }
+
+/** Compressed secp256k1 public key (hex) behind a wallet personal_sign, or null. */
+export function recoverPersonalSignPublicKey(message: string, signatureHex: string): string | null {
+  const bytes = bytesOf(signatureHex);
+  if (!bytes || bytes.length !== 65) return null;
+  let bit = bytes[64] ?? 0;
+  if (bit >= 27) bit -= 27;
+  if (bit !== 0 && bit !== 1) return null;
+  try {
+    const sig = secp256k1.Signature.fromCompact(bytes.slice(0, 64)).addRecoveryBit(bit);
+    return sig.recoverPublicKey(personalSignHash(message)).toHex(true);
+  } catch {
+    return null;
+  }
+}

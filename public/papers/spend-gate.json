@@ -1,0 +1,25 @@
+{
+  "v": "q-vitrn/spend-gate@1",
+  "contractId": "0.0.11380194",
+  "contractEvm": "0x2fe108246ebff690629837415473e39294914e61",
+  "deployTx": "0xa28e788869ba304af8559c2ff1fcb4f97ffb67f8caf17046016342e7219ee001",
+  "seedQvusd": 6000,
+  "seedTx": "0.0.10015230@1794225321.063734206",
+  "superseded": [
+    {
+      "contractId": "0.0.11380092",
+      "contractEvm": "0x082974f87ae893016df1c1974bfdbcea18088b55",
+      "why": "allowance design; an HTS approve from a new wallet costs about 0.8M gas, so it was replaced by contract-held credit before any user used it"
+    }
+  ],
+  "desk": "0x620b69e63699edf397146d1306e38fc9f289f981",
+  "treasury": "0.0.10015230",
+  "token": "0.0.11345194",
+  "maxPerSpend": 5,
+  "maxPerDay": 60,
+  "admin": "none (deployed without an admin key; no withdraw, no mint)",
+  "onboardTopic": "0.0.11380093",
+  "onboardTopicTx": "",
+  "onChainMldsa": false,
+  "honesty": "The contract enforces the bound key hash, nonce, replay, per-spend and per-day caps and the user's own allowance. It cannot verify ML-DSA-65. The desk verifies the lattice signature off-chain before it calls spend; the signature hash is in the Spent event and the receipt is anchored on the side topic."
+}

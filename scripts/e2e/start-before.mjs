@@ -1,0 +1,21 @@
+/** Brand-new user on /start, before any fix. Records each note the page shows. */
+import { chromium } from "playwright";
+import { createRequire } from "node:module";
+import { attach, makeSigner } from "./provider.mjs";
+const require = createRequire(new URL("../../package.json", import.meta.url));
+const { Wallet } = require("ethers");
+const BASE = process.env.BASE ?? "https://qvitrn.vercel.app";
+const key = process.env.E2E_KEY ?? Wallet.createRandom().privateKey;
+const signer = makeSigner(key);
+const browser = await chromium.launch();
+const context = await browser.newContext();
+await attach(context, signer);
+const page = await context.newPage();
+page.on("pageerror", (e) => console.log("pageerror", e.message));
+await page.goto(BASE + "/start", { waitUntil: "networkidle" });
+const note = async (label) => console.log(`--- ${label}\n`, (await page.locator("main").innerText()).split("\n").slice(0, 22).join("\n"));
+await page.getByRole("button", { name: "MetaMask" }).click();
+await page.waitForTimeout(6000);
+await note("after MetaMask click, evm " + signer.wallet.address);
+console.log("provider calls", signer.log);
+await browser.close();

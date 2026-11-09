@@ -66,12 +66,14 @@ import { Route as ApiKemPayloadRouteImport } from './routes/api/kem-payload'
 import { Route as ApiLadderRouteImport } from './routes/api/ladder'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
+import { Route as ApiOnboardRouteImport } from './routes/api/onboard'
 import { Route as ApiPassRouteImport } from './routes/api/pass'
 import { Route as ApiPqAccumulatorRouteImport } from './routes/api/pq-accumulator'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiRoyaltyGateRouteImport } from './routes/api/royalty-gate'
 import { Route as ApiSegwitRouteImport } from './routes/api/segwit'
+import { Route as ApiServiceRouteImport } from './routes/api/service'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
@@ -361,6 +363,11 @@ const ApiMigrateRoute = ApiMigrateRouteImport.update({
   path: '/api/migrate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOnboardRoute = ApiOnboardRouteImport.update({
+  id: '/api/onboard',
+  path: '/api/onboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPassRoute = ApiPassRouteImport.update({
   id: '/api/pass',
   path: '/api/pass',
@@ -389,6 +396,11 @@ const ApiRoyaltyGateRoute = ApiRoyaltyGateRouteImport.update({
 const ApiSegwitRoute = ApiSegwitRouteImport.update({
   id: '/api/segwit',
   path: '/api/segwit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiServiceRoute = ApiServiceRouteImport.update({
+  id: '/api/service',
+  path: '/api/service',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTescrowRoute = ApiTescrowRouteImport.update({
@@ -465,12 +477,14 @@ export interface FileRoutesByFullPath {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
+  '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -533,12 +547,14 @@ export interface FileRoutesByTo {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
+  '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -602,12 +618,14 @@ export interface FileRoutesById {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/migrate': typeof ApiMigrateRoute
+  '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
+  '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -672,12 +690,14 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/onboard'
     | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/segwit'
+    | '/api/service'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -740,12 +760,14 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/onboard'
     | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/segwit'
+    | '/api/service'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -808,12 +830,14 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/migrate'
+    | '/api/onboard'
     | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/segwit'
+    | '/api/service'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -877,12 +901,14 @@ export interface RootRouteChildren {
   ApiLadderRoute: typeof ApiLadderRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMigrateRoute: typeof ApiMigrateRoute
+  ApiOnboardRoute: typeof ApiOnboardRoute
   ApiPassRoute: typeof ApiPassRoute
   ApiPqAccumulatorRoute: typeof ApiPqAccumulatorRoute
   ApiQpuRoute: typeof ApiQpuRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
   ApiSegwitRoute: typeof ApiSegwitRoute
+  ApiServiceRoute: typeof ApiServiceRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
   ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
@@ -1289,6 +1315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMigrateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/onboard': {
+      id: '/api/onboard'
+      path: '/api/onboard'
+      fullPath: '/api/onboard'
+      preLoaderRoute: typeof ApiOnboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pass': {
       id: '/api/pass'
       path: '/api/pass'
@@ -1329,6 +1362,13 @@ declare module '@tanstack/react-router' {
       path: '/api/segwit'
       fullPath: '/api/segwit'
       preLoaderRoute: typeof ApiSegwitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/service': {
+      id: '/api/service'
+      path: '/api/service'
+      fullPath: '/api/service'
+      preLoaderRoute: typeof ApiServiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/tescrow': {
@@ -1413,12 +1453,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLadderRoute: ApiLadderRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMigrateRoute: ApiMigrateRoute,
+  ApiOnboardRoute: ApiOnboardRoute,
   ApiPassRoute: ApiPassRoute,
   ApiPqAccumulatorRoute: ApiPqAccumulatorRoute,
   ApiQpuRoute: ApiQpuRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
   ApiSegwitRoute: ApiSegwitRoute,
+  ApiServiceRoute: ApiServiceRoute,
   ApiTescrowRoute: ApiTescrowRoute,
   ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVerifyRoute: ApiVerifyRoute,
