@@ -214,7 +214,7 @@ function TescrowPage() {
           <input
             type="number"
             min={1}
-            max={100}
+            max={2}
             className="mt-1 w-full border border-line px-3 py-2 font-mono text-sm"
             value={amount}
             onChange={(e) => setAmount(Number(e.target.value))}

@@ -225,7 +225,7 @@ function LadderPage() {
             className="mt-1 w-full rounded border border-line p-2"
             value={thresholdAmount}
             min={1}
-            max={50}
+            max={2}
             onChange={(e) => setThresholdAmount(Number(e.target.value))}
           />
         </label>
@@ -236,7 +236,7 @@ function LadderPage() {
             className="mt-1 w-full rounded border border-line p-2"
             value={amount}
             min={1}
-            max={100}
+            max={2}
             onChange={(e) => setAmount(Number(e.target.value))}
           />
         </label>

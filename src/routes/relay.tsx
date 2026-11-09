@@ -125,7 +125,7 @@ function Relay() {
             className="mt-1 min-h-11 w-full border border-line bg-paper px-3 font-mono text-sm"
             type="number"
             min={1}
-            max={100}
+            max={2}
             value={amount}
             onChange={(e) => setAmount(Number(e.target.value) || 1)}
           />

@@ -142,7 +142,7 @@ function RoyaltyGatePage() {
         Topic {TOPIC_ID} · token {TOKEN_ID}. Mode <code>checkpoint-gated</code> (additive). No real TVL.
       </p>
       <div className="mt-6 border border-amber-700/40 bg-amber-50 p-4 font-mono text-xs text-amber-950">
-        Step 1: pick a desk wallet → Checkpoint. Step 2: Pay (1–3 QVUSD). ML-DSA-65 is minted on the server for each
+        Step 1: pick a desk wallet → Checkpoint. Step 2: Pay (1–2 QVUSD). ML-DSA-65 is minted on the server for each
         step; the wallet only receives QVUSD as beneficiary.
       </div>
 
@@ -160,11 +160,11 @@ function RoyaltyGatePage() {
           />
         </label>
         <label className="block font-mono text-xs">
-          Amount (QVUSD, 1–3)
+          Amount (QVUSD, 1–2)
           <input
             type="number"
             min={1}
-            max={3}
+            max={2}
             className="mt-1 w-full border border-line px-3 py-2"
             value={amount}
             disabled={busy}

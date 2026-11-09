@@ -10,6 +10,36 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ---
 
+## Getting started (fresh wallet, about 2 minutes)
+
+![Setup done on /start](screenshots/getting-started-setup.png)
+
+> **What you see:** Desktop (1280): /start after Connect and Set up. The wallet line shows the new account, HBAR, 10 QVUSD and 50 QVUSD of credit, with links to the funding, key-bind and receipt transactions. (Shot taken when the starter HBAR was 1; it is now 0.5.)
+
+You need nothing but a browser. MetaMask is optional: without it, **Use a browser wallet (testnet)** makes a fresh key that stays in this browser. If MetaMask is missing, the page shows **MetaMask not found: install it** (link to https://metamask.io/download/).
+
+1. Open `/start` and press **Connect MetaMask** (or the browser wallet). The page adds Hedera testnet (chain 296) if needed.
+2. Press **Set up (free)** and approve one signature (no gas). The desk sends 0.5 HBAR for gas, 10 QVUSD to your wallet and 50 QVUSD of service credit into PQSpendGate `0.0.11380194`, and binds an ML-DSA-65 key made in your browser. Your account id (`0.0.x`) appears within a few seconds, without a refresh.
+3. Press **Run** on any service, or **Run all 24**. Every paid run costs **1 QVUSD** of credit (some pages offer 2). You sign each payment with your lattice key; there is no wallet popup per payment.
+4. Every result line links to Hashscan and the mirror: the payment receipt on side topic `0.0.11380093`, the gate transaction and the record on topic `0.0.11345042`.
+
+**Every sidebar page works the same way.** Each service page starts with a **Run it with your wallet** panel: connect, set up once, run, evidence links. The page remembers your wallet on reload and fills your account id into the form below.
+
+![Quick run panel on /stamp](screenshots/quick-run-stamp.png)
+
+**If a service refuses after you paid, the credit comes back by itself.** Caps are checked before you pay. If a service still refuses (for example the network is busy), the page asks for a refund: same wallet only, within 30 minutes, once per payment, at most 20 a day. The refund receipt is on the side topic.
+
+**Limits you may see.** 4 wallet set-ups per network per day and 120 for the whole desk; 20 seals per account per hour and 6 per signing key (other accounts are not affected); 1 to 2 QVUSD per payment (desk) and 60 per day (gate). Messages say what to do and whether anything was charged.
+
+**Evidence (9 Nov 2026, fresh MetaMask user, 24/24 services passed).**
+
+- Account [0.0.11381174](https://hashscan.io/testnet/account/0.0.11381174) · funding `0.0.10015230@1794230353.791505232` ([mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794230353-791505232)) · key bind + credit `0.0.10015230@1794230356.962311389` ([mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794230356-962311389)) · setup receipt side #442 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/442))
+- Stamp paid with credit: side #170 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/170)), seal topic `0.0.11345042` seq **417** ([Hashscan](https://hashscan.io/testnet/topic/0.0.11345042/message/417) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/417))
+- Automatic refund after a refused witness: side #421 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/421))
+- Full run tables and stress numbers: `docs/qvitrn/E2E-REPORT.md`.
+
+---
+
 ## Papers
 
 ![Papers](screenshots/papers.png)
@@ -60,35 +90,29 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ## Start
 
-![Start](screenshots/start.png)
+![Start](screenshots/getting-started-setup.png)
 
-> **What you see:** Desktop (1280): Start page. Step 1 connects a testnet account, step 2 takes the starter tokens once, step 3 stamps and pays 1 QVUSD. The honesty paragraph says the contract does not verify ML-DSA on-chain.
+> **What you see:** Desktop (1280): the 3-step /start wizard: 1 Connect, 2 Set up, 3 Run services, with a **Run all 24** button and one row per service (price, full-page link, Run).
 
-**What it does.** A four-step path for a new person: connect an account, take 10,000 test QVUSD once, then use a paid service.
+**What it does.** Gets a brand-new wallet from nothing to a paid service in three steps, then runs any of the 24 services from one list.
 
-**Mechanism.** The page cuts an ML-DSA-65 key in your browser and signs the claim line `q-vitrn/pass@1 / account / evm / 10000`. The desk server verifies that signature **off-chain**, refuses an address that already claimed, and allows 2 claims per IP per day and 15 per day for the whole desk (counted on the mirror). Only then does it return claim calldata, which MetaMask sends to contract `0.0.11377253`. **The contract does not verify ML-DSA on-chain.** It stores only keccak256 of the 32 bytes it is given and accepts any non-zero value, so the lattice check and the limits are a desk gate, not a chain rule. Anyone calling the contract directly skips them. It is a testnet faucet.
+**Mechanism.** Set up is one `personal_sign` of `q-vitrn/onboard@1 / evm / nonce / keccak(ML-DSA-65 public key)` plus an ML-DSA-65 signature of the same line. The desk checks both, the per-network and desk caps, then sends one atomic transfer (0.5 HBAR and 10 QVUSD to your address, 50 QVUSD into the gate) and calls `onboard()` on PQSpendGate `0.0.11380194`, which stores the key hash and your credit. A payment is an ML-DSA-65 signature over `service / amount / payment number / request hash`. **The contract cannot verify ML-DSA itself:** the desk verifies the lattice signature off-chain; the desk accepts only 1–2 QVUSD per payment; the contract enforces the bound key hash, a strictly increasing payment number, one use per authorization, a hard cap of 5 QVUSD per payment and 60 per day, and refuses credit it cannot back. You can withdraw unspent credit at any time. Hedera still moves the token with classical keys.
 
 **What to click / type.**
-1. Open `/start`.
-2. Step 1: press **MetaMask** (Hedera testnet, ECDSA account) or paste a `0.0.x` id and press **Use account**. The EVM address fills in from the mirror.
-3. Step 2: press **Get 10000 QVUSD**. Approve the transaction in MetaMask.
-4. Step 3: write a line, stamp it, and pay 1 QVUSD to `0.0.10015230` through the token precompile.
+1. Open `/start`. Press **Connect MetaMask** or **Use a browser wallet (testnet)**.
+2. Press **Set up (free)**; approve one signature.
+3. Press **Run** on a row, or **Run all 24**.
 
-**Expect.** "Signature checks" with the hash prefix, then a transaction hash from MetaMask. A second claim from the same address is refused before the wallet opens. Clear text if a limit is reached.
+**Expect.** "Set up ✓" and your account id within seconds; each row turns ✓ with evidence links, or ✗ with a plain reason and, if you had paid, the refund receipt. Reload keeps your wallet.
 
-**Mirror.** The claim shows on the contract page; the 10,000 QVUSD transfer shows on your account.
+**Mirror.** Setup and payment receipts on side topic `0.0.11380093`; records on `0.0.11345042`; seal material (ML-DSA-65 key and signature) in 1 KB chunks on material topic `0.0.11381220`, which `/api/verify?sequence=` checks free from the mirror.
 
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
+**Legacy faucet.** The older ServicePass claim (10,000 test QVUSD once per address, contract `0.0.11377253`, `/api/pass`) still exists on chain; it is a test-token grant, not a price, and /start no longer shows it.
 
-- ServicePass deployment record: topic `0.0.11345042` seq **226** (`q-vitrn/pass@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794209667.014523712) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/226)
+**Evidence.** See Getting started above (account 0.0.11381174, side #442, seal 417) and `docs/qvitrn/E2E-REPORT.md`. Legacy ServicePass records:
+
 - Claim contract (v1, no withdraw): `0.0.11377253` — [Hashscan](https://hashscan.io/testnet/contract/0.0.11377253) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/0.0.11377253)
-- Funding, 200,000 QVUSD: `0.0.10729772@1794209630.202932722` (SUCCESS) — [Hashscan](https://hashscan.io/testnet/transaction/1794209636.527133129) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10729772-1794209630-202932722)
-- Second funding, 800,000 QVUSD: `0.0.10729772@1794209864.230382973` (SUCCESS) — [Hashscan](https://hashscan.io/testnet/transaction/1794209870.534431643) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10729772-1794209864-230382973)
-- Operator pull of the balance, refused: `0.0.10015230@1794209635.014754209` (INVALID_SIGNATURE) — [Hashscan](https://hashscan.io/testnet/transaction/1794209641.915747712) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794209635-014754209)
-- First claim, 0.0.10721162: `0xa55e255a3fdc8b24…` (SUCCESS) — [Hashscan](https://hashscan.io/testnet/transaction/1794209644.940596781) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xa55e255a3fdc8b24c00e83d7e3d914c4d67c17c596be16d5ea4b0173cbba4c81)
-- Second claim from the same address, reverted: `0xabeb351b430e41ab…` (REVERT) — [Hashscan](https://hashscan.io/testnet/transaction/1794209652.921072506) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xabeb351b430e41abbb7ef31186403a5bd95b9a7401739c7d19c9ef262bac5d68)
-- Claim by 0.0.11353312: `0x625f3c82d585cfa4…` (SUCCESS) — [Hashscan](https://hashscan.io/testnet/transaction/1794221565.543041104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x625f3c82d585cfa4e17408e4b1dadbff4c439994c863de3aa9d1b0067cbfc135)
-- Paid stamp after the claim (payee 0.0.11353312): topic `0.0.11345042` seq **227** (`q-vitrn/anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794221692.023082104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/227)
+- ServicePass deployment record: topic `0.0.11345042` seq **226** — [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/226)
 
 ---
 
@@ -526,7 +550,7 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 **What it does.** Checkpoint-gated royalty: pay a tiny QVUSD royalty only after an HCS checkpoint confirms the epoch root.
 
-**Mechanism.** Checkpoint: server mints ML-DSA-65, signs the checkpoint canonical, posts to HCS. Pay: server mints ML-DSA-65 over the payment canonical, operator sends 1–3 QVUSD to the selected desk beneficiary, posts the pay note. Mode: `checkpoint-gated` (additive). No real TVL.
+**Mechanism.** Checkpoint: server mints ML-DSA-65, signs the checkpoint canonical, posts to HCS. Pay: server mints ML-DSA-65 over the payment canonical, operator sends 1–2 QVUSD to the selected desk beneficiary, posts the pay note. Mode: `checkpoint-gated` (additive). No real TVL.
 
 **What to click / type.**
 1. Open `/royalty-gate`.
