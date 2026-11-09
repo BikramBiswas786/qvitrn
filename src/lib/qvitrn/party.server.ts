@@ -160,8 +160,9 @@ export async function partyChallenge(body: Record<string, unknown>): Promise<Ok 
   if (Date.now() / 1000 > m.ts + claim.challengeWindowSec) return fail(410, "The challenge window closed. The claimer can take the bond back.");
   const prior = (await laterNote(seq, BRIDGE_FRAUD_RESOLVE_SCHEMA, claimHash)) ?? (await laterNote(seq, BRIDGE_FINALIZE_SCHEMA, claimHash));
   if (prior) return fail(409, `This claim was already settled at main topic #${prior}.`);
+  if (await sharedGet(`bridge-settled:${claimHash}`).catch(() => undefined)) return fail(409, "This claim was already settled.");
   const won = await winOnce("bridge-settle", claimHash);
-  if (!won) return fail(409, "Another challenge or the claimer's finalize is settling this claim right now.");
+  if (!won) return fail(409, "This claim was already settled, or another request is settling it right now.");
   if (await sharedGet(`bridge-settled:${claimHash}`).catch(() => undefined)) return fail(409, "This claim was already settled.");
   const pay = await treasuryPay(signer.accountId, claim.bondAmount, "qvitrn/bridge-fraud bond to challenger");
   if (!pay.ok) return fail(502, `The bond payout returned ${pay.status}. Press retry.`);
@@ -183,8 +184,9 @@ export async function partyFinalize(body: Record<string, unknown>): Promise<Ok |
   if (Date.now() / 1000 <= m.ts + claim.challengeWindowSec) return fail(425, "The challenge window is still open.");
   const prior = (await laterNote(seq, BRIDGE_FRAUD_RESOLVE_SCHEMA, claimHash)) ?? (await laterNote(seq, BRIDGE_FINALIZE_SCHEMA, claimHash));
   if (prior) return fail(409, `This claim was already settled at main topic #${prior}.`);
+  if (await sharedGet(`bridge-settled:${claimHash}`).catch(() => undefined)) return fail(409, "This claim was already settled.");
   const won = await winOnce("bridge-settle", claimHash);
-  if (!won) return fail(409, "This claim is being settled right now.");
+  if (!won) return fail(409, "This claim was already settled, or another request is settling it right now.");
   if (await sharedGet(`bridge-settled:${claimHash}`).catch(() => undefined)) return fail(409, "This claim was already settled.");
   const pay = await treasuryPay(signer.accountId, claim.bondAmount, "qvitrn/bridge-fraud bond back to claimer");
   if (!pay.ok) return fail(502, `The bond refund returned ${pay.status}. Press retry.`);
@@ -252,7 +254,8 @@ export async function partyCollect(body: Record<string, unknown>): Promise<Ok | 
   if (!cp || cp.note.checkpointHash !== checkpointHash) return fail(409, "The checkpoint behind this royalty is missing from the topic, so it does not pay.");
   const prior = await laterNote(seq, ROYALTY_COLLECT_SCHEMA, `"offerSequence":"${seq}"`);
   if (prior) return fail(409, `Already collected at main topic #${prior}.`);
-  if (!(await winOnce("royalty-collect", seq))) return fail(409, "This royalty is being collected right now.");
+  if (await sharedGet(`royalty-collected:${seq}`).catch(() => undefined)) return fail(409, "Already collected.");
+  if (!(await winOnce("royalty-collect", seq))) return fail(409, "Already collected, or another request is collecting it right now.");
   if (await sharedGet(`royalty-collected:${seq}`).catch(() => undefined)) return fail(409, "Already collected.");
   const amount = Number(m.note.amount);
   const pay = await treasuryPay(signer.accountId, amount, "qvitrn/royalty-gate collect");
