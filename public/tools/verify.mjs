@@ -17,7 +17,11 @@ export const ALG = "ML-DSA-65";
 export const PUBLIC_KEY_BYTES = 1952;
 export const SIGNATURE_BYTES = 3309;
 export const MAIN_TOPIC = "0.0.11345042";
-export const MATERIAL_TOPIC = "0.0.11381220";
+/** New seals. Created with a submit key and no admin key, so it cannot be updated or deleted. */
+export const MATERIAL_TOPIC = "0.0.11384804";
+/** Earlier seals. This topic has a 2-of-3 admin key; Hedera will not clear it. Still accepted. */
+export const LEGACY_MATERIAL_TOPIC = "0.0.11381220";
+export const MATERIAL_TOPICS = [MATERIAL_TOPIC, LEGACY_MATERIAL_TOPIC];
 export const LEAF_BYTES = 48;
 export const ENTRY_BYTES = 56; // u64be(length) || leaf
 export const FRAME_HEADER_BYTES = 12;
@@ -255,7 +259,7 @@ export function parseCommitment(text) {
   if (!HEX96.test(c.root ?? "") || !HEX96.test(c.key ?? "") || !HEX96.test(c.sig ?? "")) fail("BAD_COMMITMENT", "root, key and sig must be SHA-384 hex");
   if (!Number.isInteger(c.n) || c.n < 1 || c.n > MAX_LEAVES) fail("BAD_COMMITMENT", "leaf count out of range");
   if (!Number.isSafeInteger(c.bytes) || c.bytes < 1) fail("BAD_COMMITMENT", "declared byte total must be a positive integer");
-  if (c.topic !== MATERIAL_TOPIC) fail("BAD_COMMITMENT", `topic is ${c.topic}; seals put their witness on ${MATERIAL_TOPIC}`);
+  if (!MATERIAL_TOPICS.includes(c.topic)) fail("BAD_COMMITMENT", `topic is ${c.topic}; accepted witness topics are ${MATERIAL_TOPICS.join(" and ")}`);
   for (const k of ["first", "last", "kfirst", "klast"]) if (!SEQ(c[k])) fail("BAD_COMMITMENT", `${k} is not a sequence number`);
   if (c.first > c.last || c.kfirst > c.klast) fail("BAD_COMMITMENT", "a range ends before it starts");
   return c;
@@ -334,7 +338,7 @@ export async function verifySeal({ mirror, seq, fetchImpl }) {
 const USAGE = `usage: node verify.mjs <mirror-url> <main-topic-sequence>
   e.g. node verify.mjs https://testnet.mirrornode.hedera.com 700
 Checks the q-vitrn/seal@1 commitment at ${MAIN_TOPIC}#<sequence> against its witness on
-${MATERIAL_TOPIC}, reading only from the mirror. Allowed mirror hosts: ${MIRROR_ALLOWLIST.join(", ")}.
+${MATERIAL_TOPICS.join(" or ")}, reading only from the mirror. Allowed mirror hosts: ${MIRROR_ALLOWLIST.join(", ")}.
 Exit 0 = PASS, 1 = a rule failed, 2 = usage error, refused host or mirror unreachable.
 Needs Node 18+ and: npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0`;
 

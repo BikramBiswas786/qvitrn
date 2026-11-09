@@ -108,5 +108,7 @@ export const TOOLS: readonly ToolDef[] = [
   },
 ];
 
-/** Chunked ML-DSA-65 material and rollup proofs. Anchors on TOPIC_ID point here (field `mat`). */
-export const MATERIAL_TOPIC_ID = "0.0.11381220";
+/** New seal witness. Submit key, no admin key: it cannot be updated or deleted. */
+export const MATERIAL_TOPIC_ID = "0.0.11384804";
+/** Seals written before the immutable topic. Still verified. Its admin key cannot be removed. */
+export const LEGACY_MATERIAL_TOPIC_ID = "0.0.11381220";

@@ -1,4 +1,4 @@
-import { MATERIAL_TOPIC_ID, OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
+import { LEGACY_MATERIAL_TOPIC_ID, MATERIAL_TOPIC_ID, OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import { prepareJob, prepareSigned, type Prepared } from "./prepare";
 import type { Royalty } from "./royalty";
 import { buildMerkle, verifyMerkle } from "./merkle";
@@ -52,7 +52,7 @@ async function writeMaterial(
 /** Read material written by writeMaterial from the public mirror. Null if not there (yet). */
 export async function readMaterial(mat: string): Promise<Uint8Array | null> {
   const m = /^(0\.0\.\d+)\/(\d+)\/(\d+)\/(\d+\.\d+)$/.exec(mat);
-  if (!m || m[1] !== MATERIAL_TOPIC_ID) return null;
+  if (!m || (m[1] !== MATERIAL_TOPIC_ID && m[1] !== LEGACY_MATERIAL_TOPIC_ID)) return null;
   const [, topic, first, totalText, validStart] = m;
   const total = Number(totalText);
   if (total < 1 || total > 20) return null;

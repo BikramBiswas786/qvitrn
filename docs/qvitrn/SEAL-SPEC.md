@@ -5,7 +5,8 @@ Every rule below is checked by `tools/verify.mjs` and has a failure code. A seal
 | | Value |
 |---|---|
 | Main topic | `0.0.11345042` (Hedera testnet) |
-| Material topic | `0.0.11381220` |
+| Witness topic, new seals | `0.0.11384804`. Submit key, no admin key. It cannot be updated or deleted. |
+| Witness topic, earlier seals | `0.0.11381220`. Still accepted. It has a 2-of-3 admin key, and Hedera will not clear an admin key, so new seals are not written there. |
 | Signature | ML-DSA-65 (FIPS 204) only: public key 1,952 bytes, signature 3,309 bytes |
 | Hashes | SHA-384 |
 
@@ -19,7 +20,7 @@ A leaf over part of a file does not match that file. A leaf over zero bytes fail
 
 **S1 One signature.** There is exactly one ML-DSA-65 signature per batch. It is over the UTF-8 bytes `"q-vitrn/seal@1\nalg=ML-DSA-65\nleaves=<n>\nbytes=<bytes>\nroot=<root hex>\n"`.
 
-**W1 Witness on the material topic.** The signature chunks and the leaf list are written to `0.0.11381220`.
+**W1 Witness on a witness topic.** The signature chunks and the leaf list are written to `0.0.11384804`.
 - Each chunk is one message of at most 1,024 bytes: `"QS" 0x02 | kind (S, L or K) | tag (4 bytes) | index u16 | total u16 | payload ≤ 1,012 bytes`.
 - The tag of S and L chunks is the first 4 bytes of the root.
 - The signature takes 4 S chunks. The leaf list takes 18 entries per L chunk.
@@ -30,11 +31,11 @@ A leaf over part of a file does not match that file. A leaf over zero bytes fail
 - The witness messages must reach consensus before the commitment (`WITNESS_AFTER_COMMIT`).
 
 **C1 One commitment on the main topic.** One unchunked message on `0.0.11345042`, under 1,024 bytes (`BAD_COMMITMENT`), in the form
-`{"v":"q-vitrn/seal@1","alg":"ML-DSA-65","root","n","bytes","topic":"0.0.11381220","first","last","key","kfirst","klast","sig"}`:
+`{"v":"q-vitrn/seal@1","alg":"ML-DSA-65","root","n","bytes","topic","first","last","key","kfirst","klast","sig"}`:
 - `root`: the Merkle root
 - `n`: the leaf count
 - `bytes`: the declared byte total
-- `topic`: the material topic id
+- `topic`: `0.0.11384804` for a new seal, or `0.0.11381220` for a seal written before the immutable topic. Any other topic fails. → `BAD_COMMITMENT`
 - `first`, `last`: the first and last witness sequences
 - `key`: the key id
 - `kfirst`, `klast`: the key announcement range
@@ -43,7 +44,7 @@ A leaf over part of a file does not match that file. A leaf over zero bytes fail
 Another `v` (for example `q-vitrn/anchor@1`), another `alg`, or a draft seal written before this spec fails with `NOT_A_SEAL` or `BAD_COMMITMENT`.
 
 **K1 Key announced first.** `key = SHA-384("q-vitrn/seal-key@1\nML-DSA-65\n" || public key)`.
-- The public key must already be on `0.0.11381220` as K chunks at `kfirst..klast`, in sequences earlier than `first` (`klast < first`).
+- The public key must already be on that same `topic`, as K chunks at `kfirst..klast`, in sequences earlier than `first` (`klast < first`).
 - The key must hash to `key` (`KEY_LENGTH`, `KEY_MISMATCH`).
 - A key first seen inside the seal fails, and so does a key that appears again inside the seal's range. → `KEY_NOT_FIRST`
 

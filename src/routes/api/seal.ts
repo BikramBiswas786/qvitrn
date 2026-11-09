@@ -13,6 +13,7 @@ export const Route = createFileRoute("/api/seal")({
     handlers: {
       GET: async () => {
         const { SEAL_LIMITS } = await import("@/lib/qvitrn/seal.server");
+        const { MATERIAL_TOPIC_ID, LEGACY_MATERIAL_TOPIC_ID } = await import("@/lib/qvitrn/constants");
         return json({
           ok: true,
           spec: "/tools/SEAL-SPEC.md",
@@ -20,7 +21,9 @@ export const Route = createFileRoute("/api/seal")({
           domain: "q-vitrn/seal@1",
           alg: "ML-DSA-65",
           mainTopic: "0.0.11345042",
-          materialTopic: "0.0.11381220",
+          materialTopic: MATERIAL_TOPIC_ID,
+          legacyMaterialTopic: LEGACY_MATERIAL_TOPIC_ID,
+          materialAdminKey: false,
           limits: SEAL_LIMITS,
           ops: {
             precheck: "{op, payer, leaves: [{length, leaf}], root?, publicKeyHex, signatureHex, announcement?} -> request + requestHash to pay (free)",

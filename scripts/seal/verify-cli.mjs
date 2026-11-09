@@ -3,7 +3,7 @@
 const USAGE = `usage: node verify.mjs <mirror-url> <main-topic-sequence>
   e.g. node verify.mjs https://testnet.mirrornode.hedera.com 700
 Checks the q-vitrn/seal@1 commitment at ${MAIN_TOPIC}#<sequence> against its witness on
-${MATERIAL_TOPIC}, reading only from the mirror. Allowed mirror hosts: ${MIRROR_ALLOWLIST.join(", ")}.
+${MATERIAL_TOPICS.join(" or ")}, reading only from the mirror. Allowed mirror hosts: ${MIRROR_ALLOWLIST.join(", ")}.
 Exit 0 = PASS, 1 = a rule failed, 2 = usage error, refused host or mirror unreachable.
 Needs Node 18+ and: npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0`;
 

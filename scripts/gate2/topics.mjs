@@ -28,10 +28,14 @@ if (mode === "create-side-noadmin") {
   out.side = { topic: rc.topicId.toString(), tx: r.transactionId.toString(), status: rc.status.toString() };
 }
 if (mode === "update-material") {
-  const tx = await new sdk.TopicUpdateTransaction().setTopicId("0.0.11381220").setSubmitKey(submit).setAdminKey(admin).freezeWith(client);
-  await tx.sign(o1); await tx.sign(o2);
+  throw new Error("refused: 0.0.11381220 already has an admin key and Hedera will not clear it. New seals use 0.0.11384804, created with a submit key and no admin key.");
+}
+if (mode === "create-witness-noadmin") {
+  const tx = await new sdk.TopicCreateTransaction().setSubmitKey(submit)
+    .setTopicMemo("q-vitrn/witness@1 no admin key").freezeWith(client);
   const r = await tx.execute(client); const rc = await r.getReceipt(client);
-  out.material = { topic: "0.0.11381220", tx: r.transactionId.toString(), status: rc.status.toString() };
+  out.adminKey = "none (immutable)";
+  out.witness = { topic: rc.topicId.toString(), tx: r.transactionId.toString(), status: rc.status.toString() };
 }
 console.log(JSON.stringify(out));
 writeFileSync(`/workspace/gate2/topics-${mode}.json`, JSON.stringify(out, null, 2));

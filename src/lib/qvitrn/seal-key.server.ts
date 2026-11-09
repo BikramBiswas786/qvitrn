@@ -87,17 +87,17 @@ export function inOrder(seqs: number[]): boolean {
   return true;
 }
 
-const KEY_SLOT = (keyId: string) => `seal-key:${keyId}`;
+const KEY_SLOT = (keyId: string) => `seal-key:${MATERIAL_TOPIC_ID}:${keyId}`;
 const gk = globalThis as typeof globalThis & { __qvKeyMem__?: Map<string, { kfirst: number; klast: number }> };
 const keyMemory: Map<string, { kfirst: number; klast: number }> = (gk.__qvKeyMem__ ??= new Map());
 async function remember(keyId: string, a: { kfirst: number; klast: number }) {
-  keyMemory.set(keyId, a);
+  keyMemory.set(KEY_SLOT(keyId), a);
   await sharedSet(KEY_SLOT(keyId), a, 30 * 86400);
 }
 
 /** Where this key was announced, if the desk knows. Entries are written only by the desk itself. */
 export async function knownAnnouncement(keyId: string): Promise<{ kfirst: number; klast: number } | null> {
-  const v = keyMemory.get(keyId) ?? ((await sharedGet(KEY_SLOT(keyId)).catch(() => undefined)) as { kfirst?: number; klast?: number } | undefined);
+  const v = keyMemory.get(KEY_SLOT(keyId)) ?? ((await sharedGet(KEY_SLOT(keyId)).catch(() => undefined)) as { kfirst?: number; klast?: number } | undefined);
   return v && Number.isInteger(v.kfirst) && Number.isInteger(v.klast) ? { kfirst: Number(v.kfirst), klast: Number(v.klast) } : null;
 }
 

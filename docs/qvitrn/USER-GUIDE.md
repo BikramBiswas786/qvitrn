@@ -17,7 +17,7 @@ These two pages are the product. Everything under **Demos** in the sidebar is a 
 **/seal** (https://qvitrn.vercel.app/seal)
 1. Connect MetaMask and press **Set up this wallet (free)** once.
 2. Pick 1 to 4096 files. Each file is hashed in your browser, in full: leaf = SHA-384 over `q-vitrn/seal@1`, the file length and every byte. An empty file is refused. Files never leave the browser.
-3. Press **Seal N files (1 QVUSD)**. The page signs the batch root with your ML-DSA-65 key. One request checks the batch before anything is charged, then takes 1 QVUSD of credit once for the whole batch. Your key was already announced on the material topic `0.0.11381220` at setup. The desk writes the signature chunks and the leaf list there, then one commitment to the main topic `0.0.11345042`. Five files take about 5 s. A big batch (up to 4096 files) keeps writing over a few more requests with the same payment, and the page shows the progress.
+3. Press **Seal N files (1 QVUSD)**. The page signs the batch root with your ML-DSA-65 key. One request checks the batch before anything is charged, then takes 1 QVUSD of credit once for the whole batch. Your key is announced on the witness topic `0.0.11384804` (no admin key, so it cannot be deleted). The desk writes the signature chunks and the leaf list there, then one commitment to the main topic `0.0.11345042`. Seals already on `0.0.11381220` still verify. Five files take about 5 s. A big batch (up to 4096 files) keeps writing over a few more requests with the same payment, and the page shows the progress.
 4. You get the commitment sequence (with a mirror link), the witness range, the root, and one inclusion proof per file (**proof.json**). If the desk refuses after payment, the credit is refunded automatically, once.
 
 **/verify** (https://qvitrn.vercel.app/verify)
@@ -126,7 +126,7 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 
 **Expect.** "Set up ✓" and your account id within seconds; each row turns ✓ with evidence links, or ✗ with a plain reason and, if you had paid, the refund receipt. Reload keeps your wallet.
 
-**Mirror.** Setup and payment receipts on side topic `0.0.11380093`; records on `0.0.11345042`; seal material (ML-DSA-65 key and signature) in 1 KB chunks on material topic `0.0.11381220`, which `/api/verify?sequence=` checks free from the mirror.
+**Mirror.** Setup and payment receipts on side topic `0.0.11380093`; records on `0.0.11345042`; new seal material (ML-DSA-65 key and signature) in 1 KB chunks on witness topic `0.0.11384804`, which has no admin key. Earlier material on `0.0.11381220` still checks. `/api/verify?sequence=` reads either topic from the mirror.
 
 **Legacy faucet (deprecated, empty).** The older ServicePass claim (10,000 test QVUSD once per address, contract `0.0.11377253`) is retired: on 9 Nov its last 98 claims were made by test accounts and forwarded to PQFaucet, so it holds 0 QVUSD. `/papers/service-pass.json` marks it `deprecated` with `supersededBy: 0.0.11382694`; `POST /api/pass` answers 410; /start does not show it.
 
