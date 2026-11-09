@@ -10,6 +10,25 @@ This guide is written from the **user’s point of view**: what each left-bar pa
 
 ---
 
+## Seal files and Verify (start here)
+
+These two pages are the product. Everything under **Demos** in the sidebar is a testnet demo of the same mechanism. Every demo page carries a Demo label and banner; nothing was removed.
+
+**/seal** (https://qvitrn.vercel.app/seal)
+1. Connect MetaMask and press **Set up this wallet (free)** once.
+2. Pick 1 to 256 files. Each file is hashed in your browser, in full: leaf = SHA-384 over `q-vitrn/seal@1`, the file length and every byte. An empty file is refused. Files never leave the browser.
+3. Press **Seal N files (1 QVUSD)**. The page signs the batch root with your ML-DSA-65 key. The desk checks the batch for free. You pay 1 QVUSD of credit once for the whole batch. The desk then writes your key announcement (first time only, in earlier sequences), the signature chunks and the leaf list to the material topic `0.0.11381220`, and one commitment to the main topic `0.0.11345042`.
+4. You get the commitment sequence (with a mirror link), the witness range, the root, and one inclusion proof per file (**proof.json**). If the desk refuses after payment, the credit is refunded automatically, once.
+
+**/verify** (https://qvitrn.vercel.app/verify)
+1. Enter the sequence. The /seal result links here with it filled in. The mirror defaults to `https://testnet.mirrornode.hedera.com`.
+2. Optionally add the files, and their proof.json files.
+3. Press **Verify from the mirror**. The page runs the same rules as `verify.mjs`, in the browser, and asks only the mirror. The report lists the hosts it contacted. It shows each rule that passed, or `FAIL <CODE>`. A file you add is shown as covered, or as `FILE_NOT_IN_BATCH` (for example, after a one-byte edit).
+
+**Without the website:** download `verify.mjs` (https://qvitrn.vercel.app/tools/verify.mjs, a byte-identical copy of `tools/verify.mjs` in the repo) once. Run `npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0`, then `node verify.mjs https://testnet.mirrornode.hedera.com <sequence>`. Exit 0 means every rule passed. Format: `SEAL-SPEC.md`. Test cases and run logs: `docs/qvitrn/seal-vectors/`, `docs/qvitrn/seal-runs/`.
+
+Boundary: the seal is ML-DSA-65. Your Hedera account key is still ECDSA, because Hedera has no post-quantum account key type yet.
+
 ## Getting started (fresh wallet, about 2 minutes)
 
 ![Setup done on /start](screenshots/getting-started-setup.png)

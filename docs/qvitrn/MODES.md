@@ -6,6 +6,16 @@ Updated: 2026-11-08 (Asia/Calcutta). Academic desk — not production. Falcon hy
 
 ---
 
+## Seal (`/seal`, `/verify`, `/api/seal`, `tools/verify.mjs`): the product
+
+| Mode | Theory | When to choose |
+|---|---|---|
+| `ML-DSA-65` **(the only profile)** | q-vitrn/seal@1 (`SEAL-SPEC.md`): leaf = SHA-384 over `q-vitrn/seal@1`, the file length and every byte; leaf list stores u64be(length) or leaf; RFC 9162 root over those entries; one ML-DSA-65 signature per batch; key announced first on `0.0.11381220`; signature chunks and leaf list there; one commitment under 1,024 bytes on `0.0.11345042`. NIST category 3. | Every batch. National-security work expects ML-DSA-87; Q-VITRN is not bidding that work and does not offer an 87 seal. |
+
+API: `POST /api/seal` `{op:"precheck"|"seal", payer, leaves:[{length, leaf}], root?, publicKeyHex, signatureHex, announcement?, payment?}`. Price 1 QVUSD of test credit per batch of up to 256 files: precheck is free, payment is used once, and a refusal after payment is refunded once. Verification is mirror-only (`/verify` in the browser, `node tools/verify.mjs <mirror-url> <sequence>`). The older stamp (`q-vitrn/anchor@1`, `/stamp`) is unchanged; verify.mjs reports it as `NOT_A_SEAL`.
+
+---
+
 ## Job batch (`/jobbatch`, `/api/jobbatch`, STARK variants)
 
 | Mode | Theory | When to choose |

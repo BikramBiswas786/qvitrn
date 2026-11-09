@@ -17,7 +17,7 @@ export function EvidenceLinks({ items }: { items: Evidence[] }) {
           <span className="text-muted">{e.label}:</span>
           {e.sequence && e.topic ? (
             <>
-              <a className="underline" href={`${HS}/topic/${e.topic}/message/${e.sequence}`} target="_blank" rel="noreferrer">
+              <a className="underline" href={`${HS}/topic/${e.topic}`} target="_blank" rel="noreferrer">
                 topic {e.topic} #{e.sequence}
               </a>
               <a className="underline" href={`${MIRROR}/topics/${e.topic}/messages/${e.sequence}`} target="_blank" rel="noreferrer">

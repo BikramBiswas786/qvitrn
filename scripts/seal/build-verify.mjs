@@ -13,15 +13,26 @@ import { sha384 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 ${core}
 ${cli}`;
-const url = new URL("tools/verify.mjs", root);
-if (process.argv.includes("--check")) {
-  if (readFileSync(url, "utf8") !== out) {
-    console.error("tools/verify.mjs is stale; run node scripts/seal/build-verify.mjs");
-    process.exit(1);
+// tools/verify.mjs is the tested verifier; public/tools/ holds byte-identical copies the site serves for download.
+const spec = readFileSync(new URL("docs/qvitrn/SEAL-SPEC.md", root), "utf8");
+const targets = [["tools/verify.mjs", out], ["public/tools/verify.mjs", out], ["public/tools/SEAL-SPEC.md", spec]];
+const check = process.argv.includes("--check");
+for (const [rel, text] of targets) {
+  const url = new URL(rel, root);
+  if (check) {
+    let cur = "";
+    try {
+      cur = readFileSync(url, "utf8");
+    } catch {
+      cur = "";
+    }
+    if (cur !== text) {
+      console.error(`${rel} is stale; run node scripts/seal/build-verify.mjs`);
+      process.exit(1);
+    }
+  } else {
+    mkdirSync(new URL(".", url), { recursive: true });
+    writeFileSync(url, text, { mode: rel.endsWith(".mjs") ? 0o755 : 0o644 });
   }
-  console.log("tools/verify.mjs is up to date");
-} else {
-  mkdirSync(new URL(".", url), { recursive: true });
-  writeFileSync(url, out, { mode: 0o755 });
-  console.log("wrote tools/verify.mjs");
 }
+console.log(check ? "verify.mjs copies are up to date" : "wrote tools/verify.mjs, public/tools/verify.mjs, public/tools/SEAL-SPEC.md");

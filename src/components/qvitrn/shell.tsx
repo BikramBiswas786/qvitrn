@@ -1,5 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
+
+/** The product: a full-file batch seal and a mirror-only verifier. Everything under "Demos" stays as it was. */
+const product = [
+  { to: "/seal", label: "Seal files", note: "Full-file batch seal, ML-DSA-65" },
+  { to: "/verify", label: "Verify", note: "Mirror only, no Q-VITRN API" },
+] as const;
 
 const papers = [
   { to: "/guide", label: "Guide", note: "User guide with screenshots" },
@@ -40,8 +46,12 @@ const desk = [
   { to: "/ready", label: "Readiness" },
 ] as const;
 
+const demoPaths = new Set<string>(desk.map((item) => item.to));
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const isDemo = demoPaths.has(path) || ["/build", "/card", "/field", "/method", "/path", "/rollup", "/segwit", "/starstream", "/timeline", "/why", "/auction2", "/books", "/job"].includes(path);
 
   return (
     <div className="min-h-screen lg:pl-60">
@@ -49,7 +59,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         className={`fixed inset-y-0 left-0 z-20 w-60 border-r border-line bg-paper px-4 py-6 ${open ? "block" : "hidden"} lg:block`}
       >
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Q-VITRN</p>
-        <p className="mt-1 font-serif text-xl">Papers</p>
+        <nav className="mt-3 flex flex-col gap-2 border border-ink p-2" data-nav="product">
+          {product.map((item) => (
+            <Link key={item.to} to={item.to} className="block" onClick={() => setOpen(false)}>
+              <span className="font-serif text-lg">{item.label}</span>
+              <span className="block font-mono text-xs text-muted">{item.note}</span>
+            </Link>
+          ))}
+        </nav>
+        <p className="mt-6 font-serif text-xl">Papers</p>
         <nav className="mt-4 flex flex-col gap-2">
           {papers.map((item) =>
             "to" in item ? (
@@ -65,11 +83,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ),
           )}
         </nav>
-        <p className="mt-8 font-mono text-xs tracking-widest text-muted uppercase">Desk</p>
-        <nav className="mt-3 flex flex-col gap-1">
+        <p className="mt-8 font-mono text-xs tracking-widest text-muted uppercase">Demos (desk services)</p>
+        <nav className="mt-3 flex flex-col gap-1" data-nav="demos">
           {desk.map((item) => (
             <Link key={item.to} to={item.to} className="font-mono text-sm" onClick={() => setOpen(false)}>
-              {item.label}
+              {item.label} <span className="text-[10px] tracking-widest text-muted uppercase">Demo</span>
             </Link>
           ))}
         </nav>
@@ -81,7 +99,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
       >
         {open ? "Close" : "Papers"}
       </button>
-      <div className="min-h-screen">{children}</div>
+      <div className="min-h-screen">
+        {isDemo ? (
+          <p className="border-b border-line bg-paper px-4 py-2 text-center font-mono text-xs" data-testid="demo-banner">
+            Demo service (testnet). The product is the full-file batch seal:{" "}
+            <Link className="underline" to="/seal">
+              Seal files
+            </Link>{" "}
+            ·{" "}
+            <Link className="underline" to="/verify">
+              Verify from the mirror
+            </Link>
+          </p>
+        ) : null}
+        {children}
+      </div>
     </div>
   );
 }
