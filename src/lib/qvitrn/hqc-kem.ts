@@ -23,7 +23,24 @@ type HqcApi = {
   decrypt: (ct: Uint8Array, sk: Uint8Array) => Promise<Uint8Array>;
 };
 
+/**
+ * The hqc package is an Emscripten CommonJS build. In Node it calls eval("require")("fs"/"path"/"crypto")
+ * and reads __dirname. The Vercel server bundle is ESM, where neither exists, so keygen failed with
+ * "require is not defined". Give the global scope a real require before the module loads.
+ * The WASM is inlined in the package, so no file is read.
+ */
+async function ensureCjsGlobals(): Promise<void> {
+  const g = globalThis as typeof globalThis & { require?: unknown; __dirname?: string };
+  if (typeof process === "undefined" || !process.versions?.node) return;
+  if (typeof g.require !== "function") {
+    const { createRequire } = await import("node:module");
+    g.require = createRequire(import.meta.url);
+  }
+  if (typeof g.__dirname !== "string") g.__dirname = "/tmp";
+}
+
 async function loadHqc(): Promise<HqcApi> {
+  await ensureCjsGlobals();
   const mod = await import("hqc");
   const raw = (mod as unknown as { default?: HqcApi }).default ?? (mod as unknown as HqcApi);
   return raw;
