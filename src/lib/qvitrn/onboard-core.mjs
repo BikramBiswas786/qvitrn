@@ -13,8 +13,8 @@ export const ONBOARD_TOPIC_ID = gate.onboardTopic;
 export const GATE_MAX_PER_SPEND = gate.maxPerSpend;
 export const GATE_MAX_PER_DAY = gate.maxPerDay;
 export const TOKEN_EVM = "0x" + (11345194).toString(16).padStart(40, "0");
-/** HBAR sent for the wallet's own gas. A full 24-service run used about 0.05 HBAR of it (E2E 9 Nov). */
-export const ONBOARD_HBAR = 0.25;
+/** HBAR sent for the wallet's own gas. A full 24-service run used about 0.05 HBAR of it (E2E 9 Nov), but an EVM transfer needs gas limit x gas price (about 0.16 HBAR at 120k gas, up to twice that with a wallet fee buffer) up front, so 0.25 was too little. */
+export const ONBOARD_HBAR = 0.5;
 /** QVUSD sent to the wallet itself (for pages that pay straight from the wallet). */
 export const ONBOARD_QVUSD = 10;
 /** QVUSD credited inside the gate (pays services with one lattice signature, no gas). */
