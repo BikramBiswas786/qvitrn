@@ -23,31 +23,70 @@ export function clientIp(request: Request): string {
   return first || "unknown";
 }
 
-export function rateLimit(
-  scope: string,
-  key: string,
-  limit: number,
-  windowMs: number,
-): { ok: true; remaining: number } | { ok: false; retryAfterSec: number; detail: string } {
-  const now = Date.now();
-  const id = `${scope}:${key}`;
+type Cache = {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown, options?: { ttl?: number; tags?: string[]; name?: string }): Promise<void>;
+};
+
+let cachePromise: Promise<Cache | null> | null = null;
+
+/** Vercel Runtime Cache, shared by every instance in a region. Null when unavailable. */
+async function sharedCache(): Promise<Cache | null> {
+  cachePromise ??= import("@vercel/functions")
+    .then((mod) => mod.getCache({ namespace: "qvitrn-limits" }) as unknown as Cache)
+    .catch(() => null);
+  return cachePromise;
+}
+
+function memoryLimit(id: string, limit: number, windowMs: number, now: number): number | null {
   const slot = buckets.get(id) ?? { hits: [] };
   slot.hits = slot.hits.filter((t) => now - t < windowMs);
   if (slot.hits.length >= limit) {
-    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - slot.hits[0])) / 1000));
     buckets.set(id, slot);
-    return {
-      ok: false,
-      retryAfterSec,
-      detail: `Limit reached: ${limit} per ${Math.round(windowMs / 60000)} min from this address. Try again in ${retryAfterSec}s.`,
-    };
+    return Math.max(1, Math.ceil((windowMs - (now - slot.hits[0])) / 1000));
   }
   slot.hits.push(now);
   buckets.set(id, slot);
   if (buckets.size > 5000) {
     for (const [k, v] of buckets) if (!v.hits.some((t) => now - t < windowMs)) buckets.delete(k);
   }
-  return { ok: true, remaining: limit - slot.hits.length };
+  return null;
+}
+
+/**
+ * Per-key limit. Layer 1 is this instance's memory (sliding window). Layer 2 is the regional
+ * Vercel Runtime Cache (fixed window), so separate instances share one count. The cache has no
+ * atomic increment, so two requests in the same millisecond can both pass. That is acceptable
+ * here because the mirror-counted daily caps bound the total.
+ */
+export async function rateLimit(
+  scope: string,
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<{ ok: true; remaining: number } | { ok: false; retryAfterSec: number; detail: string }> {
+  const now = Date.now();
+  const id = `${scope}:${key}`;
+  const refuse = (retryAfterSec: number) => ({
+    ok: false as const,
+    retryAfterSec,
+    detail: `Limit reached: ${limit} per ${windowMs >= 86400000 ? `${Math.round(windowMs / 86400000)} day` : `${Math.round(windowMs / 60000)} min`} from this address. Try again in ${retryAfterSec}s.`,
+  });
+  const local = memoryLimit(id, limit, windowMs, now);
+  if (local !== null) return refuse(local);
+  const cache = await sharedCache();
+  if (!cache) return { ok: true, remaining: limit };
+  const windowIndex = Math.floor(now / windowMs);
+  const cacheKey = `${id}:${windowIndex}`;
+  const retryAfterSec = Math.max(1, Math.ceil(((windowIndex + 1) * windowMs - now) / 1000));
+  try {
+    const seen = Number((await cache.get(cacheKey)) ?? 0);
+    if (seen >= limit) return refuse(retryAfterSec);
+    await cache.set(cacheKey, seen + 1, { ttl: Math.ceil(windowMs / 1000), tags: ["qvitrn-limits"], name: scope });
+    return { ok: true, remaining: limit - seen - 1 };
+  } catch {
+    return { ok: true, remaining: limit };
+  }
 }
 
 function nonceKey(): Buffer | null {
@@ -67,11 +106,11 @@ export function issueNonce(scope: string, subject: string, ttlMs = 10 * 60 * 100
   return `${exp}.${rand}.${mac}`;
 }
 
-export function checkNonce(
+export async function checkNonce(
   scope: string,
   subject: string,
   nonce: string,
-): { ok: true } | { ok: false; detail: string } {
+): Promise<{ ok: true } | { ok: false; detail: string }> {
   const key = nonceKey();
   if (!key) return { ok: false, detail: "Nonce key is not loaded." };
   const parts = nonce.split(".");
@@ -86,6 +125,15 @@ export function checkNonce(
   if (a.length !== b.length || !timingSafeEqual(a, b)) return { ok: false, detail: "Nonce does not match this request." };
   if (usedNonces.has(nonce)) return { ok: false, detail: "Nonce already used." };
   usedNonces.set(nonce, exp);
+  const cache = await sharedCache();
+  if (cache) {
+    try {
+      if (await cache.get(`nonce:${nonce}`)) return { ok: false, detail: "Nonce already used." };
+      await cache.set(`nonce:${nonce}`, 1, { ttl: Math.max(60, Math.ceil((exp - Date.now()) / 1000) + 60), name: "nonce" });
+    } catch {
+      // Memory still holds it for this instance.
+    }
+  }
   const now = Date.now();
   if (usedNonces.size > 5000) for (const [k, v] of usedNonces) if (v < now) usedNonces.delete(k);
   return { ok: true };

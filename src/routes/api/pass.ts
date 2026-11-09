@@ -136,7 +136,7 @@ export const Route = createFileRoute("/api/pass")({
             return json({ ok: false, detail: `The desk already handed out ${recent} claims in the last 24 hours. The cap is ${PASS_LIMITS.desksClaimsPerDay}.` }, 429);
           }
         }
-        const limited = rateLimit("pass-claim", clientIp(request), PASS_LIMITS.perIpPerDay, DAY);
+        const limited = await rateLimit("pass-claim", clientIp(request), PASS_LIMITS.perIpPerDay, DAY);
         if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429);
         const sigHash = toHex(keccak_256(signature));
         const report = pass as { contractEvm?: string; contractId?: string; deployed?: boolean };

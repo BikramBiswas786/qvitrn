@@ -16,7 +16,7 @@ export const Route = createFileRoute("/api/segwit")({
       GET: async ({ request }) => {
         const file = new URL(request.url).searchParams.get("file");
         if (file) {
-          const limited = rateLimit("segwit-file", clientIp(request), SEGWIT_LIMITS.fileReadsPerIpPerHour, HOUR);
+          const limited = await rateLimit("segwit-file", clientIp(request), SEGWIT_LIMITS.fileReadsPerIpPerHour, HOUR);
           if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429, { "retry-after": String(limited.retryAfterSec) });
           const result = await readHfsFile(file);
           return json(result, result.ok ? 200 : 400);
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/api/segwit")({
         if (!/^0\.0\.[1-9][0-9]{0,9}$/.test(accountId)) return json({ ok: false, detail: "Account id looks like 0.0.123." }, 400);
         const ip = clientIp(request);
         if (body.op === "auth") {
-          const limited = rateLimit("segwit-auth", ip, 20, HOUR);
+          const limited = await rateLimit("segwit-auth", ip, 20, HOUR);
           if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429, { "retry-after": String(limited.retryAfterSec) });
           const nonce = issueNonce("segwit", `${accountId}\n${messageSha384(message)}`, SEGWIT_LIMITS.nonceTtlMinutes * 60 * 1000);
           if (!nonce) return json({ ok: false, detail: "The desk cannot issue a nonce right now." }, 503);
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/api/segwit")({
             honesty: SEGWIT_HONESTY,
           });
         }
-        const limited = rateLimit("segwit-write", ip, SEGWIT_LIMITS.writesPerIpPerHour, HOUR);
+        const limited = await rateLimit("segwit-write", ip, SEGWIT_LIMITS.writesPerIpPerHour, HOUR);
         if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429, { "retry-after": String(limited.retryAfterSec) });
         const result = await anchorSegwit({
           message,

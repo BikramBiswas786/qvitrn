@@ -96,7 +96,7 @@ export async function anchorSegwit(input: {
   if (input.message.length < 1 || input.message.length > SEGWIT_LIMITS.messageMaxChars) {
     return { ok: false, detail: `Message must be 1 to ${SEGWIT_LIMITS.messageMaxChars} characters.` };
   }
-  const nonceOk = checkNonce("segwit", `${input.accountId}\n${messageSha384(input.message)}`, input.nonce);
+  const nonceOk = await checkNonce("segwit", `${input.accountId}\n${messageSha384(input.message)}`, input.nonce);
   if (!nonceOk.ok) return nonceOk;
   const today = await countRecentTopicSchema(TOPIC_ID, "q-vitrn/segwit@1");
   if (today === null) return { ok: false, detail: "The mirror did not answer, so the daily cap could not be checked. Nothing was written." };
