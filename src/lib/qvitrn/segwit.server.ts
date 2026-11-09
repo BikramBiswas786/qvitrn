@@ -11,7 +11,7 @@ import {
   witnessBytes,
   type SegwitCheck,
 } from "./segwit";
-import { checkNonce, countRecentTopicSchema } from "./rate-limit.server";
+import { checkNonce, countRecentTopicSchema, rateLimit, sharedGet, sharedSet } from "./rate-limit.server";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
 
@@ -249,11 +249,18 @@ export async function readHfsFile(fileId: string): Promise<
   const cached = fileCache.get(fileId);
   if (cached && Date.now() - cached.at < 60 * 60 * 1000) return cached.result;
   if (!operatorKeyHex()) return { ok: false, detail: "Operator key is not loaded, so the file query cannot be paid." };
+  const shared = (await sharedGet(`file:${fileId}`)) as FileRead | undefined;
+  if (shared && shared.ok) {
+    fileCache.set(fileId, { at: Date.now(), result: shared });
+    return shared;
+  }
   const known = await topicFileIds();
   if (!known) return { ok: false, detail: "The mirror did not answer, so the file id could not be checked." };
   if (!known.has(fileId)) {
     return { ok: false, detail: `File ${fileId} is not named by any message on topic ${TOPIC_ID}. The desk pays only for files it wrote.` };
   }
+  const global = await rateLimit("segwit-file-paid", "all", SEGWIT_LIMITS.paidFileReadsPerHourGlobal, 60 * 60 * 1000);
+  if (!global.ok) return { ok: false, detail: `The desk already paid for ${SEGWIT_LIMITS.paidFileReadsPerHourGlobal} file reads this hour. Try later.` };
   const sdk = await import("@hiero-ledger/sdk");
   const client = sdk.Client.forTestnet() as unknown as SdkClient;
   (client as unknown as { setOperator: (...args: unknown[]) => void }).setOperator(
@@ -281,6 +288,7 @@ export async function readHfsFile(fileId: string): Promise<
       contentsBase64: Buffer.from(bytes).toString("base64"),
     };
     fileCache.set(fileId, { at: Date.now(), result });
+    await sharedSet(`file:${fileId}`, result, 3600);
     if (fileCache.size > 200) fileCache.delete(fileCache.keys().next().value as string);
     return result;
   } catch (err) {

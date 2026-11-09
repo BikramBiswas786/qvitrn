@@ -45,6 +45,27 @@ async function sharedCache(): Promise<Cache | null> {
   return cachePromise;
 }
 
+/** Shared cache read. Undefined when the cache is unavailable or the key is missing. */
+export async function sharedGet(key: string): Promise<unknown> {
+  const cache = await sharedCache();
+  if (!cache) return undefined;
+  try {
+    return await cache.get(key);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function sharedSet(key: string, value: unknown, ttlSec: number): Promise<void> {
+  const cache = await sharedCache();
+  if (!cache) return;
+  try {
+    await cache.set(key, value, { ttl: ttlSec, tags: ["qvitrn-limits"], name: "shared" });
+  } catch {
+    // Best effort.
+  }
+}
+
 function memoryLimit(id: string, limit: number, windowMs: number, now: number): number | null {
   const slot = buckets.get(id) ?? { hits: [] };
   slot.hits = slot.hits.filter((t) => now - t < windowMs);

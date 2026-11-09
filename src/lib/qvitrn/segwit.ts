@@ -18,6 +18,7 @@ export const SEGWIT_LIMITS = {
   writesPerIpPerHour: 3,
   writesPerDayGlobal: 12,
   fileReadsPerIpPerHour: 10,
+  paidFileReadsPerHourGlobal: 60,
   fileMaxBytes: 65536,
   fileQueryMaxHbar: 0.1,
   nonceTtlMinutes: 10,
