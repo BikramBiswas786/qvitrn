@@ -133,8 +133,10 @@ export async function rateLimitRelease(scope: string, key: string, windowMs: num
   }
 }
 
+import { deskSecret } from "./desk.server";
+
 function nonceKey(): Buffer | null {
-  const secret = (process.env.HEDERA_OPERATOR_KEY ?? "").trim();
+  const secret = deskSecret();
   if (!secret) return null;
   // Derived key. The operator key itself is never used as an HMAC key or returned.
   return createHash("sha384").update("q-vitrn/desk-nonce@1\n").update(secret).digest();

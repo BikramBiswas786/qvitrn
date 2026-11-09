@@ -16,10 +16,13 @@ import { MATERIAL_TOPIC_ID, OPERATOR_ID, TOPIC_ID } from "./constants";
 import * as S from "./seal-batch.mjs";
 import { SEAL_MAX_FILES, SEAL_PRICE_QVUSD, SEAL_SERVICE, sealRequest, sealRequestHash } from "./seal-request";
 import { rateLimit, sharedGet, sharedSet } from "./rate-limit.server";
+import { deskReady } from "./desk.server";
+import { LEGACY_ONBOARD_TOPICS, ONBOARD_TOPIC_ID } from "./onboard-core.mjs";
 import { announceSealKey, checkAnnouncement, inOrder, knownAnnouncement, writeFrames, type Written } from "./seal-key.server";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com";
-const SIDE_TOPIC = "0.0.11380093";
+// Payment receipts: the current side topic (no admin key, 1-of-2 desk submit key), then the earlier one.
+const SIDE_TOPICS = [ONBOARD_TOPIC_ID, ...LEGACY_ONBOARD_TOPICS];
 const ACCT = /^0\.0\.\d{1,10}$/;
 const HEX96 = /^[0-9a-f]{96}$/;
 const PAY_WINDOW_SEC = 30 * 60;
@@ -107,7 +110,7 @@ export async function checkRequest(body: Record<string, unknown>): Promise<({ ok
 export async function precheck(body: Record<string, unknown>) {
   const c = await checkRequest(body);
   if (!c.ok) return c;
-  if (!process.env.HEDERA_OPERATOR_KEY) return { ok: false as const, status: 503, detail: "The desk cannot write to the topic right now. Nothing was charged." };
+  if (!deskReady()) return { ok: false as const, status: 503, detail: "The desk cannot write to the topic right now. Nothing was charged." };
   const used = (await sharedGet(`seal-rate:${c.payer}`)) as number[] | undefined;
   const recent = (used ?? []).filter((t) => Date.now() - t < 3_600_000);
   if (recent.length >= SEAL_LIMITS.perAccountPerHour) return { ok: false as const, status: 429, detail: `This account sealed ${recent.length} batches in the last hour (limit ${SEAL_LIMITS.perAccountPerHour}). Nothing was charged.` };
@@ -136,8 +139,21 @@ async function mirrorJson(path: string): Promise<Record<string, unknown> | null>
 async function checkPayment(paymentSequence: string, authHash: string, requestHash: string, payer: string): Promise<{ ok: true; evm: string; spendTx: string } | Fail> {
   if (!/^[1-9]\d{0,11}$/.test(paymentSequence) || !/^[0-9a-f]{64}$/.test(authHash)) return { ok: false, status: 400, detail: "Send payment.sequence and payment.authHash from the 1 QVUSD payment." };
   let row: Record<string, unknown> | null = null;
+  const isThis = (r: Record<string, unknown> | null) => {
+    try {
+      return Boolean(r && (JSON.parse(Buffer.from(String(r.message ?? ""), "base64").toString("utf8")) as { authHash?: string }).authHash === authHash);
+    } catch {
+      return false;
+    }
+  };
   for (let i = 0; i < 12 && !row; i++) {
-    row = await mirrorJson(`/api/v1/topics/${SIDE_TOPIC}/messages/${paymentSequence}`);
+    for (const topic of SIDE_TOPICS) {
+      const r = await mirrorJson(`/api/v1/topics/${topic}/messages/${paymentSequence}`);
+      if (isThis(r)) {
+        row = r;
+        break;
+      }
+    }
     if (!row) await new Promise((r) => setTimeout(r, 1500));
   }
   if (!row) return { ok: false, status: 402, detail: "The payment receipt is not on the mirror yet. Retry in a few seconds." };
@@ -239,7 +255,7 @@ export async function sealBatch(body: Record<string, unknown>, request?: Request
     if (done && (done.root !== c.rootHex || done.n !== c.n || done.bytes !== c.bytes)) return { ok: false as const, status: 409, charged: true, authHash, detail: "That payment already sealed a different batch. One payment seals one batch." };
     if (done) return { ...done, already: true };
   }
-  if (!process.env.HEDERA_OPERATOR_KEY) return { ok: false as const, status: 503, charged: false, detail: "The desk cannot write to the topic right now. Nothing was charged." };
+  if (!deskReady()) return { ok: false as const, status: 503, charged: false, detail: "The desk cannot write to the topic right now. Nothing was charged." };
   if (authHash && (await sharedGet(`refunded:${authHash}`))) return { ok: false as const, status: 409, charged: false, authHash, detail: "This payment was refunded, so it cannot seal. Pay again to seal." };
 
   let job: Job | null = authHash ? (((await sharedGet(JOB(authHash))) as Job | undefined) ?? null) : null;

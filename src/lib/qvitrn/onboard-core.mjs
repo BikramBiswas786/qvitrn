@@ -11,6 +11,11 @@ export const SPEND_SCHEMA = "q-vitrn/spend@1";
 export const GATE_ID = gate.contractId;
 export const GATE_EVM = gate.contractEvm.toLowerCase();
 export const ONBOARD_TOPIC_ID = gate.onboardTopic;
+/** Earlier side topics (still read for receipts, per-IP and daily counts). */
+export const LEGACY_ONBOARD_TOPICS = gate.legacyTopics ?? [];
+/** PQSpendGate v1 (deprecated, readable): users bound there are migrated into v2 once. */
+export const GATE_V1_ID = gate.legacy?.[0]?.contractId ?? "";
+export const GATE_V1_EVM = (gate.legacy?.[0]?.contractEvm ?? "").toLowerCase();
 export const GATE_MAX_PER_SPEND = gate.maxPerSpend;
 export const GATE_MAX_PER_DAY = gate.maxPerDay;
 /** PQFaucet: the contract that holds and pays the starter HBAR and QVUSD (one claim per address). */
@@ -78,6 +83,14 @@ function word(value) {
 export const SELECTORS = {
   deskBind: selector("deskBind(address,bytes32)"),
   onboard: selector("onboard(address,bytes32,uint256)"),
+  onboard2: selector("onboard(address,bytes32,uint256,bytes32)"),
+  credit2: selector("credit(address,uint256,bytes32)"),
+  migrate: selector("migrate(address[],bytes32[],uint256[],uint64[])"),
+  migrated: selector("migrated(address)"),
+  migrationOpen: selector("migrationOpen()"),
+  spare: selector("spare()"),
+  totalCredit: selector("totalCredit()"),
+  toTreasury: selector("toTreasury(uint256)"),
   creditOf: selector("creditOf(address)"),
   withdraw: selector("withdraw(uint256)"),
   bindKey: selector("bindKey(bytes32)"),
@@ -202,4 +215,30 @@ export function explainGateRevert(reason) {
     "hts-pay": "The faucet could not send QVUSD to that account (token association).",
   };
   return /** @type {Record<string, string>} */ (map)[reason] ?? (reason ? `The contract refused: ${reason}.` : "The contract refused.");
+}
+
+/** PQSpendGate2.onboard(user, pkHash, amount, ref): bind (if new) and credit once per ref.
+ * @param {string} user @param {string} pkKeccak @param {number} amount @param {string} ref */
+export function gate2OnboardCalldata(user, pkKeccak, amount, ref) {
+  return "0x" + SELECTORS.onboard2 + word(user) + word(pkKeccak) + word(amount) + word(ref);
+}
+
+/** PQSpendGate2.credit(user, amount, ref): a backed credit, once per ref (refunds).
+ * @param {string} user @param {number} amount @param {string} ref */
+export function gate2CreditCalldata(user, amount, ref) {
+  return "0x" + SELECTORS.credit2 + word(user) + word(amount) + word(ref);
+}
+
+/** PQSpendGate2.migrate for v1 users (key hash, credit, nonce read from v1).
+ * @param {{ user: string; pkKeccak: string; credit: number; nonce: number }[]} rows */
+export function gate2MigrateCalldata(rows) {
+  const n = rows.length;
+  const head = 4 * 32;
+  const len = 32 + 32 * n;
+  /** @param {(string | bigint)[]} vals */
+  const arr = (vals) => word(n) + vals.map((v) => word(v)).join("");
+  return (
+    "0x" + SELECTORS.migrate + word(head) + word(head + len) + word(head + 2 * len) + word(head + 3 * len) +
+    arr(rows.map((r) => r.user)) + arr(rows.map((r) => r.pkKeccak)) + arr(rows.map((r) => BigInt(r.credit))) + arr(rows.map((r) => BigInt(r.nonce)))
+  );
 }

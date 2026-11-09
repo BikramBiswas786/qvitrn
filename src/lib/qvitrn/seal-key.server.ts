@@ -20,24 +20,18 @@ type Sdk = typeof import("@hiero-ledger/sdk");
 type Client = InstanceType<Sdk["Client"]>;
 const MIRROR = "https://testnet.mirrornode.hedera.com";
 
+import { KEY_FAILED, markOperatorDown, operatorUsable, primaryDesk } from "./desk.server";
+
 const g = globalThis as typeof globalThis & { __qvSealClient__?: Client; __qvKeyFlights__?: Map<string, Promise<Announcement>> };
 const flights: Map<string, Promise<Announcement>> = (g.__qvKeyFlights__ ??= new Map());
 
 export type Announcement = { kfirst: number; klast: number; announcedNow: boolean; txs?: string[] };
 export type Written = { seq: number; tx: string; ts: string };
 
+/** The desk client for topic writes: the operator while it works, else the backup desk (1-of-2 submit keys). */
 export async function sealClient(): Promise<{ sdk: Sdk; c: Client }> {
-  const sdk = await import("@hiero-ledger/sdk");
-  if (!g.__qvSealClient__) {
-    const raw = (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
-    if (!raw) throw new Error("Operator key not loaded.");
-    const c = sdk.Client.forTestnet();
-    c.setOperator(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID), sdk.PrivateKey.fromStringECDSA(raw.length > 64 ? raw.slice(-64) : raw));
-    c.setDefaultMaxTransactionFee(new sdk.Hbar(2));
-    c.setRequestTimeout(30_000);
-    g.__qvSealClient__ = c;
-  }
-  return { sdk, c: g.__qvSealClient__ };
+  const { sdk, c } = await primaryDesk();
+  return { sdk, c };
 }
 
 /** Testnet consensus nodes this client knows, as account id strings. */
@@ -51,6 +45,18 @@ function nodes(c: Client): string[] {
  * order sent. Throws if the network refuses a frame (the caller then writes the object again).
  */
 export async function writeFrames(topic: string, frames: Uint8Array[], opts: { node?: string } = {}): Promise<Written[]> {
+  try {
+    return await writeFramesOnce(topic, frames, opts);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!KEY_FAILED.test(msg) || !operatorUsable()) throw err;
+    // The operator's signature or balance was refused: nothing was written. Use the backup desk.
+    markOperatorDown(msg);
+    return writeFramesOnce(topic, frames, opts);
+  }
+}
+
+async function writeFramesOnce(topic: string, frames: Uint8Array[], opts: { node?: string } = {}): Promise<Written[]> {
   const { sdk, c } = await sealClient();
   const list = nodes(c);
   const node = sdk.AccountId.fromString(opts.node ?? list[Math.floor(Math.random() * list.length)]);
