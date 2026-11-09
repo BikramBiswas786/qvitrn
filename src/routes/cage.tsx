@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { CAGE_HONESTY } from "@/lib/qvitrn/lattice-cage";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/cage")({ component: CagePage });
 
@@ -30,6 +31,7 @@ function CagePage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Lattice cage</p>
       <h1 className="mt-2 font-serif text-4xl">A no-admin contract with one pre-sealed exit</h1>
+      <QuickRun ids={["cage"]} />
       <p className="mt-4 text-lg leading-relaxed">
         The contract does not verify ML-DSA on-chain. At deployment the operator sealed one Merkle leaf: recipient,
         amount, nonce, and keccak256 of an ML-DSA-65 signature. Anyone can call release with that leaf, and it pays

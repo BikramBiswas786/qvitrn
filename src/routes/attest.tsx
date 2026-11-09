@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { BRIDGE_ATTEST_HONESTY } from "@/lib/qvitrn/bridge-attest";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/attest")({ component: AttestPage });
 
@@ -58,6 +59,7 @@ function AttestPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Bridge desk</p>
       <h1 className="mt-2 font-serif text-4xl">PQ attestation</h1>
+      <QuickRun ids={["attest"]} />
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{BRIDGE_ATTEST_HONESTY}</p>
       <p className="mt-2 font-mono text-xs text-muted">
         Schema q-vitrn/bridge-attest@1 · topic {TOPIC_ID} · desk-held test keys only · see{" "}

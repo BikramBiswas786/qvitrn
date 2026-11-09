@@ -6,15 +6,64 @@ export const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
 const KEY = "qvitrn.account";
 
 export function readAccount(): string {
-  if (typeof sessionStorage === "undefined") return "";
-  const stored = sessionStorage.getItem(KEY) ?? "";
-  return ACCOUNT_RE.test(stored) ? stored : "";
+  try {
+    const stored = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem(KEY) : null) || (typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null) || "";
+    return ACCOUNT_RE.test(stored) ? stored : "";
+  } catch {
+    return "";
+  }
 }
 
+/** Remember the connected wallet's Hedera account (this tab and across reloads) and tell open pages. */
 export function writeAccount(id: string) {
-  if (typeof sessionStorage === "undefined") return;
-  if (ACCOUNT_RE.test(id)) sessionStorage.setItem(KEY, id);
-  else sessionStorage.removeItem(KEY);
+  try {
+    if (ACCOUNT_RE.test(id)) {
+      if (typeof sessionStorage !== "undefined") sessionStorage.setItem(KEY, id);
+      if (typeof localStorage !== "undefined") localStorage.setItem(KEY, id);
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("qvitrn:account", { detail: id }));
+    } else {
+      if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(KEY);
+    }
+  } catch {
+    // Private mode: the account lasts for this page only.
+  }
+}
+
+const EVM_KEY = "qvitrn.lastEvm";
+export function readLastEvm(): string {
+  try {
+    const v = localStorage.getItem(EVM_KEY) ?? "";
+    return EVM_RE.test(v) ? v.toLowerCase() : "";
+  } catch {
+    return "";
+  }
+}
+export function writeLastEvm(evm: string) {
+  try {
+    if (EVM_RE.test(evm)) localStorage.setItem(EVM_KEY, evm.toLowerCase());
+    else localStorage.removeItem(EVM_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Reconnect without a popup: the browser wallet is local, and MetaMask answers eth_accounts
+ * (no prompt) for a site the user already approved. Returns the address or "".
+ */
+export async function silentReconnect(): Promise<string> {
+  if (typeof window === "undefined") return "";
+  const last = readLastEvm();
+  if (!last) return "";
+  try {
+    const provider = await walletProvider();
+    if (!provider?.request) return "";
+    const accounts = (await provider.request({ method: "eth_accounts" })) as string[] | undefined;
+    const hit = accounts?.find((a) => a.toLowerCase() === last);
+    return hit ? hit.toLowerCase() : "";
+  } catch {
+    return "";
+  }
 }
 
 type RequestProvider = {

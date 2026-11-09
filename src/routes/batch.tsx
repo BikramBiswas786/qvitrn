@@ -11,6 +11,7 @@ import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
 import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/batch")({ component: Batch });
 
@@ -97,6 +98,7 @@ function Batch() {
         Back to the desk
       </Link>
       <h1 className="font-serif text-4xl">Batch seal</h1>
+      <QuickRun ids={["batch"]} />
       <p className="text-base leading-relaxed text-muted">
         Starstream folds many proofs into one. This page does the only version Hedera can hold: many lines, one
         SHA-384, one message on topic {TOPIC_ID}. The lines stay here. A later check pastes the same lines in the

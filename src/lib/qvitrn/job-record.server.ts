@@ -102,6 +102,7 @@ export async function recordJob(input: RecordJobInput): Promise<RecordJobResult>
     job,
     publicKeyHex: toHex(keys.publicKey),
     signatureHex: toHex(signature),
+    deskKey: true,
   });
   if (published.status === "rejected" || published.status === "submit_failed") {
     return { ok: false, detail: published.detail };

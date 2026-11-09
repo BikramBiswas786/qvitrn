@@ -18,6 +18,7 @@ import { bidCommitmentOf } from "./auction2";
 import { paymentMessageBytes, policyIdOf as ladderPolicyId, type LadderPolicy } from "./ladder";
 import { releaseMessageBytes, policyIdOf as tescrowPolicyId, type TescrowPolicy } from "./tescrow";
 import { GATE_ID, ONBOARD_TOPIC_ID } from "./onboard-core.mjs";
+import { precheckSeal } from "./onboard-browser";
 
 export const SERVICE_PRICE = 1;
 export const MAIN_TOPIC = "0.0.11345042";
@@ -31,7 +32,7 @@ export type RecipeCtx = {
   accountId: string;
   evm: string;
   /** Pay 1 QVUSD of credit for this exact request. Throws with a plain message on refusal. */
-  pay: (service: string, request: unknown) => Promise<{ spendTx: string; sequence: string }>;
+  pay: (service: string, request: unknown) => Promise<{ spendTx: string; sequence: string; authHash?: string }>;
   /** Wallet personal_sign (MetaMask or the browser wallet). */
   personalSign: (message: string) => Promise<string>;
   /** Wallet-signed EVM call; resolves when mined. */
@@ -78,7 +79,7 @@ const seqOf = (r: Record<string, unknown>) =>
   String(r.topicSequence ?? r.sequence ?? r.noteSequence ?? r.claimSequence ?? r.paySequence ?? r.checkpointSequence ?? "") || undefined;
 const schedOf = (r: Record<string, unknown>): Evidence[] => (r.scheduleId ? [{ label: "Scheduled transfer (needs the cage keys)", schedule: String(r.scheduleId), tx: String(r.scheduleTx ?? "") || undefined }] : []);
 
-function paidEvidence(p: { spendTx: string; sequence: string }): Evidence {
+function paidEvidence(p: { spendTx: string; sequence: string; authHash?: string }): Evidence {
   return { label: "Paid 1 QVUSD credit (PQSpendGate)", tx: p.spendTx, sequence: p.sequence || undefined, topic: ONBOARD_TOPIC_ID, contract: GATE_ID };
 }
 
@@ -92,6 +93,8 @@ async function payeeSignedJob(ctx: RecipeCtx, tool: string, units: number, rate:
 }
 
 async function anchorJob(ctx: RecipeCtx, service: string, tool: string, units: number, rate: number, purpose: string, payload: string): Promise<RecipeResult> {
+  // Check first, charge second: a seal the per-account limit would refuse is never paid for.
+  await precheckSeal(ctx.accountId);
   const body = { op: "anchor-job", ...(await payeeSignedJob(ctx, tool, units, rate, purpose, payload)) };
   const paid = await ctx.pay(service, body);
   ctx.onStep?.("Anchoring on the topic");
@@ -138,6 +141,7 @@ export const RECIPES: Recipe[] = [
       };
       const keys = generateMlDsa65();
       const body = { op: "anchor-intent", intent, publicKeyHex: toHex(keys.publicKey), signatureHex: toHex(signMlDsa65(canonicalIntentBytes(intent), keys.secretKey)) };
+      await precheckSeal(ctx.accountId);
       const paid = await ctx.pay("desk", body);
       const r = need(await post<{ sequence?: string; transactionId?: string }>("/api/service", body), "Desk anchor");
       return { ok: true, detail: `Circuit intent anchored at sequence ${r.sequence}. This is a classical simulation, not a quantum computer.`, evidence: [paidEvidence(paid), { label: "Intent", sequence: r.sequence ?? undefined, topic: MAIN_TOPIC, tx: r.transactionId }] };
@@ -163,6 +167,7 @@ export const RECIPES: Recipe[] = [
     run: async (ctx) => {
       const leaves = [1, 2, 3].map((i) => sha384Text(`rollup leaf ${i} ${ctx.accountId} ${nonce()}`));
       const body = { op: "rollup", leaves, payee: ctx.accountId };
+      await precheckSeal(ctx.accountId);
       const paid = await ctx.pay("rollup", body);
       const r = need(await post<{ sequence?: string; transactionId?: string; fileId?: string; proofs?: { leaf: string; proof: string[] }[] }>("/api/service", body), "Rollup");
       const proof = r.proofs?.[0];
@@ -185,6 +190,7 @@ export const RECIPES: Recipe[] = [
     what: "Record an AI job receipt (prompt, model, output hashed) with you as the payer, and pay for it.",
     run: async (ctx) => {
       const args = { prompt: `Summarize Q-VITRN for ${ctx.accountId}`, model: "example-model", output: "A post-quantum service desk on Hedera testnet.", payerAccountId: ctx.accountId };
+      await precheckSeal(ctx.accountId);
       const paid = await ctx.pay("job", args);
       const r = await post<{ result?: { isError?: boolean; content?: { text?: string }[] } }>("/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "record_job", arguments: args } });
       const text = r.result?.content?.[0]?.text ?? "";
@@ -259,7 +265,7 @@ export const RECIPES: Recipe[] = [
     run: async (ctx) => {
       const k44 = generateMlDsa44();
       const k65 = generateMlDsa65();
-      const policy: LadderPolicy = { v: "q-vitrn/ladder-policy@1", thresholdAmount: 5, pk44Hex: toHex(k44.publicKey), pk65Hex: toHex(k65.publicKey), t: 2, n: 3, partyIds: ["alice", "bob", "carol"], tokenId: TOKEN };
+      const policy: LadderPolicy = { v: "q-vitrn/ladder-policy@1", thresholdAmount: 1, pk44Hex: toHex(k44.publicKey), pk65Hex: toHex(k65.publicKey), t: 2, n: 3, partyIds: ["alice", "bob", "carol"], tokenId: TOKEN };
       const reg = need(await post("/api/ladder", { op: "register", ...policy }), "Ladder register");
       const payment = { v: "q-vitrn/ladder@1" as const, policyId: ladderPolicyId(policy), cageId: CAGE, beneficiary: ctx.accountId, amount: 1, tokenId: TOKEN, nonce: nonce("l"), rung: "fast-44" as const };
       const body = { op: "release", policy, cageId: CAGE, beneficiary: ctx.accountId, amount: 1, nonce: payment.nonce, rung: "fast-44", signatureHex: toHex(signMlDsa44(paymentMessageBytes(payment), k44.secretKey)), schedule: true };
@@ -343,7 +349,7 @@ export const RECIPES: Recipe[] = [
     what: "Fold four job hashes into one Merkle root, anchor it, and settle a 90/10 split with you as the worker.",
     run: async (ctx) => {
       const leaves = [1, 2, 3, 4].map((i) => sha384Text(`job ${i} ${ctx.accountId} ${nonce()}`));
-      const body = { op: "settle", leaves, workerAccountId: ctx.accountId, dataOwnerAccountId: deskD, gross: 10, execute: true };
+      const body = { op: "settle", leaves, workerAccountId: ctx.accountId, dataOwnerAccountId: deskD, gross: 2, execute: true };
       const paid = await ctx.pay("jobbatch", body);
       const r = need(await post("/api/jobbatch", body), "Job batch");
       return { ok: true, detail: `Root anchored at ${seqOf(r)}. Merkle mode (the STARK modes stay on /jobbatch).`, evidence: [paidEvidence(paid), { label: "Batch root", sequence: seqOf(r), topic: MAIN_TOPIC, tx: String(r.transferTx ?? r.topicTx ?? "") || undefined }] };
@@ -382,7 +388,7 @@ export const RECIPES: Recipe[] = [
       const seed = need(await post<{ canonical: string }>("/api/auction2", { op: "seed-canonical", auctionId, drandRound: d.round, drandRandomness: d.randomness, certifiedSlot: null }), "Seed");
       const keys = generateMlDsa65();
       const draw = need(
-        await post("/api/auction2", { op: "draw", mode: "dual-path", auctionId, reveals: [reveal], commitments: [{ accountId: ctx.accountId, commitment }], pqPkHex: toHex(keys.publicKey), pqSignatureHex: toHex(signMlDsa65(utf8(seed.canonical), keys.secretKey)), certifiedSlot: null }),
+        await post("/api/auction2", { op: "draw", mode: "dual-path", auctionId, drandRound: d.round, reveals: [reveal], commitments: [{ accountId: ctx.accountId, commitment }], pqPkHex: toHex(keys.publicKey), pqSignatureHex: toHex(signMlDsa65(utf8(seed.canonical), keys.secretKey)), certifiedSlot: null }),
         "Draw",
       );
       return { ok: true, detail: `Bid committed at ${seqOf(c)}; winner ${String((draw as { winner?: { accountId?: string } }).winner?.accountId ?? "")} from drand round ${String(draw.drandRound ?? "")}. Not a quantum random source.`, evidence: [paidEvidence(paid), { label: "Bid commit", sequence: seqOf(c), topic: MAIN_TOPIC }, ...(seqOf(draw) ? [{ label: "Draw", sequence: seqOf(draw), topic: MAIN_TOPIC }] : [])] };

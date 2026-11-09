@@ -23,6 +23,7 @@ import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/stamp")({ component: Stamp });
 
@@ -257,6 +258,7 @@ function Stamp() {
         Back to the desk
       </Link>
       <h1 className="font-serif text-4xl">Document stamp</h1>
+      <QuickRun ids={["stamp"]} />
       <p className="text-base leading-relaxed text-muted">
         The text stays in this browser. The topic receives a SHA-384 of it, inside a job signed with ML-DSA-65. One
         stamp is {royalty.ok ? `$${formatMicroUsd(royalty.grossMicroUsd)}` : "—"} gross, fee{" "}

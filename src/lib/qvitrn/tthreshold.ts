@@ -156,8 +156,8 @@ export function validateReleaseInput(input: {
   if (!DIGEST.test(input.policyId)) return { ok: false, detail: "policyId must be SHA-384 hex." };
   if (!ACCOUNT.test(input.cageId)) return { ok: false, detail: "cageId looks like 0.0.123." };
   if (!ACCOUNT.test(input.beneficiary)) return { ok: false, detail: "beneficiary looks like 0.0.123." };
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 100) {
-    return { ok: false, detail: "amount is 1 to 100 QVUSD." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 2) {
+    return { ok: false, detail: "amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   }
   if (typeof input.nonce !== "string" || !/^[a-zA-Z0-9_-]{4,64}$/.test(input.nonce)) {
     return { ok: false, detail: "nonce is 4–64 letters, digits, _ or -." };

@@ -22,8 +22,8 @@ export async function prepareTransfer(input: { from: string; to: string; amount:
   if (!ACCOUNT.test(input.from) || !ACCOUNT.test(input.to)) return { ok: false, detail: "Account id looks like 0.0.123." };
   if (input.from === input.to) return { ok: false, detail: "The sender and the receiver are the same account." };
   if (input.from === OPERATOR_ID) return { ok: false, detail: "The operator does not sign a user transfer on this route." };
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 100) {
-    return { ok: false, detail: "Amount is 1 to 100 QVUSD." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 2) {
+    return { ok: false, detail: "Amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   }
   const sdk = await import("@hiero-ledger/sdk");
   const client = sdk.Client.forTestnet();
@@ -79,7 +79,7 @@ export async function submitSigned(transactionHex: string): Promise<
   if (!debit || !credit || debit.amount === null || credit.amount === null || debit.amount + credit.amount !== 0) {
     return { ok: false, detail: "The two legs do not balance." };
   }
-  if (Math.abs(debit.amount) > 100) return { ok: false, detail: "Amount is 1 to 100 QVUSD." };
+  if (Math.abs(debit.amount) > 2) return { ok: false, detail: "Amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   const payer = tx.transactionId?.accountId?.toString() ?? "";
   if (payer !== debit.account) return { ok: false, detail: "The payer is not the account sending the token." };
   if (payer === OPERATOR_ID) return { ok: false, detail: "The operator does not sign a user transfer on this route." };

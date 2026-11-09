@@ -33,7 +33,7 @@ function Path() {
       <h1 className="font-serif text-4xl">From one dollar to a million</h1>
       <p className="text-base leading-relaxed text-muted">
         This is arithmetic on the prices the desk actually charges. It is not a forecast, a customer list, or a
-        claim that anyone has paid. A stamp is 10,000 micro-USD. A batch seal is 20,000. Check is free. Testnet
+        claim that anyone has paid. A stamp quotes 10,000 micro-USD (0.01 USD) and a batch seal 20,000 micro-USD; what you are charged is 1 QVUSD of service credit per run. Check is free. Testnet
         QVUSD is not a dollar until a payer agrees to one.
       </p>
       <label className="flex flex-col gap-1">

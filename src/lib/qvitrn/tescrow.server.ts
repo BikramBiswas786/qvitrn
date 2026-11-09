@@ -73,8 +73,8 @@ export async function openTescrowCageWithOutsideKey(input: {
   const policyCheck = validatePolicyInput({ k: input.k, parties: input.parties });
   if (!policyCheck.ok) return policyCheck;
   if (!ACCOUNT.test(input.beneficiary)) return { ok: false, detail: "beneficiary looks like 0.0.123." };
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 100) {
-    return { ok: false, detail: "amount is 1 to 100 QVUSD." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 2) {
+    return { ok: false, detail: "amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   }
   const outsideHex = input.outsideEcdsaPrivateKeyHex.replace(/^0x/, "").trim();
   if (!/^[0-9a-fA-F]{64}$/.test(outsideHex)) {

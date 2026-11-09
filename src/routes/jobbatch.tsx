@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { TOPIC_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
+import { sha384Text } from "@/lib/qvitrn/hash";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 const JOBBATCH_MODES = [
   { id: "merkle-only", label: "merkle-only (default)" },
@@ -16,7 +18,7 @@ function JobbatchPage() {
   const [leavesText, setLeavesText] = useState("");
   const [workerAccountId, setWorker] = useState("0.0.11360721");
   const [dataOwnerAccountId, setOwner] = useState("0.0.11360722");
-  const [gross, setGross] = useState(5);
+  const [gross, setGross] = useState(2);
   const [jobbatchMode, setJobbatchMode] = useState<"merkle-only" | "stark-digest" | "stark-mldsa-verify">("merkle-only");
   const [proverBackend, setProverBackend] = useState<"risc0-stark" | "sp1-stark">("risc0-stark");
   const [busy, setBusy] = useState(false);
@@ -24,6 +26,13 @@ function JobbatchPage() {
     "Batched job receipts: N q-vitrn/job@1 intent hashes fold into a sorted-pair SHA-384 Merkle root under q-vitrn/jobbatch@1. One topic anchor, one 90/10 QVUSD royalty transfer. This is a Merkle batch, not a STARK / CAPSS proof.",
   );
   const [receipt, setReceipt] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setWorker(connected);
+    }
+  }, [connected]);
 
   function leaves(): string[] {
     return leavesText
@@ -128,6 +137,7 @@ function JobbatchPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Innovation</p>
         <h1 className="mt-2 font-serif text-4xl">Job batch royalties</h1>
+        <QuickRun ids={["jobbatch"]} />
         <p className="mt-3 text-sm leading-6">
           Merkle-batch many job receipts, anchor one root on topic {TOPIC_ID}, settle 90/10 in one transfer. Not a STARK.
           Docs: docs/qvitrn/JOB-BATCH.md.{" "}
@@ -167,6 +177,19 @@ function JobbatchPage() {
             placeholder="96-hex intent hashes from q-vitrn/job@1"
           />
         </label>
+        <button
+          type="button"
+          className="self-start border border-ink px-3 py-1 font-mono text-xs"
+          onClick={() =>
+            setLeavesText(
+              [1, 2, 3, 4]
+                .map((i) => sha384Text(`demo job ${i} ${workerAccountId} ${Date.now()} ${Math.random()}`))
+                .join("\n"),
+            )
+          }
+        >
+          Use demo data (4 job hashes)
+        </button>
         <label className="font-mono text-xs">
           Worker account
           <input
@@ -187,8 +210,8 @@ function JobbatchPage() {
           Gross QVUSD
           <input
             type="number"
-            min={1}
-            max={10000}
+            min={2}
+            max={2}
             className="mt-1 w-full border border-line px-3 py-2 font-mono text-sm"
             value={gross}
             onChange={(e) => setGross(Number(e.target.value))}

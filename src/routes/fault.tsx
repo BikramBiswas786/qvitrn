@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { showOmission } from "@/lib/qvitrn/fns";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/fault")({ component: Fault });
 
@@ -27,6 +28,7 @@ function Fault() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Stage 10</p>
         <h1 className="mt-2 font-serif text-4xl">Omitted leaf</h1>
+        <QuickRun ids={["fault"]} />
         <p className="mt-3 text-sm leading-6">
           The operator key signs a receipt for a leaf that is not in the root. The check is deterministic. No bond moves,
           because there is no referee contract and the escrow account does not exist.

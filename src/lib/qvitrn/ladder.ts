@@ -8,7 +8,7 @@ export const LADDER_POLICY_SCHEMA = "q-vitrn/ladder-policy@1";
 export const LADDER_ANCHOR_SCHEMA = "q-vitrn/ladder-anchor@1";
 
 /** Amounts at or below this QVUSD use the fast ML-DSA-44 rung; above need threshold ML-DSA-65. */
-export const LADDER_DEFAULT_THRESHOLD = 5;
+export const LADDER_DEFAULT_THRESHOLD = 1;
 
 export type LadderRung = "fast-44" | "value-65";
 
@@ -101,8 +101,8 @@ export function validatePolicyInput(input: {
   tokenId?: string;
 }): { ok: true; policy: LadderPolicy; policyId: string } | { ok: false; detail: string } {
   const thresholdAmount = input.thresholdAmount ?? LADDER_DEFAULT_THRESHOLD;
-  if (!Number.isInteger(thresholdAmount) || thresholdAmount < 1 || thresholdAmount > 50) {
-    return { ok: false, detail: "thresholdAmount must be an integer from 1 to 50 QVUSD." };
+  if (!Number.isInteger(thresholdAmount) || thresholdAmount < 1 || thresholdAmount > 1) {
+    return { ok: false, detail: "thresholdAmount is 1 QVUSD: 1 QVUSD takes the fast ML-DSA-44 rung, 2 QVUSD needs threshold ML-DSA-65 (prices stay at 1 or 2)." };
   }
   if (!Number.isInteger(input.t) || input.t < 2 || input.t > 8) {
     return { ok: false, detail: "t must be an integer from 2 to 8." };
@@ -154,8 +154,8 @@ export function validatePaymentInput(input: {
   if (!DIGEST.test(input.policyId)) return { ok: false, detail: "policyId must be SHA-384 hex." };
   if (!ACCOUNT.test(input.cageId)) return { ok: false, detail: "cageId looks like 0.0.123." };
   if (!ACCOUNT.test(input.beneficiary)) return { ok: false, detail: "beneficiary looks like 0.0.123." };
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 100) {
-    return { ok: false, detail: "amount is 1 to 100 QVUSD." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 2) {
+    return { ok: false, detail: "amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   }
   if (typeof input.nonce !== "string" || !/^[a-zA-Z0-9_-]{4,64}$/.test(input.nonce)) {
     return { ok: false, detail: "nonce is 4–64 letters, digits, _ or -." };

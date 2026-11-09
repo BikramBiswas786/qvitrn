@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
 import {
@@ -10,6 +10,7 @@ import {
   type TescrowPolicy,
 } from "@/lib/qvitrn/tescrow";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/tescrow")({ component: TescrowPage });
 
@@ -29,6 +30,17 @@ function TescrowPage() {
     "Threshold post-quantum escrow MVP: N parties register ML-DSA-65 public keys; a release needs k independent signatures over q-vitrn/tescrow@1. This is multi-signature aggregation, not a true lattice threshold scheme. Classical QVUSD sits in a 2-of-2 ECDSA cage opened out-of-band; ScheduleCreate runs only after the PQ quorum verifies.",
   );
   const [receipt, setReceipt] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setBeneficiary(connected);
+    }
+  }, [connected]);
+  useEffect(() => {
+    // The shared test cage (0.0.11357853); a fresh user does not need to know it.
+    setCageId((prev) => prev || "0.0.11357853");
+  }, []);
 
   const policy: TescrowPolicy | null = useMemo(() => {
     if (parties.length < 2) return null;
@@ -151,6 +163,7 @@ function TescrowPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Innovation</p>
         <h1 className="mt-2 font-serif text-4xl">Threshold PQ escrow</h1>
+        <QuickRun ids={["tescrow"]} />
         <p className="mt-3 text-sm leading-6">
           N-of-M ML-DSA-65 approvals over a versioned release message, then a classical Hedera schedule. Honest label:
           multi-signature aggregation — not a lattice threshold signature. Topic {TOPIC_ID}. See{" "}

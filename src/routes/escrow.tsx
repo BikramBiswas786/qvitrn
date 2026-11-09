@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/escrow")({ component: Escrow });
 
@@ -81,6 +82,7 @@ function Escrow() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Stage 9</p>
         <h1 className="mt-2 font-serif text-4xl">Work escrow release</h1>
+        <QuickRun ids={["escrow"]} />
         <p className="mt-3 text-sm leading-6">
           The desk already signed schedule {DEFAULT_SCHEDULE}. Your wallet adds the second signature. The operator alone
           still cannot withdraw.

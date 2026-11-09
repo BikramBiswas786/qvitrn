@@ -114,6 +114,7 @@ export const Route = createFileRoute("/api/auction2")({
             pqPkHex,
             pqSignatureHex,
             certifiedSlot,
+            drandRound: Number.isInteger(Number(msg.drandRound)) && Number(msg.drandRound) > 0 ? Number(msg.drandRound) : undefined,
           });
           return json({ ...result, mode: "dual-path" }, result.ok ? 200 : 400);
         }

@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { checkRollup, postRollup } from "@/lib/qvitrn/fns";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { sha384Text } from "@/lib/qvitrn/hash";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/rollup")({ component: Rollup });
 
@@ -32,6 +33,13 @@ function Rollup() {
   const [leaf, setLeaf] = useState("");
   const [proofText, setProofText] = useState("");
   const [verdict, setVerdict] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setPayee(connected);
+    }
+  }, [connected]);
 
   const leaves = useMemo(() => {
     const lines = raw.split("\n").map((line) => line.trim()).filter((line) => line.length > 0).slice(0, 32);
@@ -78,6 +86,7 @@ function Rollup() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Stage 2</p>
         <h1 className="mt-2 font-serif text-4xl">One root</h1>
+        <QuickRun ids={["rollup"]} />
         <p className="mt-3 text-sm leading-6">
           The topic {TOPIC_ID} gets only the root. The proofs are written to a public Hedera file, so they remain after this server stops. No QVUSD is minted for this post. This is not a private order book.
         </p>

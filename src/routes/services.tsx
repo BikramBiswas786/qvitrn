@@ -11,7 +11,7 @@ const rows = [
       name: tool.label,
       where: "Desk",
       to: "/" as const,
-      price: quote.ok ? `$${formatMicroUsd(quote.grossMicroUsd)}` : "—",
+      price: quote.ok ? "1 QVUSD" : "—",
       note: "Fixed circuit. The operator recomputes it. Not a quantum processor.",
     };
   }),
@@ -19,7 +19,7 @@ const rows = [
     name: "Document stamp",
     where: "Stamp",
     to: "/stamp" as const,
-    price: "$0.010000",
+    price: "1 QVUSD",
     note: "You keep the text. The topic stores SHA-384 of it, signed with ML-DSA-65. The other party checks it free.",
   },
   {
@@ -47,7 +47,7 @@ const rows = [
     name: "Caller",
     where: "Build",
     to: "/build" as const,
-    price: "You set it, cap $1",
+    price: "1 QVUSD (cap)",
     note: "POST /api/mcp. Tools: record_job, verify_job, get_job, quote, submit_job. Job receipt is 1 QVUSD via /job. Does not mint.",
   },
   {

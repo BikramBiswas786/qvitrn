@@ -93,8 +93,8 @@ export function validateSpendInput(input: {
 }): { ok: true; spend: GuardSpend } | { ok: false; detail: string } {
   if (!ACCOUNT.test(input.accountId)) return { ok: false, detail: "accountId (cage) looks like 0.0.123." };
   if (!ACCOUNT.test(input.to)) return { ok: false, detail: "to looks like 0.0.123." };
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 100) {
-    return { ok: false, detail: "amount is 1 to 100 QVUSD." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 2) {
+    return { ok: false, detail: "amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   }
   if (!NONCE.test(input.nonce)) return { ok: false, detail: "nonce is 4–64 letters, digits, _ or -." };
   if (!Number.isSafeInteger(input.expiry) || input.expiry < 1) {
@@ -320,8 +320,8 @@ export function validateBondInput(input: {
   if (!ACCOUNT.test(input.challenger)) return { ok: false, detail: "challenger looks like 0.0.123." };
   if (input.spender === input.challenger) return { ok: false, detail: "spender and challenger must differ." };
   const bondAmount = input.bondAmount ?? DEFAULT_BOND_AMOUNT;
-  if (!Number.isInteger(bondAmount) || bondAmount < 1 || bondAmount > 50) {
-    return { ok: false, detail: "bondAmount is 1 to 50 QVUSD." };
+  if (!Number.isInteger(bondAmount) || bondAmount < 1 || bondAmount > 2) {
+    return { ok: false, detail: "bondAmount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   }
   if (!NONCE.test(input.nonce)) return { ok: false, detail: "nonce is 4–64 letters, digits, _ or -." };
   return {

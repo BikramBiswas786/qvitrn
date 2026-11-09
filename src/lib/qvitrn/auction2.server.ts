@@ -84,6 +84,37 @@ export async function fetchDrandLatest(): Promise<
   return { ok: false, detail: last };
 }
 
+/** One specific drand round (the round the bidder signed over), so the draw is stable. */
+export async function fetchDrandRound(round: number): Promise<
+  | { ok: true; round: number; randomness: string; signature: string; qrng: false }
+  | { ok: false; detail: string }
+> {
+  const latest = await fetchDrandLatest();
+  if (!latest.ok) return latest;
+  if (round === latest.round) return latest;
+  // drand mainnet emits one round every 30 s. Allow the last 20 rounds (10 min) so a slow wallet
+  // still finishes, but a bidder cannot shop through old rounds for a better seed.
+  if (round > latest.round || latest.round - round > 20) {
+    return { ok: false, detail: `drand round ${round} is not recent (latest ${latest.round}). Load drand again and re-sign.` };
+  }
+  for (const base of [DRAND, "https://drand.cloudflare.com/public"]) {
+    try {
+      const res = await fetch(`${base}/${round}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+      if (!res.ok) continue;
+      const body = (await res.json()) as { round: number; randomness?: string; signature: string };
+      let randomness = (body.randomness ?? "").toLowerCase();
+      if (!randomness && body.signature) {
+        const { createHash } = await import("node:crypto");
+        randomness = createHash("sha256").update(Buffer.from(body.signature, "hex")).digest("hex");
+      }
+      if (body.round === round && randomness) return { ok: true, round, randomness, signature: body.signature, qrng: false };
+    } catch {
+      // try the next relay
+    }
+  }
+  return { ok: false, detail: `drand round ${round} could not be fetched.` };
+}
+
 export async function anchorAuction2Note(note: Record<string, unknown>): Promise<
   | { ok: true; topicSequence: string; topicTx: string }
   | { ok: false; detail: string }
@@ -118,6 +149,8 @@ export async function runAuction2Draw(input: {
   pqSignatureHex: string;
   /** Optional certified slot hex; qrng forced false unless CERTIFIED_QRNG=1 and slot present. */
   certifiedSlot?: string | null;
+  /** The drand round the seed-commit was signed over. Without it the latest round is used. */
+  drandRound?: number;
 }): Promise<
   | {
       ok: true;
@@ -141,7 +174,7 @@ export async function runAuction2Draw(input: {
     if (!hit) return { ok: false, detail: `No matching commitment for ${r.accountId}.` };
   }
 
-  const drand = await fetchDrandLatest();
+  const drand = Number.isInteger(input.drandRound) && (input.drandRound as number) > 0 ? await fetchDrandRound(input.drandRound as number) : await fetchDrandLatest();
   if (!drand.ok) return drand;
 
   const certifiedSlot = input.certifiedSlot ?? null;
@@ -159,7 +192,10 @@ export async function runAuction2Draw(input: {
   });
   const msg = utf8(seedCanon);
   if (!verifyPqSeedSig({ message: msg, signatureHex: input.pqSignatureHex, pkHex: input.pqPkHex })) {
-    return { ok: false, detail: "ML-DSA-65 seed-commit signature failed." };
+    return {
+      ok: false,
+      detail: `ML-DSA-65 seed-commit signature failed for drand round ${drand.round}. Sign the seed canonical for this exact round (the page does this when you press Load drand, then Seed, then Draw).`,
+    };
   }
   const pqSeed = pqSeedFromSignature(input.pqSignatureHex);
   const mixedSeed = mixDrawSeed({

@@ -9,6 +9,7 @@ import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa"
 import { consumeCanonical, sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/consume")({ component: Consume });
 
@@ -106,6 +107,7 @@ function Consume() {
         Back to the desk
       </Link>
       <h1 className="font-serif text-4xl">Consume a seal</h1>
+      <QuickRun ids={["consume"]} />
       <p className="text-base leading-relaxed text-muted">
         Starstream treats an output as spent once. Hedera is a log, not a UTXO ledger, so this page writes a second
         message that names the sequence. The document stays here. The topic stores SHA-384 of{" "}

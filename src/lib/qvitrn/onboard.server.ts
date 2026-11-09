@@ -16,7 +16,7 @@ import { fromHex, toHex, utf8 } from "./bytes";
 import { ML_DSA_65, OPERATOR_ID, TOKEN_ID } from "./constants";
 import { verifyMlDsa65 } from "./mldsa";
 import { recoverPersonalSign } from "./payer";
-import { checkNonce, clientIp, countRecentTopicSchema, issueNonce, rateLimit } from "./rate-limit.server";
+import { checkNonce, clientIp, countRecentTopicSchema, issueNonce, rateLimit, sharedGet, sharedSet } from "./rate-limit.server";
 import {
   gateOnboardCalldata,
   explainGateRevert,
@@ -42,11 +42,15 @@ const RPC = "https://testnet.hashio.io/api";
 const OPERATOR_EVM = "0x620b69e63699edf397146d1306e38fc9f289f981";
 const EVM_RE = /^0x[0-9a-f]{40}$/;
 const DAY = 86_400_000;
-export const ONBOARD_LIMITS = { perIpPerDay: 4, deskPerDay: 120, spendPerIpPerHour: 240 } as const;
+export const ONBOARD_LIMITS = { perIpPerDay: 4, deskPerDay: 120, spendPerIpPerHour: 240, refundsPerWalletPerDay: 20 } as const;
+const REFUND_SCHEMA = "q-vitrn/refund@1";
+/** Owner rule: no service costs more than 2 QVUSD, even on testnet. The contract cap (5) stays as a ceiling. */
+const MAX_PRICE = Math.min(2, GATE_MAX_PER_SPEND);
+const REFUND_WINDOW_SEC = 30 * 60;
 const ONBOARD_MEMO = "qvitrn/onboard@1";
 
 type Ok<T> = { ok: true } & T;
-type Fail = { ok: false; status: number; detail: string; step?: string };
+type Fail = { ok: false; status: number; detail: string; step?: string; expectedNonce?: number; spendTx?: string };
 
 function operatorKeyHex(): string {
   const raw = (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
@@ -71,6 +75,91 @@ const g = globalThis as typeof globalThis & {
   __qvOnboardLocks__?: Map<string, number>;
 };
 const locks: Map<string, number> = (g.__qvOnboardLocks__ ??= new Map());
+const gx = globalThis as typeof globalThis & { __qvGateMem__?: Map<string, { nonce: number; credit: number; at: number }> };
+const gateMemory: Map<string, { nonce: number; credit: number; at: number }> = (gx.__qvGateMem__ ??= new Map());
+
+async function rememberGate(evm: string, nonce: number, credit: number) {
+  gateMemory.set(evm, { nonce, credit, at: Date.now() });
+  if (gateMemory.size > 5000) for (const [k, v] of gateMemory) if (Date.now() - v.at > 600_000) gateMemory.delete(k);
+  await sharedSet(`gate-state:${evm}`, { nonce, credit, at: Date.now() }, 600);
+}
+
+/** Read the gate from a consensus node (ContractCallQuery), not the lagging mirror. */
+async function freshGate(evm: string): Promise<{ nonce: number; credit: number; pkKeccak: string } | null> {
+  try {
+    const { sdk, c } = await client();
+    const call = async (name: "nonceOf" | "creditOf" | "pqKeyOf") => {
+      const data = gateReadCalldata(name, evm);
+      const r = await new sdk.ContractCallQuery()
+        .setContractId(GATE_ID)
+        .setGas(40_000)
+        .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
+        .setMaxQueryPayment(new sdk.Hbar(1))
+        .execute(c);
+      return Buffer.from(r.asBytes()).toString("hex").padStart(64, "0").slice(0, 64);
+    };
+    const [n, cr, pk] = await Promise.all([call("nonceOf"), call("creditOf"), call("pqKeyOf")]);
+    const out = { nonce: Number(BigInt("0x" + n)), credit: Number(BigInt("0x" + cr)), pkKeccak: /[1-9a-f]/.test(pk) ? pk : "" };
+    await rememberGate(evm, out.nonce, out.credit);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/** Short, salted tag of the caller IP. Stored in the onboarding receipt so the per-IP cap is durable. */
+function ipTag(request: Request): string {
+  const key = operatorKeyHex();
+  const salt = createHash("sha384").update("q-vitrn/ip-tag@1\n").update(key || "none").digest();
+  return createHmac("sha256", salt).update(clientIp(request)).digest("hex").slice(0, 16);
+}
+
+/** Onboards from this IP tag in the last 24 h, read from the durable side topic. */
+async function onboardsFromIp(tag: string): Promise<number | null> {
+  const since = (Date.now() / 1000 - 86400).toFixed(0);
+  let url: string | null = `${MIRROR}/topics/${ONBOARD_TOPIC_ID}/messages?timestamp=gte:${since}&limit=100&order=desc`;
+  let count = 0;
+  let pages = 0;
+  try {
+    while (url && pages < 5) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { messages?: { message: string }[]; links?: { next?: string | null } };
+      for (const m of body.messages ?? []) {
+        const text = Buffer.from(m.message, "base64").toString("utf8");
+        if (text.startsWith(`{"v":"${ONBOARD_SCHEMA}"`) && text.includes(`"ip":"${tag}"`)) count += 1;
+      }
+      url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
+      pages += 1;
+    }
+    return count;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep the gate's unallocated QVUSD above a floor so credits and refunds are always backed. */
+async function topUpGate(): Promise<string> {
+  if (!lock("gate-topup", 10 * 60_000)) return "";
+  try {
+    const tokens = await mirrorJson<{ tokens?: { balance: number }[] }>(`/accounts/${GATE_ID}/tokens?token.id=${TOKEN_ID}&limit=1`);
+    const held = Number(tokens?.tokens?.[0]?.balance ?? 0);
+    const total = await ethCall("0x" + keccakHex(utf8("totalCredit()")).slice(0, 8));
+    const allocated = total.ok && total.result.length > 2 ? Number(BigInt(total.result)) : held;
+    if (held - allocated >= 300) return "";
+    const { sdk, c } = await client();
+    const tx = await new sdk.TransferTransaction()
+      .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -1000)
+      .addTokenTransfer(TOKEN_ID, GATE_ID, 1000)
+      .setTransactionMemo("qvitrn/gate-topup@1")
+      .execute(c);
+    await tx.getReceipt(c);
+    return tx.transactionId.toString();
+  } catch {
+    unlock("gate-topup");
+    return "";
+  }
+}
 
 async function client() {
   const sdk = await import("@hiero-ledger/sdk");
@@ -152,6 +241,21 @@ export async function walletStatus(evm: string): Promise<WalletStatus> {
   }
   const pkKeccak = pk.ok ? pk.result.replace(/^0x/, "").padStart(64, "0") : "";
   const bound = Boolean(pkKeccak && /[1-9a-f]/.test(pkKeccak));
+  let gateNonce = nonce.ok && nonce.result.length > 2 ? Number(BigInt(nonce.result)) : 0;
+  let credit = creditRead.ok && creditRead.result.length > 2 ? Number(BigInt(creditRead.result)) : 0;
+  // Nonce manager overlay: the relay's eth_call reads mirror state that lags consensus by a few
+  // seconds. The desk remembers the last state it wrote (or read from a consensus node), and the
+  // newer of the two wins, so a page never sees credit 50 / nonce 0 right after a spend.
+  const known = (await sharedGet(`gate-state:${e}`).catch(() => undefined)) as { nonce?: number; credit?: number; at?: number } | undefined;
+  const mem = gateMemory.get(e);
+  for (const k of [known, mem]) {
+    if (!k || typeof k.nonce !== "number") continue;
+    const recent = typeof k.at === "number" && Date.now() - k.at < 30_000;
+    if (k.nonce > gateNonce || (k.nonce === gateNonce && recent)) {
+      gateNonce = k.nonce;
+      if (typeof k.credit === "number") credit = k.credit;
+    }
+  }
   return {
     evm: e,
     accountId,
@@ -161,8 +265,8 @@ export async function walletStatus(evm: string): Promise<WalletStatus> {
     keyType: acct?.key?._type ?? (accountId ? "ECDSA_SECP256K1 (alias, not yet used)" : ""),
     bound,
     pkKeccak: bound ? pkKeccak : "",
-    gateNonce: nonce.ok && nonce.result.length > 2 ? Number(BigInt(nonce.result)) : 0,
-    credit: creditRead.ok && creditRead.result.length > 2 ? Number(BigInt(creditRead.result)) : 0,
+    gateNonce,
+    credit,
     onboarded: bound,
   };
 }
@@ -230,9 +334,20 @@ export async function onboard(
   const nonceOk = await checkNonce("onboard", evm, nonce);
   if (!nonceOk.ok) return { ok: false, status: 400, detail: `${nonceOk.detail} The page fetches a new one when you retry.`, step: "nonce" };
 
-  if (!deskBypass(request)) {
-    const ip = await rateLimit("onboard-ip", clientIp(request), ONBOARD_LIMITS.perIpPerDay, DAY);
+  const tag = ipTag(request);
+  const bypass = deskBypass(request);
+  if (!bypass) {
+    // Durable layer: count this IP's onboarding receipts on the side topic (shared by every
+    // function instance). Fast layer: memory + Runtime Cache, which also covers the few seconds
+    // before the mirror shows a receipt.
+    const fromIp = await onboardsFromIp(tag);
+    if (fromIp === null) return { ok: false, status: 503, detail: "The mirror did not answer, so the per-IP limit could not be checked. Try again in a minute." };
+    if (fromIp >= ONBOARD_LIMITS.perIpPerDay) {
+      return { ok: false, status: 429, detail: `This network already set up ${fromIp} wallets in the last 24 hours (limit ${ONBOARD_LIMITS.perIpPerDay} per IP). This limit stops one machine from draining the faucet. Wallets already set up keep working.` };
+    }
+    const ip = await rateLimit("onboard-ip", tag, ONBOARD_LIMITS.perIpPerDay - fromIp, DAY);
     if (!ip.ok) return { ok: false, status: 429, detail: `${ip.detail} This limit stops one machine from draining the faucet.` };
+    if (!lock(`onboard-ip:${tag}`, 30_000)) return { ok: false, status: 429, detail: "Another wallet from this network is being set up right now. Wait 30 seconds and retry." };
   }
   const recent = await countRecentTopicSchema(ONBOARD_TOPIC_ID, ONBOARD_SCHEMA);
   if (recent === null) return { ok: false, status: 503, detail: "The mirror did not answer, so the daily cap could not be checked. Try again in a minute." };
@@ -286,6 +401,7 @@ export async function onboard(
     const note = JSON.stringify({
       v: ONBOARD_SCHEMA,
       evm,
+      ip: bypass ? "desk" : tag,
       pkKeccak,
       sigSha384: createHash("sha384").update(sig).digest("hex"),
       hbar: ONBOARD_HBAR,
@@ -296,7 +412,14 @@ export async function onboard(
       bindTx,
     });
     const anchored = await anchorSide(note);
-    const after = await walletStatus(evm);
+    void topUpGate();
+    await rememberGate(evm, 0, ONBOARD_CREDIT);
+    // The mirror needs a few seconds to show a brand-new account; poll so the page gets the id.
+    let after = await walletStatus(evm);
+    for (let i = 0; i < 6 && !after.accountId; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      after = await walletStatus(evm);
+    }
     return {
       ok: true,
       already: false,
@@ -313,6 +436,7 @@ export async function onboard(
     return { ok: false, status: 502, detail: `The network did not finish setup (${msg}). Press retry; nothing is sent twice.` };
   } finally {
     unlock(`onboard:${evm}`);
+    unlock(`onboard-ip:${tag}`);
   }
 }
 
@@ -327,8 +451,8 @@ export async function spend(
   const requestHash = String(input.request ?? "").toLowerCase();
   if (!EVM_RE.test(evm)) return { ok: false, status: 400, detail: "Connect a wallet first." };
   if (!/^[a-z0-9-]{2,32}$/.test(service)) return { ok: false, status: 400, detail: "Unknown service." };
-  if (!Number.isInteger(amount) || amount < 1 || amount > GATE_MAX_PER_SPEND) {
-    return { ok: false, status: 400, detail: `A payment is 1 to ${GATE_MAX_PER_SPEND} QVUSD.` };
+  if (!Number.isInteger(amount) || amount < 1 || amount > MAX_PRICE) {
+    return { ok: false, status: 400, detail: `A payment is 1 to ${MAX_PRICE} QVUSD.` };
   }
   if (!Number.isInteger(nonce) || nonce < 1) return { ok: false, status: 400, detail: "Payment number is missing." };
   if (!/^[0-9a-f]{96}$/.test(requestHash)) return { ok: false, status: 400, detail: "The request hash must be SHA-384 hex." };
@@ -339,35 +463,56 @@ export async function spend(
   }
   const ip = await rateLimit("spend-ip", clientIp(request), deskBypass(request) ? 100_000 : ONBOARD_LIMITS.spendPerIpPerHour, 3_600_000);
   if (!ip.ok) return { ok: false, status: 429, detail: ip.detail };
-  const status = await walletStatus(evm);
-  if (!status.bound) return { ok: false, status: 409, detail: explainGateRevert("unbound"), step: "bind" };
   const pkKeccak = keccakHex(pk);
-  if (pkKeccak !== status.pkKeccak) {
-    return { ok: false, status: 401, detail: "This browser's lattice key is not the one bound to the wallet. Use the browser you set up with.", step: "bind" };
-  }
-  if (nonce !== status.gateNonce + 1) {
-    return { ok: false, status: 409, detail: `Payment number ${nonce} is stale; the next one is ${status.gateNonce + 1}. The page retries with the right number.`, step: "nonce" };
-  }
-  if (status.credit < amount) {
-    return { ok: false, status: 402, detail: `Service credit left: ${status.credit} QVUSD. This service costs ${amount}.`, step: "balance" };
-  }
   const message = spendMessage({ evm, service, amount, nonce, request: requestHash });
   if (!verifyMlDsa65(sig, utf8(message), pk)) return { ok: false, status: 401, detail: "The lattice signature on this payment did not verify. Nothing was spent.", step: "sign" };
-  const authHash = toHex(keccak_256(sig));
   if (!lock(`spend:${evm}`, 45_000)) return { ok: false, status: 409, detail: "Another payment from this wallet is still going through. Wait a moment.", step: "busy" };
   try {
+    // Consensus-node read (not the mirror): the nonce and credit are exact even right after a spend.
+    const fresh = await freshGate(evm);
+    const status = fresh ? null : await walletStatus(evm);
+    const chainPk = fresh ? fresh.pkKeccak : status?.pkKeccak ?? "";
+    const chainNonce = fresh ? fresh.nonce : status?.gateNonce ?? 0;
+    const chainCredit = fresh ? fresh.credit : status?.credit ?? 0;
+    if (!chainPk) return { ok: false, status: 409, detail: explainGateRevert("unbound"), step: "bind" };
+    if (pkKeccak !== chainPk) {
+      return { ok: false, status: 401, detail: "This browser's lattice key is not the one bound to the wallet. Use the browser you set up with.", step: "bind" };
+    }
+    if (nonce !== chainNonce + 1) {
+      return { ok: false, status: 409, expectedNonce: chainNonce + 1, detail: `Payment number ${nonce} is stale; the next one is ${chainNonce + 1}. The page re-signs with the right number.`, step: "nonce" };
+    }
+    if (chainCredit < amount) {
+      return { ok: false, status: 402, detail: `Service credit left: ${chainCredit} QVUSD. This service costs ${amount}. Nothing was spent.`, step: "balance" };
+    }
+    const authHash = toHex(keccak_256(sig));
     const data = spendCalldata({ user: evm, amount, service, authHash, nonce });
-    const sim = await ethCall(data);
-    if (!sim.ok) return { ok: false, status: 409, detail: explainGateRevert(sim.revert), step: "spend" };
     const { sdk, c } = await client();
-    const tx = await new sdk.ContractExecuteTransaction()
-      .setContractId(GATE_ID)
-      .setGas(150_000)
-      .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
-      .execute(c);
-    const r = await tx.getReceipt(c);
-    if (r.status.toString() !== "SUCCESS") return { ok: false, status: 502, detail: `The gate returned ${r.status.toString()}.`, step: "spend" };
-    const spendTx = tx.transactionId.toString();
+    let spendTx = "";
+    try {
+      const tx = await new sdk.ContractExecuteTransaction()
+        .setContractId(GATE_ID)
+        .setGas(150_000)
+        .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
+        .execute(c);
+      spendTx = tx.transactionId.toString();
+      const r = await tx.getReceipt(c);
+      if (r.status.toString() !== "SUCCESS") throw new Error(r.status.toString());
+    } catch (err) {
+      // A revert means nothing moved. Re-read the gate from a consensus node and say why in words.
+      const after = await freshGate(evm);
+      const raw = err instanceof Error ? err.message : String(err);
+      if (after && after.nonce >= nonce) {
+        return { ok: false, status: 409, expectedNonce: after.nonce + 1, detail: `Payment number ${nonce} was used by another tab a moment ago; the next one is ${after.nonce + 1}. Nothing was spent twice.`, step: "nonce" };
+      }
+      if (after && after.credit < amount) return { ok: false, status: 402, detail: `Service credit left: ${after.credit} QVUSD. Nothing was spent.`, step: "balance" };
+      const sim = await ethCall(data).catch(() => ({ ok: true, result: "", revert: "" }));
+      const why = !sim.ok && sim.revert ? explainGateRevert(sim.revert) : /REVERT/.test(raw) ? "The gate contract refused this payment (daily cap, replay or a race)." : "The network did not confirm the payment.";
+      return { ok: false, status: 409, detail: `${why} Nothing was spent. Press retry.`, step: /REVERT/.test(raw) ? "spend" : "net", spendTx };
+    }
+    await rememberGate(evm, nonce, chainCredit - amount);
+    const spentRecord = { evm, amount, service, request: requestHash, nonce, spendTx, at: Math.floor(Date.now() / 1000) };
+    await sharedSet(`spent:${authHash}`, spentRecord, REFUND_WINDOW_SEC);
+    spentMemory.set(authHash, spentRecord);
     const anchored = await anchorSide(
       JSON.stringify({ v: SPEND_SCHEMA, evm, service, amount, nonce, request: requestHash, pkKeccak, authHash, sigSha384: createHash("sha384").update(sig).digest("hex"), spendTx }),
     );
@@ -378,15 +523,108 @@ export async function spend(
       nonce,
       amount,
       service,
+      creditLeft: chainCredit - amount,
       sequence: anchored?.sequence ?? "",
       topic: ONBOARD_TOPIC_ID,
       detail: `Paid ${amount} QVUSD for ${service}. The desk checked your ML-DSA-65 signature; the gate checked the key hash, the number and the caps.`,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 200) : "unknown error";
-    return { ok: false, status: 502, detail: `The payment did not go through (${msg}). Press retry.`, step: "spend" };
+    return { ok: false, status: 503, detail: `The network did not answer (${msg}). Nothing was spent. Press retry.`, step: "net" };
   } finally {
     unlock(`spend:${evm}`);
+  }
+}
+
+type SpentRecord = { evm: string; amount: number; service: string; request: string; nonce: number; spendTx: string; at: number };
+const gs = globalThis as typeof globalThis & { __qvSpent__?: Map<string, SpentRecord> };
+const spentMemory: Map<string, SpentRecord> = (gs.__qvSpent__ ??= new Map());
+
+/** Find a spend receipt for authHash on the side topic (durable fallback for the cache). */
+async function spendReceipt(authHash: string, schema: string): Promise<Record<string, unknown> | null> {
+  const since = (Date.now() / 1000 - REFUND_WINDOW_SEC - 120).toFixed(0);
+  let url: string | null = `${MIRROR}/topics/${ONBOARD_TOPIC_ID}/messages?timestamp=gte:${since}&limit=100&order=desc`;
+  let pages = 0;
+  while (url && pages < 5) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!res?.ok) return null;
+    const body = (await res.json()) as { messages?: { message: string; sequence_number: number }[]; links?: { next?: string | null } };
+    for (const m of body.messages ?? []) {
+      const text = Buffer.from(m.message, "base64").toString("utf8");
+      if (!text.startsWith(`{"v":"${schema}"`) || !text.includes(authHash)) continue;
+      try {
+        return { ...(JSON.parse(text) as Record<string, unknown>), sequence: String(m.sequence_number) };
+      } catch {
+        return null;
+      }
+    }
+    url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
+    pages += 1;
+  }
+  return null;
+}
+
+/**
+ * Automatic refund when a paid service refuses after the payment (cap, input, network).
+ * Idempotent per payment authorization: one refund per authHash, ever (cache + side-topic
+ * receipt + per-instance lock). Only within 30 minutes of the payment, only to the paying
+ * wallet, only the amount paid, and at most 20 per wallet per day. The refund re-credits the
+ * gate (backed 1:1 by QVUSD the desk moves into the gate first).
+ */
+export async function refund(
+  request: Request,
+  input: { evm?: unknown; authHash?: unknown; reason?: unknown },
+): Promise<Ok<Record<string, unknown>> | Fail> {
+  const evm = String(input.evm ?? "").toLowerCase();
+  const authHash = String(input.authHash ?? "").toLowerCase().replace(/^0x/, "");
+  const reason = String(input.reason ?? "").slice(0, 160);
+  if (!EVM_RE.test(evm) || !/^[0-9a-f]{64}$/.test(authHash)) return { ok: false, status: 400, detail: "Send the wallet and the payment authorization hash." };
+  const ipOk = await rateLimit("refund-ip", clientIp(request), 60, 3_600_000);
+  if (!ipOk.ok) return { ok: false, status: 429, detail: ipOk.detail };
+  if (!lock(`refund:${authHash}`, 120_000)) return { ok: false, status: 409, detail: "This refund is already running.", step: "busy" };
+  try {
+    const done = (await sharedGet(`refunded:${authHash}`)) as Record<string, unknown> | undefined;
+    if (done) return { ok: true, already: true, ...done, detail: "This payment was already refunded. Nothing was sent twice." };
+    const priorRefund = await spendReceipt(authHash, REFUND_SCHEMA);
+    if (priorRefund) return { ok: true, already: true, refundSequence: priorRefund.sequence, detail: "This payment was already refunded. Nothing was sent twice." };
+    let spent: SpentRecord | undefined = spentMemory.get(authHash) ?? ((await sharedGet(`spent:${authHash}`)) as SpentRecord | undefined);
+    if (!spent) {
+      const receipt = await spendReceipt(authHash, SPEND_SCHEMA);
+      if (receipt) spent = { evm: String(receipt.evm), amount: Number(receipt.amount), service: String(receipt.service), request: String(receipt.request), nonce: Number(receipt.nonce), spendTx: String(receipt.spendTx), at: Math.floor(Date.now() / 1000) };
+    }
+    if (!spent) return { ok: false, status: 404, detail: "No payment with that authorization in the last 30 minutes." };
+    if (spent.evm !== evm) return { ok: false, status: 403, detail: "That payment was made by a different wallet." };
+    if (Date.now() / 1000 - spent.at > REFUND_WINDOW_SEC) return { ok: false, status: 410, detail: "Refunds are only automatic within 30 minutes of the payment." };
+    const perWallet = await rateLimit("refund-evm", evm, ONBOARD_LIMITS.refundsPerWalletPerDay, DAY);
+    if (!perWallet.ok) return { ok: false, status: 429, detail: `${perWallet.detail} (automatic refunds per wallet).` };
+    const amount = Math.max(1, Math.min(GATE_MAX_PER_SPEND, Math.floor(spent.amount)));
+    const { sdk, c } = await client();
+    const back = await new sdk.TransferTransaction()
+      .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -amount)
+      .addTokenTransfer(TOKEN_ID, GATE_ID, amount)
+      .setTransactionMemo("qvitrn/refund@1")
+      .execute(c);
+    await back.getReceipt(c);
+    const data = "0x" + keccakHex(utf8("credit(address,uint256)")).slice(0, 8) + evm.slice(2).padStart(64, "0") + amount.toString(16).padStart(64, "0");
+    const credited = await new sdk.ContractExecuteTransaction()
+      .setContractId(GATE_ID)
+      .setGas(120_000)
+      .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
+      .execute(c);
+    const cr = await credited.getReceipt(c);
+    if (cr.status.toString() !== "SUCCESS") return { ok: false, status: 502, detail: `The gate credit returned ${cr.status.toString()}.` };
+    const result = { refundTransferTx: back.transactionId.toString(), refundCreditTx: credited.transactionId.toString(), amount, service: spent.service };
+    await sharedSet(`refunded:${authHash}`, result, 7 * 86400);
+    const anchored = await anchorSide(JSON.stringify({ v: REFUND_SCHEMA, evm, authHash, spendTx: spent.spendTx, reason, ...result }));
+    const st = gateMemory.get(evm);
+    if (st) await rememberGate(evm, st.nonce, st.credit + amount);
+    return { ok: true, already: false, ...result, refundSequence: anchored?.sequence ?? "", topic: ONBOARD_TOPIC_ID, detail: `Refunded ${amount} QVUSD of credit for ${spent.service} because the service refused after payment.` };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.slice(0, 200) : "unknown error";
+    unlock(`refund:${authHash}`);
+    return { ok: false, status: 503, detail: `The refund did not finish (${msg}). Press retry; it runs at most once.` };
+  } finally {
+    unlock(`refund:${authHash}`);
   }
 }
 

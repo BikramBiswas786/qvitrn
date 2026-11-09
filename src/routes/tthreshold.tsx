@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { TTHRESHOLD_HONESTY, type ThresholdLevel } from "@/lib/qvitrn/tthreshold";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/tthreshold")({ component: TthresholdPage });
 
@@ -22,6 +23,17 @@ function TthresholdPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(TTHRESHOLD_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setBeneficiary(connected);
+    }
+  }, [connected]);
+  useEffect(() => {
+    // The shared test cage (0.0.11357853); a fresh user does not need to know it.
+    setCageId((prev) => prev || "0.0.11357853");
+  }, []);
 
   const partyIds = ["alice", "bob", "carol"];
 
@@ -89,6 +101,7 @@ function TthresholdPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Relayer-TSaaS</p>
       <h1 className="mt-2 font-serif text-4xl">Threshold ML-DSA</h1>
+      <QuickRun ids={["tthreshold"]} />
       <label className="mt-4 block font-mono text-xs">
         Auth mode (additive — default threshold-mldsa)
         <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={authMode} onChange={(e) => setAuthMode(e.target.value as typeof authMode)}>

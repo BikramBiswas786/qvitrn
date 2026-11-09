@@ -36,6 +36,9 @@ export const Route = createFileRoute("/api/mcp")({
           if (params.name === "quote") {
             const quoted = quoteRoyalty(args.computeUnits as number, args.rateMicroUsd as number);
             if (!quoted.ok) return toolError(msg.id, quoted.detail);
+            if (quoted.grossMicroUsd > MAX_JOB_GROSS) {
+              return toolError(msg.id, `Gross ${quoted.grossMicroUsd} micro-USD is above the ${MAX_JOB_GROSS} micro-USD cap (1 QVUSD). Refused.`);
+            }
             return toolText(msg.id, quoted);
           }
           if (params.name === "submit_job") {

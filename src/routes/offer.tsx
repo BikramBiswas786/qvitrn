@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/offer")({ component: Offer });
 
 const forSale = [
-  { name: "Document stamp", price: "$0.010000", note: "You keep the text. The topic stores SHA-384 of it." },
-  { name: "Batch seal", price: "$0.020000", note: "Up to 32 lines, one root, one message." },
-  { name: "Fixed circuit", price: "From $0.10", note: "Bell, Deutsch, triangle, GHZ. The operator recomputes it." },
-  { name: "Caller", price: "You set it, cap $1", note: "POST /api/mcp. A gross above 1,000,000 micro-USD is refused." },
+  { name: "Document stamp", price: "1 QVUSD", note: "You keep the text. The topic stores SHA-384 of it." },
+  { name: "Batch seal", price: "1 QVUSD", note: "Up to 32 lines, one root, one message." },
+  { name: "Fixed circuit", price: "1 QVUSD", note: "Bell, Deutsch, triangle, GHZ. The operator recomputes it." },
+  { name: "Caller", price: "1 QVUSD (cap)", note: "POST /api/mcp. A gross above 1,000,000 micro-USD (1 QVUSD) is refused." },
 ];
 
 const free = ["Check a seal", "Account timeline", "Key card", "Readiness", "The books and the path"];
@@ -26,6 +27,7 @@ function Offer() {
         Back to the desk
       </Link>
       <h1 className="font-serif text-4xl">What is for sale</h1>
+      <QuickRun ids={["offer"]} />
       <p className="text-base leading-relaxed text-muted">
         A business can buy a seal on topic {TOPIC_ID}. Checking it is free, so the other party does not pay to read a
         hash they were given. Nothing below is a customer, a contract, or revenue already taken.

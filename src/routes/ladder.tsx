@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
-import { LADDER_DEFAULT_THRESHOLD, LADDER_HONESTY, chooseRung, type LadderRung } from "@/lib/qvitrn/ladder";
+import { LADDER_DEFAULT_THRESHOLD, LADDER_HONESTY, chooseRung, paymentMessageBytes, policyIdOf, type LadderRung } from "@/lib/qvitrn/ladder";
+import { generateMlDsa44, generateMlDsa65, signMlDsa44 } from "@/lib/qvitrn/mldsa";
+import { toHex } from "@/lib/qvitrn/bytes";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/ladder")({ component: LadderPage });
 
@@ -9,7 +12,8 @@ type ApiErr = { ok: false; detail: string };
 
 function LadderPage() {
   const [thresholdAmount, setThresholdAmount] = useState(LADDER_DEFAULT_THRESHOLD);
-  const [amount, setAmount] = useState(3);
+  const [amount, setAmount] = useState(1);
+  const [sk44, setSk44] = useState<Uint8Array | null>(null);
   const [pk44Hex, setPk44Hex] = useState("");
   const [pk65Hex, setPk65Hex] = useState("");
   const [policyId, setPolicyId] = useState("");
@@ -24,6 +28,17 @@ function LadderPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(LADDER_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setBeneficiary(connected);
+    }
+  }, [connected]);
+  useEffect(() => {
+    // The shared test cage (0.0.11357853); a fresh user does not need to know it.
+    setCageId((prev) => prev || "0.0.11357853");
+  }, []);
 
   const shownRung: LadderRung = useMemo(
     () => chooseRung(Number.isFinite(amount) ? amount : 0, thresholdAmount),
@@ -94,6 +109,32 @@ function LadderPage() {
     }
   }
 
+  /** Testnet keys made in this browser (never sent anywhere; labeled; lost when you clear the site data). */
+  function generateKeys() {
+    const k44 = generateMlDsa44();
+    const k65 = generateMlDsa65();
+    setPk44Hex(toHex(k44.publicKey));
+    setPk65Hex(toHex(k65.publicKey));
+    setSk44(k44.secretKey);
+    try {
+      localStorage.setItem("qvitrn.ladder.testnetKeys", JSON.stringify({ label: "Q-VITRN ladder testnet keys (this browser only)", pk44: toHex(k44.publicKey), sk44: toHex(k44.secretKey), at: new Date().toISOString() }));
+    } catch {
+      // private mode: keys live for this page only
+    }
+    setNote("Made a fresh ML-DSA-44 (fast rung) and ML-DSA-65 key in this browser. Now press Register policy, then Sign fast rung, then Release.");
+  }
+
+  function signFast() {
+    if (!sk44) {
+      setNote("Press Generate keys in this browser first (or paste a signature).");
+      return;
+    }
+    const policy = { v: "q-vitrn/ladder-policy@1" as const, thresholdAmount, pk44Hex, pk65Hex, t: 2, n: 3, partyIds: ["alice", "bob", "carol"], tokenId: TOKEN_ID };
+    const payment = { v: "q-vitrn/ladder@1" as const, policyId: policyIdOf(policy), cageId, beneficiary, amount, tokenId: TOKEN_ID, nonce, rung: "fast-44" as const };
+    setSignatureHex(toHex(signMlDsa44(paymentMessageBytes(payment), sk44)));
+    setNote(`Signed the ${amount} QVUSD fast-rung payment with ML-DSA-44 in this browser. Press Release.`);
+  }
+
   async function release() {
     setBusy(true);
     setReceipt(null);
@@ -146,6 +187,7 @@ function LadderPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">I1 · Dual-parameter ladder</p>
       <h1 className="mt-2 font-serif text-4xl">Payment ladder</h1>
+      <QuickRun ids={["ladder"]} />
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{LADDER_HONESTY}</p>
       <label className="mt-4 block font-mono text-xs">
         Mode (additive — default keeps prior ladder)
@@ -207,6 +249,14 @@ function LadderPage() {
       </section>
 
       <section className="mt-6 space-y-4 rounded border border-line bg-paper p-4">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={generateKeys} className="rounded border border-ink px-4 py-2 font-mono text-sm disabled:opacity-50">
+            Generate keys in this browser
+          </button>
+          <button type="button" disabled={busy || !sk44} onClick={signFast} className="rounded border border-ink px-4 py-2 font-mono text-sm disabled:opacity-50">
+            Sign fast rung (1 QVUSD)
+          </button>
+        </div>
         <label className="block font-mono text-xs">
           pk44Hex (ML-DSA-44)
           <textarea

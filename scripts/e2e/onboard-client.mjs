@@ -61,3 +61,27 @@ export async function spendOnce(base, wallet, keys, service, request, headers = 
   });
   return j(res);
 }
+
+/** Like the browser: sign with the mirror's nonce, re-sign with the server's expectedNonce on a 409. */
+export async function spendLikeBrowser(base, wallet, keys, service, request, headers = {}, opts = {}) {
+  let hint = 0;
+  let last = null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    last = await spendOnce(base, wallet, keys, service, request, headers, { ...opts, ...(hint ? { nonce: hint } : {}) });
+    if (last.ok) return { ...last, attempts: attempt + 1 };
+    if (typeof last.expectedNonce === "number") hint = last.expectedNonce;
+    if (!["nonce", "busy", "net"].includes(last.step)) return { ...last, attempts: attempt + 1 };
+    await new Promise((r) => setTimeout(r, last.step === "nonce" ? 300 : 2000));
+  }
+  return { ...last, attempts: 6 };
+}
+
+export async function refundSpend(base, wallet, authHash, reason = "test", headers = {}) {
+  const res = await fetch(`${base}/api/onboard`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify({ op: "refund", evm: wallet.address.toLowerCase(), authHash, reason }),
+    signal: AbortSignal.timeout(90000),
+  });
+  return j(res);
+}

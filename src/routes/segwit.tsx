@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { SEGWIT_HONESTY, SEGWIT_LIMITS, segwitAuthMessage, messageSha384 } from "@/lib/qvitrn/segwit";
 import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/segwit")({ component: SegwitPage });
 
@@ -18,6 +19,13 @@ function SegwitPage() {
   const [busy, setBusy] = useState(false);
   const [fileId, setFileId] = useState("0.0.11370755");
   const [receipt, setReceipt] = useState("");
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setAccountId(connected);
+    }
+  }, [connected]);
 
   function cutLattice() {
     const keys = generateMlDsa65();
@@ -95,6 +103,7 @@ function SegwitPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Public witness</p>
       <h1 className="mt-2 font-serif text-4xl">The signature stays whole</h1>
+      <QuickRun ids={["witness"]} />
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{SEGWIT_HONESTY}</p>
       <p className="mt-2 font-mono text-xs text-muted">Topic {TOPIC_ID}. zk is false. The mirror returns the chunks. The free mirror does not return file contents.</p>
       <section className="mt-8 space-y-4 rounded border border-line bg-paper p-4">

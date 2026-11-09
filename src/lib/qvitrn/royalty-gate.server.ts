@@ -117,8 +117,8 @@ export async function payRoyaltyBehindCheckpoint(input: {
   | { ok: false; detail: string }
 > {
   if (!operatorKeyHex()) return { ok: false, detail: "Operator key not loaded." };
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 3) {
-    return { ok: false, detail: "Prototype caps amount at 1–3 QVUSD (tiny; no TVL)." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 2) {
+    return { ok: false, detail: "Prototype caps amount at 1–2 QVUSD (tiny; no TVL)." };
   }
   const payment: RoyaltyGatePayment = {
     v: ROYALTY_GATE_SCHEMA,

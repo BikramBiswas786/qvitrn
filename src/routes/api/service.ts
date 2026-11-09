@@ -60,11 +60,16 @@ export const Route = createFileRoute("/api/service")({
             const r = await ledger.demonstrateOmission(str(body.leaf) || "omitted");
             return json(r, 200);
           }
+          case "precheck": {
+            // Free, read-only: would a seal for this account pass the limits right now?
+            const r = await ledger.sealPrecheck({ payee: str(body.payee).trim(), pk: str(body.pk) || undefined });
+            return json({ ...r, limits: ledger.SEAL_LIMITS }, 200);
+          }
           case "desk": {
             return json(await ledger.readDeskStatus(), 200);
           }
           default:
-            return json({ ok: false, detail: "op is anchor-intent, anchor-job, rollup, rollup-verify, check, fault or desk." }, 400);
+            return json({ ok: false, detail: "op is anchor-intent, anchor-job, rollup, rollup-verify, check, fault, precheck or desk." }, 400);
         }
       },
     },

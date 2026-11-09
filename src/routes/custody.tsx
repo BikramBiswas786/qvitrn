@@ -1,8 +1,9 @@
 import { CUSTODY_PACK_MODES, CUSTODY_SEAL_HONESTY, type CustodyPackMode } from "@/lib/qvitrn/custody";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { CUSTODY_TOPIC_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { CUSTODY_HONESTY } from "@/lib/qvitrn/custody";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/custody")({ component: CustodyPage });
 
@@ -22,6 +23,13 @@ function CustodyPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(CUSTODY_HONESTY);
   const [receipt, setReceipt] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setAssetAccountId(connected);
+    }
+  }, [connected]);
 
   async function buildAndAnchor() {
     setBusy(true);
@@ -54,6 +62,7 @@ function CustodyPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">I3 · Evidence packs</p>
       <h1 className="mt-2 font-serif text-4xl">Custody auditor pack</h1>
+      <QuickRun ids={["custody"]} />
       <label className="mt-4 block font-mono text-xs">
         Pack mode (additive)
         <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={custodyMode} onChange={(e) => setCustodyMode(e.target.value as CustodyPackMode)}>

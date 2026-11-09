@@ -62,8 +62,9 @@ export function buildJobbatchMerkle(leaves: string[]):
 export function splitRoyalty90_10(gross: number):
   | { ok: true; gross: number; worker: number; dataOwner: number }
   | { ok: false; detail: string } {
-  if (!Number.isInteger(gross) || gross < 1 || gross > 10000) {
-    return { ok: false, detail: "gross must be an integer from 1 to 10000 QVUSD." };
+  // Owner rule: no price above 2 QVUSD. A 90/10 split of 2 is 1 + 1 (decimals 0), so gross is 2.
+  if (!Number.isInteger(gross) || gross < 2 || gross > 2) {
+    return { ok: false, detail: "gross is 2 QVUSD (the 90/10 split of a decimals-0 token rounds to 1 for the worker and 1 for the data owner)." };
   }
   const worker = Math.floor((gross * 9) / 10);
   const dataOwner = gross - worker;

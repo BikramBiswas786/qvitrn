@@ -162,7 +162,7 @@ export function Desk({ initial }: { initial: DeskData }) {
             A lattice signature, checked, then a SHA-384 on the topic. Not a quantum processor.
           </p>
           <a href="/start" className="mt-3 inline-block font-mono text-sm underline">
-            New here? Four steps. Connect, claim 10,000 QVUSD, then pick a service.
+            New here? Go to /start: connect, press Set up (free HBAR, QVUSD and credit), then run any service for 1 QVUSD.
           </a>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-ink sm:text-right">

@@ -65,12 +65,12 @@ export function previewLadderRung(input: {
 }):
   | { ok: true; amount: number; thresholdAmount: number; rung: LadderRung; detail: string }
   | { ok: false; detail: string } {
-  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 100) {
-    return { ok: false, detail: "amount is 1 to 100 QVUSD." };
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 2) {
+    return { ok: false, detail: "amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
   }
   const thresholdAmount = input.thresholdAmount ?? 5;
-  if (!Number.isInteger(thresholdAmount) || thresholdAmount < 1 || thresholdAmount > 50) {
-    return { ok: false, detail: "thresholdAmount must be 1–50." };
+  if (!Number.isInteger(thresholdAmount) || thresholdAmount < 1 || thresholdAmount > 1) {
+    return { ok: false, detail: "thresholdAmount is 1 QVUSD (1 = fast rung, 2 = threshold rung)." };
   }
   const rung = chooseRung(input.amount, thresholdAmount);
   return {

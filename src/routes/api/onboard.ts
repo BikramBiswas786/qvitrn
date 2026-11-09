@@ -35,8 +35,8 @@ export const Route = createFileRoute("/api/onboard")({
         } catch {
           return json({ ok: false, detail: "Send JSON." }, 400);
         }
-        const { onboard, spend } = await import("@/lib/qvitrn/onboard.server");
-        const result = body.op === "spend" ? await spend(request, body) : await onboard(request, body);
+        const { onboard, spend, refund } = await import("@/lib/qvitrn/onboard.server");
+        const result = body.op === "spend" ? await spend(request, body) : body.op === "refund" ? await refund(request, body) : await onboard(request, body);
         return json(result, result.ok ? 200 : result.status);
       },
     },

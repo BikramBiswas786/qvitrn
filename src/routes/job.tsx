@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_RECEIPT_PRICE_QVUSD, JOB_RECEIPT_PURPOSE } from "@/lib/qvitrn/job-payload";
 import { KEM_PAYLOAD_HONESTY, JOB_PAYLOAD_MODES, type JobPayloadMode } from "@/lib/qvitrn/kem-payload";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/job")({ component: JobPage });
 
@@ -32,6 +33,24 @@ function JobPage() {
   const [from, setFrom] = useState("0.0.11353344");
   const [sequence, setSequence] = useState("");
   const [jobHash, setJobHash] = useState("");
+  async function recordDemo() {
+    const payer = /^0\.0\.[1-9][0-9]*$/.test(from) ? from : undefined;
+    const res = await fetch("/api/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "record_job", arguments: { prompt: "Demo job from /job", model: "example-model", output: "demo output", ...(payer ? { payerAccountId: payer } : {}) } } }),
+    });
+    const body = (await res.json()) as { result?: { isError?: boolean; content?: { text?: string }[] } };
+    const text = body.result?.content?.[0]?.text ?? "";
+    try {
+      const r = JSON.parse(text) as { sequence?: string; jobHash?: string };
+      if (r.sequence) setSequence(String(r.sequence));
+      if (r.jobHash) setJobHash(String(r.jobHash));
+    } catch {
+      setSequence("");
+      alert(text || "record_job did not answer");
+    }
+  }
   const [hex, setHex] = useState("");
   const [payloadMode, setPayloadMode] = useState<JobPayloadMode>("plaintext-hash");
   const [busy, setBusy] = useState(false);
@@ -39,6 +58,13 @@ function JobPage() {
     `${JOB_RECEIPT_PURPOSE}: price ${JOB_RECEIPT_PRICE_QVUSD} QVUSD to treasury ${OPERATOR_ID}. Record a job with MCP record_job first (or paste its sequence / job hash). Prepare returns unsigned frozen bytes. Sign the frozen hex with that account's ECDSA key (MetaMask connects the account; it does not sign these bytes), paste it, then Submit. The operator never signs. Paid only when the mirror shows that transfer from a non-desk key.`,
   );
   const [receipt, setReceipt] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setFrom(connected);
+    }
+  }, [connected]);
 
   const takeAccount = useCallback((id: string) => {
     setFrom(id);
@@ -135,6 +161,7 @@ function JobPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Paid job</p>
         <h1 className="mt-2 font-serif text-4xl">{JOB_RECEIPT_PURPOSE}</h1>
+        <QuickRun ids={["job"]} />
       <label className="mt-4 block font-mono text-xs">
         Payload mode (additive — default plaintext-hash)
         <select className="mt-1 w-full border border-line bg-paper px-3 py-2" value={payloadMode} onChange={(e) => setPayloadMode(e.target.value as JobPayloadMode)}>
@@ -183,6 +210,14 @@ function JobPage() {
           placeholder="optional if sequence is set"
         />
       </label>
+      <button
+        type="button"
+        className="self-start border border-ink px-3 py-1 font-mono text-xs disabled:opacity-50"
+        disabled={busy}
+        onClick={() => void recordDemo()}
+      >
+        Record a demo job (fills sequence and hash)
+      </button>
       <div className="flex flex-wrap gap-3">
         <button
           type="button"

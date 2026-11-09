@@ -1,7 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
+import { toHex, utf8 } from "@/lib/qvitrn/bytes";
+import { readAccount } from "@/lib/qvitrn/wallet";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 import { AUCTION2_HONESTY, AUCTION2_REVEAL_SCHEMA, bidCommitmentOf, type Auction2BidReveal } from "@/lib/qvitrn/auction2";
-import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
+import { TOPIC_ID } from "@/lib/qvitrn/constants";
 
 export const Route = createFileRoute("/auction2")({ component: Auction2Page });
 
@@ -9,8 +13,12 @@ type ApiErr = { ok: false; detail: string };
 
 function Auction2Page() {
   const [auctionId, setAuctionId] = useState(() => `a2-${Date.now().toString(36).slice(-8)}`);
-  const [accountId, setAccountId] = useState(OPERATOR_ID);
-  const [price, setPrice] = useState(12);
+  const [accountId, setAccountId] = useState("");
+  useEffect(() => {
+    // The bid is recorded for the connected wallet's account, not the desk operator.
+    setAccountId((prev) => prev || readAccount() || "");
+  }, []);
+  const [price, setPrice] = useState(1);
   const [size, setSize] = useState(1);
   const [salt, setSalt] = useState(() => `s${Date.now().toString(36).slice(-6)}`);
   const [commitment, setCommitment] = useState("");
@@ -122,6 +130,46 @@ function Auction2Page() {
     setBusy(true);
     setReceipt(null);
     try {
+      if (!/^0\.0\.[1-9][0-9]*$/.test(accountId)) {
+        setNote("Connect a wallet above (or type your 0.0.x account) first. The bid is recorded for that account.");
+        return;
+      }
+      // One stable drand round: load it, build the seed canonical for exactly that round, and sign it
+      // in this browser with a fresh ML-DSA-65 key unless you pasted your own.
+      let round = drandRound;
+      let randomness = drandRandomness;
+      if (round == null || !randomness) {
+        const d = (await (await fetch("/api/auction2")).json()) as { ok: boolean; round: number; randomness: string; detail?: string };
+        if (!d.ok) {
+          setNote(d.detail ?? "drand did not answer.");
+          return;
+        }
+        round = d.round;
+        randomness = d.randomness;
+        setDrandRound(round);
+        setDrandRandomness(randomness);
+      }
+      let pk = pqPkHex;
+      let sig = pqSignatureHex;
+      if (!pk || !sig) {
+        const seedRes = (await (
+          await fetch("/api/auction2", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ op: "seed-canonical", auctionId, drandRound: round, drandRandomness: randomness, certifiedSlot: null }),
+          })
+        ).json()) as { ok: boolean; canonical?: string; detail?: string };
+        if (!seedRes.ok || !seedRes.canonical) {
+          setNote(seedRes.detail ?? "seed canonical failed.");
+          return;
+        }
+        setSeedCanonical(seedRes.canonical);
+        const keys = generateMlDsa65();
+        pk = toHex(keys.publicKey);
+        sig = toHex(signMlDsa65(utf8(seedRes.canonical), keys.secretKey));
+        setPqPkHex(pk);
+        setPqSignatureHex(sig);
+      }
       const r = reveal();
       const c = commitment || bidCommitmentOf(r);
       const res = await fetch("/api/auction2", {
@@ -133,8 +181,9 @@ function Auction2Page() {
           auctionId,
           reveals: [r],
           commitments: [{ accountId, commitment: c }],
-          pqPkHex,
-          pqSignatureHex,
+          pqPkHex: pk,
+          pqSignatureHex: sig,
+          drandRound: round,
           certifiedSlot: null,
         }),
       });
@@ -160,7 +209,13 @@ function Auction2Page() {
         </Link>
       </p>
 
+      <QuickRun ids={["auction2"]} />
+
       <section className="mt-8 grid gap-4">
+        <p className="text-sm text-ink/80">
+          Expert mode. Fastest path: connect above, then Anchor commit and Draw winner. Draw loads drand, builds the seed for that exact
+          round and signs it with ML-DSA-65 in this browser if the fields below are empty.
+        </p>
         <label className="block font-mono text-xs">
           auctionId
           <input className="mt-1 w-full border border-line bg-paper px-3 py-2" value={auctionId} onChange={(e) => setAuctionId(e.target.value)} />
@@ -199,7 +254,7 @@ function Auction2Page() {
           <pre className="overflow-x-auto border border-line bg-paper p-3 font-mono text-[10px]">{seedCanonical}</pre>
         ) : null}
         <label className="block font-mono text-xs">
-          ML-DSA-65 pkHex (desk)
+          ML-DSA-65 pkHex (optional: left empty, Draw makes a fresh key in this browser)
           <textarea className="mt-1 h-20 w-full border border-line bg-paper px-3 py-2 font-mono text-[10px]" value={pqPkHex} onChange={(e) => setPqPkHex(e.target.value)} />
         </label>
         <label className="block font-mono text-xs">

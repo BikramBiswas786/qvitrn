@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { spendCanonical, spendMessageBytes, pkSha384Of } from "@/lib/qvitrn/guard";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
+import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/guard")({ component: GuardPage });
 
@@ -23,6 +24,13 @@ function GuardPage() {
     "Approve-before-spend: bind an ML-DSA-65 public key to a Hedera account (q-vitrn/guard@1). Optional quantum-clock path: PQ-signed commit → wait N seconds (Babbush 2026 on-spend race) → reveal + ScheduleCreate. Classical funds sit in a 2-of-2. Classical-only prepare is refused.",
   );
   const [receipt, setReceipt] = useState<string | null>(null);
+  const connected = useConnectedAccount();
+  useEffect(() => {
+    // Autofill from the connected wallet (Quick run above or /start).
+    if (connected) {
+      setAccountId(connected);
+    }
+  }, [connected]);
 
   const expiry = useMemo(() => Math.floor(Date.now() / 1000) + 3600, [nonce]);
 
@@ -163,6 +171,7 @@ function GuardPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Innovation</p>
         <h1 className="mt-2 font-serif text-4xl">PQ spend guard</h1>
+        <QuickRun ids={["guard"]} />
         <p className="mt-3 text-sm leading-6">
           Approve-before-spend with ML-DSA-65. Domain {TOPIC_ID} messages use q-vitrn/guard@1 and q-vitrn/guard-spend@1. See{" "}
           <Link to="/stages" className="underline">

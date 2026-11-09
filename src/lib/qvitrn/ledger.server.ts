@@ -177,6 +177,8 @@ export async function submitJob(input: {
   publicKeyHex: string;
   signatureHex: string;
   payerSignatureHex?: string;
+  /** The desk's own job key (record_job): shared by every user, so it is not a per-user key limit. */
+  deskKey?: boolean;
 }): Promise<AnchorResult> {
   const prepared = prepareJob(input);
   if (!prepared.ok) return { status: "rejected", detail: prepared.detail };
@@ -191,13 +193,26 @@ export async function submitJob(input: {
     });
     if (!gate.ok) return { status: "rejected", detail: gate.detail };
   }
-  return publish(prepared.prepared);
+  return publish(prepared.prepared, input.deskKey === true);
 }
 
 const RESERVE_TINY = 5 * 1e8;
-const HOUR_CAP = 60;
-const PAYEE_CAP = 30;
-const PK_CAP = 3;
+/**
+ * Seal limits (redesigned after the E2E run on 9 Nov 2026).
+ *
+ * The old design counted every message on the main topic in the last hour against one global
+ * cap of 60, read from a single mirror page of 100. A few active users (or one tester) took
+ * sealing down for everyone for the rest of the hour. Now:
+ * - per account (payee): 20 seals per rolling hour, counted durably from the mirror;
+ * - per signing key: 6 per hour (a key bound to one payee, as before);
+ * - global: 600 per hour (10x the old cap), counted across up to 7 mirror pages, only as a
+ *   backstop against a flood of fresh accounts. The operator HBAR reserve still applies.
+ * One busy account never blocks another one.
+ */
+export const SEAL_LIMITS = { perAccountPerHour: 20, perKeyPerHour: 6, globalPerHour: 600 } as const;
+const HOUR_CAP = SEAL_LIMITS.globalPerHour;
+const PAYEE_CAP = SEAL_LIMITS.perAccountPerHour;
+const PK_CAP = SEAL_LIMITS.perKeyPerHour;
 
 function allowlist(): string[] | null {
   const raw = process.env.HEDERA_PAYEE_ALLOWLIST;
@@ -208,60 +223,92 @@ function allowlist(): string[] | null {
     .filter((item) => item.length > 0);
 }
 
+function minutesUntil(oldestInWindow: number): number {
+  return Math.max(1, Math.ceil((oldestInWindow + 3600 - Date.now() / 1000) / 60));
+}
+
+/** Read-only check of the seal limits for one account (no writes, nothing charged). */
+export async function sealPrecheck(input: { payee: string; pk?: string }): Promise<{ ok: true } | { ok: false; detail: string }> {
+  if (!/^0\.0\.[1-9][0-9]{0,9}$/.test(input.payee)) return { ok: false, detail: "Account id looks like 0.0.123." };
+  if (!operatorReady()) return { ok: false, detail: "The desk operator is not configured on this deployment." };
+  const blocked = await guardPublish({ payee: input.payee, pk: input.pk });
+  return blocked ? { ok: false, detail: blocked } : { ok: true };
+}
+
 async function guardPublish(input: { payee: string; intentHash?: string; pk?: string }): Promise<string | null> {
   const allowed = allowlist();
   if (allowed && !allowed.includes(input.payee)) {
     return "That payee is not on the operator allowlist.";
   }
   try {
-    const account = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${OPERATOR_ID}`);
+    const mirror = "https://testnet.mirrornode.hedera.com";
+    const [account, payeeAccount] = await Promise.all([
+      fetch(`${mirror}/api/v1/accounts/${OPERATOR_ID}?transactions=false`),
+      fetch(`${mirror}/api/v1/accounts/${input.payee}?transactions=false`),
+    ]);
     if (!account.ok) return "The operator account could not be read.";
     const accountBody = (await account.json()) as { balance?: { balance?: number } };
     const tiny = accountBody.balance?.balance;
     if (typeof tiny !== "number" || tiny < RESERVE_TINY) {
       return "Operator reserve is held. The desk will not spend the last 5 ℏ.";
     }
-    const payeeAccount = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${input.payee}`);
     if (!payeeAccount.ok) return "That account is not on testnet.";
-    const topic = await fetch(
-      `https://testnet.mirrornode.hedera.com/api/v1/topics/${TOPIC_ID}/messages?limit=100&order=desc`,
-    );
-    if (!topic.ok) return "The topic could not be read.";
-    const topicBody = (await topic.json()) as {
-      messages?: { consensus_timestamp: string; message: string }[];
-    };
     const hourAgo = Date.now() / 1000 - 3600;
+    let url: string | null = `${mirror}/api/v1/topics/${TOPIC_ID}/messages?timestamp=gte:${hourAgo.toFixed(0)}&limit=100&order=desc`;
     let recent = 0;
     let same = 0;
     let sameKey = 0;
-    for (const row of topicBody.messages ?? []) {
-      const seconds = Number(row.consensus_timestamp.split(".")[0]);
-      const inHour = Number.isFinite(seconds) && seconds >= hourAgo;
-      if (inHour) recent += 1;
-      let body: { payee?: string; intent?: string; pk?: string };
-      try {
-        body = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as { payee?: string; intent?: string; pk?: string };
-      } catch {
-        continue;
+    let oldestSame = Infinity;
+    let oldestKey = Infinity;
+    let pages = 0;
+    while (url && pages < 7) {
+      const topic = await fetch(url);
+      if (!topic.ok) return "The topic could not be read.";
+      const topicBody = (await topic.json()) as {
+        messages?: { consensus_timestamp: string; message: string }[];
+        links?: { next?: string | null };
+      };
+      for (const row of topicBody.messages ?? []) {
+        const seconds = Number(row.consensus_timestamp.split(".")[0]);
+        recent += 1;
+        let body: { payee?: string; intent?: string; pk?: string };
+        try {
+          body = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as { payee?: string; intent?: string; pk?: string };
+        } catch {
+          continue;
+        }
+        if (input.intentHash && body.intent === input.intentHash) return "This signed intent was already anchored.";
+        if (input.pk && body.pk === input.pk && body.payee && body.payee !== input.payee) {
+          return "This signing key is bound to a different payee.";
+        }
+        if (body.payee === input.payee) {
+          same += 1;
+          oldestSame = Math.min(oldestSame, seconds);
+        }
+        if (input.pk && body.pk === input.pk) {
+          sameKey += 1;
+          oldestKey = Math.min(oldestKey, seconds);
+        }
       }
-      if (input.intentHash && body.intent === input.intentHash) return "This signed intent was already anchored.";
-      if (input.pk && body.pk === input.pk && body.payee && body.payee !== input.payee) {
-        return "This signing key is bound to a different payee.";
-      }
-      if (!inHour) continue;
-      if (body.payee === input.payee) same += 1;
-      if (input.pk && body.pk === input.pk) sameKey += 1;
+      url = topicBody.links?.next ? `${mirror}${topicBody.links.next}` : null;
+      pages += 1;
     }
-    if (recent >= HOUR_CAP) return `The topic already has ${recent} seals this hour. The cap is ${HOUR_CAP}.`;
-    if (same >= PAYEE_CAP) return `This account already has ${same} seals this hour. The cap is ${PAYEE_CAP}.`;
-    if (input.pk && sameKey >= PK_CAP) return `This signing key already has ${sameKey} seals this hour. The cap is ${PK_CAP}.`;
+    if (same >= PAYEE_CAP) {
+      return `Your account ${input.payee} already has ${same} seals in the last hour (limit ${PAYEE_CAP} per account). Other accounts are not affected. Try again in about ${minutesUntil(oldestSame)} min.`;
+    }
+    if (input.pk && sameKey >= PK_CAP) {
+      return `This signing key already has ${sameKey} seals in the last hour (limit ${PK_CAP} per key). Cut a new key, or try again in about ${minutesUntil(oldestKey)} min.`;
+    }
+    if (recent >= HOUR_CAP) {
+      return `The desk is at its safety backstop of ${HOUR_CAP} seals per hour across all users. Try again in a few minutes; nothing was charged by this check.`;
+    }
     return null;
   } catch {
     return "The mirror node did not answer.";
   }
 }
 
-async function publish(prepared: Prepared): Promise<AnchorResult> {
+async function publish(prepared: Prepared, deskKey = false): Promise<AnchorResult> {
   const bytes = prepared.anchorBytes;
   if (!operatorReady()) return { status: "prepared", reason: "operator_unset", bytes };
   let preview: { intent?: string; pk?: string };
@@ -273,7 +320,7 @@ async function publish(prepared: Prepared): Promise<AnchorResult> {
   const blocked = await guardPublish({
     payee: prepared.payeeAccountId,
     intentHash: preview.intent,
-    pk: preview.pk,
+    pk: deskKey ? undefined : preview.pk,
   });
   if (blocked) return { status: "rejected", detail: blocked };
 

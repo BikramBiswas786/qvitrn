@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/relay")({ component: Relay });
 
@@ -94,6 +95,7 @@ function Relay() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Stage 7</p>
         <h1 className="mt-2 font-serif text-4xl">Escrow relay</h1>
+        <QuickRun ids={["relay"]} />
         <p className="mt-3 text-sm leading-6">
           Prepare returns unsigned frozen bytes. You sign them in a wallet whose key this desk does not hold. Submit only
           broadcasts. Token {TOKEN_ID}.

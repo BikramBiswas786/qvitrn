@@ -4,6 +4,7 @@ import { BRIDGE_FRAUD_HONESTY, type BridgeFraudClaim } from "@/lib/qvitrn/bridge
 import { TOPIC_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
 import { DESK_WALLETS, MIRROR_SEQ, MIRROR_TX, type DeskWallet } from "@/lib/qvitrn/desk-wallets";
 import { DeskWalletPicker } from "@/components/qvitrn/desk-wallet-picker";
+import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/bridge-fraud")({ component: BridgeFraudPage });
 
@@ -134,6 +135,7 @@ function BridgeFraudPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs uppercase tracking-widest text-muted">I5 research prototype</p>
       <h1 className="mt-2 font-serif text-4xl">Optimistic bridge fraud challenge</h1>
+      <QuickRun ids={["bridge"]} />
       <p className="mt-4 text-sm leading-relaxed text-ink/80">{BRIDGE_FRAUD_HONESTY}</p>
       <p className="mt-2 font-mono text-xs text-muted">
         Topic {TOPIC_ID} · token {TOKEN_ID}. Mode <code>optimistic-fraud</code> (additive). No real TVL.
