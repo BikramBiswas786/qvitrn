@@ -1,0 +1,22 @@
+$ node tools/verify.mjs https://testnet.mirrornode.hedera.com 729
+# case (api), expected PASS, run 2026-11-09 22:03:25 IST
+verify.mjs q-vitrn/seal@1  mirror=https://testnet.mirrornode.hedera.com  seq=0.0.11345042#729
+  ok  R1 commitment 0.0.11345042#729: one 450-byte message; 10 leaves, 1000333 declared bytes, witness 0.0.11381220#369..#375, key 9568479a23a29d8a… at #365..#367
+  ok  R2 key announced first: 0.0.11381220#365..#367, 1952 bytes, hashes to the key id
+  ok  R3 witness complete: all 7 messages #369..#375 on the mirror; signature 4/4 chunks (#369, #371, #373, #374), leaf list 1/1 chunks (#375); 2 unrelated message(s) interleaved
+  ok  R4 leaf list: 10 leaves, none empty, declared lengths total 1000333 bytes; RFC 9162 Merkle root rebuilt and matches
+  ok  R5 one ML-DSA-65 signature verifies over the root (q-vitrn/seal@1, 10 leaves, 1000333 bytes)
+  leaves (index, declared bytes, leaf):
+       0         37  fc8381a3da389ad50993f5bcc29814a3c05757a482075ecbdb5d0e2a19c0b086611905625747891d4a4ed8f881d5690a
+       1         37  49c9eeccb1a44fae18ca444b89fa682a7466bb5d67804af8388b0a51de8b0f8ab7898d6ad9ba8c27938fd208e43731a4
+       2         37  cc4e2a2935fd4af144e1fd3d1760621b5eb542e6e686f78a595b714c7ff0f39e7f2201d6ef11c21d5b46574c55891939
+       3         37  1fad995cf6b7b8f4c4160843c5b7f503e57971b20eef4129aceb6ee4eb66c33091127f0c10937c1e4a485c79f491c749
+       4         37  48dba0d3accaf6e9643afb01730217faf1f22fc3237b38b3381ab021f58d1d73b8b81781a76b138e93eaa12e44a53c4f
+       5         37  29a63a3f479bd7ea9966df331a34679069c880d94cd7120b147ce2a8bec117cead264ac58bafec9ec41cd33a78c6c932
+       6         37  50e5872636db6ae7e13396be98d51c783f888a88bd28f6e93d8a1251ae87cbb60f3d85adee4439bc80cfe08c0762205a
+       7         37  3a985768ecd1f55b26a2d8c15868ae546e01c463358340e4a3ac53249ec6a7c86ae99b13eb952be9d171ff87e3aeb4ac
+       8         37  eb173620a0a513e1043808dede26200e5cc969cbefbf71aa2c2831e0dbc5ee9b8f4a0f5036435cde78cbf75c46b4c192
+       9    1000000  699f4980167b9a44fef1274ee7a951808ca9e4edd2fadbf386949b54ba6f2ad0753e852b835d342a7a1cb033c077efb0
+  hosts contacted: testnet.mirrornode.hedera.com (3 requests)
+PASS 0.0.11345042#729
+exit code: 0

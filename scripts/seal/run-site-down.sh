@@ -28,6 +28,6 @@ unshare -m bash -c '
     curl -sS -m 10 -o /dev/null -w "%{http_code}\n" "https://testnet.mirrornode.hedera.com/api/v1/network/nodes?limit=1" 2>&1; echo "curl exit code: $?"
   } > "$OUT/site-blocked-proof.txt" 2>&1
   cat "$OUT/site-blocked-proof.txt"
-  "$ROOT/scripts/seal/run-five.sh" "$OUT"
-' _ "$OUT" "$ROOT"
+  SEQS="$3" "$ROOT/scripts/seal/run-five.sh" "$OUT"
+' _ "$OUT" "$ROOT" "${SEQS:-}"
 kill $DNS

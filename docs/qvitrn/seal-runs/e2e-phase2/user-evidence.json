@@ -1,0 +1,122 @@
+{
+  "base": "https://qvitrn.vercel.app",
+  "wallet": "0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b",
+  "started": "2026-11-09T16:31:53.117Z",
+  "steps": [
+    "3.9s opened /seal",
+    "7.0s connected: Wallet 0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b · not on testnet yet (Set up creates it: 0.5 HBAR, 10 QVUSD, 50 QVUSD ",
+    "7.0s pressed Set up",
+    "12.3s ready: Wallet 0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b · account 0.0.11383264 · 0.50 ℏ · 10 QVUSD in wallet · 50 QVUSD credit refresh",
+    "12.4s picked 5 files; leaves computed in the browser",
+    "12.4s pressed Seal",
+    "55.9s sealed at main #728: ✓ Sealed 5 files with one ML-DSA-65 signature at 0.0.11345042 #728. Witness 0.0.11381220 #364..#372.",
+    "61.0s /verify all files + all proofs: PASS; hosts during check: testnet.mirrornode.hedera.com",
+    "63.9s /verify edited minutes.txt: FILE_FAIL; hosts during check: testnet.mirrornode.hedera.com",
+    "66.6s tools/verify.mjs 728: exit 0, PASS 0.0.11345042#728"
+  ],
+  "api": [
+    {
+      "status": 200,
+      "url": "/api/onboard?evm=0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b",
+      "op": "GET",
+      "body": "{\"ok\":true,\"gate\":\"0.0.11380194\",\"gateEvm\":\"0x2fe108246ebff690629837415473e39294914e61\",\"topic\":\"0.0.11380093\",\"starter\":{\"hbar\":0.5,\"qvusd\":10,\"credit\":50},\"limits\":{\"perIpPerDay\":4,\"deskPerDay\":120,\"spendPerIpPerHour\":240,\"refundsPerWalletPerDay\":20},\"honesty\":\"PQSpendGate holds the QVUSD behind every credit (it refuses credit it cannot back) and enforces the bound key hash, a strictly increasin"
+    },
+    {
+      "status": 200,
+      "url": "/api/onboard?evm=0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b",
+      "op": "GET",
+      "body": "{\"ok\":true,\"gate\":\"0.0.11380194\",\"gateEvm\":\"0x2fe108246ebff690629837415473e39294914e61\",\"topic\":\"0.0.11380093\",\"starter\":{\"hbar\":0.5,\"qvusd\":10,\"credit\":50},\"limits\":{\"perIpPerDay\":4,\"deskPerDay\":120,\"spendPerIpPerHour\":240,\"refundsPerWalletPerDay\":20},\"honesty\":\"PQSpendGate holds the QVUSD behind every credit (it refuses credit it cannot back) and enforces the bound key hash, a strictly increasin"
+    },
+    {
+      "status": 200,
+      "url": "/api/onboard",
+      "op": "GET",
+      "body": "{\"ok\":true,\"already\":false,\"fundTx\":\"0.0.10015230@1794241917.860272420\",\"fundSource\":\"faucet\",\"faucet\":\"0.0.11382694\",\"bindTx\":\"0.0.10015230@1794241917.809001370\",\"sequence\":\"797\",\"topicTx\":\"0.0.10015230@1794241917.447082346\",\"topic\":\"0.0.11380093\",\"status\":{\"evm\":\"0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b\",\"accountId\":\"0.0.11383264\",\"exists\":true,\"hbar\":0.5,\"qvusd\":10,\"keyType\":\"ECDSA_SECP256K1 "
+    },
+    {
+      "status": 200,
+      "url": "/api/onboard?evm=0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b",
+      "op": "GET",
+      "body": "{\"ok\":true,\"gate\":\"0.0.11380194\",\"gateEvm\":\"0x2fe108246ebff690629837415473e39294914e61\",\"topic\":\"0.0.11380093\",\"starter\":{\"hbar\":0.5,\"qvusd\":10,\"credit\":50},\"limits\":{\"perIpPerDay\":4,\"deskPerDay\":120,\"spendPerIpPerHour\":240,\"refundsPerWalletPerDay\":20},\"honesty\":\"PQSpendGate holds the QVUSD behind every credit (it refuses credit it cannot back) and enforces the bound key hash, a strictly increasin"
+    },
+    {
+      "status": 200,
+      "url": "/api/seal",
+      "op": "precheck",
+      "body": "{\"ok\":true,\"root\":\"800b11f9818774b9ac6197b1080f943ac2ced32343017b746c70c2766fc5f0ca2797703ca449cc7a53b72404f07ebdac\",\"n\":5,\"keyId\":\"f06873204feb130542d2dfb472de81f0e86374bf611d86b2377c8c69fe9ebcdc3ff314a673e30ed9f88ca174ab956cdc\",\"announced\":null,\"request\":{\"v\":\"q-vitrn/seal-request@1\",\"payer\":\"0.0.11383264\",\"alg\":\"ML-DSA-65\",\"n\":5,\"bytes\":304213,\"root\":\"800b11f9818774b9ac6197b1080f943ac2ced323430"
+    },
+    {
+      "status": 200,
+      "url": "/api/onboard?evm=0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b",
+      "op": "GET",
+      "body": "{\"ok\":true,\"gate\":\"0.0.11380194\",\"gateEvm\":\"0x2fe108246ebff690629837415473e39294914e61\",\"topic\":\"0.0.11380093\",\"starter\":{\"hbar\":0.5,\"qvusd\":10,\"credit\":50},\"limits\":{\"perIpPerDay\":4,\"deskPerDay\":120,\"spendPerIpPerHour\":240,\"refundsPerWalletPerDay\":20},\"honesty\":\"PQSpendGate holds the QVUSD behind every credit (it refuses credit it cannot back) and enforces the bound key hash, a strictly increasin"
+    },
+    {
+      "status": 200,
+      "url": "/api/onboard",
+      "op": "spend",
+      "body": "{\"ok\":true,\"spendTx\":\"0.0.10015230@1794241923.364629308\",\"authHash\":\"774c08999a22ab60678d0d3c252115e06260ab6a77be44bdff473d99489b333c\",\"nonce\":1,\"amount\":1,\"service\":\"seal\",\"creditLeft\":49,\"sequence\":\"798\",\"topic\":\"0.0.11380093\",\"detail\":\"Paid 1 QVUSD for seal. The desk checked your ML-DSA-65 signature; the gate checked the key hash, the number and the caps.\"}"
+    },
+    {
+      "status": 200,
+      "url": "/api/seal",
+      "op": "seal",
+      "body": "{\"ok\":true,\"sequence\":\"728\",\"topic\":\"0.0.11345042\",\"transactionId\":\"0.0.10015230@1794241930.799797822\",\"root\":\"800b11f9818774b9ac6197b1080f943ac2ced32343017b746c70c2766fc5f0ca2797703ca449cc7a53b72404f07ebdac\",\"n\":5,\"bytes\":304213,\"alg\":\"ML-DSA-65\",\"keyId\":\"f06873204feb130542d2dfb472de81f0e86374bf611d86b2377c8c69fe9ebcdc3ff314a673e30ed9f88ca174ab956cdc\",\"announcement\":{\"kfirst\":362,\"klast\":363,\"ann"
+    },
+    {
+      "status": 200,
+      "url": "/api/onboard?evm=0xa0e3a9e6cb1f1beaa75b42e8824b7108644f434b",
+      "op": "GET",
+      "body": "{\"ok\":true,\"gate\":\"0.0.11380194\",\"gateEvm\":\"0x2fe108246ebff690629837415473e39294914e61\",\"topic\":\"0.0.11380093\",\"starter\":{\"hbar\":0.5,\"qvusd\":10,\"credit\":50},\"limits\":{\"perIpPerDay\":4,\"deskPerDay\":120,\"spendPerIpPerHour\":240,\"refundsPerWalletPerDay\":20},\"honesty\":\"PQSpendGate holds the QVUSD behind every credit (it refuses credit it cannot back) and enforces the bound key hash, a strictly increasin"
+    }
+  ],
+  "seal": {
+    "sequence": "728",
+    "transactionId": "0.0.10015230@1794241930.799797822",
+    "root": "800b11f9818774b9ac6197b1080f943ac2ced32343017b746c70c2766fc5f0ca2797703ca449cc7a53b72404f07ebdac",
+    "n": 5,
+    "bytes": 304213,
+    "alg": "ML-DSA-65",
+    "material": {
+      "topic": "0.0.11381220",
+      "first": 364,
+      "last": 372
+    },
+    "announcement": {
+      "kfirst": 362,
+      "klast": 363,
+      "announcedNow": true
+    },
+    "payment": {
+      "sequence": "798",
+      "spendTx": "0.0.10015230@1794241923.364629308",
+      "authHash": "774c08999a22ab60678d0d3c252115e06260ab6a77be44bdff473d99489b333c"
+    },
+    "commitment": "{\"v\":\"q-vitrn/seal@1\",\"alg\":\"ML-DSA-65\",\"root\":\"800b11f9818774b9ac6197b1080f943ac2ced32343017b746c70c2766fc5f0ca2797703ca449cc7a53b72404f07ebdac\",\"n\":5,\"bytes\":304213,\"topic\":\"0.0.11381220\",\"first\":364,\"last\":372,\"key\":\"f06873204feb130542d2dfb472de81f0e86374bf611d86b2377c8c69fe9ebcdc3ff314a673e30ed9f88ca174ab956cdc\",\"kfirst\":362,\"klast\":363,\"sig\":\"b92d8fa53d127be3f30d4e8e71fe0328762ae3864296f45a54c6fc0e36e8d890338723ded30e0b88e9024948961f182c\"}",
+    "messages": 8
+  },
+  "verify": [
+    {
+      "label": "all files + all proofs",
+      "result": "PASS",
+      "hostsDuringCheck": [
+        "testnet.mirrornode.hedera.com"
+      ],
+      "text": "✓ R1 commitment 0.0.11345042#728: one 448-byte message; 5 leaves, 304213 declared bytes, witness 0.0.11381220#364..#372, key f06873204feb1305… at #362..#363\n✓ R2 key announced first: 0.0.11381220#362..#363, 1952 bytes, hashes to the key id\n✓ R3 witness complete: all 9 messages #364..#372 on the mirror; signature 4/4 chunks (#364, #366, #368, #370), leaf list 1/1 chunks (#372); 4 unrelated message(s) interleaved\n✓ R4 leaf list: 5 leaves, none empty, declared lengths total 304213 bytes; RFC 9162 Merkle root rebuilt and matches\n✓ R5 one ML-DSA-65 signature verifies over the root (q-vitrn/seal@1, 5 leaves, 304213 bytes)\n✓ report.pdf.bin (300,000 bytes): every byte hashed; leaf 0 of 5, declared length 300000 matches\n✓ minutes.txt (39 bytes): every byte hashed; leaf 1 of 5, declared length 39 matches\n✓ model-output.json (51 bytes): every byte hashed; leaf 2 of 5, declared length 51 matches\n✓ notes.md (27 bytes): every byte hashed; leaf 3 of 5, declared length 27 matches\n✓ scan.bin (4,096 bytes): every byte hashed; leaf 4 of 5, declared length 4096 matches\n✓ proof for leaf 0 (300,000 bytes): inclusion path of 3 nodes reaches the root\n✓ proof for leaf 1 (39 bytes): inclusion path of 3 nodes reaches the root\n✓ proof for leaf 2 (51 bytes): inclusion path of 3 nodes reaches the root\n✓ proof for leaf 3 (27 bytes): inclusion path of 3 nodes reaches the root\n✓ proof for leaf 4 (4,096 bytes): inclusion path of 1 nodes reaches the root\n\nPASS: every rule holds.\n\nHosts this check contacted: testnet.mirrornode.hedera.com"
+    },
+    {
+      "label": "edited minutes.txt",
+      "result": "FILE_FAIL",
+      "hostsDuringCheck": [
+        "testnet.mirrornode.hedera.com"
+      ],
+      "text": "✓ R1 commitment 0.0.11345042#728: one 448-byte message; 5 leaves, 304213 declared bytes, witness 0.0.11381220#364..#372, key f06873204feb1305… at #362..#363\n✓ R2 key announced first: 0.0.11381220#362..#363, 1952 bytes, hashes to the key id\n✓ R3 witness complete: all 9 messages #364..#372 on the mirror; signature 4/4 chunks (#364, #366, #368, #370), leaf list 1/1 chunks (#372); 4 unrelated message(s) interleaved\n✓ R4 leaf list: 5 leaves, none empty, declared lengths total 304213 bytes; RFC 9162 Merkle root rebuilt and matches\n✓ R5 one ML-DSA-65 signature verifies over the root (q-vitrn/seal@1, 5 leaves, 304213 bytes)\n✗ minutes-edited.txt (39 bytes): FILE_NOT_IN_BATCH: leaf ecdd3da96774e581… is not in the leaf list (1 leaf/leaves declare 39 bytes, but the bytes differ)\n\nThe seal holds, but a file or proof you added is not covered by it.\n\nHosts this check contacted: testnet.mirrornode.hedera.com"
+    }
+  ],
+  "verifyMjs": {
+    "exit": 0,
+    "last": "PASS 0.0.11345042#728"
+  },
+  "ok": true,
+  "finished": "2026-11-09T16:32:59.716Z"
+}
