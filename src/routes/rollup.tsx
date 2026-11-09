@@ -123,7 +123,7 @@ function Rollup() {
           <article className="bg-ink p-5 text-paper">
             <p className="font-mono text-xs tracking-widest uppercase">Root anchored</p>
             <p className="mt-2 font-mono text-sm break-all">Sequence {receipt.sequence}</p>
-            <p className="mt-2 font-mono text-xs break-all">File {receipt.fileId}</p>
+            <p className="mt-2 font-mono text-xs break-all">Proofs {receipt.fileId}</p>
             <p className="mt-2 font-mono text-xs break-all">{receipt.root}</p>
             <p className="mt-2 text-xs text-line">{receipt.bytes} bytes. Proofs are below, not on the topic.</p>
             <ul className="mt-3 flex flex-col gap-2 font-mono text-xs">

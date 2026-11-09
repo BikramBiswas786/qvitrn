@@ -1,4 +1,4 @@
-import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
+import { MATERIAL_TOPIC_ID, OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import { prepareJob, prepareSigned, type Prepared } from "./prepare";
 import type { Royalty } from "./royalty";
 import { buildMerkle, verifyMerkle } from "./merkle";
@@ -23,6 +23,57 @@ type SdkTx = {
 
 function operatorKey(): string {
   return (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
+}
+
+/**
+ * Publish bytes as chunked messages on the material topic. The mirror serves topic messages for
+ * free (it does not serve file contents), and a 5 KB key + signature costs a few cents of HBAR
+ * instead of about 7 HBAR as an HFS file. Returns "topic/firstSequence/chunks/validStart".
+ * QVITRN_MATERIAL=file keeps the older HFS-file mode.
+ */
+async function writeMaterial(
+  sdk: typeof import("@hiero-ledger/sdk"),
+  client: SdkClient,
+  bytes: Uint8Array,
+): Promise<{ field: "mat" | "file"; value: string }> {
+  if (process.env.QVITRN_MATERIAL === "file") return { field: "file", value: await writePublicFile(sdk, client, bytes) };
+  const total = Math.max(1, Math.ceil(bytes.length / 1024));
+  const tx = (await new sdk.TopicMessageSubmitTransaction()
+    .setTopicId(MATERIAL_TOPIC_ID)
+    .setMessage(Buffer.from(bytes))
+    .setMaxChunks(total + 1)
+    .execute(client as never)) as SdkTx;
+  const receipt = await tx.getReceipt(client);
+  if (receipt.status.toString() !== "SUCCESS" || !receipt.topicSequenceNumber) throw new Error(receipt.status.toString());
+  const validStart = tx.transactionId.toString().split("@")[1] ?? "";
+  return { field: "mat", value: `${MATERIAL_TOPIC_ID}/${receipt.topicSequenceNumber.toString()}/${total}/${validStart}` };
+}
+
+/** Read material written by writeMaterial from the public mirror. Null if not there (yet). */
+export async function readMaterial(mat: string): Promise<Uint8Array | null> {
+  const m = /^(0\.0\.\d+)\/(\d+)\/(\d+)\/(\d+\.\d+)$/.exec(mat);
+  if (!m || m[1] !== MATERIAL_TOPIC_ID) return null;
+  const [, topic, first, totalText, validStart] = m;
+  const total = Number(totalText);
+  if (total < 1 || total > 20) return null;
+  const res = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?sequencenumber=gte:${first}&limit=${total + 10}&order=asc`);
+  if (!res.ok) return null;
+  const body = (await res.json()) as { messages?: { message?: string; chunk_info?: { number?: number; total?: number; initial_transaction_id?: { transaction_valid_start?: string } } | null }[] };
+  const rows: { n: number; b: Buffer }[] = [];
+  for (const row of body.messages ?? []) {
+    const info = row.chunk_info;
+    if (!row.message) continue;
+    if (total === 1 && (!info || info.total === 1)) {
+      if (!info || info.initial_transaction_id?.transaction_valid_start === validStart) rows.push({ n: 1, b: Buffer.from(row.message, "base64") });
+      if (rows.length) break;
+      continue;
+    }
+    if (!info || info.total !== total || info.initial_transaction_id?.transaction_valid_start !== validStart || !info.number) continue;
+    rows.push({ n: info.number, b: Buffer.from(row.message, "base64") });
+  }
+  if (rows.length !== total) return null;
+  rows.sort((a, b) => a.n - b.n);
+  return new Uint8Array(Buffer.concat(rows.map((r) => r.b)));
 }
 
 export function operatorReady(): boolean {
@@ -340,9 +391,9 @@ async function publish(prepared: Prepared, deskKey = false): Promise<AnchorResul
     client.setDefaultMaxTransactionFee(new sdk.Hbar(5));
     try {
       const packed = packMaterial(prepared.message, prepared.publicKey, prepared.signature);
-      const fileId = await writePublicFile(sdk, client, packed);
+      const material = await writeMaterial(sdk, client, packed);
       const anchor = JSON.parse(prepared.anchorJson) as Record<string, unknown>;
-      anchor.file = fileId;
+      anchor[material.field] = material.value;
       const anchorJson = JSON.stringify(anchor);
       const tx = (await new sdk.TopicMessageSubmitTransaction()
         .setTopicId(TOPIC_ID)
@@ -417,13 +468,14 @@ export async function submitRollup(input: {
       const proofBytes = Buffer.from(
         JSON.stringify({ v: "q-vitrn/rollup-file@1", root: tree.root, proofs: tree.ordered }),
       );
-      const fileId = await writePublicFile(sdk, client, proofBytes);
+      const material = await writeMaterial(sdk, client, proofBytes);
+      const fileId = material.value;
       const message = JSON.stringify({
         v: "q-vitrn/rollup@1",
         root: tree.root,
         n: input.leaves.length,
         payee: input.payee,
-        file: fileId,
+        [material.field]: material.value,
       });
       const tx = (await new sdk.TopicMessageSubmitTransaction()
         .setTopicId(TOPIC_ID)
@@ -512,11 +564,41 @@ export async function readVerified(sequence: string): Promise<
       return { ok: false, detail: "The mirror did not return a message." };
     }
     const text = Buffer.from(row.message, "base64").toString("utf8");
-    let anchor: { v?: string; intent?: string; sig?: string; pk?: string; file?: string };
+    let anchor: { v?: string; intent?: string; sig?: string; pk?: string; file?: string; mat?: string };
     try {
-      anchor = JSON.parse(text) as { v?: string; intent?: string; sig?: string; pk?: string; file?: string };
+      anchor = JSON.parse(text) as { v?: string; intent?: string; sig?: string; pk?: string; file?: string; mat?: string };
     } catch {
       return { ok: false, detail: "That sequence is not JSON." };
+    }
+    if (anchor.v === "q-vitrn/rollup@1" && anchor.mat) {
+      const bytes = await readMaterial(anchor.mat);
+      if (!bytes) {
+        return { ok: true, sequence: row.sequence_number, consensus: row.consensus_timestamp ?? "", anchor, verified: null, detail: "The rollup proofs are not on the mirror yet." };
+      }
+      const parsed = JSON.parse(Buffer.from(bytes).toString("utf8")) as { proofs?: { leaf: string; proof: string[] }[] };
+      return { ok: true, sequence: row.sequence_number, consensus: row.consensus_timestamp ?? "", anchor, verified: null, detail: "Rollup proofs are on the material topic. They are hashes, not the original lines.", proofs: parsed.proofs };
+    }
+    if (anchor.mat) {
+      const bytes = await readMaterial(anchor.mat);
+      const packedMat = bytes ? unpackMaterial(bytes) : null;
+      if (!packedMat) {
+        return { ok: true, sequence: row.sequence_number, consensus: row.consensus_timestamp ?? "", anchor, verified: false, detail: bytes ? "The material is not q-vitrn material." : "The material is not on the mirror yet." };
+      }
+      const okSig = verifyMlDsa65(packedMat.signature, packedMat.message, packedMat.publicKey);
+      const okIntent = sha384Hex(packedMat.message) === anchor.intent;
+      const okSigs = commitmentOf(sigsDocument(packedMat.publicKey, packedMat.signature)) === anchor.sig;
+      const okPk = commitmentOf(rosterDocument(packedMat.publicKey)) === anchor.pk;
+      const all = okSig && okIntent && okSigs && okPk;
+      return {
+        ok: true,
+        sequence: row.sequence_number,
+        consensus: row.consensus_timestamp ?? "",
+        anchor,
+        verified: all,
+        detail: all ? "Signature, public key, and topic commitments match (material read free from the mirror)." : "The published material does not match the topic.",
+        publicKeyHex: toHex(packedMat.publicKey),
+        signatureHex: toHex(packedMat.signature),
+      };
     }
     if (anchor.v === "q-vitrn/rollup@1" && anchor.file) {
       const stored = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/files/${anchor.file}`);

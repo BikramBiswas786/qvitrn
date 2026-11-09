@@ -107,3 +107,6 @@ export const TOOLS: readonly ToolDef[] = [
     purpose: "Three-qubit GHZ parity, weight only on the extremes",
   },
 ];
+
+/** Chunked ML-DSA-65 material and rollup proofs. Anchors on TOPIC_ID point here (field `mat`). */
+export const MATERIAL_TOPIC_ID = "0.0.11381220";
