@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ML_DSA_65, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { SEGWIT_HONESTY, SEGWIT_LIMITS, SEGWIT_NOTE_MAX, messageSha384, segwitAuthMessage } from "@/lib/qvitrn/segwit";
-import { anchorSegwit, readHfsFile } from "@/lib/qvitrn/segwit.server";
+import { anchorSegwit, readHfsFile, segwitPrecheck } from "@/lib/qvitrn/segwit.server";
 import { clientIp, issueNonce, rateLimit } from "@/lib/qvitrn/rate-limit.server";
 
 const HOUR = 60 * 60 * 1000;
@@ -53,6 +53,9 @@ export const Route = createFileRoute("/api/segwit")({
         if (body.op === "auth") {
           const limited = await rateLimit("segwit-auth", ip, 20, HOUR);
           if (!limited.ok) return json({ ok: false, detail: limited.detail }, 429, { "retry-after": String(limited.retryAfterSec) });
+          // Refuse here, before the page pays, if the write would be refused anyway.
+          const pre = await segwitPrecheck(accountId);
+          if (!pre.ok) return json({ ok: false, detail: pre.detail }, 429);
           const nonce = issueNonce("segwit", `${accountId}\n${messageSha384(message)}`, SEGWIT_LIMITS.nonceTtlMinutes * 60 * 1000);
           if (!nonce) return json({ ok: false, detail: "The desk cannot issue a nonce right now." }, 503);
           return json({

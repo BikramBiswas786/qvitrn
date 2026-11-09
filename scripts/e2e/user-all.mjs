@@ -33,6 +33,7 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
 const signer = mode === "metamask" ? makeSigner(fresh.privateKey) : null;
 if (signer) await attach(context, signer);
 const page = await context.newPage();
+page.setDefaultTimeout(60_000);
 const pageErrors = [];
 page.on("pageerror", (e) => pageErrors.push(`${page.url()} ${String(e).slice(0, 200)}`));
 
@@ -53,7 +54,10 @@ await page.screenshot({ path: `${shots}/01-setup.png` });
 
 // M4: reload, the wallet must come back without pressing Connect.
 await page.reload({ waitUntil: "networkidle" });
-const remembered = await page.getByTestId("wallet-line").first().waitFor({ timeout: 20_000 }).then(() => true).catch(() => false);
+const remembered = await page
+  .waitForFunction(() => /account 0\.0\.\d+/.test(document.querySelector('[data-testid="wallet-line"]')?.textContent ?? ""), null, { timeout: 30_000 })
+  .then(() => true)
+  .catch(() => false);
 note(`reload remembers wallet: ${remembered}`);
 
 async function runIn(scope, id) {

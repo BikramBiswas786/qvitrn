@@ -47,12 +47,22 @@ export function useUserWallet() {
   useEffect(() => {
     void metaMaskInstalled().then(setHasMetaMask);
     // Reconnect silently (no popup) to the wallet used last time.
-    void silentReconnect().then((a) => {
-      if (a) {
-        setEvm(a);
-        void refresh(a);
+    let stop = false;
+    void silentReconnect().then(async (a) => {
+      if (!a) return;
+      setEvm(a);
+      // A wallet set up before should come back ready. If the first read fails or lags, keep
+      // reading for a short while instead of leaving the Run buttons disabled.
+      for (let i = 0; i < 8 && !stop; i++) {
+        const st = await refresh(a);
+        if (st && (st.onboarded && st.accountId)) break;
+        if (st && !st.onboarded && !readAccount()) break;
+        await new Promise((res) => setTimeout(res, 2500));
       }
     });
+    return () => {
+      stop = true;
+    };
   }, [refresh]);
 
   async function connect(kind: "metamask" | "browser") {

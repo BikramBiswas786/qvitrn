@@ -35,8 +35,13 @@ async function writePublicFile(
   bytes: Uint8Array,
 ): Promise<string> {
   const chunks = materialChunks(bytes);
+  // File fees scale with bytes x lifetime. The SDK default is about 91 days (about 7.3 HBAR for one
+  // ML-DSA-65 key + signature). 30 days keeps the material fetchable for any audit window the desk
+  // promises at about a third of the cost; the SHA-384 on the topic outlives the file either way.
+  const days = Math.max(1, Math.min(90, Number(process.env.QVITRN_FILE_DAYS ?? 30) || 30));
   const created = await new sdk.FileCreateTransaction()
     .setKeys([sdk.PrivateKey.fromStringECDSA(operatorKey()).publicKey])
+    .setExpirationTime(new sdk.Timestamp(Math.floor(Date.now() / 1000) + days * 86400, 0))
     .setContents(Buffer.from(chunks[0]))
     .setMaxTransactionFee(new sdk.Hbar(20))
     .execute(client as never);

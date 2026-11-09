@@ -226,9 +226,13 @@ async function submitTx(
   build: () => AnyTx,
   txId?: InstanceType<Sdk["TransactionId"]>,
 ): Promise<{ id: string; status: string; sequence: string }> {
-  let id = txId ?? sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
+  const newId = () => sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
+  let id = txId ?? newId();
   let lastErr: unknown = null;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  // Statuses that mean "not executed, try again": safe to resend under a new transaction id.
+  const THROTTLED = /THROTTLED_AT_CONSENSUS|BUSY|PLATFORM_TRANSACTION_NOT_CREATED|PLATFORM_NOT_ACTIVE/;
+  const ATTEMPTS = 6;
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     try {
       const tx = build();
       tx.setTransactionId(id);
@@ -237,22 +241,34 @@ async function submitTx(
       return { id: id.toString(), status: r.status.toString(), sequence: r.topicSequenceNumber?.toString() ?? "" };
     } catch (err) {
       lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
+      let msg = err instanceof Error ? err.message : String(err);
       if (/DUPLICATE_TRANSACTION/.test(msg)) {
-        const r = await new sdk.TransactionReceiptQuery().setTransactionId(id).execute(c);
-        return { id: id.toString(), status: r.status.toString(), sequence: r.topicSequenceNumber?.toString() ?? "" };
+        try {
+          const r = await new sdk.TransactionReceiptQuery().setTransactionId(id).execute(c);
+          return { id: id.toString(), status: r.status.toString(), sequence: r.topicSequenceNumber?.toString() ?? "" };
+        } catch (e2) {
+          lastErr = e2;
+          msg = e2 instanceof Error ? e2.message : String(e2);
+        }
       }
-      // A receipt with a failure status (revert, insufficient balance) is final: do not resend.
-      const receiptFail = (err as { name?: string })?.name === "ReceiptStatusError" || /receipt for transaction .* contained error status/i.test(msg);
+      const receiptFail = (lastErr as { name?: string })?.name === "ReceiptStatusError" || /receipt for transaction .* contained error status/i.test(msg);
+      if (receiptFail && THROTTLED.test(msg)) {
+        // Testnet throttled it at consensus: it did not execute. Resend under a new id, with backoff.
+        if (attempt === ATTEMPTS - 1) break;
+        id = newId();
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1) + Math.floor(Math.random() * 1500)));
+        continue;
+      }
+      // Any other failure status (revert, insufficient balance) is final: do not resend.
       if (receiptFail) {
         const m = /status ([A-Z_]+)/.exec(msg);
         return { id: id.toString(), status: m?.[1] ?? "FAILED", sequence: "" };
       }
-      const transient = /retry failed|max(imum)? attempts|BUSY|PLATFORM_|UNAVAILABLE|DEADLINE|timeout|timed out|ECONNRESET|503|RST_STREAM|INVALID_NODE_ACCOUNT/i.test(msg);
-      if (!transient || attempt === 3) break;
+      const transient = /retry failed|max(imum)? attempts|BUSY|PLATFORM_|UNAVAILABLE|DEADLINE|timeout|timed out|ECONNRESET|503|RST_STREAM|INVALID_NODE_ACCOUNT|TRANSACTION_EXPIRED|INVALID_TRANSACTION_START/i.test(msg);
+      if (!transient || attempt === ATTEMPTS - 1) break;
       // An expired id was never processed; start over with a new one.
-      if (/TRANSACTION_EXPIRED|INVALID_TRANSACTION_START/.test(msg)) id = sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
-      await new Promise((r) => setTimeout(r, 800 * (attempt + 1) + Math.floor(Math.random() * 700)));
+      if (/TRANSACTION_EXPIRED|INVALID_TRANSACTION_START/.test(msg)) id = newId();
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1) + Math.floor(Math.random() * 1000)));
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
@@ -310,10 +326,22 @@ export async function walletStatus(evm: string): Promise<WalletStatus> {
     const tokens = await mirrorJson<{ tokens?: { balance: number }[] }>(`/accounts/${accountId}/tokens?token.id=${TOKEN_ID}&limit=1`);
     qvusd = Number(tokens?.tokens?.[0]?.balance ?? 0);
   }
-  const pkKeccak = pk.ok ? pk.result.replace(/^0x/, "").padStart(64, "0") : "";
-  const bound = Boolean(pkKeccak && /[1-9a-f]/.test(pkKeccak));
+  let pkKeccak = pk.ok ? pk.result.replace(/^0x/, "").padStart(64, "0") : "";
+  let bound = Boolean(pkKeccak && /[1-9a-f]/.test(pkKeccak));
   let gateNonce = nonce.ok && nonce.result.length > 2 ? Number(BigInt(nonce.result)) : 0;
   let credit = creditRead.ok && creditRead.result.length > 2 ? Number(BigInt(creditRead.result)) : 0;
+  // The relay's eth_call can fail under load or lag a fresh bind. For an existing account, ask a
+  // consensus node instead so a set-up wallet never shows as "not set up" after a reload.
+  const knownEarly = gateMemory.get(e);
+  if (accountId && (!pk.ok || !nonce.ok || !creditRead.ok || (!bound && knownEarly))) {
+    const fresh = await freshGate(e);
+    if (fresh) {
+      pkKeccak = fresh.pkKeccak;
+      bound = Boolean(fresh.pkKeccak);
+      gateNonce = Math.max(gateNonce, fresh.nonce);
+      credit = fresh.nonce >= gateNonce ? fresh.credit : credit;
+    }
+  }
   // Nonce manager overlay: the relay's eth_call reads mirror state that lags consensus by a few
   // seconds. The desk remembers the last state it wrote (or read from a consensus node), and the
   // newer of the two wins, so a page never sees credit 50 / nonce 0 right after a spend.
@@ -566,7 +594,7 @@ export async function spend(
     const data = spendCalldata({ user: evm, amount, service, authHash, nonce });
     const { sdk, c } = await client();
     const spendId = sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
-    const spendTx = spendId.toString();
+    let spendTx = spendId.toString();
     try {
       const r = await submitTx(
         sdk,
@@ -578,6 +606,7 @@ export async function spend(
             .setFunctionParameters(Buffer.from(data.slice(2), "hex")),
         spendId,
       );
+      spendTx = r.id;
       if (r.status !== "SUCCESS") throw new Error(r.status);
     } catch (err) {
       // A revert means nothing moved. Re-read the gate from a consensus node and say why in words.

@@ -15,8 +15,11 @@ export const SEGWIT_NOTE_MAX = 600;
 export const SEGWIT_LIMITS = {
   messageMaxChars: 512,
   maxChunks: 6,
-  writesPerIpPerHour: 3,
-  writesPerDayGlobal: 12,
+  writesPerIpPerHour: 6,
+  // Per account, so one busy user never blocks another. The global count is only a cost backstop
+  // (each witness is about six 1 KB topic messages).
+  writesPerAccountPerDay: 6,
+  writesPerDayGlobal: 200,
   fileReadsPerIpPerHour: 10,
   paidFileReadsPerHourGlobal: 60,
   fileMaxBytes: 65536,

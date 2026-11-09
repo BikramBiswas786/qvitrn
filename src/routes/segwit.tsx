@@ -129,7 +129,8 @@ function SegwitPage() {
         <p className="font-mono text-xs text-muted">Lattice signature {sig ? `${sig.length / 2} bytes` : "not cut"}. Account signature {ecdsa ? "present" : "missing"}.</p>
         <p className="font-mono text-xs text-muted">
           Limits: message up to {SEGWIT_LIMITS.messageMaxChars} characters, {SEGWIT_LIMITS.writesPerIpPerHour} writes per hour per
-          address, {SEGWIT_LIMITS.writesPerDayGlobal} per day for the whole desk. Each write needs a one-time nonce from the
+          address, {SEGWIT_LIMITS.writesPerAccountPerDay} per day per account (a {SEGWIT_LIMITS.writesPerDayGlobal}-a-day desk total is only a cost
+          backstop). The caps are checked before you pay. Each write needs a one-time nonce from the
           desk ({SEGWIT_LIMITS.nonceTtlMinutes} minutes). Signing asks for it.
         </p>
         <div className="flex flex-wrap gap-2">

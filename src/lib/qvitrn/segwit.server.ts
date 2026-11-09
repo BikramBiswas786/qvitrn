@@ -66,6 +66,20 @@ async function readChunks(firstSequence: number, total: number, validStart: stri
   return out;
 }
 
+/** Checked before the page charges anything: the same caps the write enforces. */
+export async function segwitPrecheck(accountId: string): Promise<{ ok: true } | { ok: false; detail: string }> {
+  const today = await countRecentTopicSchema(TOPIC_ID, "q-vitrn/segwit@1");
+  if (today === null) return { ok: false, detail: "The mirror did not answer, so the daily cap could not be checked. Nothing was charged." };
+  if (today >= SEGWIT_LIMITS.writesPerDayGlobal) {
+    return { ok: false, detail: `The desk wrote ${today} witnesses in the last 24 hours (cost backstop ${SEGWIT_LIMITS.writesPerDayGlobal}). Nothing was charged; try later.` };
+  }
+  const used = Number((await sharedGet(`segwit-acct:${accountId}`).catch(() => 0)) ?? 0);
+  if (used >= SEGWIT_LIMITS.writesPerAccountPerDay) {
+    return { ok: false, detail: `Account ${accountId} already wrote ${used} witnesses today (limit ${SEGWIT_LIMITS.writesPerAccountPerDay} per account). Other accounts are not affected. Nothing was charged.` };
+  }
+  return { ok: true };
+}
+
 export async function anchorSegwit(input: {
   message: string;
   accountId: string;
@@ -101,7 +115,11 @@ export async function anchorSegwit(input: {
   const today = await countRecentTopicSchema(TOPIC_ID, "q-vitrn/segwit@1");
   if (today === null) return { ok: false, detail: "The mirror did not answer, so the daily cap could not be checked. Nothing was written." };
   if (today >= SEGWIT_LIMITS.writesPerDayGlobal) {
-    return { ok: false, detail: `The desk already wrote ${today} witnesses in the last 24 hours. The cap is ${SEGWIT_LIMITS.writesPerDayGlobal}.` };
+    return { ok: false, detail: `The desk wrote ${today} witnesses in the last 24 hours (cost backstop ${SEGWIT_LIMITS.writesPerDayGlobal}). Try later.` };
+  }
+  const usedByAccount = Number((await sharedGet(`segwit-acct:${input.accountId}`).catch(() => 0)) ?? 0);
+  if (usedByAccount >= SEGWIT_LIMITS.writesPerAccountPerDay) {
+    return { ok: false, detail: `Account ${input.accountId} already wrote ${usedByAccount} witnesses today (limit ${SEGWIT_LIMITS.writesPerAccountPerDay} per account). Other accounts are not affected.` };
   }
   const account = await mirrorAccount(input.accountId);
   if ("detail" in account) return { ok: false, detail: account.detail };
@@ -175,6 +193,7 @@ export async function anchorSegwit(input: {
     if (noteReceipt.status.toString() !== "SUCCESS" || !noteReceipt.topicSequenceNumber) {
       return { ok: false, detail: noteReceipt.status.toString() };
     }
+    await sharedSet(`segwit-acct:${input.accountId}`, usedByAccount + 1, 86400);
     return {
       ok: true,
       topicId: TOPIC_ID,
