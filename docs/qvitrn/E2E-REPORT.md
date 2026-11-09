@@ -16,6 +16,77 @@ Every user below is a brand-new wallet with no HBAR and no tokens, driven by Pla
 
 Earlier runs on the way: /start 24/24 on 497cb03 and on c491331; pages 30/30 on 497cb03 and 29/30 on 93bd275 (witness hit the old 12-a-day desk cap, credit refunded automatically).
 
+## Final round (9 Nov 2026, 22:25–23:45 IST, build 8a0f413 and later)
+
+Only one editor in the repo this round. SEAL-SPEC.md and `tools/verify.mjs` were not changed. Raw evidence is in `final-round/`, and the faucet logs are in `faucet-v2/`. M = `https://testnet.mirrornode.hedera.com/api/v1`.
+
+| Run (production, qvitrn.vercel.app) | Result |
+|---|---|
+| Fresh MetaMask user: /start setup from PQFaucet2, then /seal 5 files, /verify, tools/verify.mjs | **PASS**. Main [#789](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/789), witness #1534..#1538. **4.3 s from pressing Seal to the result** (was about 40 s). The server took 2.6 s. /verify gave PASS, a one-byte edit gave FILE_FAIL, verify.mjs exit 0 |
+| tools/verify.mjs mirror-only with `*.vercel.app` and vercel.com blocked | #789, #787 (4096 files), #788, #762 **PASS**. Vectors a–e give exactly their expected codes (`final-round/site-down-*`) |
+| /start, all 24 services | **24/24** (`final-round/start.json`) |
+| Sidebar pages | **31/31** HTTP 200, 0 page errors (`final-round/walk.json`) |
+| Two-wallet bridge and royalty, API | **14/14** checks. Bond and royalty payouts come from PQFaucet2 `payOut` (`final-round/party.json`) |
+| Two-wallet bridge and royalty, UI | **PASS** (`final-round/party-ui.json`) |
+| Seal stress (`scripts/e2e/seal-stress.mjs`, W=22) | **14/14 checks, 0 failures** (below) |
+
+### Seal stress (22:54–22:57 IST)
+
+- **Onboarding:** 25 fresh wallets in parallel, 25/25 funded by PQFaucet2 `0.0.11383404`. The slowest took 8.2 s.
+- **Parallel seals:** 22 batches of 5 files from 22 different wallets, 22/22 sealed (main #762–#783). Times: minimum 4.1 s, median 4.9 s, maximum 5.6 s.
+- **Replays, none of which charged anything** (nonce 1→1, credit 49→49):
+  - The same spend sent again to /api/seal returns the same seal (`already`).
+  - The finished payment sent again returns `already`.
+  - The same spend on /api/onboard is refused as stale.
+  - The payment reused for another batch gets 409.
+  - A refund of a sealed payment gets 409.
+- **Refund once:** 5 parallel refunds of one payment pay out exactly once (credit 50→49→50). The backing comes from PQFaucet2 `fundGate` ([GateFunded tx](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xb45cbee3df934cd3ce3631491f555111bd25d0fb4d4e4915fbc4cbc11b07c9ff)). A seal attempted with the refunded payment gets 409.
+- **Parallel payments from one wallet:** 3 seals at once, 3/3 sealed, nonce 0→3, credit 50→47.
+- **Large batches:**
+  - **4096 files** (the maximum): main [#787](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/787), witness #1229..#1460, 26.8 s over 5 requests, one root and one signature.
+  - **1200 files written over several requests** (drill header forces the continue path): main [#788](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/788), 2 requests.
+- **Verification:** tools/verify.mjs gives **27/27 PASS** (`final-round/stress/verify-*.txt`).
+
+### Gaps closed this round
+
+1. **Refunds, gate top-ups and payouts no longer come from the operator's own funds.**
+   - PQFaucet2 `0.0.11383404` adds `fundGate(amount, ref)` and `payOut(to, amount, ref)`. Only a desk can call them. Each ref is used once, and there are per-call and per-day caps. Limits change only with 2 of 3 guardians.
+   - Refund backing, top-ups and bridge/royalty payouts now use these calls.
+   - **Top-up drill:** the backup desk ran `fundGate(1000)`, tx [0xf5e68dca…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xf5e68dca58b8ae49b5dc361f52484a0802cb19796e9d85d7863f71142e48593a). The gate went from 14,954 to 15,954, the faucet dropped by 1,000, and the operator stayed at 364. Sending the same ref again reverts with `ref`.
+   - **Income sweep:** spend income still lands on the operator because the gate is immutable. Anything above a 300 QVUSD float is swept into PQFaucet2: [1,295 QVUSD](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794243208-419131872), memo `qvitrn/sweep-income@1`.
+2. **Second faucet trigger.**
+   - Backup desk `0.0.11383399` was created by owner wallet 0.0.11353344.
+   - Two owner guardians added it with `setDesk` (approval [0x68014bf8…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x68014bf88958b5167d3f9d0abef2bf26d2d275771f18bff0b217fa8a3427a4dc) by 0.0.11353312, executed by 0.0.11353344). The operator was not involved.
+   - The server tries the operator first and falls back to the backup desk when the operator key or payer fails.
+   - **Live drill:** setup with `x-qvitrn-failover-test` produced `fundDesk: backup`, fundTx [0.0.11383399@1794245065.372647983](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.11383399-1794245065-372647983).
+3. **The stray v1 approval** `0x16de319d…` on v1 `0.0.11382694` can't be revoked, because v1 has no revoke function.
+   - It is neutralized: v1 is paused and empty (0 HBAR, 0 QVUSD; drained to v2 by two owner guardians), and a dry run of the second approval reverts with `hbar-send`.
+   - PQFaucet2 adds `revoke()`. Drill: approve → revoke (approvals 1→0) → approve by the other guardian → revoke. It never executed (`faucet-v2/revoke-drill.json`).
+4. **Seal speed:** 5 files now take 4.3 s in the browser and 2.6–5.6 s on the server, down from about 40 s. Changes:
+   - Pay and seal happen in one request.
+   - Witness frames are pipelined to one node, and the order is checked against the receipts. If the order is wrong, the witness restarts after the old frames.
+   - The key is announced at setup.
+5. **The 256-file cap is gone.**
+   - Up to 4096 files per batch, with witness writing spread over as many requests as needed. One root and one signature throughout; price 1 QVUSD.
+   - 4096 and 1200 files were sealed and verified (above).
+6. **Key announcement.**
+   - The key is announced once, at setup. Its two K frames are pipelined and checked for order, and a seal reuses that announcement (`announcedNow: false`), so the witness holds only S and L frames.
+   - A key with no clean announcement is announced once with a single-flight lock.
+7. **/tools/SEAL-SPEC.md links.** `scripts/seal/publish-docs.mjs` publishes `/tools/seal-vectors/` and `/tools/seal-runs/`, each with an index page. The README link returns HTTP 200.
+
+### Fix log (this round)
+
+| # | Failure | Root cause | Fix |
+|---|---|---|---|
+| 1 | Local seal: the key announcement threw `Maximum call stack size exceeded` | A bulk replace made `remember()` call itself | Write the shared cache directly (caught before commit) |
+| 2 | Sending the same spend to /api/seal again returned "nonce" `charged:false`, so the browser could pay a second time | authHash was derived only from `payment`, not from the spend signature | Derive authHash from the spend signature; answer from seal-paid, the job, or the cached spend (8a0f413) |
+| 3 | A finished payment with a *different* batch returned the earlier seal | The seal-paid cache did not compare the batch | Compare root, n and bytes; return 409 (8a0f413) |
+| 4 | A tiny write budget could return `continue` without progress | The budget was checked before the first burst | Write at least one burst per request (8a0f413) |
+| 5 | The seal test reported 35 s | The full-page screenshot (about 30 s) was counted | Log the time at the result, before the screenshot |
+| 6 | party-two-wallet syntax error | Duplicate identifier from the reuse edit | Renamed |
+| 7 | start-user clicked a disabled setup button | The reused wallet was already set up | Skip the button when it is disabled |
+| 8 | New setups refused after the stress runs ("already set up 120 wallets in the last 24 hours") | The desk's 24-hour cap of 120 was used up by our own runs (194 setup receipts in 24 h) | Cap left unchanged (owner safety limit). Later browser and party runs reuse wallets PQFaucet2 set up in this round's stress (`E2E_REUSE`). It frees up about 18:49 IST on 10 Nov |
+
 ## What was fixed (finding → fix → commit)
 
 | Finding | Fix | Commit |
@@ -261,9 +332,15 @@ Nothing in the runs above failed. Open items:
 
 1. **ServicePass legacy faucet: closed.** `0.0.11377253` is empty (the last 98 claims were forwarded to PQFaucet), marked deprecated in `/papers/service-pass.json`, and `POST /api/pass` answers 410.
 2. **Bridge fraud and royalty gate: closed.** A selectable two-wallet mode lets a second real wallet be the challenger or beneficiary; the desk test wallet stays the default.
-3. **Operator QVUSD runway: closed.** Set-ups are paid by PQFaucet (988,240 QVUSD, 1,531.89 HBAR, about 612 set-ups). Still open: more QVUSD cannot be minted without the key of `0.0.10729772`; refunds and gate top-ups still come from the operator treasury; the operator is the only faucet desk; the other two guardians are owner test wallets; one 1-of-3 withdraw approval by the operator stays pending and cannot execute alone.
+3. **Operator QVUSD runway: closed.** Setups, refund backing, gate top-ups and party payouts are paid by PQFaucet2 `0.0.11383404`. It holds about 985,000 QVUSD and 1,390 HBAR and has two desks (operator and backup `0.0.11383399`). v1 `0.0.11382694` is paused and empty. Still needs the owner:
+   - more QVUSD cannot be minted without the key of `0.0.10729772`;
+   - the two non-operator guardians are owner test wallets;
+   - PQSpendGate `0.0.11380194` is immutable, so its desk and treasury stay the operator: spends, binds and credits need the operator key, and income is swept into the faucet above a 300 QVUSD float;
+   - the material and side topics need the operator's submit key, so failover covers faucet calls only;
+   - desk demo services still pay small amounts from the operator float;
+   - the desk's 24-hour setup cap of 120 is below the contract's 150 per UTC day.
 4. **Funding.** On 9 Nov the owner added testnet HBAR: 500 HBAR from 0.0.11353312 to the operator (`0.0.11353312@1794234670.335104778`, memo `qvitrn/refill@owner`). The keys given for 0.0.6255927 and 0.0.6255880 do not match their on-chain keys (INVALID_SIGNATURE), so that refill came from 0.0.11353312. Separately, 509.41 HBAR arrived from 0.0.10721162 at 19:53 IST (`0.0.10721162@1794234122.335813817`). After the final runs, test-wallet HBAR was swept back to the operator (memo `qvitrn/e2e-sweep@1`).
 
 ## Commits (author BikramBiswas786, noreply)
 
-497cb03, 93bd275, c491331, f140cc1, 072d5d6, cea81dd, c2eb7a1, cc516ba (report and guide), 8ef2480, ee9dc0a, 3ca3682 (PQFaucet, two-wallet mode, ServicePass deprecation), 1a8bd47 (exactly-once fix for a second challenge), and the commit that updated this report.
+497cb03, 93bd275, c491331, f140cc1, 072d5d6, cea81dd, c2eb7a1, cc516ba (report and guide), 8ef2480, ee9dc0a, 3ca3682 (PQFaucet, two-wallet mode, ServicePass deprecation), 1a8bd47 (exactly-once fix for a second challenge), 8a0f413 (PQFaucet2, backup desk, seal speed and big batches), b2a3eb5, e80182e and later (drills, e2e reuse, this report).

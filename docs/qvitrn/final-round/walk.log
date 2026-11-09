@@ -1,0 +1,32 @@
+/ 200 5680ms btns 0 errs 0 Q-VITRN
+/start 200 3434ms btns 27 errs 0 Three steps. No HBAR, no tokens, no setup needed.
+/stamp 200 3011ms btns 11 errs 0 Document stamp
+/batch 200 3029ms btns 11 errs 0 Batch seal
+/rollup 200 2980ms btns 5 errs 0 One root
+/job 200 3041ms btns 10 errs 0 Job receipt
+/relay 200 2997ms btns 8 errs 0 Escrow relay
+/escrow 200 3044ms btns 8 errs 0 Work escrow release
+/tescrow 200 3229ms btns 6 errs 0 Threshold PQ escrow
+/tthreshold 200 3050ms btns 5 errs 0 Threshold ML-DSA
+/ladder 200 2997ms btns 7 errs 0 Payment ladder
+/custody 200 3016ms btns 4 errs 0 Custody auditor pack
+/migrate 200 2993ms btns 4 errs 0 ECDSA → ML-DSA-65 bind
+/guard 200 3028ms btns 7 errs 0 PQ spend guard
+/jobbatch 200 2987ms btns 6 errs 0 Job batch royalties
+/attest 200 3045ms btns 5 errs 0 PQ attestation
+/auction2 200 3259ms btns 8 errs 0 Auction2
+/bridge-fraud 200 3069ms btns 5 errs 0 Optimistic bridge fraud challenge
+/royalty-gate 200 3020ms btns 5 errs 0 Checkpoint-gated royalty
+/segwit 200 3047ms btns 8 errs 0 The signature stays whole
+/cage 200 2994ms btns 4 errs 0 A no-admin contract with one pre-sealed exit
+/stages 200 3103ms btns 0 errs 0 What runs
+/fault 200 3001ms btns 4 errs 0 Omitted leaf
+/check 200 3080ms btns 4 errs 0 Check a seal
+/consume 200 3028ms btns 10 errs 0 Consume a seal
+/offer 200 3033ms btns 3 errs 0 What is for sale
+/ready 200 3571ms btns 0 errs 0 Launch readiness
+/guide 200 4634ms btns 0 errs 0 How to use every desk page
+/compare 200 3547ms btns 0 errs 0 Q-VITRN vs post-quantum chains
+/papers 200 2985ms btns 0 errs 0 Papers
+/services 200 3046ms btns 0 errs 0 What is for service
+exit 0

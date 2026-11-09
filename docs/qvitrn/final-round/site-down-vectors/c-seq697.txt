@@ -1,0 +1,5 @@
+$ node tools/verify.mjs https://testnet.mirrornode.hedera.com 697
+# case (c), expected MISSING_CHUNK, run 2026-11-09 22:59:15 IST
+verify.mjs q-vitrn/seal@1  mirror=https://testnet.mirrornode.hedera.com  seq=0.0.11345042#697
+FAIL MISSING_CHUNK: signature chunk 3 of 4 is not on the mirror in the stated range
+exit code: 1

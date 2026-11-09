@@ -1,0 +1,14 @@
+verify.mjs q-vitrn/seal@1  mirror=https://testnet.mirrornode.hedera.com  seq=0.0.11345042#778
+  ok  R1 commitment 0.0.11345042#778: one 449-byte message; 5 leaves, 755 declared bytes, witness 0.0.11381220#1136..#1194, key 390f820e730fe456… at #1070..#1080
+  ok  R2 key announced first: 0.0.11381220#1070..#1080, 1952 bytes, hashes to the key id
+  ok  R3 witness complete: all 59 messages #1136..#1194 on the mirror; signature 4/4 chunks (#1136, #1157, #1179, #1187), leaf list 1/1 chunks (#1194); 54 unrelated message(s) interleaved
+  ok  R4 leaf list: 5 leaves, none empty, declared lengths total 755 bytes; RFC 9162 Merkle root rebuilt and matches
+  ok  R5 one ML-DSA-65 signature verifies over the root (q-vitrn/seal@1, 5 leaves, 755 bytes)
+  leaves (index, declared bytes, leaf):
+       0         77  338f3167239f3f0ae895c16cda241dff4b61853d1ef3ede38dcf57c620638ed5ec05a43c2363a2e97f84b38430ac350a
+       1        114  27fa1d644fb5e1c3ad01b42728dfc05f917211a3edc826115b846fe004856e4170366d1ae09aff1c8477c4c9e51da5a4
+       2        151  c81df192b5dd442e3c6092c03d9ae4e962759f6c2040d19c97f4b71834ee374198de88aae5025e2a04e98088a679d94a
+       3        188  0d544cc59851dcf1af661269df4c8cbd05240191447169291151624c1837cf462e121c06ffe4baf0e81bb799a30c3365
+       4        225  5e8526949d357cf9ba68e752b20d3eb7369be5b7daae689231c4c901bfa215f872c91b253e73a5105487991dd11a2301
+  hosts contacted: testnet.mirrornode.hedera.com (3 requests)
+PASS 0.0.11345042#778

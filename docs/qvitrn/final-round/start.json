@@ -1,0 +1,468 @@
+{
+  "base": "https://qvitrn.vercel.app",
+  "mode": "metamask",
+  "evm": "0xabb16a15ba7d784e74114a74ef4eee9cda9ed7f3",
+  "accountId": "0.0.11383773",
+  "finalStatus": {
+    "evm": "0xabb16a15ba7d784e74114a74ef4eee9cda9ed7f3",
+    "accountId": "0.0.11383773",
+    "exists": true,
+    "hbar": 0.45389184,
+    "qvusd": 12,
+    "keyType": "ECDSA_SECP256K1",
+    "bound": true,
+    "pkKeccak": "b08c75531bf5623b471a81b274fe6ecc6a171c10ffd3a7f0c1327f67ec2b1d8a",
+    "gateNonce": 19,
+    "credit": 31,
+    "onboarded": true
+  },
+  "setupText": "3. Run a service\nRun all 24\nStamp 1 QVUSD\nfull page\nRun\n\nSeal a short document. Its SHA-384 goes on the topic inside a job signed with ML-DSA-65; your wallet signs the payee line.\n\nDesk circuit 1 QVUSD\nfull page\nRun\n\nRecompute a Bell-pair circuit in the browser, sign the intent with ML-DSA-65, anchor its SHA-384.\n\nBatch 1 QVUSD\nfull page\nRun\n\nFold three lines into one SHA-384 and seal it as one topic message.\n\nRollup 1 QVUSD\nfull page\nRun\n\nPost a Merkle root of three leaves, then prove one leaf against the anchored root.\n\nJob 1 QVUSD\nfull page\nRun\n\nRecord an AI job receipt (prompt, model, output hashed) with you as the payer, and pay for it.\n\nRelay free\nfull page\nRun\n\nYour wallet signs a 1 QVUSD transfer to a desk test wallet (EVM path through the HTS precompile).\n\nEscrow 1 QVUSD\nfull page\nRun\n\nLock a job payment note; release needs your lattice approval plus the worker's (a desk test key), 2 of 2.\n\nThreshold escrow 1 QVUSD\nfull page\nRun\n\nRegister a 2-of-3 ML-DSA-65 policy (you + two desk test keys) and release with 2 approvals.\n\nT-threshold 1 QVUSD\nfull page\nRun\n\nA real 2-of-3 threshold ML-DSA-65 signature (one public key, one FIPS-204 signature) made in this browser with WebAssembly; the desk verifies it and anchors the release.\n\nLadder 1 QVUSD\nfull page\nRun\n\nRegister a payment ladder and release 1 QVUSD on the fast ML-DSA-44 rung, signed in this browser.\n\nCustody pack free\nfull page\nRun\n\nPack your own onboarding receipt into an auditor bundle and anchor its SHA-384 root on the custody topic.\n\nMigrate 1 QVUSD\nfull page\nRun\n\nYour wallet's ECDSA key and a new ML-DSA-65 key both sign one binding; the desk anchors the dual-signed receipt.\n\nGuard 1 QVUSD\nfull page\nRun\n\nRegister a lattice key for your account, then sign a guarded spend; a classical-only spend is refused.\n\nJob batch 1 QVUSD\nfull page\nRun\n\nFold four job hashes into one Merkle root, anchor it, and settle a 90/10 split with you as the worker.\n\nAttest 1 QVUSD\nfull page\nRun\n\nFetch a finalized Sepolia header, sign its digest with ML-DSA-65 in this browser, anchor the attestation.\n\nAuction 1 QVUSD\nfull page\nRun\n\nCommit a sealed bid, then draw with a public drand pulse mixed with your ML-DSA-65 seed signature.\n\nBridge fraud 1 QVUSD\nfull page\nRun\n\nPost a header claim with you as the claimer; a desk test challenger posts a different header at the same height.\n\nRoyalty gate 1 QVUSD\nfull page\nRun\n\nAnchor an epoch checkpoint, then a 1 QVUSD royalty pays you only because the checkpoint exists.\n\nWitness 1 QVUSD\nfull page\nRun\n\nStore the whole 3,309-byte ML-DSA-65 signature where anyone can fetch it; your wallet signs the desk nonce.\n\nCage free\nfull page\nRun\n\nRe-check the cage contract's sealed exit: the ML-DSA-65 witness matches, and the operator pull already failed.\n\nCheck free\nfull page\nRun\n\nLook up a digest on the topic. Uses the stamp this run made, if any.\n\nConsume 1 QVUSD\nfull page\nRun\n\nMark a sealed topic message as read by binding its sequence to the digest you checked.\n\nFault free\nfull page\nRun\n\nSign a receipt for a leaf that is not in the anchored root; the desk shows it as a fault without moving a bond.\n\nOffer free\nfull page\nRun\n\nGet an integer micro-USD quote with the 1.5% desk fee; a fractional rate is refused (no rounding games).\n\nMain topic 0.0.11345042. Receipts for setup and payments: topic 0.0.11380093. Desk test keys play the second signer, worker or challenger where a service needs two parties; each result says so. On /bridge-fraud and /royalty-gate a second real wallet can take that role instead (two-wallet mode).",
+  "setupLinks": [
+    "https://qvitrn.vercel.app/stamp",
+    "https://qvitrn.vercel.app/",
+    "https://qvitrn.vercel.app/batch",
+    "https://qvitrn.vercel.app/rollup",
+    "https://qvitrn.vercel.app/job",
+    "https://qvitrn.vercel.app/relay",
+    "https://qvitrn.vercel.app/escrow",
+    "https://qvitrn.vercel.app/tescrow",
+    "https://qvitrn.vercel.app/tthreshold",
+    "https://qvitrn.vercel.app/ladder",
+    "https://qvitrn.vercel.app/custody",
+    "https://qvitrn.vercel.app/migrate",
+    "https://qvitrn.vercel.app/guard",
+    "https://qvitrn.vercel.app/jobbatch",
+    "https://qvitrn.vercel.app/attest",
+    "https://qvitrn.vercel.app/auction2",
+    "https://qvitrn.vercel.app/bridge-fraud",
+    "https://qvitrn.vercel.app/royalty-gate",
+    "https://qvitrn.vercel.app/segwit",
+    "https://qvitrn.vercel.app/cage",
+    "https://qvitrn.vercel.app/check",
+    "https://qvitrn.vercel.app/consume",
+    "https://qvitrn.vercel.app/fault",
+    "https://qvitrn.vercel.app/offer"
+  ],
+  "results": [
+    {
+      "id": "stamp",
+      "state": "ok",
+      "ms": 6841,
+      "text": "Stamp 1 QVUSD full page Run again Seal a short document. Its SHA-384 goes on the topic inside a job signed with ML-DSA-65; your wallet signs the payee line. ✓ Sealed at sequence 800. The text never left this browser; only its SHA-384 is on the topic. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #942 mirror tx 0.0.10015230@1794245933.749668626 mirror contract 0.0.11380194 Seal: topic 0.0.11345042 #800 mirror tx 0.0.10015230@1794245939.381498494 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/942",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245933.749668626",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245933-749668626",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/800",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245939.381498494",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245939-381498494"
+      ]
+    },
+    {
+      "id": "desk",
+      "state": "ok",
+      "ms": 5619,
+      "text": "Desk circuit 1 QVUSD full page Run again Recompute a Bell-pair circuit in the browser, sign the intent with ML-DSA-65, anchor its SHA-384. ✓ Circuit intent anchored at sequence 801. This is a classical simulation, not a quantum computer. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #943 mirror tx 0.0.10015230@1794245941.495496883 mirror contract 0.0.11380194 Intent: topic 0.0.11345042 #801 mirror tx 0.0.10015230@1794245947.029430690 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/943",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245941.495496883",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245941-495496883",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/801",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245947.029430690",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245947-029430690"
+      ]
+    },
+    {
+      "id": "batch",
+      "state": "ok",
+      "ms": 6331,
+      "text": "Batch 1 QVUSD full page Run again Fold three lines into one SHA-384 and seal it as one topic message. ✓ Sealed at sequence 802. The text never left this browser; only its SHA-384 is on the topic. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #944 mirror tx 0.0.10015230@1794245948.345471217 mirror contract 0.0.11380194 Seal: topic 0.0.11345042 #802 mirror tx 0.0.10015230@1794245950.529500727 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/944",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245948.345471217",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245948-345471217",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/802",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245950.529500727",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245950-529500727"
+      ]
+    },
+    {
+      "id": "rollup",
+      "state": "ok",
+      "ms": 8850,
+      "text": "Rollup 1 QVUSD full page Run again Post a Merkle root of three leaves, then prove one leaf against the anchored root. ✓ Root anchored at sequence 803. A leaf proof checks against the anchored root. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #945 mirror tx 0.0.10015230@1794245952.746250557 mirror contract 0.0.11380194 Root: topic 0.0.11345042 #803 mirror tx 0.0.10015230@1794245959.178185985 mirror file 0.0.11381220/1557/1/1794245958.439261317",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/945",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245952.746250557",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245952-746250557",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/803",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245959.178185985",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245959-178185985"
+      ]
+    },
+    {
+      "id": "job",
+      "state": "ok",
+      "ms": 6032,
+      "text": "Job 1 QVUSD full page Run again Record an AI job receipt (prompt, model, output hashed) with you as the payer, and pay for it. ✓ Job 1ab5b4c5b5c4a55a… recorded at sequence 804; the gate receipt carries the payment. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #946 mirror tx 0.0.10015230@1794245961.387550570 mirror contract 0.0.11380194 Job receipt: topic 0.0.11345042 #804 mirror tx 0.0.10015230@1794245965.523152955 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/946",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245961.387550570",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245961-387550570",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/804",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245965.523152955",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245965-523152955"
+      ]
+    },
+    {
+      "id": "relay",
+      "state": "ok",
+      "ms": 4433,
+      "text": "Relay free full page Run again Your wallet signs a 1 QVUSD transfer to a desk test wallet (EVM path through the HTS precompile). ✓ Your wallet sent 1 QVUSD to desk wallet 0.0.11360721. The desk never held your key. Wallet-signed transfer: tx 0x00fdecebad… account 0.0.11360721",
+      "links": [
+        "https://hashscan.io/testnet/transaction/0x00fdecebad2d9a68aea8067d2b75559d61bbf4c634f719be5ce78dd374967814",
+        "https://hashscan.io/testnet/account/0.0.11360721"
+      ]
+    },
+    {
+      "id": "escrow",
+      "state": "ok",
+      "ms": 5335,
+      "text": "Escrow 1 QVUSD full page Run again Lock a job payment note; release needs your lattice approval plus the worker's (a desk test key), 2 of 2. ✓ 2-of-2 lattice approvals verified and anchored at 805. \"you\" signed in this browser; the others are desk test keys. Multi-signature, not a single threshold signature. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #947 mirror tx 0.0.10015230@1794245972.194913370 mirror contract 0.0.11380194 Release note: topic 0.0.11345042 #805 mirror tx 0.0.10015230@1794245974.992090877 mirror Scheduled transfer (needs the cage keys): tx 0.0.10015230@1794245974.",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/947",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245972.194913370",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245972-194913370",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/805",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245974.992090877",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245974-992090877",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245974.043273345",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245974-043273345",
+        "https://hashscan.io/testnet/schedule/0.0.11383950"
+      ]
+    },
+    {
+      "id": "tescrow",
+      "state": "ok",
+      "ms": 5851,
+      "text": "Threshold escrow 1 QVUSD full page Run again Register a 2-of-3 ML-DSA-65 policy (you + two desk test keys) and release with 2 approvals. ✓ 2-of-3 lattice approvals verified and anchored at 806. \"you\" signed in this browser; the others are desk test keys. Multi-signature, not a single threshold signature. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #948 mirror tx 0.0.10015230@1794245978.581066976 mirror contract 0.0.11380194 Release note: topic 0.0.11345042 #806 mirror tx 0.0.10015230@1794245979.511833640 mirror Scheduled transfer (needs the cage keys): tx 0.0.10015230@1794245981.9143",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/948",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245978.581066976",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245978-581066976",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/806",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245979.511833640",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245979-511833640",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245981.914381437",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245981-914381437",
+        "https://hashscan.io/testnet/schedule/0.0.11383951"
+      ]
+    },
+    {
+      "id": "tthreshold",
+      "state": "ok",
+      "ms": 7933,
+      "text": "T-threshold 1 QVUSD full page Run again A real 2-of-3 threshold ML-DSA-65 signature (one public key, one FIPS-204 signature) made in this browser with WebAssembly; the desk verifies it and anchors the release. ✓ One 3309-byte ML-DSA-65 signature from 2 of 3 shares verified under one public key; release anchored at 807, transfer scheduled as 0.0.11383953. All three parties ran in this tab (academic PoC, ePrint 2026/013). Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #949 mirror tx 0.0.10015230@1794245988.503570389 mirror contract 0.0.11380194 Threshold release: topic 0.0.11345042 #807 m",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/949",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245988.503570389",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245988-503570389",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/807",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245991.021018492",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245991-021018492",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245988.175078296",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245988-175078296",
+        "https://hashscan.io/testnet/schedule/0.0.11383953"
+      ]
+    },
+    {
+      "id": "ladder",
+      "state": "ok",
+      "ms": 5716,
+      "text": "Ladder 1 QVUSD full page Run again Register a payment ladder and release 1 QVUSD on the fast ML-DSA-44 rung, signed in this browser. ✓ Fast rung verified and anchored at 808. Policy 732baddb2709… Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #950 mirror tx 0.0.10015230@1794245992.691591936 mirror contract 0.0.11380194 Ladder release: topic 0.0.11345042 #808 mirror tx 0.0.10015230@1794245993.592357470 mirror Scheduled transfer (needs the cage keys): tx 0.0.10015230@1794245995.031459506 mirror schedule 0.0.11383954",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/950",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245992.691591936",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245992-691591936",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/808",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245993.592357470",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245993-592357470",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245995.031459506",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245995-031459506",
+        "https://hashscan.io/testnet/schedule/0.0.11383954"
+      ]
+    },
+    {
+      "id": "custody",
+      "state": "ok",
+      "ms": 3247,
+      "text": "Custody pack free full page Run again Pack your own onboarding receipt into an auditor bundle and anchor its SHA-384 root on the custody topic. ✓ Pack root anchored at custody sequence 30 and main sequence 809. Custody pack: topic 0.0.11361992 #30 mirror tx 0.0.10015230@1794245997.420139786 mirror Pointer on main topic: topic 0.0.11345042 #809 mirror tx 0.0.10015230@1794245999.885642479 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11361992",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11361992/messages/30",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245997.420139786",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245997-420139786",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/809",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794245999.885642479",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245999-885642479"
+      ]
+    },
+    {
+      "id": "migrate",
+      "state": "ok",
+      "ms": 5885,
+      "text": "Migrate 1 QVUSD full page Run again Your wallet's ECDSA key and a new ML-DSA-65 key both sign one binding; the desk anchors the dual-signed receipt. ✓ Binding anchored at 810. Your Hedera account key does not change; this records that the lattice key speaks for it. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #951 mirror tx 0.0.10015230@1794246004.112278253 mirror contract 0.0.11380194 Dual-signed binding: topic 0.0.11345042 #810 mirror tx 0.0.10015230@1794246004.985078486 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/951",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246004.112278253",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246004-112278253",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/810",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246004.985078486",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246004-985078486"
+      ]
+    },
+    {
+      "id": "guard",
+      "state": "ok",
+      "ms": 8983,
+      "text": "Guard 1 QVUSD full page Run again Register a lattice key for your account, then sign a guarded spend; a classical-only spend is refused. ✓ Key registered at 811; the lattice-signed spend verified. A classical-only spend was refused: Refused. The desk will not ScheduleCreate a guarded spend without a valid ML-DSA Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #952 mirror tx 0.0.10015230@1794246004.662059133 mirror contract 0.0.11380194 Guard key: topic 0.0.11345042 #811 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/952",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246004.662059133",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246004-662059133",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/811"
+      ]
+    },
+    {
+      "id": "jobbatch",
+      "state": "ok",
+      "ms": 4865,
+      "text": "Job batch 1 QVUSD full page Run again Fold four job hashes into one Merkle root, anchor it, and settle a 90/10 split with you as the worker. ✓ Root anchored at 812. Merkle mode (the STARK modes stay on /jobbatch). Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #953 mirror tx 0.0.10015230@1794246016.347435720 mirror contract 0.0.11380194 Batch root: topic 0.0.11345042 #812 mirror tx 0.0.10015230@1794246016.928598325 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/953",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246016.347435720",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246016-347435720",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/812",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246016.928598325",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246016-928598325"
+      ]
+    },
+    {
+      "id": "attest",
+      "state": "ok",
+      "ms": 5100,
+      "text": "Attest 1 QVUSD full page Run again Fetch a finalized Sepolia header, sign its digest with ML-DSA-65 in this browser, anchor the attestation. ✓ Header 12098984 attested at 813. HCS is the anchor, not a light client. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #954 mirror tx 0.0.10015230@1794246019.232816206 mirror contract 0.0.11380194 Attestation: topic 0.0.11345042 #813 mirror tx 0.0.10015230@1794246021.383205887 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/954",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246019.232816206",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246019-232816206",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/813",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246021.383205887",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246021-383205887"
+      ]
+    },
+    {
+      "id": "auction2",
+      "state": "ok",
+      "ms": 7584,
+      "text": "Auction 1 QVUSD full page Run again Commit a sealed bid, then draw with a public drand pulse mixed with your ML-DSA-65 seed signature. ✓ Bid committed at 814; winner 0.0.11383773 from drand round 6627166. Not a quantum random source. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #955 mirror tx 0.0.10015230@1794246025.815375915 mirror contract 0.0.11380194 Bid commit: topic 0.0.11345042 #814 mirror Draw: topic 0.0.11345042 #815 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/955",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246025.815375915",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246025-815375915",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/814",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/815"
+      ]
+    },
+    {
+      "id": "bridge",
+      "state": "ok",
+      "ms": 5884,
+      "text": "Bridge fraud 1 QVUSD full page Run again Post a header claim with you as the claimer; a desk test challenger posts a different header at the same height. ✓ Claim at 816, challenge at 817. The mismatch is the fraud proof. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #956 mirror tx 0.0.10015230@1794246031.958896774 mirror contract 0.0.11380194 Claim: topic 0.0.11345042 #816 mirror Challenge: topic 0.0.11345042 #817 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/956",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246031.958896774",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246031-958896774",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/816",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/817"
+      ]
+    },
+    {
+      "id": "royalty",
+      "state": "ok",
+      "ms": 6064,
+      "text": "Royalty gate 1 QVUSD full page Run again Anchor an epoch checkpoint, then a 1 QVUSD royalty pays you only because the checkpoint exists. ✓ Checkpoint 818, royalty 819; 1 QVUSD reached your account. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #957 mirror tx 0.0.10015230@1794246037.941851227 mirror contract 0.0.11380194 Checkpoint: topic 0.0.11345042 #818 mirror Royalty: topic 0.0.11345042 #819 mirror tx 0.0.10015230@1794246041.493544060 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/957",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246037.941851227",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246037-941851227",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/818",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/819",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246041.493544060",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246041-493544060"
+      ]
+    },
+    {
+      "id": "witness",
+      "state": "ok",
+      "ms": 10267,
+      "text": "Witness 1 QVUSD full page Run again Store the whole 3,309-byte ML-DSA-65 signature where anyone can fetch it; your wallet signs the desk nonce. ✓ Full ML-DSA-65 witness stored on the topic from sequence 820; the note at 826 points to it and the desk re-read it from the mirror. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #958 mirror tx 0.0.10015230@1794246046.289132202 mirror contract 0.0.11380194 Witness chunks: topic 0.0.11345042 #820 mirror Witness note: topic 0.0.11345042 #826 mirror tx 0.0.10015230@1794246050.171330362 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/958",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246046.289132202",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246046-289132202",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/820",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/826",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246050.171330362",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246050-171330362"
+      ]
+    },
+    {
+      "id": "cage",
+      "state": "ok",
+      "ms": 564,
+      "text": "Cage free full page Run again Re-check the cage contract's sealed exit: the ML-DSA-65 witness matches, and the operator pull already failed. ✓ ML-DSA-65 matches the sealed leaf. Operator pull: INVALID_SIGNATURE. The contract itself does not verify ML-DSA. Cage: topic 0.0.11345042 #225 mirror contract 0.0.11375395",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/225",
+        "https://hashscan.io/testnet/contract/0.0.11375395"
+      ]
+    },
+    {
+      "id": "check",
+      "state": "ok",
+      "ms": 899,
+      "text": "Check free full page Run again Look up a digest on the topic. Uses the stamp this run made, if any. ✓ Scanned 25 topic messages; 0 matches for a digest that was never sealed (correct answer: none). Topic scanned:",
+      "links": []
+    },
+    {
+      "id": "consume",
+      "state": "ok",
+      "ms": 6516,
+      "text": "Consume 1 QVUSD full page Run again Mark a sealed topic message as read by binding its sequence to the digest you checked. ✓ Sealed at sequence 827. The text never left this browser; only its SHA-384 is on the topic. Paid 1 QVUSD credit (PQSpendGate): topic 0.0.11380093 #959 mirror tx 0.0.10015230@1794246056.357768395 mirror contract 0.0.11380194 Seal: topic 0.0.11345042 #827 mirror tx 0.0.10015230@1794246058.564704027 mirror",
+      "links": [
+        "https://hashscan.io/testnet/topic/0.0.11380093",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/959",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246056.357768395",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246056-357768395",
+        "https://hashscan.io/testnet/contract/0.0.11380194",
+        "https://hashscan.io/testnet/topic/0.0.11345042",
+        "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/827",
+        "https://hashscan.io/testnet/transaction/0.0.10015230@1794246058.564704027",
+        "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794246058-564704027"
+      ]
+    },
+    {
+      "id": "fault",
+      "state": "ok",
+      "ms": 581,
+      "text": "Fault free full page Run again Sign a receipt for a leaf that is not in the anchored root; the desk shows it as a fault without moving a bond. ✓ A valid receipt names a leaf that is not in the anchored root. No bond moved. There is no referee contract.",
+      "links": []
+    },
+    {
+      "id": "offer",
+      "state": "ok",
+      "ms": 1051,
+      "text": "Offer free full page Run again Get an integer micro-USD quote with the 1.5% desk fee; a fractional rate is refused (no rounding games). ✓ Quote {\"ok\":true,\"grossMicroUsd\":100000,\"feeMicroUsd\":1500,\"netMicroUsd\":98500}. Fractional rate: refused.",
+      "links": []
+    }
+  ],
+  "consoleErrors": [],
+  "signerCalls": [
+    "eth_requestAccounts",
+    "personal_sign",
+    "personal_sign",
+    "wallet_switchEthereumChain",
+    "eth_sendTransaction",
+    "personal_sign",
+    "personal_sign",
+    "personal_sign",
+    "personal_sign"
+  ],
+  "log": [
+    "4.3s connected 0xabb16a15ba7d784e74114a74ef4eee9cda9ed7f3",
+    "247.3s setup: 3. Run a service Run all 24 Stamp 1 QVUSD full page Run Seal a short document. Its SHA-384 goes on the topic inside a job signed with ML-DSA-65; your wallet signs the payee line. Desk circuit 1 QVUSD full page Run Recompute a Bell-pair circuit in the browser, sign the intent with ML-DSA-65, anchor i",
+    "247.4s SETUP FAILED",
+    "254.2s stamp: ok (6.8s) Stamp 1 QVUSD full page Run again Seal a short document. Its SHA-384 goes on the topic inside a job signed with ML-DSA-65; your wallet signs the payee line. ✓ Sealed at sequence 800. The text never left this browser; onl",
+    "259.8s desk: ok (5.6s) Desk circuit 1 QVUSD full page Run again Recompute a Bell-pair circuit in the browser, sign the intent with ML-DSA-65, anchor its SHA-384. ✓ Circuit intent anchored at sequence 801. This is a classical simulation, not a ",
+    "266.2s batch: ok (6.3s) Batch 1 QVUSD full page Run again Fold three lines into one SHA-384 and seal it as one topic message. ✓ Sealed at sequence 802. The text never left this browser; only its SHA-384 is on the topic. Paid 1 QVUSD credit (PQS",
+    "275.0s rollup: ok (8.8s) Rollup 1 QVUSD full page Run again Post a Merkle root of three leaves, then prove one leaf against the anchored root. ✓ Root anchored at sequence 803. A leaf proof checks against the anchored root. Paid 1 QVUSD credit (P",
+    "281.0s job: ok (6.0s) Job 1 QVUSD full page Run again Record an AI job receipt (prompt, model, output hashed) with you as the payer, and pay for it. ✓ Job 1ab5b4c5b5c4a55a… recorded at sequence 804; the gate receipt carries the payment. Paid ",
+    "285.5s relay: ok (4.4s) Relay free full page Run again Your wallet signs a 1 QVUSD transfer to a desk test wallet (EVM path through the HTS precompile). ✓ Your wallet sent 1 QVUSD to desk wallet 0.0.11360721. The desk never held your key. Walle",
+    "290.8s escrow: ok (5.3s) Escrow 1 QVUSD full page Run again Lock a job payment note; release needs your lattice approval plus the worker's (a desk test key), 2 of 2. ✓ 2-of-2 lattice approvals verified and anchored at 805. \"you\" signed in this b",
+    "296.7s tescrow: ok (5.9s) Threshold escrow 1 QVUSD full page Run again Register a 2-of-3 ML-DSA-65 policy (you + two desk test keys) and release with 2 approvals. ✓ 2-of-3 lattice approvals verified and anchored at 806. \"you\" signed in this brows",
+    "304.6s tthreshold: ok (7.9s) T-threshold 1 QVUSD full page Run again A real 2-of-3 threshold ML-DSA-65 signature (one public key, one FIPS-204 signature) made in this browser with WebAssembly; the desk verifies it and anchors the release. ✓ One 3309",
+    "310.3s ladder: ok (5.7s) Ladder 1 QVUSD full page Run again Register a payment ladder and release 1 QVUSD on the fast ML-DSA-44 rung, signed in this browser. ✓ Fast rung verified and anchored at 808. Policy 732baddb2709… Paid 1 QVUSD credit (PQS",
+    "313.6s custody: ok (3.2s) Custody pack free full page Run again Pack your own onboarding receipt into an auditor bundle and anchor its SHA-384 root on the custody topic. ✓ Pack root anchored at custody sequence 30 and main sequence 809. Custody p",
+    "319.4s migrate: ok (5.9s) Migrate 1 QVUSD full page Run again Your wallet's ECDSA key and a new ML-DSA-65 key both sign one binding; the desk anchors the dual-signed receipt. ✓ Binding anchored at 810. Your Hedera account key does not change; thi",
+    "328.4s guard: ok (9.0s) Guard 1 QVUSD full page Run again Register a lattice key for your account, then sign a guarded spend; a classical-only spend is refused. ✓ Key registered at 811; the lattice-signed spend verified. A classical-only spend ",
+    "333.3s jobbatch: ok (4.9s) Job batch 1 QVUSD full page Run again Fold four job hashes into one Merkle root, anchor it, and settle a 90/10 split with you as the worker. ✓ Root anchored at 812. Merkle mode (the STARK modes stay on /jobbatch). Paid 1",
+    "338.4s attest: ok (5.1s) Attest 1 QVUSD full page Run again Fetch a finalized Sepolia header, sign its digest with ML-DSA-65 in this browser, anchor the attestation. ✓ Header 12098984 attested at 813. HCS is the anchor, not a light client. Paid ",
+    "346.0s auction2: ok (7.6s) Auction 1 QVUSD full page Run again Commit a sealed bid, then draw with a public drand pulse mixed with your ML-DSA-65 seed signature. ✓ Bid committed at 814; winner 0.0.11383773 from drand round 6627166. Not a quantum r",
+    "351.9s bridge: ok (5.9s) Bridge fraud 1 QVUSD full page Run again Post a header claim with you as the claimer; a desk test challenger posts a different header at the same height. ✓ Claim at 816, challenge at 817. The mismatch is the fraud proof.",
+    "357.9s royalty: ok (6.1s) Royalty gate 1 QVUSD full page Run again Anchor an epoch checkpoint, then a 1 QVUSD royalty pays you only because the checkpoint exists. ✓ Checkpoint 818, royalty 819; 1 QVUSD reached your account. Paid 1 QVUSD credit (P",
+    "368.2s witness: ok (10.3s) Witness 1 QVUSD full page Run again Store the whole 3,309-byte ML-DSA-65 signature where anyone can fetch it; your wallet signs the desk nonce. ✓ Full ML-DSA-65 witness stored on the topic from sequence 820; the note at ",
+    "368.7s cage: ok (0.6s) Cage free full page Run again Re-check the cage contract's sealed exit: the ML-DSA-65 witness matches, and the operator pull already failed. ✓ ML-DSA-65 matches the sealed leaf. Operator pull: INVALID_SIGNATURE. The cont",
+    "369.6s check: ok (0.9s) Check free full page Run again Look up a digest on the topic. Uses the stamp this run made, if any. ✓ Scanned 25 topic messages; 0 matches for a digest that was never sealed (correct answer: none). Topic scanned:",
+    "376.2s consume: ok (6.5s) Consume 1 QVUSD full page Run again Mark a sealed topic message as read by binding its sequence to the digest you checked. ✓ Sealed at sequence 827. The text never left this browser; only its SHA-384 is on the topic. Pai",
+    "376.7s fault: ok (0.6s) Fault free full page Run again Sign a receipt for a leaf that is not in the anchored root; the desk shows it as a fault without moving a bond. ✓ A valid receipt names a leaf that is not in the anchored root. No bond move",
+    "377.8s offer: ok (1.1s) Offer free full page Run again Get an integer micro-USD quote with the 1.5% desk fee; a fractional rate is refused (no rounding games). ✓ Quote {\"ok\":true,\"grossMicroUsd\":100000,\"feeMicroUsd\":1500,\"netMicroUsd\":98500}. F"
+  ],
+  "at": "2026-11-09T17:41:10.628Z"
+}

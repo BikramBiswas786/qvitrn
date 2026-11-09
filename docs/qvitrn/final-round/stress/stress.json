@@ -1,0 +1,1315 @@
+{
+  "base": "https://qvitrn.vercel.app",
+  "started": "2026-11-09T17:24:36.246Z",
+  "wallets": 22,
+  "onboard": [
+    {
+      "evm": "0xb93682a04b4c404acfba0ffe4ecae226150af659",
+      "ok": true,
+      "ms": 7867,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245072.833258166",
+      "sealKey": {
+        "kfirst": 1069,
+        "klast": 1074,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x1c123e1a710b86d933d62efb68dbc2633d5047d1",
+      "ok": true,
+      "ms": 7974,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.552566675",
+      "sealKey": {
+        "kfirst": 1065,
+        "klast": 1066,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x62ae18d258178af23ac0f161e926c3707036d154",
+      "ok": true,
+      "ms": 8123,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245072.136299946",
+      "sealKey": {
+        "kfirst": 1100,
+        "klast": 1102,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0xaef6f9dab4165467a0a090247e64acde848dcc36",
+      "ok": true,
+      "ms": 7653,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245073.606023079",
+      "sealKey": {
+        "kfirst": 1077,
+        "klast": 1082,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x95c04acef6dca9c79f35e3de365fd1d15722037c",
+      "ok": true,
+      "ms": 7948,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.327686005",
+      "sealKey": {
+        "kfirst": 1089,
+        "klast": 1092,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0xabb16a15ba7d784e74114a74ef4eee9cda9ed7f3",
+      "ok": true,
+      "ms": 6044,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245075.726625695",
+      "sealKey": {
+        "kfirst": 1081,
+        "klast": 1085,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0xf01326a5da6d2d44301f4e47c3ade635c54969b0",
+      "ok": true,
+      "ms": 5623,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245071.504982171",
+      "sealKey": {
+        "kfirst": 1061,
+        "klast": 1062,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x2f27c14f34c7bf989298bbaab9cbb88e131147d4",
+      "ok": true,
+      "ms": 7296,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245072.604033710",
+      "sealKey": {
+        "kfirst": 1067,
+        "klast": 1068,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x449d4977fe823a4745286e3e81973bc79bd0a0b9",
+      "ok": true,
+      "ms": 5830,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.219179696",
+      "sealKey": {
+        "kfirst": 1064,
+        "klast": 1078,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x261a29e09fd42fb7f1e4eab242aa66e20455215c",
+      "ok": true,
+      "ms": 7066,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245073.735240089",
+      "sealKey": {
+        "kfirst": 1056,
+        "klast": 1057,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x2a6fc74cab5ec57088c79393a27505db00371ec2",
+      "ok": true,
+      "ms": 5531,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245073.276875199",
+      "sealKey": {
+        "kfirst": 1060,
+        "klast": 1063,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0xb3eee1a96f8695c04c5c4f1ecc0ca8cbee27dcb9",
+      "ok": true,
+      "ms": 7905,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245071.974395663",
+      "sealKey": {
+        "kfirst": 1091,
+        "klast": 1094,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x5a844f725e1134df48fd3bcfac1ad5ac0488c973",
+      "ok": true,
+      "ms": 7694,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.060555099",
+      "sealKey": {
+        "kfirst": 1072,
+        "klast": 1079,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0xc4dfdc9ccd7352ab6fb57a877514e0cba00a646f",
+      "ok": true,
+      "ms": 7644,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.223544404",
+      "sealKey": {
+        "kfirst": 1070,
+        "klast": 1080,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x6f21440d08207fd5f0eb68db2c93aea8104555a0",
+      "ok": true,
+      "ms": 8106,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.726940413",
+      "sealKey": {
+        "kfirst": 1096,
+        "klast": 1098,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0xc9c37fa75fbf3997419a690ff8f8fe4a6375fced",
+      "ok": true,
+      "ms": 5460,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245073.018077121",
+      "sealKey": {
+        "kfirst": 1058,
+        "klast": 1059,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x79c26504a7095ffd33008e20948c8743345d00cb",
+      "ok": true,
+      "ms": 6521,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.628816677",
+      "sealKey": {
+        "kfirst": 1054,
+        "klast": 1055,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x065febe978988623dad7df79257542e01ed52894",
+      "ok": true,
+      "ms": 8148,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245075.415131291",
+      "sealKey": {
+        "kfirst": 1093,
+        "klast": 1095,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x3685369d0ab59a9d446293e2302cc1d35d891085",
+      "ok": true,
+      "ms": 7944,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245071.885156377",
+      "sealKey": {
+        "kfirst": 1071,
+        "klast": 1073,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x2b49974be10f974f35ace3e2a971042bbd0859ec",
+      "ok": true,
+      "ms": 8174,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245072.178465901",
+      "sealKey": {
+        "kfirst": 1099,
+        "klast": 1101,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0xed3f4ec96b89032173e18827779a1ec6c2fd147c",
+      "ok": true,
+      "ms": 7502,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245075.717240323",
+      "sealKey": {
+        "kfirst": 1075,
+        "klast": 1076,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x56302f14d6e2ebc8ef52d0a46fe1bd3e413a2526",
+      "ok": true,
+      "ms": 7811,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245075.397755116",
+      "sealKey": {
+        "kfirst": 1086,
+        "klast": 1088,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x5ac86c28d4a3aef6c181ffab74846e5747a697e8",
+      "ok": true,
+      "ms": 8000,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245074.455235376",
+      "sealKey": {
+        "kfirst": 1083,
+        "klast": 1084,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x1256c763804142b53c77f0e568d2e27ade132bb8",
+      "ok": true,
+      "ms": 8209,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245073.785259367",
+      "sealKey": {
+        "kfirst": 1097,
+        "klast": 1103,
+        "announcedNow": true
+      }
+    },
+    {
+      "evm": "0x5324031ee31272835eceb2f91f9cb3e2f3616f3e",
+      "ok": true,
+      "ms": 7775,
+      "http": 200,
+      "fundSource": "faucet",
+      "fundDesk": "operator",
+      "faucet": "0.0.11383404",
+      "fundTx": "0.0.10015230@1794245073.565134991",
+      "sealKey": {
+        "kfirst": 1087,
+        "klast": 1090,
+        "announcedNow": true
+      }
+    }
+  ],
+  "seals": [
+    {
+      "kind": "parallel-5",
+      "evm": "0xb93682a04b4c404acfba0ffe4ecae226150af659",
+      "ok": true,
+      "ms": 4074,
+      "calls": 1,
+      "seq": "762",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1104,
+        "last": 1108
+      },
+      "announcement": {
+        "kfirst": 1069,
+        "klast": 1074,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 28,
+        "paid": 1195,
+        "key": 1216,
+        "witness": 1875,
+        "commitment": 2598,
+        "sideReceipt": 2598
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x1c123e1a710b86d933d62efb68dbc2633d5047d1",
+      "ok": true,
+      "ms": 4866,
+      "calls": 1,
+      "seq": "771",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1160,
+        "last": 1174
+      },
+      "announcement": {
+        "kfirst": 1065,
+        "klast": 1066,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 17,
+        "paid": 1442,
+        "key": 1465,
+        "witness": 2039,
+        "commitment": 2753,
+        "sideReceipt": 2753
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x62ae18d258178af23ac0f161e926c3707036d154",
+      "ok": true,
+      "ms": 4796,
+      "calls": 1,
+      "seq": "772",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1124,
+        "last": 1158
+      },
+      "announcement": {
+        "kfirst": 1100,
+        "klast": 1102,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 4,
+        "paid": 1215,
+        "key": 1240,
+        "witness": 2273,
+        "commitment": 2862,
+        "sideReceipt": 2862
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0xaef6f9dab4165467a0a090247e64acde848dcc36",
+      "ok": true,
+      "ms": 5149,
+      "calls": 1,
+      "seq": "776",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1147,
+        "last": 1195
+      },
+      "announcement": {
+        "kfirst": 1077,
+        "klast": 1082,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 33,
+        "paid": 1270,
+        "key": 1301,
+        "witness": 2324,
+        "commitment": 3028,
+        "sideReceipt": 3028
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x95c04acef6dca9c79f35e3de365fd1d15722037c",
+      "ok": true,
+      "ms": 5043,
+      "calls": 1,
+      "seq": "774",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1127,
+        "last": 1177
+      },
+      "announcement": {
+        "kfirst": 1089,
+        "klast": 1092,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 13,
+        "paid": 1144,
+        "key": 1166,
+        "witness": 2334,
+        "commitment": 3043,
+        "sideReceipt": 3043
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0xabb16a15ba7d784e74114a74ef4eee9cda9ed7f3",
+      "ok": true,
+      "ms": 4228,
+      "calls": 1,
+      "seq": "763",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1111,
+        "last": 1116
+      },
+      "announcement": {
+        "kfirst": 1081,
+        "klast": 1085,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 23,
+        "paid": 929,
+        "key": 949,
+        "witness": 1507,
+        "commitment": 2141,
+        "sideReceipt": 2141
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0xf01326a5da6d2d44301f4e47c3ade635c54969b0",
+      "ok": true,
+      "ms": 5577,
+      "calls": 1,
+      "seq": "783",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1200,
+        "last": 1213
+      },
+      "announcement": {
+        "kfirst": 1061,
+        "klast": 1062,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 21,
+        "paid": 1519,
+        "key": 1538,
+        "witness": 2786,
+        "commitment": 3471,
+        "sideReceipt": 3471
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x2f27c14f34c7bf989298bbaab9cbb88e131147d4",
+      "ok": true,
+      "ms": 5332,
+      "calls": 1,
+      "seq": "780",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1185,
+        "last": 1209
+      },
+      "announcement": {
+        "kfirst": 1067,
+        "klast": 1068,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 11,
+        "paid": 1370,
+        "key": 1394,
+        "witness": 2539,
+        "commitment": 3248,
+        "sideReceipt": 3248
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x449d4977fe823a4745286e3e81973bc79bd0a0b9",
+      "ok": true,
+      "ms": 4562,
+      "calls": 1,
+      "seq": "766",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1128,
+        "last": 1143
+      },
+      "announcement": {
+        "kfirst": 1064,
+        "klast": 1078,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 15,
+        "paid": 1187,
+        "key": 1210,
+        "witness": 1905,
+        "commitment": 2502,
+        "sideReceipt": 2502
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x261a29e09fd42fb7f1e4eab242aa66e20455215c",
+      "ok": true,
+      "ms": 5387,
+      "calls": 1,
+      "seq": "781",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1166,
+        "last": 1207
+      },
+      "announcement": {
+        "kfirst": 1056,
+        "klast": 1057,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 10,
+        "paid": 1195,
+        "key": 1226,
+        "witness": 2402,
+        "commitment": 3105,
+        "sideReceipt": 3105
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x2a6fc74cab5ec57088c79393a27505db00371ec2",
+      "ok": true,
+      "ms": 4431,
+      "calls": 1,
+      "seq": "764",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1118,
+        "last": 1125
+      },
+      "announcement": {
+        "kfirst": 1060,
+        "klast": 1063,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 40,
+        "paid": 1021,
+        "key": 1043,
+        "witness": 1835,
+        "commitment": 2425,
+        "sideReceipt": 2425
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0xb3eee1a96f8695c04c5c4f1ecc0ca8cbee27dcb9",
+      "ok": true,
+      "ms": 4898,
+      "calls": 1,
+      "seq": "775",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1141,
+        "last": 1191
+      },
+      "announcement": {
+        "kfirst": 1091,
+        "klast": 1094,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 34,
+        "paid": 1248,
+        "key": 1270,
+        "witness": 2277,
+        "commitment": 2847,
+        "sideReceipt": 2847
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x5a844f725e1134df48fd3bcfac1ad5ac0488c973",
+      "ok": true,
+      "ms": 4875,
+      "calls": 1,
+      "seq": "773",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1134,
+        "last": 1184
+      },
+      "announcement": {
+        "kfirst": 1072,
+        "klast": 1079,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 5,
+        "paid": 1365,
+        "key": 1432,
+        "witness": 2431,
+        "commitment": 3025,
+        "sideReceipt": 3025
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0xc4dfdc9ccd7352ab6fb57a877514e0cba00a646f",
+      "ok": true,
+      "ms": 5038,
+      "calls": 1,
+      "seq": "778",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1136,
+        "last": 1194
+      },
+      "announcement": {
+        "kfirst": 1070,
+        "klast": 1080,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 19,
+        "paid": 1394,
+        "key": 1414,
+        "witness": 2584,
+        "commitment": 3152,
+        "sideReceipt": 3152
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x6f21440d08207fd5f0eb68db2c93aea8104555a0",
+      "ok": true,
+      "ms": 4737,
+      "calls": 1,
+      "seq": "770",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1161,
+        "last": 1171
+      },
+      "announcement": {
+        "kfirst": 1096,
+        "klast": 1098,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 9,
+        "paid": 1258,
+        "key": 1285,
+        "witness": 1848,
+        "commitment": 2563,
+        "sideReceipt": 2563
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0xc9c37fa75fbf3997419a690ff8f8fe4a6375fced",
+      "ok": true,
+      "ms": 4524,
+      "calls": 1,
+      "seq": "767",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1139,
+        "last": 1150
+      },
+      "announcement": {
+        "kfirst": 1058,
+        "klast": 1059,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 19,
+        "paid": 1327,
+        "key": 1358,
+        "witness": 1935,
+        "commitment": 2538,
+        "sideReceipt": 2538
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x79c26504a7095ffd33008e20948c8743345d00cb",
+      "ok": true,
+      "ms": 5024,
+      "calls": 1,
+      "seq": "777",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1167,
+        "last": 1203
+      },
+      "announcement": {
+        "kfirst": 1054,
+        "klast": 1055,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 11,
+        "paid": 1043,
+        "key": 1065,
+        "witness": 2058,
+        "commitment": 2628,
+        "sideReceipt": 2628
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x065febe978988623dad7df79257542e01ed52894",
+      "ok": true,
+      "ms": 5313,
+      "calls": 1,
+      "seq": "782",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1176,
+        "last": 1210
+      },
+      "announcement": {
+        "kfirst": 1093,
+        "klast": 1095,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 9,
+        "paid": 1332,
+        "key": 1355,
+        "witness": 2588,
+        "commitment": 3299,
+        "sideReceipt": 3299
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x3685369d0ab59a9d446293e2302cc1d35d891085",
+      "ok": true,
+      "ms": 4637,
+      "calls": 1,
+      "seq": "768",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1121,
+        "last": 1145
+      },
+      "announcement": {
+        "kfirst": 1071,
+        "klast": 1073,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 3,
+        "paid": 1128,
+        "key": 1150,
+        "witness": 2013,
+        "commitment": 2719,
+        "sideReceipt": 2719
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x2b49974be10f974f35ace3e2a971042bbd0859ec",
+      "ok": true,
+      "ms": 5079,
+      "calls": 1,
+      "seq": "779",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1183,
+        "last": 1206
+      },
+      "announcement": {
+        "kfirst": 1099,
+        "klast": 1101,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 9,
+        "paid": 1086,
+        "key": 1108,
+        "witness": 2108,
+        "commitment": 2678,
+        "sideReceipt": 2678
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0xed3f4ec96b89032173e18827779a1ec6c2fd147c",
+      "ok": true,
+      "ms": 4479,
+      "calls": 1,
+      "seq": "765",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1109,
+        "last": 1119
+      },
+      "announcement": {
+        "kfirst": 1075,
+        "klast": 1076,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 10,
+        "paid": 1239,
+        "key": 1262,
+        "witness": 2342,
+        "commitment": 3054,
+        "sideReceipt": 3054
+      }
+    },
+    {
+      "kind": "parallel-5",
+      "evm": "0x56302f14d6e2ebc8ef52d0a46fe1bd3e413a2526",
+      "ok": true,
+      "ms": 4523,
+      "calls": 1,
+      "seq": "769",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1144,
+        "last": 1163
+      },
+      "announcement": {
+        "kfirst": 1086,
+        "klast": 1088,
+        "announcedNow": false
+      },
+      "restarts": 0,
+      "timing": {
+        "checked": 9,
+        "paid": 1104,
+        "key": 1131,
+        "witness": 1843,
+        "commitment": 2363,
+        "sideReceipt": 2363
+      }
+    },
+    {
+      "kind": "same-wallet-parallel",
+      "evm": "0x1256c763804142b53c77f0e568d2e27ade132bb8",
+      "ok": true,
+      "ms": 4669,
+      "calls": 1,
+      "seq": "784"
+    },
+    {
+      "kind": "same-wallet-parallel",
+      "evm": "0x1256c763804142b53c77f0e568d2e27ade132bb8",
+      "ok": true,
+      "ms": 8685,
+      "calls": 3,
+      "seq": "786"
+    },
+    {
+      "kind": "same-wallet-parallel",
+      "evm": "0x1256c763804142b53c77f0e568d2e27ade132bb8",
+      "ok": true,
+      "ms": 6218,
+      "calls": 2,
+      "seq": "785"
+    },
+    {
+      "kind": "big-4096",
+      "evm": "0x5324031ee31272835eceb2f91f9cb3e2f3616f3e",
+      "ok": true,
+      "ms": 26777,
+      "calls": 5,
+      "seq": "787",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1229,
+        "last": 1460
+      },
+      "timing": {
+        "checked": 82,
+        "key": 98,
+        "witness": 903,
+        "commitment": 1725,
+        "sideReceipt": 1725
+      }
+    },
+    {
+      "kind": "multi-call-1200",
+      "evm": "0x5324031ee31272835eceb2f91f9cb3e2f3616f3e",
+      "ok": true,
+      "ms": 12733,
+      "calls": 2,
+      "seq": "788",
+      "material": {
+        "topic": "0.0.11381220",
+        "first": 1461,
+        "last": 1531
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "parallel onboarding",
+      "ok": true,
+      "detail": "25/25 ok, from faucet 0.0.11383404, desks {\"operator\":25}, max 8209 ms"
+    },
+    {
+      "name": "parallel seals",
+      "ok": true,
+      "detail": "22/22 sealed; ms min 4074 median 4875 max 5577"
+    },
+    {
+      "name": "replay the same spend on /api/seal",
+      "ok": true,
+      "detail": "http 200 already=true seq 762 "
+    },
+    {
+      "name": "replay the finished payment",
+      "ok": true,
+      "detail": "http 200 already=true seq 762"
+    },
+    {
+      "name": "replay the same spend on /api/onboard",
+      "ok": true,
+      "detail": "refused: Payment number 1 is stale; the next one is 2. The page re-signs with the right number."
+    },
+    {
+      "name": "reuse a payment for a different batch",
+      "ok": true,
+      "detail": "http 409: That payment already sealed a different batch. One payment seals one batch."
+    },
+    {
+      "name": "refund a sealed payment",
+      "ok": true,
+      "detail": "http 409: This payment produced a seal, so there is nothing to refund."
+    },
+    {
+      "name": "replays charged nothing",
+      "ok": true,
+      "detail": "nonce 1->1, credit 49->49"
+    },
+    {
+      "name": "refund once under 5 parallel calls",
+      "ok": true,
+      "detail": "1 refund paid (first wave 1), credit 50->49->50, source 0.0.11383404"
+    },
+    {
+      "name": "seal with a refunded payment",
+      "ok": true,
+      "detail": "http 409: This payment was refunded, so it cannot seal. Pay again to seal."
+    },
+    {
+      "name": "three parallel payments from one wallet",
+      "ok": true,
+      "detail": "3/3 sealed, nonce 0->3, credit 50->47, attempts 1,3,2"
+    },
+    {
+      "name": "big batch 4096 files",
+      "ok": true,
+      "detail": "#787, witness #1229..#1460, 26777 ms over 5 call(s)"
+    },
+    {
+      "name": "1200 files written over several requests",
+      "ok": true,
+      "detail": "#788, 2 calls, 12733 ms"
+    },
+    {
+      "name": "tools/verify.mjs on every seal",
+      "ok": true,
+      "detail": "27/27 PASS"
+    }
+  ],
+  "verify": [
+    {
+      "seq": "762",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#762"
+    },
+    {
+      "seq": "771",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#771"
+    },
+    {
+      "seq": "772",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#772"
+    },
+    {
+      "seq": "776",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#776"
+    },
+    {
+      "seq": "774",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#774"
+    },
+    {
+      "seq": "763",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#763"
+    },
+    {
+      "seq": "783",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#783"
+    },
+    {
+      "seq": "780",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#780"
+    },
+    {
+      "seq": "766",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#766"
+    },
+    {
+      "seq": "781",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#781"
+    },
+    {
+      "seq": "764",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#764"
+    },
+    {
+      "seq": "775",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#775"
+    },
+    {
+      "seq": "773",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#773"
+    },
+    {
+      "seq": "778",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#778"
+    },
+    {
+      "seq": "770",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#770"
+    },
+    {
+      "seq": "767",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#767"
+    },
+    {
+      "seq": "777",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#777"
+    },
+    {
+      "seq": "782",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#782"
+    },
+    {
+      "seq": "768",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#768"
+    },
+    {
+      "seq": "779",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#779"
+    },
+    {
+      "seq": "765",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#765"
+    },
+    {
+      "seq": "769",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#769"
+    },
+    {
+      "seq": "784",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#784"
+    },
+    {
+      "seq": "786",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#786"
+    },
+    {
+      "seq": "785",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#785"
+    },
+    {
+      "seq": "787",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#787"
+    },
+    {
+      "seq": "788",
+      "exit": 0,
+      "pass": true,
+      "last": "PASS 0.0.11345042#788"
+    }
+  ],
+  "fails": [],
+  "refunds": [
+    {
+      "ok": true,
+      "already": false,
+      "http": 200,
+      "refundSource": "0.0.11383404",
+      "refundDesk": "operator",
+      "refundSequence": "922",
+      "detail": "Refunded 1 QVUSD of credit for seal because the service refused after payment."
+    },
+    {
+      "ok": false,
+      "http": 409,
+      "detail": "This refund is already running."
+    },
+    {
+      "ok": false,
+      "http": 409,
+      "detail": "This refund is already running."
+    },
+    {
+      "ok": true,
+      "already": true,
+      "http": 200,
+      "refundSource": "0.0.11383404",
+      "refundDesk": "operator",
+      "detail": "This payment was already refunded. Nothing was sent twice."
+    },
+    {
+      "ok": false,
+      "http": 409,
+      "detail": "This refund is already running."
+    },
+    {
+      "ok": true,
+      "already": true,
+      "http": 200,
+      "detail": "This payment was already refunded. Nothing was sent twice.",
+      "retry": true
+    }
+  ],
+  "finished": "2026-11-09T17:26:59.960Z",
+  "seconds": 144
+}

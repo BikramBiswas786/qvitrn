@@ -1,0 +1,18 @@
+0.2s onboarding 25 fresh wallets in parallel
+8.4s ok   parallel onboarding: 25/25 ok, from faucet 0.0.11383404, desks {"operator":25}, max 8209 ms
+22.4s sealing 22 batches in parallel
+28.1s ok   parallel seals: 22/22 sealed; ms min 4074 median 4875 max 5577
+29.4s ok   replay the same spend on /api/seal: http 200 already=true seq 762 
+30.1s ok   replay the finished payment: http 200 already=true seq 762
+30.9s ok   replay the same spend on /api/onboard: refused: Payment number 1 is stale; the next one is 2. The page re-signs with the right number.
+31.4s ok   reuse a payment for a different batch: http 409: That payment already sealed a different batch. One payment seals one batch.
+31.9s ok   refund a sealed payment: http 409: This payment produced a seal, so there is nothing to refund.
+37.0s ok   replays charged nothing: nonce 1->1, credit 49->49
+62.6s ok   refund once under 5 parallel calls: 1 refund paid (first wave 1), credit 50->49->50, source 0.0.11383404
+63.6s ok   seal with a refunded payment: http 409: This payment was refunded, so it cannot seal. Pay again to seal.
+78.7s ok   three parallel payments from one wallet: 3/3 sealed, nonce 0->3, credit 50->47, attempts 1,3,2
+105.5s ok   big batch 4096 files: #787, witness #1229..#1460, 26777 ms over 5 call(s)
+118.2s ok   1200 files written over several requests: #788, 2 calls, 12733 ms
+124.2s verifying 27 seals with tools/verify.mjs
+143.7s ok   tools/verify.mjs on every seal: 27/27 PASS
+143.7s RESULT PASS: 14/14 checks, 0 failures

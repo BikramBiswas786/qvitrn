@@ -1,0 +1,35 @@
+# site-down proof, 2026-11-09 22:59:08 IST, same mount namespace as the five runs
+$ cat /etc/resolv.conf
+nameserver 127.0.0.1
+$ grep vercel /etc/hosts
+0.0.0.0 qvitrn.vercel.app
+0.0.0.0 qvitrn-desk.vercel.app
+0.0.0.0 vercel.app
+0.0.0.0 vercel.com
+$ getent ahostsv4 qvitrn.vercel.app
+0.0.0.0         STREAM qvitrn.vercel.app
+$ curl -sS -m 10 -o /dev/null -w "%{http_code}" https://qvitrn.vercel.app/
+curl: (7) Failed to connect to qvitrn.vercel.app port 443 after 0 ms: Could not connect to server
+000
+curl exit code: 7
+$ getent ahostsv4 qvitrn-desk.vercel.app
+0.0.0.0         STREAM qvitrn-desk.vercel.app
+$ curl -sS -m 10 -o /dev/null -w "%{http_code}" https://qvitrn-desk.vercel.app/
+curl: (7) Failed to connect to qvitrn-desk.vercel.app port 443 after 0 ms: Could not connect to server
+000
+curl exit code: 7
+$ getent ahostsv4 any-other-name.vercel.app
+0.0.0.0         STREAM any-other-name.vercel.app
+$ curl -sS -m 10 -o /dev/null -w "%{http_code}" https://any-other-name.vercel.app/
+curl: (7) Failed to connect to any-other-name.vercel.app port 443 after 1 ms: Could not connect to server
+000
+curl exit code: 7
+$ getent ahostsv4 vercel.com
+0.0.0.0         STREAM vercel.com
+$ curl -sS -m 10 -o /dev/null -w "%{http_code}" https://vercel.com/
+curl: (7) Failed to connect to vercel.com port 443 after 0 ms: Could not connect to server
+000
+curl exit code: 7
+$ curl -sS -m 10 -o /dev/null -w "%{http_code}" https://testnet.mirrornode.hedera.com/api/v1/network/nodes?limit=1
+200
+curl exit code: 0

@@ -45,3 +45,28 @@ Setup: fresh wallet, account 0.0.11383263, starting credit 50 QVUSD.
 - curl to the site fails with exit 7. The mirror answers 200.
 - `tools/verify.mjs` passes #728 and #729, exit 0, with output identical to the online run.
 - Logs: [run-online-phase2/](seal-runs/run-online-phase2/), [run-site-down-phase2/](seal-runs/run-site-down-phase2/).
+
+## Phase 3: speed, big batches, stress (live, 2026-11-09 22:50–23:10 IST, build 8a0f413)
+
+SEAL-SPEC.md and `tools/verify.mjs` are unchanged, and every seal below passes the same verifier. M = `https://testnet.mirrornode.hedera.com/api/v1/topics`.
+
+What changed in the desk:
+
+- **One request pays and seals.** The ML-DSA-65 spend is checked before any charge, and the browser skips the separate precheck call.
+- **Pipelined witness.** Frames go to one node back to back. Receipts are read afterwards, and their sequence numbers are checked in index order (CHUNK_ORDER). If the order is wrong or the range exceeds 400, the witness is rewritten further on. The old frames then lie before `first` and don't count, which is the rule verify.mjs already applies.
+- **Key announced once, at setup**, as two K frames whose order is checked. Seals reuse that announcement, so `klast < first` always holds and the witness holds only this seal's S and L frames.
+- **Up to 4096 files.** The witness is written over as many requests as it needs (step `continue` with the same payment). One root, one signature and one commitment; the price is 1 QVUSD.
+- **Replay safety.** The same spend or payment returns the same seal. A payment used for a different batch gets 409, and a refunded payment can't seal.
+
+| Run | Result |
+|---|---|
+| Fresh MetaMask user on /seal (`scripts/e2e/seal-user.mjs`) | 5 files, main [#789](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/789), witness [#1534..#1538](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11381220/messages?sequencenumber=gte:1534&sequencenumber=lte:1538). **4.3 s from Seal to the result**; server marks: paid 0.9 s, witness 1.9 s, commitment 2.6 s. /verify PASS, an edited file FILE_FAIL, verify.mjs PASS ([log](final-round/seal-user/run.log)) |
+| 22 parallel batches from 22 fresh wallets | 22/22 (main #762–#783); minimum 4.1 s, median 4.9 s, maximum 5.6 s |
+| Same wallet, 3 batches at once | 3/3 (#784–#786); nonce 0→3, credit 50→47 |
+| 4096 files | main [#787](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/787), witness [#1229..#1460](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11381220/messages?sequencenumber=gte:1229&sequencenumber=lte:1460&limit=100) (232 messages), 26.8 s over 5 requests |
+| 1200 files, continue path forced | main [#788](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/788), witness #1461..#1531, 2 requests |
+| Replays, refund once, refunded payment | All refused or answered `already`, with nothing charged twice ([stress run](final-round/stress/run.log)) |
+| tools/verify.mjs, online | 27/27 PASS ([outputs](final-round/stress/)) |
+| tools/verify.mjs with `*.vercel.app` and vercel.com blocked | #789, #787, #788 and #762 PASS ([log](final-round/site-down-seals/summary.txt)); vectors a–e give exactly their expected codes ([log](final-round/site-down-vectors/summary.txt)) |
+
+`/tools/SEAL-SPEC.md` → `/tools/seal-vectors/README.md` now resolves on the site (published by `scripts/seal/publish-docs.mjs`, with an index page for every directory).

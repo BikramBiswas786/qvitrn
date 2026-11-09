@@ -1,0 +1,128 @@
+{
+ "base": "https://qvitrn.vercel.app",
+ "at": "2026-11-09T17:33:27.790Z",
+ "steps": [
+  {
+   "k": "setup-A",
+   "t": "7.1",
+   "evm": "0x449D4977fe823a4745286e3E81973BC79bd0A0b9",
+   "line": "Wallet 0x449d4977fe823a4745286e3e81973bc79bd0a0b9 · account 0.0.11383774 · 0.50 ℏ · 10 QVUSD in wallet · 49 QVUSD credit refresh",
+   "faucetPanel": "Starter funds come from the PQFaucet contract 0.0.11383404, not from the operator's own account. One claim per wallet, enforced on chain. Holds 1391.9 ℏ and 985,171 QVUSD · 54 claims so far · today 54/150 · runway about 556 more set-ups. Guardians (any one can pause; 2 of 3 to unpause, change or wit",
+   "evidence": [
+    "https://hashscan.io/testnet/contract/0.0.11383404",
+    "https://hashscan.io/testnet/account/0.0.11383774"
+   ]
+  },
+  {
+   "k": "setup-B",
+   "t": "14.0",
+   "evm": "0x261A29E09fD42fB7F1e4Eab242aa66e20455215C",
+   "line": "Wallet 0x261a29e09fd42fb7f1e4eab242aa66e20455215c · account 0.0.11383770 · 0.50 ℏ · 10 QVUSD in wallet · 49 QVUSD credit refresh",
+   "faucetPanel": "Starter funds come from the PQFaucet contract 0.0.11383404, not from the operator's own account. One claim per wallet, enforced on chain. Holds 1391.9 ℏ and 985,171 QVUSD · 54 claims so far · today 54/150 · runway about 556 more set-ups. Guardians (any one can pause; 2 of 3 to unpause, change or wit",
+   "evidence": [
+    "https://hashscan.io/testnet/contract/0.0.11383404",
+    "https://hashscan.io/testnet/account/0.0.11383770"
+   ]
+  },
+  {
+   "k": "bridge-A-claim",
+   "t": "24.4",
+   "note": "Claim open at main topic #790. Your 1 QVUSD bond is held by the gate treasury. Another wallet can challenge it for 300 s; send it the claim number 790.",
+   "claimSeq": "790",
+   "share": "Send this to wallet B: https://qvitrn.vercel.app/bridge-fraud?mode=two&claim=790",
+   "links": [
+    "https://hashscan.io/testnet/account/0.0.11383774",
+    "https://hashscan.io/testnet/topic/0.0.11380093",
+    "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/930",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245622.804033242",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245622-804033242",
+    "https://hashscan.io/testnet/topic/0.0.11345042",
+    "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/790",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245623.428180363",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245623-428180363"
+   ]
+  },
+  {
+   "k": "bridge-A-self-challenge",
+   "t": "27.9",
+   "note": "The claimer cannot challenge its own claim. Use a second wallet.",
+   "refused": true
+  },
+  {
+   "k": "bridge-B-challenge",
+   "t": "36.5",
+   "note": "Fraud proof accepted. 1 QVUSD bond paid to your account 0.0.11383770. Resolve at main topic #791.",
+   "links": [
+    "https://hashscan.io/testnet/account/0.0.11383770",
+    "https://hashscan.io/testnet/topic/0.0.11345042",
+    "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/791",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245639.387553557",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245639-387553557",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245636.752652227",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245636-752652227"
+   ]
+  },
+  {
+   "k": "bridge-B-challenge-again",
+   "t": "38.0",
+   "note": "This claim was already settled.",
+   "refused": true
+  },
+  {
+   "k": "royalty-A-checkpoint",
+   "t": "42.9",
+   "note": "Checkpoint anchored at main topic #792, signed by your bound lattice key.",
+   "links": [
+    "https://hashscan.io/testnet/account/0.0.11383774",
+    "https://hashscan.io/testnet/topic/0.0.11345042",
+    "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/792",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245645.610713981",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245645-610713981"
+   ]
+  },
+  {
+   "k": "royalty-A-offer",
+   "t": "52.5",
+   "note": "Royalty of 1 QVUSD offered to 0.0.11383770 at main topic #793. That wallet collects it with its own lattice key.",
+   "offerSeq": "793",
+   "links": [
+    "https://hashscan.io/testnet/account/0.0.11383774",
+    "https://hashscan.io/testnet/topic/0.0.11380093",
+    "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/933",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245645.777337307",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245645-777337307",
+    "https://hashscan.io/testnet/topic/0.0.11345042",
+    "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/793",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245652.294583378",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245652-294583378"
+   ]
+  },
+  {
+   "k": "royalty-A-collect-refused",
+   "t": "56.0",
+   "note": "Only the named beneficiary wallet can collect this royalty.",
+   "refused": true
+  },
+  {
+   "k": "royalty-B-collect",
+   "t": "66.9",
+   "note": "Collected 1 QVUSD into 0.0.11383770. The checkpoint at main topic #792 exists, so the royalty paid. Collect receipt at #794.",
+   "links": [
+    "https://hashscan.io/testnet/account/0.0.11383770",
+    "https://hashscan.io/testnet/topic/0.0.11345042",
+    "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/794",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245668.845904383",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245668-845904383",
+    "https://hashscan.io/testnet/transaction/0.0.10015230@1794245665.586302761",
+    "https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794245665-586302761"
+   ]
+  },
+  {
+   "k": "royalty-B-collect-again",
+   "t": "68.1",
+   "note": "Already collected.",
+   "refused": true
+  }
+ ],
+ "pass": true
+}

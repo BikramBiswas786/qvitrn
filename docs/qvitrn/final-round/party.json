@@ -1,0 +1,145 @@
+{
+ "base": "https://qvitrn.vercel.app",
+ "at": "2026-11-09T17:41:27.565Z",
+ "steps": [
+  {
+   "k": "onboard-A",
+   "evm": "0xF01326a5Da6d2d44301F4E47C3AdE635c54969B0",
+   "ok": true,
+   "account": "0.0.11383772",
+   "credit": 47,
+   "detail": "This wallet is already set up. Nothing was sent twice."
+  },
+  {
+   "k": "onboard-B",
+   "evm": "0x2f27c14F34C7bF989298bbAaB9cbB88E131147d4",
+   "ok": true,
+   "account": "0.0.11383788",
+   "credit": 49,
+   "detail": "This wallet is already set up. Nothing was sent twice."
+  },
+  {
+   "k": "onboard-A-again",
+   "ok": true,
+   "already": true,
+   "detail": "This wallet is already set up. Nothing was sent twice."
+  },
+  {
+   "k": "bridge-bond-paid",
+   "spendTx": "0.0.10015230@1794246086.706299609",
+   "side": "960",
+   "authHash": "ea2925fc18e035e248d60e644306438b76a2674de2973aa4f506af1b31fd6406"
+  },
+  {
+   "k": "bridge-claim",
+   "ok": true,
+   "seq": "828",
+   "tx": "0.0.10015230@1794246095.632630109",
+   "detail": "Claim open at main topic #828. Your 1 QVUSD bond is held by the gate treasury. Another wallet can challenge it for 300 s; send it the claim number 828."
+  },
+  {
+   "k": "bridge-claim-reuse-payment",
+   "ok": false,
+   "http": 409,
+   "detail": "That payment was signed for a different request."
+  },
+  {
+   "k": "bridge-self-challenge",
+   "ok": false,
+   "http": 403,
+   "detail": "The claimer cannot challenge its own claim. Use a second wallet."
+  },
+  {
+   "k": "bridge-challenge-unbound-key",
+   "ok": false,
+   "http": 401,
+   "detail": "This browser's lattice key is not the one bound to this wallet in PQSpendGate."
+  },
+  {
+   "k": "bridge-challenge-B",
+   "ok": true,
+   "seq": "829",
+   "tx": "0.0.10015230@1794246104.470109052",
+   "payoutTx": "0.0.10015230@1794246105.658563785",
+   "detail": "Fraud proof accepted. 1 QVUSD bond paid to your account 0.0.11383788. Resolve at main topic #829."
+  },
+  {
+   "k": "bridge-challenge-B-twice",
+   "ok": false,
+   "http": 409,
+   "detail": "This claim was already settled at main topic #829."
+  },
+  {
+   "k": "bridge-finalize-after-challenge",
+   "ok": false,
+   "http": 425,
+   "detail": "The challenge window is still open."
+  },
+  {
+   "k": "royalty-checkpoint",
+   "ok": true,
+   "seq": "830",
+   "tx": "0.0.10015230@1794246108.646794770",
+   "detail": "Checkpoint anchored at main topic #830, signed by your bound lattice key."
+  },
+  {
+   "k": "royalty-paid",
+   "spendTx": "0.0.10015230@1794246113.080547982",
+   "side": "963"
+  },
+  {
+   "k": "royalty-offer",
+   "ok": true,
+   "seq": "831",
+   "tx": "0.0.10015230@1794246120.836509010",
+   "detail": "Royalty of 1 QVUSD offered to 0.0.11383788 at main topic #831. That wallet collects it with its own lattice key."
+  },
+  {
+   "k": "royalty-collect-by-A",
+   "ok": false,
+   "http": 403,
+   "detail": "Only the named beneficiary wallet can collect this royalty."
+  },
+  {
+   "k": "royalty-collect-B",
+   "ok": true,
+   "seq": "832",
+   "tx": "0.0.10015230@1794246130.541387171",
+   "payoutTx": "0.0.10015230@1794246126.791984812",
+   "detail": "Collected 1 QVUSD into 0.0.11383788. The checkpoint at main topic #830 exists, so the royalty paid. Collect receipt at #832."
+  },
+  {
+   "k": "royalty-collect-B-twice",
+   "ok": false,
+   "http": 409,
+   "detail": "Already collected."
+  },
+  {
+   "k": "balance-A",
+   "account": "0.0.11383772",
+   "qvusd": 10
+  },
+  {
+   "k": "balance-B",
+   "account": "0.0.11383788",
+   "qvusd": 14
+  }
+ ],
+ "pass": true,
+ "checks": [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true
+ ]
+}

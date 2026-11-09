@@ -2,6 +2,33 @@
 
 Since 9 Nov 2026 (commits 3ca3682, 1a8bd47), new wallets on `/start` and on every Quick run panel get their starter funds from the **PQFaucet** contract, not from a transfer out of the operator account. Testnet only. Test HBAR and test QVUSD have no price. No keys are in this repo.
 
+## PQFaucet2 `0.0.11383404` (live since 9 Nov 2026, 22:50 IST; commit 8a0f413)
+
+PQFaucet2 replaces v1 (`0.0.11382694`) below. It keeps every v1 rule and adds three things:
+
+- Refund backing, gate top-ups and bridge/royalty payouts are paid by the contract, not by the operator.
+- There is a second desk.
+- A guardian can revoke its own approval.
+
+Source: `contracts/PQFaucet2.sol`. Scripts and logs: `scripts/faucet/v2/` and `docs/qvitrn/faucet-v2/`. M = `https://testnet.mirrornode.hedera.com/api/v1/contracts/results/`.
+
+| Item | Value |
+|---|---|
+| Contract | `0.0.11383404`, EVM `0xec7296bc15f667a4269adb768733e28751788f7d`. Deploy [0x50a51e9f…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x50a51e9f129d935d00137eee00fedfa5edc003d0a86d855732a68166153a23fc), associate [0xe057899c…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xe057899c502299cc1788d57c51b5583fc7ae7bb7ec8b5368d69e8bb8a0a273f4) |
+| Desks | Operator `0.0.10015230`, and backup `0.0.11383399` (EVM `0x71d1b8b513bfb25e0deca429b04b34291cd6058c`). The backup was added with `setDesk` by two owner guardians: [0x68014bf8…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x68014bf88958b5167d3f9d0abef2bf26d2d275771f18bff0b217fa8a3427a4dc) by 0.0.11353312, executed by [0x768288b9…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x768288b9a609aa04116b1af43538335ab0fda9c4ddb0430f96898acc57d1f5e9) from 0.0.11353344. The backup key is only in the Vercel env and the box secrets |
+| Server failover | The desk sends faucet calls with the operator first. If the operator key or payer fails, it sends them with the backup desk. Live drill: [0.0.11383399@1794245065.372647983](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.11383399-1794245065-372647983) (`fundDesk: backup`) |
+| `fundGate(amount, ref)` | Desk only. Sends QVUSD to PQSpendGate. Each ref is used once; at most 2,000 per call (code ceiling) and 10,000 a day (ceiling 20,000). Used for refund backing (`refund:<authHash>`) and gate top-ups |
+| `payOut(to, amount, ref)` | Desk only. At most 5 QVUSD per call and 300 a day (ceiling 1,000). Used for bridge bonds and royalties |
+| `revoke(id)` | A guardian takes back its own approval before the action runs. Drill: `faucet-v2/revoke-drill.json` |
+| Guardians | Unchanged: operator, 0.0.11353312 and 0.0.11353344. Any one can pause; 2 of 3 for everything else, including `setLimits` |
+| Migration from v1 | 0.0.11353312 paused v1 ([0x57181eab…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x57181eab3f5d5e80a091afa0548e145350ed56abc62128120aabcbe215bcd046)). All of it (1,526.89 HBAR, 988,120 QVUSD) went to v2 with two owner approvals: [0x3e6b3525…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x3e6b35257a349d839ce72769cfae07d7afb1d0d00a6a91e059c9dd542d0a1042) and [0xda2fe55e…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xda2fe55eca67a5d368e6ae3733a6ef0ab55e77b996690f096cbfb9bdc8d10c1b). No operator was involved |
+| Stray v1 approval | `0x16de319d…`, 1-of-3 by the operator. v1 can't revoke it. v1 is paused and empty, and the second approval reverts with `hbar-send` (dry run), so it can never move funds |
+| Gate top-up drill | [0xf5e68dca…](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xf5e68dca58b8ae49b5dc361f52484a0802cb19796e9d85d7863f71142e48593a): gate 14,954 → 15,954, faucet −1,000, operator unchanged. The same ref reverts with `ref` |
+| Income sweep | PQSpendGate is immutable and pays spends to the operator. The desk moves anything above a 300 QVUSD float into PQFaucet2: [1,295 QVUSD](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10015230-1794243208-419131872) |
+| Live status | `GET /api/onboard?faucet=1` returns `faucetStatus` with flows (gateToday, payoutToday, totalToGate, totalPaidOut) and desks. At 23:20 IST: 1,391.89 HBAR, about 985,000 QVUSD, 54 claims |
+
+## PQFaucet v1 `0.0.11382694` (superseded 9 Nov 22:50 IST: paused, emptied into PQFaucet2)
+
 | Item | Value |
 |---|---|
 | Contract | `0.0.11382694`, EVM `0x792e314ac4a5c2aaccf4c97519347af0fd7f2627` · [Hashscan](https://hashscan.io/testnet/contract/0.0.11382694) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/0.0.11382694) |
@@ -77,7 +104,9 @@ The 1-of-3 operator withdraw approval above stays open on chain. It can never ex
 
 ## Still open (owner decisions)
 
-1. Minting more QVUSD needs the key of `0.0.10729772` (second half of the supply key).
-2. Refunds and gate top-ups for spent credit still come from the operator treasury, not from the faucet.
-3. The operator is still the only `desk`; the guardians can add or replace one with 2 of 3.
-4. The two non-operator guardians are owner test wallets; for real separation they should be keys held by different people or devices.
+1. Minting more QVUSD needs the key of `0.0.10729772` (the second half of the supply key).
+2. The two non-operator guardians are owner test wallets. For real separation they should be keys held by different people or devices.
+3. PQSpendGate `0.0.11380194` is immutable, so its desk and treasury stay the operator. Bind, credit and spend need the operator key, and the backup desk covers faucet calls only. Moving those needs a gate v2 and a credit migration.
+4. The material and side topics have the operator's submit key, so seals and receipts need the operator key.
+5. Desk demo services still pay small amounts from the operator float (300 QVUSD; anything above it is swept to the faucet).
+6. The desk's 24-hour setup cap (120) is below the contract's 150 per UTC day. The stress runs on 9 Nov used it up until about 18:49 IST on 10 Nov.

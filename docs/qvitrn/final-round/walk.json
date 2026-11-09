@@ -1,0 +1,514 @@
+{
+  "evm": "0xbF7A6b106f45ea606A9b827B72c03342c445Dc6A",
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "ms": 5680,
+      "h1": "Q-VITRN",
+      "walletBar": true,
+      "inputs": 0,
+      "buttons": [],
+      "errors": []
+    },
+    {
+      "path": "/start",
+      "status": 200,
+      "ms": 3434,
+      "h1": "Three steps. No HBAR, no tokens, no setup needed.",
+      "walletBar": true,
+      "inputs": 0,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run all 24",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run",
+        "[x] Run"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/stamp",
+      "status": 200,
+      "ms": 3011,
+      "h1": "Document stamp",
+      "walletBar": true,
+      "inputs": 6,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Use account",
+        "[ ] MetaMask",
+        "[ ] Browser wallet",
+        "[ ] Cut a key",
+        "[x] Sign the hash",
+        "[ ] Sign the mint",
+        "[x] Stamp on testnet",
+        "[ ] New nonce"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/batch",
+      "status": 200,
+      "ms": 3029,
+      "h1": "Batch seal",
+      "walletBar": true,
+      "inputs": 4,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Use account",
+        "[ ] MetaMask",
+        "[ ] Browser wallet",
+        "[ ] Cut a key",
+        "[x] Sign the root",
+        "[ ] Sign the mint",
+        "[x] Seal the batch",
+        "[ ] New nonce"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/rollup",
+      "status": 200,
+      "ms": 2980,
+      "h1": "One root",
+      "walletBar": true,
+      "inputs": 5,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[x] Post the root",
+        "[ ] Verify"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/job",
+      "status": 200,
+      "ms": 3041,
+      "h1": "Job receipt",
+      "walletBar": true,
+      "inputs": 6,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Use account",
+        "[ ] MetaMask",
+        "[ ] Browser wallet",
+        "[ ] Record a demo job (fills sequence and hash)",
+        "[ ] Prepare",
+        "[x] Submit signed bytes",
+        "[ ] Refresh paid status"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/relay",
+      "status": 200,
+      "ms": 2997,
+      "h1": "Escrow relay",
+      "walletBar": true,
+      "inputs": 5,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Use account",
+        "[ ] MetaMask",
+        "[ ] Browser wallet",
+        "[ ] Prepare",
+        "[x] Submit signed bytes"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/escrow",
+      "status": 200,
+      "ms": 3044,
+      "h1": "Work escrow release",
+      "walletBar": true,
+      "inputs": 4,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Use account",
+        "[ ] MetaMask",
+        "[ ] Browser wallet",
+        "[ ] Prepare ScheduleSign",
+        "[x] Submit signed ScheduleSign"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/tescrow",
+      "status": 200,
+      "ms": 3229,
+      "h1": "Threshold PQ escrow",
+      "walletBar": true,
+      "inputs": 4,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Mint 3 ML-DSA parties (2-of-3)",
+        "[x] Register policy",
+        "[x] Sign k approvals + release (schedule)"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/tthreshold",
+      "status": 200,
+      "ms": 3050,
+      "h1": "Threshold ML-DSA",
+      "walletBar": true,
+      "inputs": 10,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[x] Register 2-of-3 policy",
+        "[x] Verify + ScheduleCreate"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/ladder",
+      "status": 200,
+      "ms": 2997,
+      "h1": "Payment ladder",
+      "walletBar": true,
+      "inputs": 10,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Generate keys in this browser",
+        "[x] Sign fast rung (1 QVUSD)",
+        "[ ] Register policy",
+        "[ ] Release (fast-44)"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/custody",
+      "status": 200,
+      "ms": 3016,
+      "h1": "Custody auditor pack",
+      "walletBar": true,
+      "inputs": 3,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Build + anchor pack root"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/migrate",
+      "status": 200,
+      "ms": 2993,
+      "h1": "ECDSA → ML-DSA-65 bind",
+      "walletBar": true,
+      "inputs": 2,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[x] Verify receipt"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/guard",
+      "status": 200,
+      "ms": 3028,
+      "h1": "PQ spend guard",
+      "walletBar": true,
+      "inputs": 4,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Mint ML-DSA-65 key",
+        "[x] Register on topic",
+        "[x] Sign spend + prepare (verify only)",
+        "[ ] Try classical-only (must fail)"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/jobbatch",
+      "status": 200,
+      "ms": 2987,
+      "h1": "Job batch royalties",
+      "walletBar": true,
+      "inputs": 6,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Use demo data (4 job hashes)",
+        "[ ] Preview Merkle batch",
+        "[ ] Anchor + settle 90/10"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/attest",
+      "status": 200,
+      "ms": 3045,
+      "h1": "PQ attestation",
+      "walletBar": true,
+      "inputs": 2,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Fetch header",
+        "[x] Verify on mirror"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/auction2",
+      "status": 200,
+      "ms": 3259,
+      "h1": "Auction2",
+      "walletBar": true,
+      "inputs": 7,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Load drand",
+        "[ ] Preview commitment",
+        "[ ] Anchor commit",
+        "[ ] Seed canonical",
+        "[ ] Draw winner"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/bridge-fraud",
+      "status": 200,
+      "ms": 3069,
+      "h1": "Optimistic bridge fraud challenge",
+      "walletBar": true,
+      "inputs": 5,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] 1. Claim",
+        "[x] 2. Challenge"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/royalty-gate",
+      "status": 200,
+      "ms": 3020,
+      "h1": "Checkpoint-gated royalty",
+      "walletBar": true,
+      "inputs": 5,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] 1. Checkpoint",
+        "[x] 2. Pay royalty"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/segwit",
+      "status": 200,
+      "ms": 3047,
+      "h1": "The signature stays whole",
+      "walletBar": true,
+      "inputs": 4,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Cut lattice signature",
+        "[ ] Sign with MetaMask",
+        "[x] Anchor",
+        "[x] Get nonce only (to sign elsewhere)",
+        "[ ] Read file"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/cage",
+      "status": 200,
+      "ms": 2994,
+      "h1": "A no-admin contract with one pre-sealed exit",
+      "walletBar": true,
+      "inputs": 0,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Check the signature off-chain"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/stages",
+      "status": 200,
+      "ms": 3103,
+      "h1": "What runs",
+      "walletBar": false,
+      "inputs": 0,
+      "buttons": [],
+      "errors": []
+    },
+    {
+      "path": "/fault",
+      "status": 200,
+      "ms": 3001,
+      "h1": "Omitted leaf",
+      "walletBar": true,
+      "inputs": 0,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Sign an omitted leaf"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/check",
+      "status": 200,
+      "ms": 3080,
+      "h1": "Check a seal",
+      "walletBar": true,
+      "inputs": 3,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[x] Check the topic"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/consume",
+      "status": 200,
+      "ms": 3028,
+      "h1": "Consume a seal",
+      "walletBar": true,
+      "inputs": 4,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run",
+        "[ ] Use account",
+        "[ ] MetaMask",
+        "[ ] Browser wallet",
+        "[x] Confirm it is open",
+        "[ ] Cut a key",
+        "[x] Sign the consume",
+        "[x] Spend the seal"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/offer",
+      "status": 200,
+      "ms": 3033,
+      "h1": "What is for sale",
+      "walletBar": true,
+      "inputs": 0,
+      "buttons": [
+        "[ ] Connect MetaMask",
+        "[ ] Use a browser wallet (testnet)",
+        "[x] Run"
+      ],
+      "errors": []
+    },
+    {
+      "path": "/ready",
+      "status": 200,
+      "ms": 3571,
+      "h1": "Launch readiness",
+      "walletBar": false,
+      "inputs": 0,
+      "buttons": [],
+      "errors": []
+    },
+    {
+      "path": "/guide",
+      "status": 200,
+      "ms": 4634,
+      "h1": "How to use every desk page",
+      "walletBar": true,
+      "inputs": 0,
+      "buttons": [],
+      "errors": []
+    },
+    {
+      "path": "/compare",
+      "status": 200,
+      "ms": 3547,
+      "h1": "Q-VITRN vs post-quantum chains",
+      "walletBar": false,
+      "inputs": 0,
+      "buttons": [],
+      "errors": []
+    },
+    {
+      "path": "/papers",
+      "status": 200,
+      "ms": 2985,
+      "h1": "Papers",
+      "walletBar": false,
+      "inputs": 0,
+      "buttons": [],
+      "errors": []
+    },
+    {
+      "path": "/services",
+      "status": 200,
+      "ms": 3046,
+      "h1": "What is for service",
+      "walletBar": false,
+      "inputs": 0,
+      "buttons": [],
+      "errors": []
+    }
+  ]
+}

@@ -64,3 +64,16 @@ PQFAUCET_GATE_EVM=0x2fe108246ebff690629837415473e39294914e61 # PQSpendGate 0.0.1
 | Two-wallet royalty (live API run) | checkpoint #624, offer #625, collect #626, payout `0.0.10015230@1794240305.199721532` |
 | Two-wallet UI run | bridge #663 / #666, royalty #668 / #670 / #674 (accounts `0.0.11383103`, `0.0.11383106`) |
 | QVUSD supply key | 2-of-2 threshold: operator key + key of `0.0.10729772` (not held by the desk), so no mint |
+
+## Added 9 Nov 2026 (late): PQFaucet2, backup desk
+
+Details: `docs/qvitrn/FAUCET.md` and `docs/qvitrn/faucet-v2/`. No private keys.
+
+```text
+PQFAUCET2_CONTRACT=0.0.11383404           # EVM 0xec7296bc15f667a4269adb768733e28751788f7d (fundGate, payOut, revoke)
+PQFAUCET2_DEPLOY_TX=0x50a51e9f129d935d00137eee00fedfa5edc003d0a86d855732a68166153a23fc
+PQFAUCET2_DESKS=0.0.10015230,0.0.11383399 # operator + backup desk (added 2-of-3 by owner guardians)
+PQFAUCET2_GUARDIANS=0.0.10015230,0.0.11353312,0.0.11353344
+PQFAUCET_V1=0.0.11382694                  # paused, 0 HBAR / 0 QVUSD (migrated to v2)
+HEDERA_BACKUP_DESK_ID=0.0.11383399        # Vercel env; HEDERA_BACKUP_DESK_KEY is a sensitive env var
+```

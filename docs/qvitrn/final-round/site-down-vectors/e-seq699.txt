@@ -1,0 +1,5 @@
+$ node tools/verify.mjs https://testnet.mirrornode.hedera.com 699
+# case (e), expected EMPTY_COVERAGE, run 2026-11-09 22:59:19 IST
+verify.mjs q-vitrn/seal@1  mirror=https://testnet.mirrornode.hedera.com  seq=0.0.11345042#699
+FAIL EMPTY_COVERAGE: leaf 0 is SHA-384 of empty input (38b060a7…) but declares 3995383 bytes
+exit code: 1

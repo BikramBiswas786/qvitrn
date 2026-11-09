@@ -1,0 +1,22 @@
+3.3s opened /seal
+3.8s request GET /api/onboard?evm=0xe0d832a8bd000f53980a1bbf18bb197256ebf9cd
+6.4s connected: Wallet 0xe0d832a8bd000f53980a1bbf18bb197256ebf9cd · not on testnet yet (Set up creates it: 0.5 HBAR, 10 QVUSD, 50 QVUSD 
+6.4s request GET /api/onboard?evm=0xe0d832a8bd000f53980a1bbf18bb197256ebf9cd
+6.4s pressed Set up
+7.4s request POST /api/onboard
+11.5s request GET /api/onboard?evm=0xe0d832a8bd000f53980a1bbf18bb197256ebf9cd
+11.5s ready: Wallet 0xe0d832a8bd000f53980a1bbf18bb197256ebf9cd · account 0.0.11383829 · 0.50 ℏ · 10 QVUSD in wallet · 50 QVUSD credit refresh
+11.6s picked 5 files; leaves computed in the browser
+11.6s request GET /api/onboard?evm=0xe0d832a8bd000f53980a1bbf18bb197256ebf9cd
+11.6s pressed Seal
+12.1s step: … Signing the batch root with ML-DSA-65 in this browser
+12.5s request POST /api/seal
+12.6s step: … Paying 1 QVUSD credit for the whole batch (lattice-signed) and writing the seal
+15.9s request GET /api/onboard?evm=0xe0d832a8bd000f53980a1bbf18bb197256ebf9cd
+15.9s api/seal answered http 200 step done timing {"thisRequestMs":2642,"sinceStartMs":1728,"marks":{"checked":3,"paid":904,"key":921,"witness":1913,"commitment":2642,"sideReceipt":2642}}
+15.9s result or error shown on the page
+46.0s sealed at main #789: ✓ Sealed 5 files with one ML-DSA-65 signature at 0.0.11345042 #789. Witness 0.0.11381220 #1534..#1538.
+51.3s /verify all files + all proofs: PASS; hosts during check: testnet.mirrornode.hedera.com
+54.3s /verify edited minutes.txt: FILE_FAIL; hosts during check: testnet.mirrornode.hedera.com
+57.0s tools/verify.mjs 789: exit 0, PASS 0.0.11345042#789
+RESULT PASS seq 789
