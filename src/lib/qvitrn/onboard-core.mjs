@@ -13,7 +13,8 @@ export const ONBOARD_TOPIC_ID = gate.onboardTopic;
 export const GATE_MAX_PER_SPEND = gate.maxPerSpend;
 export const GATE_MAX_PER_DAY = gate.maxPerDay;
 export const TOKEN_EVM = "0x" + (11345194).toString(16).padStart(40, "0");
-export const ONBOARD_HBAR = 1;
+/** HBAR sent for the wallet's own gas. A full 24-service run used about 0.05 HBAR of it (E2E 9 Nov). */
+export const ONBOARD_HBAR = 0.25;
 /** QVUSD sent to the wallet itself (for pages that pay straight from the wallet). */
 export const ONBOARD_QVUSD = 10;
 /** QVUSD credited inside the gate (pays services with one lattice signature, no gas). */

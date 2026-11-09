@@ -85,20 +85,28 @@ async function rememberGate(evm: string, nonce: number, credit: number) {
 }
 
 /** Read the gate from a consensus node (ContractCallQuery), not the lagging mirror. */
-async function freshGate(evm: string): Promise<{ nonce: number; credit: number; pkKeccak: string } | null> {
+async function freshGate(evm: string, opts: { pkFromRelay?: boolean } = {}): Promise<{ nonce: number; credit: number; pkKeccak: string } | null> {
   try {
     const { sdk, c } = await client();
+    // Each consensus query costs about 0.05 HBAR. The bound key hash never changes after the bind,
+    // so callers that only need it to compare may read it through the relay and skip one query.
+    const relayPk = async (): Promise<string> => {
+      const r = await ethCall(gateReadCalldata("pqKeyOf", evm)).catch(() => ({ ok: false, result: "", revert: "" }));
+      const hex = r.ok ? r.result.replace(/^0x/, "").padStart(64, "0").slice(0, 64) : "";
+      return /[1-9a-f]/.test(hex) ? hex : "";
+    };
     const call = async (name: "nonceOf" | "creditOf" | "pqKeyOf") => {
       const data = gateReadCalldata(name, evm);
       const r = await new sdk.ContractCallQuery()
         .setContractId(GATE_ID)
-        .setGas(40_000)
+        .setGas(25_000)
         .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
         .setMaxQueryPayment(new sdk.Hbar(1))
         .execute(c);
       return Buffer.from(r.asBytes()).toString("hex").padStart(64, "0").slice(0, 64);
     };
-    const [n, cr, pk] = await Promise.all([call("nonceOf"), call("creditOf"), call("pqKeyOf")]);
+    const [n, cr, relayed] = await Promise.all([call("nonceOf"), call("creditOf"), opts.pkFromRelay ? relayPk() : Promise.resolve("")]);
+    const pk = relayed || (await call("pqKeyOf"));
     const out = { nonce: Number(BigInt("0x" + n)), credit: Number(BigInt("0x" + cr)), pkKeccak: /[1-9a-f]/.test(pk) ? pk : "" };
     await rememberGate(evm, out.nonce, out.credit);
     return out;
@@ -575,7 +583,7 @@ export async function spend(
   if (!(await waitLock(`spend:${evm}`, 45_000, 25_000))) return { ok: false, status: 409, detail: "Another payment from this wallet is still going through. Wait a moment.", step: "busy" };
   try {
     // Consensus-node read (not the mirror): the nonce and credit are exact even right after a spend.
-    const fresh = await freshGate(evm);
+    const fresh = await freshGate(evm, { pkFromRelay: true });
     const status = fresh ? null : await walletStatus(evm);
     const chainPk = fresh ? fresh.pkKeccak : status?.pkKeccak ?? "";
     const chainNonce = fresh ? fresh.nonce : status?.gateNonce ?? 0;
