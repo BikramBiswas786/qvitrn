@@ -161,6 +161,9 @@ export function Desk({ initial }: { initial: DeskData }) {
           <p className="mt-2 max-w-md text-base text-muted">
             A lattice signature, checked, then a SHA-384 on the topic. Not a quantum processor.
           </p>
+          <a href="/start" className="mt-3 inline-block font-mono text-sm underline">
+            New here? Four steps. Connect, claim 10,000 QVUSD, then pick a service.
+          </a>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-ink sm:text-right">
           <dt className="text-faint">Operator</dt>

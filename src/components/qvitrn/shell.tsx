@@ -12,6 +12,7 @@ const papers = [
 
 const desk = [
   { to: "/", label: "Desk" },
+  { to: "/start", label: "Start" },
   { to: "/stamp", label: "Stamp" },
   { to: "/batch", label: "Batch" },
   { to: "/rollup", label: "Rollup" },

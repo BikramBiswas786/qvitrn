@@ -66,3 +66,55 @@ export async function tryMetaMask(): Promise<string | null> {
   if (ethereum?.isMetaMask) return firstAddress(ethereum);
   return null;
 }
+
+const HEDERA_TESTNET = {
+  chainId: "0x128",
+  chainName: "Hedera Testnet",
+  nativeCurrency: { name: "HBAR", symbol: "HBAR", decimals: 18 },
+  rpcUrls: ["https://testnet.hashio.io/api"],
+  blockExplorerUrls: ["https://hashscan.io/testnet"],
+};
+
+async function walletProvider(): Promise<RequestProvider | null> {
+  if (typeof window === "undefined") return null;
+  const list = await announced();
+  const match = list.find((item) => /metamask/.test(label(item.info)));
+  const ethereum = (window as Window & { ethereum?: RequestProvider }).ethereum;
+  return match?.provider ?? (ethereum?.isMetaMask ? ethereum : null) ?? null;
+}
+
+export async function claimWithMetaMask(
+  contractEvm: string,
+  sigHashHex: string,
+): Promise<{ ok: boolean; hash: string; detail: string }> {
+  const provider = await walletProvider();
+  if (!provider?.request) {
+    return { ok: false, hash: "", detail: "MetaMask is not in this browser. This page will not take a private key." };
+  }
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: HEDERA_TESTNET.chainId }] });
+  } catch {
+    await provider.request({ method: "wallet_addEthereumChain", params: [HEDERA_TESTNET] });
+  }
+  const from = await firstAddress(provider);
+  if (!from) return { ok: false, hash: "", detail: "MetaMask did not return an account." };
+  const body = sigHashHex.replace(/^0x/, "").toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(body)) return { ok: false, hash: "", detail: "The signature hash is not 32 bytes." };
+  const hash = await provider.request({
+    method: "eth_sendTransaction",
+    params: [
+      {
+        from,
+        to: contractEvm,
+        data: `0xbd66528a${body}`,
+        gas: "0x16e360",
+      },
+    ],
+  });
+  return {
+    ok: typeof hash === "string",
+    hash: typeof hash === "string" ? hash : "",
+    detail:
+      "The wallet submitted the claim. HashScan shows it after the mirror catches up. A second claim from this address reverts.",
+  };
+}

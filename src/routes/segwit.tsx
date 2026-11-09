@@ -15,6 +15,7 @@ function SegwitPage() {
   const [ecdsa, setEcdsa] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileId, setFileId] = useState("0.0.11370755");
+  const [receipt, setReceipt] = useState("");
 
   function cutLattice() {
     const keys = generateMlDsa65();

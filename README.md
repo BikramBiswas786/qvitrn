@@ -4,6 +4,8 @@
 
 The live desk is [qvitrn.vercel.app](https://qvitrn.vercel.app). The same build is also at [qvitrn-desk.vercel.app](https://qvitrn-desk.vercel.app). Source is available on request. The long manuals are under **Papers** in the left sidebar: the **Guidebook** (how to use every page) and the **Whitepaper** (the scientific explanation).
 
+A new person should open **Start** (`/start`), not the long sidebar. Connect the testnet account, sign a lattice claim in the browser, take 10,000 QVUSD from the no-withdraw contract, then open one of the 24 services. The contract does not make Hedera post-quantum. The page says so.
+
 This README is written for a non-technical reader first. Developer setup is at the end.
 
 ---

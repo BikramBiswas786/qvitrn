@@ -41,6 +41,7 @@ import { Route as RoyaltyGateRouteImport } from './routes/royalty-gate'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SegwitRouteImport } from './routes/segwit'
 import { Route as CageRouteImport } from './routes/cage'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as StagesRouteImport } from './routes/stages'
 import { Route as StampRouteImport } from './routes/stamp'
 import { Route as StarstreamRouteImport } from './routes/starstream'
@@ -70,6 +71,7 @@ import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiRoyaltyGateRouteImport } from './routes/api/royalty-gate'
 import { Route as ApiSegwitRouteImport } from './routes/api/segwit'
 import { Route as ApiCageRouteImport } from './routes/api/cage'
+import { Route as ApiPassRouteImport } from './routes/api/pass'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
@@ -234,6 +236,11 @@ const CageRoute = CageRouteImport.update({
   path: '/cage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StagesRoute = StagesRouteImport.update({
   id: '/stages',
   path: '/stages',
@@ -379,6 +386,11 @@ const ApiCageRoute = ApiCageRouteImport.update({
   path: '/api/cage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPassRoute = ApiPassRouteImport.update({
+  id: '/api/pass',
+  path: '/api/pass',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTescrowRoute = ApiTescrowRouteImport.update({
   id: '/api/tescrow',
   path: '/api/tescrow',
@@ -428,6 +440,7 @@ export interface FileRoutesByFullPath {
   '/services': typeof ServicesRoute
   '/segwit': typeof SegwitRoute
   '/cage': typeof CageRoute
+  '/start': typeof StartRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
@@ -457,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
   '/api/cage': typeof ApiCageRoute
+  '/api/pass': typeof ApiPassRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -494,6 +508,7 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/segwit': typeof SegwitRoute
   '/cage': typeof CageRoute
+  '/start': typeof StartRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
@@ -523,6 +538,7 @@ export interface FileRoutesByTo {
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
   '/api/cage': typeof ApiCageRoute
+  '/api/pass': typeof ApiPassRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -561,6 +577,7 @@ export interface FileRoutesById {
   '/services': typeof ServicesRoute
   '/segwit': typeof SegwitRoute
   '/cage': typeof CageRoute
+  '/start': typeof StartRoute
   '/stages': typeof StagesRoute
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
@@ -590,6 +607,7 @@ export interface FileRoutesById {
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/segwit': typeof ApiSegwitRoute
   '/api/cage': typeof ApiCageRoute
+  '/api/pass': typeof ApiPassRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/verify': typeof ApiVerifyRoute
@@ -629,6 +647,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/segwit'
     | '/cage'
+    | '/start'
     | '/stages'
     | '/stamp'
     | '/starstream'
@@ -658,6 +677,7 @@ export interface FileRouteTypes {
     | '/api/royalty-gate'
     | '/api/segwit'
     | '/api/cage'
+    | '/api/pass'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -695,6 +715,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/segwit'
     | '/cage'
+    | '/start'
     | '/stages'
     | '/stamp'
     | '/starstream'
@@ -724,6 +745,7 @@ export interface FileRouteTypes {
     | '/api/royalty-gate'
     | '/api/segwit'
     | '/api/cage'
+    | '/api/pass'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -761,6 +783,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/segwit'
     | '/cage'
+    | '/start'
     | '/stages'
     | '/stamp'
     | '/starstream'
@@ -790,6 +813,7 @@ export interface FileRouteTypes {
     | '/api/royalty-gate'
     | '/api/segwit'
     | '/api/cage'
+    | '/api/pass'
     | '/api/tescrow'
     | '/api/tthreshold'
     | '/api/verify'
@@ -827,6 +851,8 @@ export interface RootRouteChildren {
   RoyaltyGateRoute: typeof RoyaltyGateRoute
   ServicesRoute: typeof ServicesRoute
   SegwitRoute: typeof SegwitRoute
+  CageRoute: typeof CageRoute
+  StartRoute: typeof StartRoute
   StagesRoute: typeof StagesRoute
   StampRoute: typeof StampRoute
   StarstreamRoute: typeof StarstreamRoute
@@ -855,6 +881,8 @@ export interface RootRouteChildren {
   ApiRelayRoute: typeof ApiRelayRoute
   ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
   ApiSegwitRoute: typeof ApiSegwitRoute
+  ApiCageRoute: typeof ApiCageRoute
+  ApiPassRoute: typeof ApiPassRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
   ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
@@ -1086,6 +1114,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stages': {
       id: '/stages'
       path: '/stages'
@@ -1289,6 +1324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pass': {
+      id: '/api/pass'
+      path: '/api/pass'
+      fullPath: '/api/pass'
+      preLoaderRoute: typeof ApiPassRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tescrow': {
       id: '/api/tescrow'
       path: '/api/tescrow'
@@ -1346,6 +1388,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SegwitRoute: SegwitRoute,
   CageRoute: CageRoute,
+  StartRoute: StartRoute,
   StagesRoute: StagesRoute,
   StampRoute: StampRoute,
   StarstreamRoute: StarstreamRoute,
@@ -1375,6 +1418,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
   ApiSegwitRoute: ApiSegwitRoute,
   ApiCageRoute: ApiCageRoute,
+  ApiPassRoute: ApiPassRoute,
   ApiTescrowRoute: ApiTescrowRoute,
   ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVerifyRoute: ApiVerifyRoute,
