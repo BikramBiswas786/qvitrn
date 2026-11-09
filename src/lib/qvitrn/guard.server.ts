@@ -1,3 +1,4 @@
+import { faucetPay } from "./onboard.server";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import {
   GUARD_COMMIT_SCHEMA,
@@ -226,15 +227,12 @@ export async function openGuardedAccount(input: {
         }
         associateTx = assocExec.transactionId.toString();
 
-        const fund = await new sdk.TransferTransaction()
-          .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(OPERATOR_ID), -input.amount)
-          .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(cageId), input.amount)
-          .execute(client as never);
-        const fundReceipt = await fund.getReceipt(client as never);
-        if (fundReceipt.status.toString() !== "SUCCESS") {
-          return { ok: false, detail: `Fund failed: ${fundReceipt.status.toString()}` };
+        // Paid by PQFaucet2 (payOut, once per cage), not the operator's QVUSD.
+        const fund = await faucetPay(cageId, input.amount, "qvitrn/guard-fund@2", `guard-fund:${cageId}`);
+        if (!fund.ok) {
+          return { ok: false, detail: `Fund failed: ${fund.status}` };
         }
-        fundTx = fund.transactionId.toString();
+        fundTx = fund.txs.join(",");
       } else {
         const assocTx = new sdk.TokenAssociateTransaction()
           .setAccountId(sdk.AccountId.fromString(cageId))
@@ -282,15 +280,13 @@ export async function fundGuardedAccount(input: {
   }
   try {
     return await withOperatorClient(async (sdk, client) => {
-      const fund = await new sdk.TransferTransaction()
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(OPERATOR_ID), -input.amount)
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(input.cageId), input.amount)
-        .execute(client as never);
-      const fundReceipt = await fund.getReceipt(client as never);
-      if (fundReceipt.status.toString() !== "SUCCESS") {
-        return { ok: false, detail: `Fund failed: ${fundReceipt.status.toString()}` };
+      void sdk;
+      void client;
+      const fund = await faucetPay(input.cageId, input.amount, "qvitrn/guard-fund@2", `guard-topup:${input.cageId}:${Date.now()}`);
+      if (!fund.ok) {
+        return { ok: false, detail: `Fund failed: ${fund.status}` };
       }
-      return { ok: true, fundTx: fund.transactionId.toString(), detail: "Funded." };
+      return { ok: true, fundTx: fund.txs.join(","), detail: "Funded by PQFaucet2." };
     });
   } catch (err) {
     return { ok: false, detail: String(err instanceof Error ? err.message : err).slice(0, 280) };

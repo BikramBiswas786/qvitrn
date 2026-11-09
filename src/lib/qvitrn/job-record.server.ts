@@ -1,5 +1,6 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID, ML_DSA_65 } from "./constants";
+import { FAUCET_ID } from "./onboard-core.mjs";
 import { fromHex, toHex } from "./bytes";
 import { generateMlDsa65, signMlDsa65 } from "./mldsa";
 import { JOB_SCHEMA, canonicalJobBytes, type Job } from "./job";
@@ -80,6 +81,10 @@ export type RecordJobResult =
       detail: string;
     }
   | { ok: false; detail: string };
+
+/** Job receipts are paid to PQFaucet2 (not the operator). Older jobs paid the operator and still verify. */
+const JOB_PAYEE_ID = FAUCET_ID;
+const JOB_PAYEES = [FAUCET_ID, OPERATOR_ID];
 
 export async function recordJob(input: RecordJobInput): Promise<RecordJobResult> {
   const parsed = parseRecordJobInput(input);
@@ -193,7 +198,7 @@ export async function prepareJobPayment(input: {
   try {
     const tx = new sdk.TransferTransaction()
       .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(input.from), -JOB_RECEIPT_PRICE_QVUSD)
-      .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(OPERATOR_ID), JOB_RECEIPT_PRICE_QVUSD)
+      .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(JOB_PAYEE_ID), JOB_RECEIPT_PRICE_QVUSD)
       .setTransactionMemo(jobHash)
       .setTransactionId(sdk.TransactionId.generate(sdk.AccountId.fromString(input.from)))
       .setMaxTransactionFee(new sdk.Hbar(2));
@@ -202,7 +207,7 @@ export async function prepareJobPayment(input: {
       ok: true,
       transactionHex: Buffer.from(tx.toBytes()).toString("hex"),
       from: input.from,
-      to: OPERATOR_ID,
+      to: JOB_PAYEE_ID,
       amount: JOB_RECEIPT_PRICE_QVUSD,
       tokenId: TOKEN_ID,
       memo: jobHash,
@@ -262,8 +267,8 @@ export async function submitJobPayment(transactionHex: string): Promise<
   if (Math.abs(debit.amount) !== JOB_RECEIPT_PRICE_QVUSD) {
     return { ok: false, detail: `Job receipt price is ${JOB_RECEIPT_PRICE_QVUSD} QVUSD.` };
   }
-  if (credit.account !== OPERATOR_ID) {
-    return { ok: false, detail: "Payment must go to the operator treasury." };
+  if (!JOB_PAYEES.includes(credit.account)) {
+    return { ok: false, detail: `Payment must go to PQFaucet2 ${JOB_PAYEE_ID} (or, for older jobs, the operator).` };
   }
   const payer = tx.transactionId?.accountId?.toString() ?? "";
   if (payer !== debit.account) return { ok: false, detail: "The payer is not the account sending the token." };
@@ -305,7 +310,8 @@ export type PaidHit = {
 export async function findJobPayment(jobHash: string): Promise<PaidHit> {
   if (!DIGEST.test(jobHash)) return { paid: false, detail: "Job hash is not SHA-384 hex." };
   try {
-    const url = `${MIRROR}/transactions?account.id=${OPERATOR_ID}&transactiontype=CRYPTOTRANSFER&limit=25&order=desc`;
+    for (const payee of JOB_PAYEES) {
+    const url = `${MIRROR}/transactions?account.id=${payee}&transactiontype=CRYPTOTRANSFER&limit=25&order=desc`;
     const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "qvitrn-job/1" } });
     if (!response.ok) return { paid: false, detail: "The mirror could not list transfers." };
     const body = (await response.json()) as {
@@ -329,10 +335,10 @@ export async function findJobPayment(jobHash: string): Promise<PaidHit> {
       }
       if (memo !== jobHash) continue;
       const credit = (tx.token_transfers ?? []).find(
-        (t) => t.token_id === TOKEN_ID && t.account === OPERATOR_ID && t.amount === JOB_RECEIPT_PRICE_QVUSD,
+        (t) => t.token_id === TOKEN_ID && t.account === payee && t.amount === JOB_RECEIPT_PRICE_QVUSD,
       );
       const debit = (tx.token_transfers ?? []).find(
-        (t) => t.token_id === TOKEN_ID && t.amount === -JOB_RECEIPT_PRICE_QVUSD && t.account !== OPERATOR_ID,
+        (t) => t.token_id === TOKEN_ID && t.amount === -JOB_RECEIPT_PRICE_QVUSD && t.account !== OPERATOR_ID && t.account !== payee,
       );
       if (!credit || !debit) continue;
       const payer = String(tx.transaction_id).split("-")[0] ?? "";
@@ -346,6 +352,7 @@ export async function findJobPayment(jobHash: string): Promise<PaidHit> {
         amount: JOB_RECEIPT_PRICE_QVUSD,
         memo,
       };
+    }
     }
     return { paid: false, detail: "No matching 1 QVUSD payment from a non-desk key is on the mirror yet." };
   } catch {

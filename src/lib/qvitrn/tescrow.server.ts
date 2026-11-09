@@ -1,3 +1,4 @@
+import { faucetPay } from "./onboard.server";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import {
   TESCROW_ANCHOR_SCHEMA,
@@ -108,13 +109,10 @@ export async function openTescrowCageWithOutsideKey(input: {
         return { ok: false, detail: `Associate failed: ${assocReceipt.status.toString()}` };
       }
 
-      const fund = await new sdk.TransferTransaction()
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(OPERATOR_ID), -input.amount)
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(cageId), input.amount)
-        .execute(client as never);
-      const fundReceipt = await fund.getReceipt(client as never);
-      if (fundReceipt.status.toString() !== "SUCCESS") {
-        return { ok: false, detail: `Fund failed: ${fundReceipt.status.toString()}` };
+      // Paid by PQFaucet2 (payOut, once per cage), not the operator's QVUSD.
+      const fund = await faucetPay(cageId, input.amount, "qvitrn/tescrow-fund@2", `tescrow-fund:${cageId}`);
+      if (!fund.ok) {
+        return { ok: false, detail: `Fund failed: ${fund.status}` };
       }
 
       return {
@@ -124,7 +122,7 @@ export async function openTescrowCageWithOutsideKey(input: {
         cageId,
         createTx: created.transactionId.toString(),
         associateTx: assocExec.transactionId.toString(),
-        fundTx: fund.transactionId.toString(),
+        fundTx: fund.txs.join(","),
         amount: input.amount,
         beneficiary: input.beneficiary,
         outsideEcdsaPubkeyHex: outsideKey.publicKey.toStringRaw(),

@@ -1,3 +1,4 @@
+import { faucetPay } from "./onboard.server";
 import { OPERATOR_ID, TOPIC_ID, TOKEN_ID } from "./constants";
 import {
   ROYALTY_GATE_HONESTY,
@@ -133,16 +134,9 @@ export async function payRoyaltyBehindCheckpoint(input: {
   }
   try {
     return await withOperatorClient(async (sdk, client) => {
-      // Tiny operator → beneficiary transfer (prototype faucet path; no locked TVL)
-      const xfer = await new sdk.TransferTransaction()
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(OPERATOR_ID), -input.amount)
-        .addTokenTransfer(
-          sdk.TokenId.fromString(TOKEN_ID),
-          sdk.AccountId.fromString(input.beneficiary),
-          input.amount,
-        )
-        .execute(client as never);
-      await xfer.getReceipt(client as never);
+      // Paid by PQFaucet2 (payOut, once per checkpoint and nonce), not the operator's QVUSD.
+      const xfer = await faucetPay(input.beneficiary, input.amount, "qvitrn/royalty-gate@2", `royalty-gate:${payment.checkpointHash}:${input.nonce}`);
+      if (!xfer.ok) throw new Error(`Royalty payout failed: ${xfer.status}`);
 
       const note = {
         v: ROYALTY_GATE_SCHEMA,
@@ -163,7 +157,7 @@ export async function payRoyaltyBehindCheckpoint(input: {
         ok: true as const,
         topicSequence: receipt.topicSequenceNumber ? receipt.topicSequenceNumber.toString() : "",
         topicTx: submit.transactionId.toString(),
-        transferTx: xfer.transactionId.toString(),
+        transferTx: xfer.txs.join(","),
         honesty: ROYALTY_GATE_HONESTY,
         detail: `W13 prototype: paid ${input.amount} QVUSD after checkpoint seq ${input.checkpointSequence}. No real TVL.`,
       };

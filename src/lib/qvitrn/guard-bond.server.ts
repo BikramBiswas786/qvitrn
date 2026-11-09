@@ -1,3 +1,4 @@
+import { faucetPay } from "./onboard.server";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import {
   BONDED_GUARD_HONESTY,
@@ -114,11 +115,9 @@ export async function postGuardBond(input: {
       await assoc.sign(challengerKey);
       await (await assoc.execute(client as never)).getReceipt(client as never);
 
-      const fund = await new sdk.TransferTransaction()
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(OPERATOR_ID), -amount)
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), cr.accountId, amount)
-        .execute(client as never);
-      await fund.getReceipt(client as never);
+      // Paid by PQFaucet2 (payOut, once per bond cage), not the operator's QVUSD.
+      const fund = await faucetPay(cr.accountId.toString(), amount, "qvitrn/guard-bond@2", `guard-bond:${cr.accountId.toString()}`);
+      if (!fund.ok) throw new Error(`Bond fund failed: ${fund.status}`);
 
       const bondCheck = validateBondInput({
         commitHash: input.commitHash,
@@ -152,7 +151,7 @@ export async function postGuardBond(input: {
         bondCageId,
         topicSequence: topicReceipt.topicSequenceNumber ? topicReceipt.topicSequenceNumber.toString() : "",
         topicTx: topicSubmit.transactionId.toString(),
-        fundTx: fund.transactionId.toString(),
+        fundTx: fund.txs.join(","),
         honesty: BONDED_GUARD_HONESTY,
         detail: "Bond posted into 2-of-2 (operator+challenger) cage and anchored.",
       };

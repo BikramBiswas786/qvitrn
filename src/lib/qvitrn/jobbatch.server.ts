@@ -1,3 +1,4 @@
+import { faucetPay } from "./onboard.server";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "./constants";
 import {
   JOBBATCH_SCHEMA,
@@ -172,24 +173,15 @@ export async function settleJobbatch(input: {
         : null;
       const topicTx = topicSubmit.transactionId.toString();
 
-      const transfer = new sdk.TransferTransaction()
-        .addTokenTransfer(sdk.TokenId.fromString(TOKEN_ID), sdk.AccountId.fromString(OPERATOR_ID), -preview.gross)
-        .addTokenTransfer(
-          sdk.TokenId.fromString(TOKEN_ID),
-          sdk.AccountId.fromString(input.workerAccountId),
-          preview.worker,
-        )
-        .addTokenTransfer(
-          sdk.TokenId.fromString(TOKEN_ID),
-          sdk.AccountId.fromString(input.dataOwnerAccountId),
-          preview.dataOwner,
-        )
-        .setTransactionMemo(`jobbatch:${preview.root.slice(0, 32)}`);
-      const settled = await transfer.execute(client as never);
-      const settleReceipt = await settled.getReceipt(client as never);
-      if (settleReceipt.status.toString() !== "SUCCESS") {
-        return { ok: false, detail: `Royalty settle failed: ${settleReceipt.status.toString()}` };
+      // Royalties paid by PQFaucet2 (payOut per payee, once per batch root; zero shares pay nothing),
+      // not from the operator's QVUSD.
+      const ref = `jobbatch:${preview.root.slice(0, 32)}`;
+      const toWorker = await faucetPay(input.workerAccountId, preview.worker, `jobbatch:${preview.root.slice(0, 32)}`.slice(0, 90), `${ref}:worker`);
+      const toOwner = toWorker.ok ? await faucetPay(input.dataOwnerAccountId, preview.dataOwner, `jobbatch:${preview.root.slice(0, 32)}`.slice(0, 90), `${ref}:owner`) : toWorker;
+      if (!toWorker.ok || !toOwner.ok) {
+        return { ok: false, detail: `Royalty settle failed: ${toWorker.ok ? toOwner.status : toWorker.status}` };
       }
+      const settled = { txs: [...toWorker.txs, ...toOwner.txs] };
 
       return {
         ok: true,
@@ -201,7 +193,7 @@ export async function settleJobbatch(input: {
         gross: preview.gross,
         topicSequence,
         topicTx,
-        settleTx: settled.transactionId.toString(),
+        settleTx: settled.txs.join(","),
         honesty: preview.honesty,
         detail: "Anchored Merkle batch root and settled 90/10 royalties in one HTS transfer.",
       };

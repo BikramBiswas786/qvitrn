@@ -1,3 +1,4 @@
+import { faucetPay } from "./onboard.server";
 import { OPERATOR_ID, TOPIC_ID, TOKEN_ID } from "./constants";
 import {
   BRIDGE_FRAUD_CHALLENGE_SCHEMA,
@@ -108,20 +109,10 @@ export async function challengeBridgeFraud(input: {
     return await withOperatorClient(async (sdk, client) => {
       // Prototype: operator pays challenger the tiny bond amount (simulates slash of claim bond).
       let payoutTx: string | null = null;
-      const xfer = await new sdk.TransferTransaction()
-        .addTokenTransfer(
-          sdk.TokenId.fromString(TOKEN_ID),
-          sdk.AccountId.fromString(OPERATOR_ID),
-          -input.claim.bondAmount,
-        )
-        .addTokenTransfer(
-          sdk.TokenId.fromString(TOKEN_ID),
-          sdk.AccountId.fromString(input.challengerAccountId),
-          input.claim.bondAmount,
-        )
-        .execute(client as never);
-      await xfer.getReceipt(client as never);
-      payoutTx = xfer.transactionId.toString();
+      // Paid by PQFaucet2 (payOut, once per claim), not the operator's QVUSD.
+      const xfer = await faucetPay(input.challengerAccountId, input.claim.bondAmount, "qvitrn/bridge-fraud@2", `bridge-fraud:${input.challenge.claimHash}`);
+      if (!xfer.ok) throw new Error(`Bond payout failed: ${xfer.status}`);
+      payoutTx = xfer.txs.join(",");
 
       const note = {
         v: BRIDGE_FRAUD_RESOLVE_SCHEMA,
