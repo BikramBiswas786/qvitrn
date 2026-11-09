@@ -1,0 +1,18 @@
+{
+  "id": "0.0.11384074",
+  "evm": "0x276c25d2a7aa3c6c95c8d86027da8f1d854f28da",
+  "deployTx": "0x53d749d4d2193bc52c44b0290815cfed3775ac9bead8171a1d392d2c67fe99b7",
+  "assocTx": "0x21e0356189f7debbe91e2ba5cc3bf71e67e0841839de721e3ebed27f28c8ee9a",
+  "guardians": [
+    "0x620b69e63699edf397146d1306e38fc9f289f981",
+    "0xe05b27daacb0a787a2b4b16c5adaac3b93121d36",
+    "0xbd28cc18f4beeaa4da484d3d3a153871f2887649"
+  ],
+  "desks": [
+    "0x620b69e63699edf397146d1306e38fc9f289f981",
+    "0x71d1b8b513bfb25e0deca429b04b34291cd6058c"
+  ],
+  "treasury": "0xec7296bc15f667a4269adb768733e28751788f7d",
+  "maxPerSpend": 5,
+  "maxPerDay": 60
+}

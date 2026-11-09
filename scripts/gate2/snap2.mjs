@@ -1,0 +1,15 @@
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync } from "node:fs";
+const require = createRequire("/workspace/qvitrn/package.json");
+const { JsonRpcProvider, Contract } = require("ethers");
+const p = new JsonRpcProvider("https://testnet.hashio.io/api", 296, { staticNetwork: true });
+const g = new Contract("0x2fe108246ebff690629837415473e39294914e61", ["function creditOf(address) view returns (uint256)","function nonceOf(address) view returns (uint64)","function pqKeyOf(address) view returns (bytes32)","function totalCredit() view returns (uint256)"], p);
+const { users } = JSON.parse(readFileSync("users.json", "utf8"));
+const rows = []; let i = 0;
+await Promise.all([...Array(6)].map(async () => { while (i < users.length) { const u = users[i++]; for (let t = 0; t < 4; t++) { try { const [c, n, k] = await Promise.all([g.creditOf(u), g.nonceOf(u), g.pqKeyOf(u)]); rows.push({ user: u, credit: Number(c), nonce: Number(n), pkHash: k }); break; } catch (e) { await new Promise(r => setTimeout(r, 1000)); } } } }));
+const total = Number(await g.totalCredit());
+rows.sort((a, b) => a.user.localeCompare(b.user));
+const sum = rows.reduce((t, r) => t + r.credit, 0);
+const block = await p.getBlockNumber();
+writeFileSync("snapshot.json", JSON.stringify({ gate: "0.0.11380194", at: new Date().toISOString(), block, totalCredit: total, sumCredit: sum, users: rows.length, rows }, null, 1));
+console.log(rows.length, "of", users.length, "sum", sum, "totalCredit", total, "withCredit", rows.filter(r => r.credit > 0).length, "bound", rows.filter(r => /[1-9a-f]/.test(r.pkHash.slice(2))).length);

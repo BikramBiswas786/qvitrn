@@ -1,0 +1,9 @@
+{
+  "submitKey": "1 of [operator 0.0.10015230, backup desk 0.0.11383399]",
+  "adminKey": "none (immutable)",
+  "side": {
+    "topic": "0.0.11384090",
+    "tx": "0.0.10015230@1794246933.435347144",
+    "status": "SUCCESS"
+  }
+}

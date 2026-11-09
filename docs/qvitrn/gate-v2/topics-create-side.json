@@ -1,0 +1,9 @@
+{
+  "submitKey": "1 of [operator 0.0.10015230, backup desk 0.0.11383399]",
+  "adminKey": "2 of [operator, 0.0.11353312, 0.0.11353344]",
+  "side2": {
+    "topic": "0.0.11384081",
+    "tx": "0.0.10015230@1794246874.585184407",
+    "status": "SUCCESS"
+  }
+}

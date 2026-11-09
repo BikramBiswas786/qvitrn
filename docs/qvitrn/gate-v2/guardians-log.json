@@ -1,0 +1,26 @@
+[
+  {
+    "k": "faucet2-withdraw-100000-QVUSD-to-gate2",
+    "by": "0.0.11353312",
+    "tx": "0x54750de00e2c7dc9dbb2ba4f8abb11abd0cc037b12965afa8df38e7b866b51b2",
+    "status": 1
+  },
+  {
+    "k": "faucet2-withdraw-100000-QVUSD-to-gate2",
+    "by": "0.0.11353344",
+    "tx": "0x1edd6bdc2cfe4ccd753da5842f6d5e91b8838076c16c3c02135f14ad37851312",
+    "status": 1
+  },
+  {
+    "k": "faucet2-setLimits-payoutPerDay-1000",
+    "by": "0.0.11353312",
+    "tx": "0xd99a45a2dd796c4f6baf03ce70f38ac5405762838bd9f886a908de9d30a0d302",
+    "status": 1
+  },
+  {
+    "k": "faucet2-setLimits-payoutPerDay-1000",
+    "by": "0.0.11353344",
+    "tx": "0x90127ec2f73d46295c00931fc32be2f0196b91dcff038f4a729a6cd3e72f0abb",
+    "status": 1
+  }
+]

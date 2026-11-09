@@ -1,0 +1,22 @@
+// Owner-guardian (2 of 3, no operator) actions on PQFaucet2 for the gate v2 cutover.
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+const require = createRequire("/workspace/qvitrn/package.json");
+const { JsonRpcProvider, Wallet, Contract } = require("ethers");
+const provider = new JsonRpcProvider("https://testnet.hashio.io/api", 296, { staticNetwork: true });
+const owners = JSON.parse(readFileSync("/workspace/secrets/owner-test-wallets.json", "utf8")).wallets;
+const W = (id) => new Wallet(owners.find(w => w.id === id).privHex.replace(/^0x/, "").slice(-64), provider);
+const g2 = W("0.0.11353312"), g3 = W("0.0.11353344");
+const { abi } = JSON.parse(readFileSync("/workspace/faucet/PQFaucet2.json", "utf8"));
+const F = "0xec7296bc15f667a4269adb768733e28751788f7d";
+const GATE2 = JSON.parse(readFileSync("/workspace/gate2/deployed.json", "utf8")).evm;
+const logFile = "/workspace/gate2/guardians-log.json";
+const log = existsSync(logFile) ? JSON.parse(readFileSync(logFile, "utf8")) : [];
+const step = async (k, fn) => { for (const [who, w] of [["0.0.11353312", g2], ["0.0.11353344", g3]]) { const r = await (await fn(new Contract(F, abi, w))).wait(); console.log(k, who, r.hash, r.status); log.push({ k, by: who, tx: r.hash, status: r.status }); } writeFileSync(logFile, JSON.stringify(log, null, 2)); };
+const tag = BigInt(Date.now());
+const what = process.argv[2];
+if (what === "pool") await step("faucet2-withdraw-100000-QVUSD-to-gate2", (c) => c.withdraw(GATE2, 0n, 100000n, tag, { gasLimit: 400_000 }));
+if (what === "limits") await step("faucet2-setLimits-payoutPerDay-1000", (c) => c.setLimits(2000n, 10000n, 1000n, tag, { gasLimit: 200_000 }));
+if (what === "cutover") await step("faucet2-setAmounts-toGate-0", (c) => c.setAmounts(50_000_000n, 10n, 0n, 150n, 200_000_000n, tag, { gasLimit: 200_000 }));
+const f = new Contract(F, abi, provider);
+console.log("toGate", await f.qvusdToGate(), "payoutPerDay", await f.payoutPerDay());

@@ -1,0 +1,16 @@
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync } from "node:fs";
+const require = createRequire("/workspace/qvitrn/package.json");
+const sdk = require("@hiero-ledger/sdk");
+const owners = JSON.parse(readFileSync("/workspace/secrets/owner-test-wallets.json", "utf8")).wallets;
+const o2 = sdk.PrivateKey.fromStringECDSA(owners.find(w => w.id === "0.0.11353344").privHex.replace(/^0x/, "").slice(-64));
+const backup = JSON.parse(readFileSync("/workspace/secrets/backup-desk.json", "utf8"));
+const bk = sdk.PrivateKey.fromStringECDSA(backup.privateKey.replace(/^0x/, ""));
+const c1 = sdk.Client.forTestnet().setOperator("0.0.11353344", o2);
+const t = await new sdk.TransferTransaction().addHbarTransfer("0.0.11353344", new sdk.Hbar(-100)).addHbarTransfer(backup.id, new sdk.Hbar(100)).setTransactionMemo("qvitrn/backup-desk-fund@owner").execute(c1);
+const tr = await t.getReceipt(c1);
+const c2 = sdk.Client.forTestnet().setOperator(backup.id, bk);
+const m = await new sdk.TopicMessageSubmitTransaction().setTopicId("0.0.11384081").setMessage(JSON.stringify({ v: "q-vitrn/desk-check@1", desk: backup.id, note: "backup desk can submit to side topic v2" })).execute(c2);
+const mr = await m.getReceipt(c2);
+const out = { fund: { tx: t.transactionId.toString(), status: tr.status.toString(), hbar: 100, from: "0.0.11353344" }, backupSubmitSide2: { tx: m.transactionId.toString(), seq: mr.topicSequenceNumber.toString(), status: mr.status.toString() } };
+console.log(JSON.stringify(out)); writeFileSync("fundbackup.json", JSON.stringify(out, null, 2)); c1.close(); c2.close();
