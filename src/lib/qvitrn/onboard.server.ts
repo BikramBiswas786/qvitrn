@@ -780,8 +780,13 @@ export async function refund(
     const result = { refundTransferTx: back.id, refundCreditTx: credited.id, amount, service: spent.service };
     await sharedSet(`refunded:${authHash}`, result, 7 * 86400);
     const anchored = await anchorSide(JSON.stringify({ v: REFUND_SCHEMA, evm, authHash, spendTx: spent.spendTx, reason, ...result }));
-    const st = gateMemory.get(evm);
-    if (st) await rememberGate(evm, st.nonce, st.credit + amount);
+    // Re-read from a consensus node so every instance shows the refunded credit at once (the
+    // equal-nonce overlay would otherwise keep the pre-refund credit for up to 30 s).
+    const fresh = await freshGate(evm, { pkFromRelay: true });
+    if (!fresh) {
+      const st = gateMemory.get(evm);
+      if (st) await rememberGate(evm, st.nonce, st.credit + amount);
+    }
     return { ok: true, already: false, ...result, refundSequence: anchored?.sequence ?? "", topic: ONBOARD_TOPIC_ID, detail: `Refunded ${amount} QVUSD of credit for ${spent.service} because the service refused after payment.` };
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 200) : "unknown error";
