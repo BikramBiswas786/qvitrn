@@ -19,7 +19,7 @@ import { postSeal, sealLikeBrowser } from "./seal-client.mjs";
 const require = createRequire(new URL("../../package.json", import.meta.url));
 const { Wallet } = require("ethers");
 
-const BASE = process.env.BASE ?? "https://q-vitrn.vercel.app";
+const BASE = process.env.BASE ?? "https://qvitrn.vercel.app";
 const W = Number(process.env.W ?? 22);
 const BIG = Number(process.env.BIG ?? 4096);
 const OUT = process.env.OUT ?? "/tmp/seal-stress";
@@ -193,10 +193,10 @@ if (u0.last?.ok) {
 {
   const u = users[W + 2];
   const big = await sealLikeBrowser(BASE, u.wallet, u.keys, u.payer, files(BIG, 3), H);
-  out.seals.push({ kind: `big-${BIG}`, evm: u.evm, ok: big.ok, ms: big.ms, calls: big.calls.length, seq: big.result.sequence, material: big.result.material, timing: big.result.timing?.marks, detail: big.ok ? undefined : big.result.detail });
+  out.seals.push({ kind: `big-${BIG}`, evm: u.evm, ok: big.ok, ms: big.ms, calls: big.calls.length, seq: big.result.sequence, material: big.result.material, callLog: big.calls, timing: big.result.timing?.marks, detail: big.ok ? undefined : big.result.detail });
   check(`big batch ${BIG} files`, big.ok, `${big.ok ? `#${big.result.sequence}, witness #${big.result.material.first}..#${big.result.material.last}` : big.result.detail}, ${big.ms} ms over ${big.calls.length} call(s)`);
   const multi = await sealLikeBrowser(BASE, u.wallet, u.keys, u.payer, files(1200, 4), { ...H, "x-qvitrn-seal-budget": "0" });
-  out.seals.push({ kind: "multi-call-1200", evm: u.evm, ok: multi.ok, ms: multi.ms, calls: multi.calls.length, seq: multi.result.sequence, material: multi.result.material, detail: multi.ok ? undefined : multi.result.detail });
+  out.seals.push({ kind: "multi-call-1200", evm: u.evm, ok: multi.ok, ms: multi.ms, calls: multi.calls.length, seq: multi.result.sequence, material: multi.result.material, callLog: multi.calls, detail: multi.ok ? undefined : multi.result.detail });
   check("1200 files written over several requests", multi.ok && multi.calls.length > 1, `${multi.ok ? `#${multi.result.sequence}` : multi.result.detail}, ${multi.calls.length} calls, ${multi.ms} ms`);
 }
 
