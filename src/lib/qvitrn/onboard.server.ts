@@ -16,7 +16,7 @@ import { fromHex, toHex, utf8 } from "./bytes";
 import { ML_DSA_65, OPERATOR_ID, TOKEN_ID } from "./constants";
 import { verifyMlDsa65 } from "./mldsa";
 import { recoverPersonalSign } from "./payer";
-import { checkNonce, clientIp, countRecentTopicSchema, issueNonce, rateLimit, sharedGet, sharedSet } from "./rate-limit.server";
+import { checkNonce, clientIp, countRecentTopicSchema, issueNonce, rateLimit, rateLimitRelease, sharedGet, sharedSet } from "./rate-limit.server";
 import {
   gateOnboardCalldata,
   explainGateRevert,
@@ -148,13 +148,13 @@ async function topUpGate(): Promise<string> {
     const allocated = total.ok && total.result.length > 2 ? Number(BigInt(total.result)) : held;
     if (held - allocated >= 300) return "";
     const { sdk, c } = await client();
-    const tx = await new sdk.TransferTransaction()
-      .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -1000)
-      .addTokenTransfer(TOKEN_ID, GATE_ID, 1000)
-      .setTransactionMemo("qvitrn/gate-topup@1")
-      .execute(c);
-    await tx.getReceipt(c);
-    return tx.transactionId.toString();
+    const tx = await submitTx(sdk, c, () =>
+      new sdk.TransferTransaction()
+        .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -1000)
+        .addTokenTransfer(TOKEN_ID, GATE_ID, 1000)
+        .setTransactionMemo("qvitrn/gate-topup@1"),
+    );
+    return tx.id;
   } catch {
     unlock("gate-topup");
     return "";
@@ -185,6 +185,77 @@ function lock(id: string, ms = 60_000): boolean {
 }
 function unlock(id: string) {
   locks.delete(id);
+}
+
+/** Wait (briefly) for a lock instead of refusing at once: parallel payments from one wallet queue up. */
+async function waitLock(id: string, ms: number, waitMs: number): Promise<boolean> {
+  const until = Date.now() + waitMs;
+  while (!lock(id, ms)) {
+    if (Date.now() > until) return false;
+    await new Promise((r) => setTimeout(r, 200 + Math.floor(Math.random() * 200)));
+  }
+  return true;
+}
+
+// Operator transactions share one payer. Many in flight at once make nodes answer BUSY until the
+// SDK gives up ("retry failed after maximum attempts"), so cap concurrency per instance.
+const OP_SLOTS = 4;
+const opQueue: { busy: number; waiting: (() => void)[] } = { busy: 0, waiting: [] };
+async function withOpSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (opQueue.busy >= OP_SLOTS) await new Promise<void>((r) => opQueue.waiting.push(r));
+  opQueue.busy += 1;
+  try {
+    return await fn();
+  } finally {
+    opQueue.busy -= 1;
+    opQueue.waiting.shift()?.();
+  }
+}
+
+type Sdk = typeof import("@hiero-ledger/sdk");
+type AnyTx = { setTransactionId(id: unknown): unknown; execute(c: unknown): Promise<{ getReceipt(c: unknown): Promise<{ status: { toString(): string }; topicSequenceNumber?: { toString(): string } | null }> }> };
+
+/**
+ * Submit an operator transaction with a fixed transaction id and retry transient failures.
+ * Re-sending the same id is safe: if the first copy reached consensus, the network answers
+ * DUPLICATE_TRANSACTION and we read that copy's receipt, so nothing executes twice.
+ */
+async function submitTx(
+  sdk: Sdk,
+  c: InstanceType<Sdk["Client"]>,
+  build: () => AnyTx,
+  txId?: InstanceType<Sdk["TransactionId"]>,
+): Promise<{ id: string; status: string; sequence: string }> {
+  let id = txId ?? sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const tx = build();
+      tx.setTransactionId(id);
+      const resp = await withOpSlot(() => tx.execute(c));
+      const r = await resp.getReceipt(c);
+      return { id: id.toString(), status: r.status.toString(), sequence: r.topicSequenceNumber?.toString() ?? "" };
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/DUPLICATE_TRANSACTION/.test(msg)) {
+        const r = await new sdk.TransactionReceiptQuery().setTransactionId(id).execute(c);
+        return { id: id.toString(), status: r.status.toString(), sequence: r.topicSequenceNumber?.toString() ?? "" };
+      }
+      // A receipt with a failure status (revert, insufficient balance) is final: do not resend.
+      const receiptFail = (err as { name?: string })?.name === "ReceiptStatusError" || /receipt for transaction .* contained error status/i.test(msg);
+      if (receiptFail) {
+        const m = /status ([A-Z_]+)/.exec(msg);
+        return { id: id.toString(), status: m?.[1] ?? "FAILED", sequence: "" };
+      }
+      const transient = /retry failed|max(imum)? attempts|BUSY|PLATFORM_|UNAVAILABLE|DEADLINE|timeout|timed out|ECONNRESET|503|RST_STREAM|INVALID_NODE_ACCOUNT/i.test(msg);
+      if (!transient || attempt === 3) break;
+      // An expired id was never processed; start over with a new one.
+      if (/TRANSACTION_EXPIRED|INVALID_TRANSACTION_START/.test(msg)) id = sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1) + Math.floor(Math.random() * 700)));
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
 async function ethCall(data: string, to: string = GATE_EVM, from = OPERATOR_EVM): Promise<{ ok: boolean; result: string; revert: string }> {
@@ -278,9 +349,8 @@ export function newOnboardNonce(evm: string): string | null {
 async function anchorSide(message: string): Promise<{ sequence: string; tx: string } | null> {
   try {
     const { sdk, c } = await client();
-    const tx = await new sdk.TopicMessageSubmitTransaction().setTopicId(ONBOARD_TOPIC_ID).setMessage(message).execute(c);
-    const receipt = await tx.getReceipt(c);
-    return { sequence: receipt.topicSequenceNumber?.toString() ?? "", tx: tx.transactionId.toString() };
+    const tx = await submitTx(sdk, c, () => new sdk.TopicMessageSubmitTransaction().setTopicId(ONBOARD_TOPIC_ID).setMessage(message));
+    return { sequence: tx.sequence, tx: tx.id };
   } catch {
     return null;
   }
@@ -369,17 +439,20 @@ export async function onboard(
       const to = sdk.AccountId.fromEvmAddress(0, 0, evm);
       // One atomic transfer: HBAR for fees and a little QVUSD to the wallet (Hedera creates the
       // account from the alias and auto-associates the token), plus the starter credit into the gate.
-      const funded = await new sdk.TransferTransaction()
-        .addHbarTransfer(OPERATOR_ID, new sdk.Hbar(-ONBOARD_HBAR))
-        .addHbarTransfer(to, new sdk.Hbar(ONBOARD_HBAR))
-        .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -(ONBOARD_QVUSD + ONBOARD_CREDIT))
-        .addTokenTransfer(TOKEN_ID, to, ONBOARD_QVUSD)
-        .addTokenTransfer(TOKEN_ID, GATE_ID, ONBOARD_CREDIT)
-        .setTransactionMemo(ONBOARD_MEMO)
-        .execute(c);
-      const r = await funded.getReceipt(c);
-      if (r.status.toString() !== "SUCCESS") return { ok: false, status: 502, detail: `Funding returned ${r.status.toString()}.`, step: "fund" };
-      fundTx = funded.transactionId.toString();
+      const funded = await submitTx(sdk, c, () =>
+        new sdk.TransferTransaction()
+          .addHbarTransfer(OPERATOR_ID, new sdk.Hbar(-ONBOARD_HBAR))
+          .addHbarTransfer(to, new sdk.Hbar(ONBOARD_HBAR))
+          .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -(ONBOARD_QVUSD + ONBOARD_CREDIT))
+          .addTokenTransfer(TOKEN_ID, to, ONBOARD_QVUSD)
+          .addTokenTransfer(TOKEN_ID, GATE_ID, ONBOARD_CREDIT)
+          .setTransactionMemo(ONBOARD_MEMO),
+      );
+      if (funded.status !== "SUCCESS") {
+        await rateLimitRelease("onboard-evm", evm, 10 * 60 * 1000);
+        return { ok: false, status: 502, detail: `Funding returned ${funded.status}. Nothing was sent; press retry.`, step: "fund" };
+      }
+      fundTx = funded.id;
     }
     let bindTx = "";
     if (!status.bound) {
@@ -389,14 +462,17 @@ export async function onboard(
         return { ok: true, already: true, status, detail: "This wallet is already set up. Nothing was sent twice." };
       }
       if (!sim.ok) return { ok: false, status: 409, detail: explainGateRevert(sim.revert), step: "bind" };
-      const bound = await new sdk.ContractExecuteTransaction()
-        .setContractId(GATE_ID)
-        .setGas(200_000)
-        .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
-        .execute(c);
-      const br = await bound.getReceipt(c);
-      if (br.status.toString() !== "SUCCESS") return { ok: false, status: 502, detail: `Key bind returned ${br.status.toString()}.`, step: "bind" };
-      bindTx = bound.transactionId.toString();
+      const bound = await submitTx(sdk, c, () =>
+        new sdk.ContractExecuteTransaction()
+          .setContractId(GATE_ID)
+          .setGas(200_000)
+          .setFunctionParameters(Buffer.from(data.slice(2), "hex")),
+      );
+      if (bound.status !== "SUCCESS") {
+        await rateLimitRelease("onboard-evm", evm, 10 * 60 * 1000);
+        return { ok: false, status: 502, detail: `Key bind returned ${bound.status}. The wallet is funded; press retry to bind the key.`, step: "bind" };
+      }
+      bindTx = bound.id;
     }
     const note = JSON.stringify({
       v: ONBOARD_SCHEMA,
@@ -433,7 +509,9 @@ export async function onboard(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 200) : "unknown error";
-    return { ok: false, status: 502, detail: `The network did not finish setup (${msg}). Press retry; nothing is sent twice.` };
+    // Let the retry through: funding is skipped if it already landed and the bind is checked first.
+    await rateLimitRelease("onboard-evm", evm, 10 * 60 * 1000);
+    return { ok: false, status: 503, detail: `The network was busy and did not finish setup (${msg}). Press retry; nothing is sent twice.`, step: "net" };
   } finally {
     unlock(`onboard:${evm}`);
     unlock(`onboard-ip:${tag}`);
@@ -466,7 +544,7 @@ export async function spend(
   const pkKeccak = keccakHex(pk);
   const message = spendMessage({ evm, service, amount, nonce, request: requestHash });
   if (!verifyMlDsa65(sig, utf8(message), pk)) return { ok: false, status: 401, detail: "The lattice signature on this payment did not verify. Nothing was spent.", step: "sign" };
-  if (!lock(`spend:${evm}`, 45_000)) return { ok: false, status: 409, detail: "Another payment from this wallet is still going through. Wait a moment.", step: "busy" };
+  if (!(await waitLock(`spend:${evm}`, 45_000, 25_000))) return { ok: false, status: 409, detail: "Another payment from this wallet is still going through. Wait a moment.", step: "busy" };
   try {
     // Consensus-node read (not the mirror): the nonce and credit are exact even right after a spend.
     const fresh = await freshGate(evm);
@@ -487,16 +565,20 @@ export async function spend(
     const authHash = toHex(keccak_256(sig));
     const data = spendCalldata({ user: evm, amount, service, authHash, nonce });
     const { sdk, c } = await client();
-    let spendTx = "";
+    const spendId = sdk.TransactionId.generate(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID));
+    const spendTx = spendId.toString();
     try {
-      const tx = await new sdk.ContractExecuteTransaction()
-        .setContractId(GATE_ID)
-        .setGas(150_000)
-        .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
-        .execute(c);
-      spendTx = tx.transactionId.toString();
-      const r = await tx.getReceipt(c);
-      if (r.status.toString() !== "SUCCESS") throw new Error(r.status.toString());
+      const r = await submitTx(
+        sdk,
+        c,
+        () =>
+          new sdk.ContractExecuteTransaction()
+            .setContractId(GATE_ID)
+            .setGas(150_000)
+            .setFunctionParameters(Buffer.from(data.slice(2), "hex")),
+        spendId,
+      );
+      if (r.status !== "SUCCESS") throw new Error(r.status);
     } catch (err) {
       // A revert means nothing moved. Re-read the gate from a consensus node and say why in words.
       const after = await freshGate(evm);
@@ -599,21 +681,22 @@ export async function refund(
     if (!perWallet.ok) return { ok: false, status: 429, detail: `${perWallet.detail} (automatic refunds per wallet).` };
     const amount = Math.max(1, Math.min(GATE_MAX_PER_SPEND, Math.floor(spent.amount)));
     const { sdk, c } = await client();
-    const back = await new sdk.TransferTransaction()
-      .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -amount)
-      .addTokenTransfer(TOKEN_ID, GATE_ID, amount)
-      .setTransactionMemo("qvitrn/refund@1")
-      .execute(c);
-    await back.getReceipt(c);
+    const back = await submitTx(sdk, c, () =>
+      new sdk.TransferTransaction()
+        .addTokenTransfer(TOKEN_ID, OPERATOR_ID, -amount)
+        .addTokenTransfer(TOKEN_ID, GATE_ID, amount)
+        .setTransactionMemo("qvitrn/refund@1"),
+    );
+    if (back.status !== "SUCCESS") return { ok: false, status: 502, detail: `The refund transfer returned ${back.status}. Press retry.` };
     const data = "0x" + keccakHex(utf8("credit(address,uint256)")).slice(0, 8) + evm.slice(2).padStart(64, "0") + amount.toString(16).padStart(64, "0");
-    const credited = await new sdk.ContractExecuteTransaction()
-      .setContractId(GATE_ID)
-      .setGas(120_000)
-      .setFunctionParameters(Buffer.from(data.slice(2), "hex"))
-      .execute(c);
-    const cr = await credited.getReceipt(c);
-    if (cr.status.toString() !== "SUCCESS") return { ok: false, status: 502, detail: `The gate credit returned ${cr.status.toString()}.` };
-    const result = { refundTransferTx: back.transactionId.toString(), refundCreditTx: credited.transactionId.toString(), amount, service: spent.service };
+    const credited = await submitTx(sdk, c, () =>
+      new sdk.ContractExecuteTransaction()
+        .setContractId(GATE_ID)
+        .setGas(120_000)
+        .setFunctionParameters(Buffer.from(data.slice(2), "hex")),
+    );
+    if (credited.status !== "SUCCESS") return { ok: false, status: 502, detail: `The gate credit returned ${credited.status}.` };
+    const result = { refundTransferTx: back.id, refundCreditTx: credited.id, amount, service: spent.service };
     await sharedSet(`refunded:${authHash}`, result, 7 * 86400);
     const anchored = await anchorSide(JSON.stringify({ v: REFUND_SCHEMA, evm, authHash, spendTx: spent.spendTx, reason, ...result }));
     const st = gateMemory.get(evm);

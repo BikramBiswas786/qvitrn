@@ -66,14 +66,14 @@ export async function spendOnce(base, wallet, keys, service, request, headers = 
 export async function spendLikeBrowser(base, wallet, keys, service, request, headers = {}, opts = {}) {
   let hint = 0;
   let last = null;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 12; attempt++) {
     last = await spendOnce(base, wallet, keys, service, request, headers, { ...opts, ...(hint ? { nonce: hint } : {}) });
     if (last.ok) return { ...last, attempts: attempt + 1 };
     if (typeof last.expectedNonce === "number") hint = last.expectedNonce;
     if (!["nonce", "busy", "net"].includes(last.step)) return { ...last, attempts: attempt + 1 };
-    await new Promise((r) => setTimeout(r, last.step === "nonce" ? 300 : 2000));
+    await new Promise((r) => setTimeout(r, last.step === "nonce" ? 200 + Math.floor(Math.random() * 400) : 2000));
   }
-  return { ...last, attempts: 6 };
+  return { ...last, attempts: 12 };
 }
 
 export async function refundSpend(base, wallet, authHash, reason = "test", headers = {}) {

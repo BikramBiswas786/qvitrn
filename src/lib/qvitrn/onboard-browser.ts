@@ -106,7 +106,8 @@ export async function payCredit(evm: string, service: string, request: unknown, 
   const requestHash = sha384Text(JSON.stringify(request ?? null));
   let hint = 0;
   let last = "";
-  for (let attempt = 0; attempt < 6; attempt++) {
+  // Parallel tabs race for the next payment number; each lost race re-signs, so allow a few rounds.
+  for (let attempt = 0; attempt < 12; attempt++) {
     let nonce = hint;
     if (!nonce) {
       const st = await gateStatus(e).catch(() => null);
@@ -131,7 +132,7 @@ export async function payCredit(evm: string, service: string, request: unknown, 
       hint = m ? Number(m[1]) : 0;
     }
     if (body.step === "nonce" || body.step === "busy" || body.step === "net" || (body.step === "bind" && /not bound|unbound/i.test(last))) {
-      await sleep(body.step === "nonce" ? 300 : 2000 + attempt * 1500);
+      await sleep(body.step === "nonce" ? 200 + Math.floor(Math.random() * 400) : Math.min(8000, 2000 + attempt * 1500));
       continue;
     }
     break;

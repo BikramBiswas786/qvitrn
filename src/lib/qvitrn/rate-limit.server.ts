@@ -117,6 +117,22 @@ export async function rateLimit(
   }
 }
 
+/** Give back one hit (used when the guarded action failed before it changed anything). */
+export async function rateLimitRelease(scope: string, key: string, windowMs: number): Promise<void> {
+  const id = `${scope}:${key}`;
+  const slot = buckets.get(id);
+  if (slot?.hits.length) slot.hits.pop();
+  const cache = await sharedCache();
+  if (!cache) return;
+  const cacheKey = `${id}:${Math.floor(Date.now() / windowMs)}`;
+  try {
+    const seen = Number((await cache.get(cacheKey)) ?? 0);
+    if (seen > 0) await cache.set(cacheKey, seen - 1, { ttl: Math.ceil(windowMs / 1000), tags: ["qvitrn-limits"], name: scope });
+  } catch {
+    // Best effort.
+  }
+}
+
 function nonceKey(): Buffer | null {
   const secret = (process.env.HEDERA_OPERATOR_KEY ?? "").trim();
   if (!secret) return null;
