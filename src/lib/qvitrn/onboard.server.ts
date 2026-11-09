@@ -10,7 +10,7 @@
  * Spend: the browser lattice-signs one payment line; the desk checks it against the bound
  * key hash and calls PQSpendGate.spend. The EVM cannot verify ML-DSA; the desk does.
  */
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { fromHex, toHex, utf8 } from "./bytes";
 import { ML_DSA_65, OPERATOR_ID, TOKEN_ID } from "./constants";
@@ -684,6 +684,36 @@ async function spendReceipt(authHash: string, schema: string): Promise<Record<st
 }
 
 /**
+ * Cross-instance idempotency for refunds. Each function instance that wants to refund an
+ * authorization posts a claim on the side topic and waits until the mirror shows it; the mirror
+ * returns messages in consensus order, so every instance sees the same lowest claim and exactly
+ * one proceeds. Claims older than 3 minutes are ignored, so a crashed winner cannot block a retry.
+ */
+const REFUND_CLAIM_SCHEMA = "q-vitrn/refund-claim@1";
+async function winRefundClaim(authHash: string): Promise<boolean | null> {
+  const claimId = randomBytes(8).toString("hex");
+  const mine = await anchorSide(JSON.stringify({ v: REFUND_CLAIM_SCHEMA, authHash, claimId }));
+  const mySeq = Number(mine?.sequence ?? 0);
+  if (!mySeq) return null;
+  const since = (Date.now() / 1000 - 180).toFixed(0);
+  for (let attempt = 0; attempt < 15; attempt++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const res = await fetch(`${MIRROR}/topics/${ONBOARD_TOPIC_ID}/messages?sequencenumber=lte:${mySeq}&timestamp=gte:${since}&limit=100&order=desc`, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!res?.ok) continue;
+    const body = (await res.json()) as { messages?: { message: string; sequence_number: number }[] };
+    const rows = body.messages ?? [];
+    if (!rows.some((m) => m.sequence_number === mySeq)) continue;
+    let lowest = mySeq;
+    for (const m of rows) {
+      const text = Buffer.from(m.message, "base64").toString("utf8");
+      if (text.startsWith(`{"v":"${REFUND_CLAIM_SCHEMA}"`) && text.includes(authHash) && m.sequence_number < lowest) lowest = m.sequence_number;
+    }
+    return lowest === mySeq;
+  }
+  return null;
+}
+
+/**
  * Automatic refund when a paid service refuses after the payment (cap, input, network).
  * Idempotent per payment authorization: one refund per authHash, ever (cache + side-topic
  * receipt + per-instance lock). Only within 30 minutes of the payment, only to the paying
@@ -716,6 +746,18 @@ export async function refund(
     if (Date.now() / 1000 - spent.at > REFUND_WINDOW_SEC) return { ok: false, status: 410, detail: "Refunds are only automatic within 30 minutes of the payment." };
     const perWallet = await rateLimit("refund-evm", evm, ONBOARD_LIMITS.refundsPerWalletPerDay, DAY);
     if (!perWallet.ok) return { ok: false, status: 429, detail: `${perWallet.detail} (automatic refunds per wallet).` };
+    const won = await winRefundClaim(authHash);
+    if (won === null) return { ok: false, status: 503, detail: "The mirror did not confirm the refund claim in time. Nothing was refunded yet; press retry (it runs at most once).", step: "busy" };
+    if (!won) {
+      for (let i = 0; i < 8; i++) {
+        const other = (await sharedGet(`refunded:${authHash}`)) as Record<string, unknown> | undefined;
+        if (other) return { ok: true, already: true, ...other, detail: "This payment was already refunded. Nothing was sent twice." };
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      return { ok: false, status: 409, detail: "Another request is refunding this payment right now. Nothing is sent twice; check again in a minute.", step: "busy" };
+    }
+    const doneNow = (await sharedGet(`refunded:${authHash}`)) as Record<string, unknown> | undefined;
+    if (doneNow) return { ok: true, already: true, ...doneNow, detail: "This payment was already refunded. Nothing was sent twice." };
     const amount = Math.max(1, Math.min(GATE_MAX_PER_SPEND, Math.floor(spent.amount)));
     const { sdk, c } = await client();
     const back = await submitTx(sdk, c, () =>
