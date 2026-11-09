@@ -135,15 +135,135 @@ PASS 30/30 · wallet 0xde1115dc5c6bf8bb8210839050646ba369e18a44 · account 0.0.1
 
 Live: the /start stamp above, seq 578, carries `mat: 0.0.11381220/63/6/1794235156.793527073`; `/api/verify?sequence=578` returned `verified: true` from the mirror. Local check before deploy: Seal seq 522 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/522)) carries `mat: 0.0.11381220/1/6/1794230686.832761866`; `/api/verify?sequence=522` read the six chunks from the mirror and returned `verified: true`. The six chunk messages cost about 0.012 HBAR each.
 
+## Faucet build (9 Nov 2026, 21:30–21:55 IST, commits 3ca3682 and 1a8bd47)
+
+Set-up money now comes from the PQFaucet contract [`0.0.11382694`](https://hashscan.io/testnet/contract/0.0.11382694) (`claim()` by the desk, once per wallet, 2-of-3 guardians; see `FAUCET.md`), not from an operator transfer. Every wallet below is brand new.
+
+| Run | Result |
+|---|---|
+| /start, 24 services, fresh MetaMask wallet | **24/24** (account 0.0.11383102, 21:49 IST) |
+| Sidebar pages via Quick run, fresh wallet | **30/30** (account 0.0.11383149, 21:54 IST) |
+| Two-wallet bridge + royalty, API (`scripts/e2e/party-two-wallet.mjs`) | **14/14 checks** (A 0.0.11382970, B 0.0.11382971, 21:34 IST) |
+| Two-wallet bridge + royalty, two browsers (`scripts/e2e/party-ui.mjs`) | **pass** (A 0.0.11383103, B 0.0.11383106, 21:46 IST) |
+| 20-wallet faucet stress (`scripts/e2e/stress-faucet.mjs`) | **pass**: 20/20 faucet-funded, 0 operator transfers, every second claim refused |
+
+### /start, 24 services (one fresh MetaMask wallet)
+
+Wallet `0x1aecf682c5f6c84f99e6235202322a0cd7b1530c`, account [0.0.11383102](https://hashscan.io/testnet/account/0.0.11383102), **24/24 pass**, run 9 Nov 2026, 21:49 IST.
+
+Setup (PQFaucet claim, key bind, receipt): [0.0.10015230@1794241011.581721749](https://hashscan.io/testnet/transaction/0.0.10015230@1794241011.581721749) · [0.0.10015230@1794241014.909775533](https://hashscan.io/testnet/transaction/0.0.10015230@1794241014.909775533) · [topic 0.0.11380093 #730](https://hashscan.io/testnet/topic/0.0.11380093/message/730)
+
+| Service / page | Result | Main topic 0.0.11345042 | Side topic 0.0.11380093 (payment) | Other evidence |
+|---|---|---|---|---|
+| stamp | ok | [#661](https://hashscan.io/testnet/topic/0.0.11345042/message/661) | [#731](https://hashscan.io/testnet/topic/0.0.11380093/message/731) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241021.584986025) |
+| desk | ok | [#662](https://hashscan.io/testnet/topic/0.0.11345042/message/662) | [#733](https://hashscan.io/testnet/topic/0.0.11380093/message/733) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241028.071114667) |
+| batch | ok | [#664](https://hashscan.io/testnet/topic/0.0.11345042/message/664) | [#736](https://hashscan.io/testnet/topic/0.0.11380093/message/736) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241037.881087086) |
+| rollup | ok | [#665](https://hashscan.io/testnet/topic/0.0.11345042/message/665) | [#737](https://hashscan.io/testnet/topic/0.0.11380093/message/737) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241040.843608934) |
+| job | ok | [#667](https://hashscan.io/testnet/topic/0.0.11345042/message/667) | [#739](https://hashscan.io/testnet/topic/0.0.11380093/message/739) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241051.059507508) |
+| relay | ok | – | – | [tx](https://hashscan.io/testnet/transaction/0x889b832935b48c0aacb90839630848c69fbf59185b4147c120bddc1b7c5ce14a) |
+| escrow | ok | [#669](https://hashscan.io/testnet/topic/0.0.11345042/message/669) | [#741](https://hashscan.io/testnet/topic/0.0.11380093/message/741) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241064.361099644) |
+| tescrow | ok | [#671](https://hashscan.io/testnet/topic/0.0.11345042/message/671) | [#743](https://hashscan.io/testnet/topic/0.0.11380093/message/743) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241068.859310256) |
+| tthreshold | ok | [#672](https://hashscan.io/testnet/topic/0.0.11345042/message/672) | [#744](https://hashscan.io/testnet/topic/0.0.11380093/message/744) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241078.671962450) |
+| ladder | ok | [#673](https://hashscan.io/testnet/topic/0.0.11345042/message/673) | [#746](https://hashscan.io/testnet/topic/0.0.11380093/message/746) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241081.180075916) |
+| custody | ok | [#675](https://hashscan.io/testnet/topic/0.0.11345042/message/675) | – | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241087.189784713) |
+| migrate | ok | [#676](https://hashscan.io/testnet/topic/0.0.11345042/message/676) | [#747](https://hashscan.io/testnet/topic/0.0.11380093/message/747) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241091.293935790) |
+| guard | ok | [#677](https://hashscan.io/testnet/topic/0.0.11345042/message/677) | [#748](https://hashscan.io/testnet/topic/0.0.11380093/message/748) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241097.230198125) |
+| jobbatch | ok | [#678](https://hashscan.io/testnet/topic/0.0.11345042/message/678) | [#749](https://hashscan.io/testnet/topic/0.0.11380093/message/749) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241105.968042574) |
+| attest | ok | [#679](https://hashscan.io/testnet/topic/0.0.11345042/message/679) | [#750](https://hashscan.io/testnet/topic/0.0.11380093/message/750) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241112.578602101) |
+| auction2 | ok | [#680](https://hashscan.io/testnet/topic/0.0.11345042/message/680) [#681](https://hashscan.io/testnet/topic/0.0.11345042/message/681) | [#751](https://hashscan.io/testnet/topic/0.0.11380093/message/751) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241116.445046346) |
+| bridge | ok | [#682](https://hashscan.io/testnet/topic/0.0.11345042/message/682) [#683](https://hashscan.io/testnet/topic/0.0.11345042/message/683) | [#752](https://hashscan.io/testnet/topic/0.0.11380093/message/752) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241123.792941187) |
+| royalty | ok | [#684](https://hashscan.io/testnet/topic/0.0.11345042/message/684) [#685](https://hashscan.io/testnet/topic/0.0.11345042/message/685) | [#753](https://hashscan.io/testnet/topic/0.0.11380093/message/753) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241131.996011876) |
+| witness | ok | [#686](https://hashscan.io/testnet/topic/0.0.11345042/message/686) [#692](https://hashscan.io/testnet/topic/0.0.11345042/message/692) | [#754](https://hashscan.io/testnet/topic/0.0.11380093/message/754) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241137.673953510) |
+| cage | ok | [#225](https://hashscan.io/testnet/topic/0.0.11345042/message/225) | – | [contract](https://hashscan.io/testnet/contract/0.0.11375395) |
+| check | ok | – | – | – |
+| consume | ok | [#693](https://hashscan.io/testnet/topic/0.0.11345042/message/693) | [#755](https://hashscan.io/testnet/topic/0.0.11380093/message/755) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241151.880925968) |
+| fault | ok | – | – | – |
+| offer | ok | – | – | – |
+
+### Sidebar pages (another fresh MetaMask wallet)
+
+Wallet `0xa62f2acb27ad4b9f072ffe5591d3d3c1d0c92d09`, account [0.0.11383149](https://hashscan.io/testnet/account/0.0.11383149), **30/30 pass**, run 9 Nov 2026, 21:54 IST.
+
+Setup (PQFaucet claim, key bind, receipt): [0.0.10015230@1794241236.091540029](https://hashscan.io/testnet/transaction/0.0.10015230@1794241236.091540029) · [0.0.10015230@1794241236.906677654](https://hashscan.io/testnet/transaction/0.0.10015230@1794241236.906677654) · [topic 0.0.11380093 #756](https://hashscan.io/testnet/topic/0.0.11380093/message/756)
+
+| Service / page | Result | Main topic 0.0.11345042 | Side topic 0.0.11380093 (payment) | Other evidence |
+|---|---|---|---|---|
+| desk on / | ok | [#700](https://hashscan.io/testnet/topic/0.0.11345042/message/700) | [#757](https://hashscan.io/testnet/topic/0.0.11380093/message/757) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241248.501333505) |
+| stamp on /stamp | ok | [#701](https://hashscan.io/testnet/topic/0.0.11345042/message/701) | [#758](https://hashscan.io/testnet/topic/0.0.11380093/message/758) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241257.770229297) |
+| batch on /batch | ok | [#702](https://hashscan.io/testnet/topic/0.0.11345042/message/702) | [#759](https://hashscan.io/testnet/topic/0.0.11380093/message/759) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241266.166994847) |
+| rollup on /rollup | ok | [#703](https://hashscan.io/testnet/topic/0.0.11345042/message/703) | [#760](https://hashscan.io/testnet/topic/0.0.11380093/message/760) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241279.150315169) |
+| job on /job | ok | [#704](https://hashscan.io/testnet/topic/0.0.11345042/message/704) | [#761](https://hashscan.io/testnet/topic/0.0.11380093/message/761) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241289.267482744) |
+| relay on /relay | ok | – | – | [tx](https://hashscan.io/testnet/transaction/0x974c28ea9329287fd8c533bb2347aa2a2517455be6e1758fc720f75b4ad1b63e) |
+| escrow on /escrow | ok | [#705](https://hashscan.io/testnet/topic/0.0.11345042/message/705) | [#762](https://hashscan.io/testnet/topic/0.0.11380093/message/762) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241307.715695338) |
+| tescrow on /tescrow | ok | [#706](https://hashscan.io/testnet/topic/0.0.11345042/message/706) | [#763](https://hashscan.io/testnet/topic/0.0.11380093/message/763) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241314.461340722) |
+| tthreshold on /tthreshold | ok | [#707](https://hashscan.io/testnet/topic/0.0.11345042/message/707) | [#764](https://hashscan.io/testnet/topic/0.0.11380093/message/764) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241327.709649338) |
+| ladder on /ladder | ok | [#708](https://hashscan.io/testnet/topic/0.0.11345042/message/708) | [#765](https://hashscan.io/testnet/topic/0.0.11380093/message/765) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241334.036659080) |
+| custody on /custody | ok | [#709](https://hashscan.io/testnet/topic/0.0.11345042/message/709) | – | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241346.332891670) |
+| migrate on /migrate | ok | [#710](https://hashscan.io/testnet/topic/0.0.11345042/message/710) | [#766](https://hashscan.io/testnet/topic/0.0.11380093/message/766) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241350.963219582) |
+| guard on /guard | ok | [#711](https://hashscan.io/testnet/topic/0.0.11345042/message/711) | [#767](https://hashscan.io/testnet/topic/0.0.11380093/message/767) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241357.558056289) |
+| jobbatch on /jobbatch | ok | [#712](https://hashscan.io/testnet/topic/0.0.11345042/message/712) | [#768](https://hashscan.io/testnet/topic/0.0.11380093/message/768) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241370.829460630) |
+| attest on /attest | ok | [#713](https://hashscan.io/testnet/topic/0.0.11345042/message/713) | [#769](https://hashscan.io/testnet/topic/0.0.11380093/message/769) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241377.452826332) |
+| auction2 on /auction2 | ok | [#714](https://hashscan.io/testnet/topic/0.0.11345042/message/714) [#715](https://hashscan.io/testnet/topic/0.0.11345042/message/715) | [#770](https://hashscan.io/testnet/topic/0.0.11380093/message/770) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241384.960793872) |
+| bridge on /bridge-fraud | ok | [#716](https://hashscan.io/testnet/topic/0.0.11345042/message/716) [#717](https://hashscan.io/testnet/topic/0.0.11345042/message/717) | [#771](https://hashscan.io/testnet/topic/0.0.11380093/message/771) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241397.077690327) |
+| royalty on /royalty-gate | ok | [#718](https://hashscan.io/testnet/topic/0.0.11345042/message/718) [#719](https://hashscan.io/testnet/topic/0.0.11345042/message/719) | [#772](https://hashscan.io/testnet/topic/0.0.11380093/message/772) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241407.918952712) |
+| witness on /segwit | ok | [#720](https://hashscan.io/testnet/topic/0.0.11345042/message/720) [#726](https://hashscan.io/testnet/topic/0.0.11345042/message/726) | [#773](https://hashscan.io/testnet/topic/0.0.11380093/message/773) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241418.373327398) |
+| cage on /cage | ok | [#225](https://hashscan.io/testnet/topic/0.0.11345042/message/225) | – | [contract](https://hashscan.io/testnet/contract/0.0.11375395) |
+| fault on /fault | ok | – | – | – |
+| check on /check | ok | – | – | – |
+| consume on /consume | ok | [#727](https://hashscan.io/testnet/topic/0.0.11345042/message/727) | [#774](https://hashscan.io/testnet/topic/0.0.11380093/message/774) | [tx](https://hashscan.io/testnet/transaction/0.0.10015230@1794241437.667252085) |
+| offer on /offer | ok | – | – | – |
+| /start (load) | ok | – | – | HTTP 200 |
+| /stages (load) | ok | – | – | HTTP 200 |
+| /ready (load) | ok | – | – | HTTP 200 |
+| /guide (load) | ok | – | – | HTTP 200 |
+| /compare (load) | ok | – | – | HTTP 200 |
+| /papers (load) | ok | – | – | HTTP 200 |
+
+
+### Two-wallet mode (second real wallet is the challenger or beneficiary)
+
+API run, both wallets funded by faucet claims ([0.0.10015230@1794240257.606243981](https://hashscan.io/testnet/transaction/0.0.10015230@1794240257.606243981), [0.0.10015230@1794240261.264237206](https://hashscan.io/testnet/transaction/0.0.10015230@1794240261.264237206)):
+
+| Step | Result | Evidence |
+|---|---|---|
+| A pays a 1 QVUSD bond from its gate credit | ok | side [#688](https://hashscan.io/testnet/topic/0.0.11380093/message/688), [0.0.10015230@1794240268.548943630](https://hashscan.io/testnet/transaction/0.0.10015230@1794240268.548943630) |
+| A opens the claim | ok | main [#622](https://hashscan.io/testnet/topic/0.0.11345042/message/622), [0.0.10015230@1794240274.562121278](https://hashscan.io/testnet/transaction/0.0.10015230@1794240274.562121278) |
+| Same payment reused | refused 409 | – |
+| A challenges its own claim | refused 403 | – |
+| Challenge signed with a key not bound to the wallet | refused 401 | – |
+| B challenges with a fraud proof | ok, bond paid to B | main [#623](https://hashscan.io/testnet/topic/0.0.11345042/message/623), payout [0.0.10015230@1794240282.579441955](https://hashscan.io/testnet/transaction/0.0.10015230@1794240282.579441955) |
+| B challenges again | refused 409 (settled at #623) | – |
+| Finalize while the window is open | refused 425 | – |
+| A anchors a checkpoint | ok | main [#624](https://hashscan.io/testnet/topic/0.0.11345042/message/624), [0.0.10015230@1794240288.412336335](https://hashscan.io/testnet/transaction/0.0.10015230@1794240288.412336335) |
+| A pays and offers 1 QVUSD royalty to B | ok | side [#691](https://hashscan.io/testnet/topic/0.0.11380093/message/691), main [#625](https://hashscan.io/testnet/topic/0.0.11345042/message/625), [0.0.10015230@1794240300.667053499](https://hashscan.io/testnet/transaction/0.0.10015230@1794240300.667053499) |
+| A tries to collect | refused 403 | – |
+| B collects with its own lattice key | ok | main [#626](https://hashscan.io/testnet/topic/0.0.11345042/message/626), payout [0.0.10015230@1794240305.199721532](https://hashscan.io/testnet/transaction/0.0.10015230@1794240305.199721532) |
+| B collects again | refused 409 | – |
+
+Two-browser UI run (each wallet in its own browser, `?mode=two`): bridge claim [#663](https://hashscan.io/testnet/topic/0.0.11345042/message/663) (bond side [#734](https://hashscan.io/testnet/topic/0.0.11380093/message/734)), B's fraud proof resolves at [#666](https://hashscan.io/testnet/topic/0.0.11345042/message/666) with payout [0.0.10015230@1794241053.493488568](https://hashscan.io/testnet/transaction/0.0.10015230@1794241053.493488568); royalty checkpoint [#668](https://hashscan.io/testnet/topic/0.0.11345042/message/668), offer [#670](https://hashscan.io/testnet/topic/0.0.11345042/message/670) (side [#740](https://hashscan.io/testnet/topic/0.0.11380093/message/740)), B collects at [#674](https://hashscan.io/testnet/topic/0.0.11345042/message/674) with payout [0.0.10015230@1794241083.487776711](https://hashscan.io/testnet/transaction/0.0.10015230@1794241083.487776711). A's self-challenge, a second challenge, A's collect and a second collect were all refused on screen. Screenshots: `screenshots/two-wallet-*.png`.
+
+### 20-wallet faucet stress (21:54 IST)
+
+| Test | Result |
+|---|---|
+| S1: 20 fresh wallets set up in parallel | 20/20 on the first try, 8.2 s wall time |
+| S1b: mirror type of each funding tx | 20 `CONTRACTCALL` on `0.0.11382694`, 0 operator transfers |
+| S2: second set-up of each wallet | 20 × "already set up", nothing sent |
+| S3: direct second `claim` on chain for each | 20 × reverted `claimed` |
+| S4: 5 parallel set-ups of one wallet | exactly 1 claim, [0.0.10015230@1794241491.128204635](https://hashscan.io/testnet/transaction/0.0.10015230@1794241491.128204635) |
+| S5: accounting | `totalClaims` +21 (expected 21); faucet −52.5 HBAR, −1,260 QVUSD; operator +0.04 HBAR |
+
+Raw JSON for these runs: `faucet-evidence/` (live-party.json, live-party-ui.json, live-stress.json, guards.json).
+
 ## Still failing or open
 
 Nothing in the runs above failed. Open items:
 
-1. **ServicePass legacy faucet.** The 10,000 QVUSD claim contract `0.0.11377253` is immutable and `/api/pass` still answers; /start no longer shows the claim button (changed in 7122e0a). Left as is until the owner decides.
-2. **Bridge fraud and royalty gate** use your account as claimer or payee; the challenger is still a labeled desk test wallet.
-3. **Operator QVUSD.** The operator holds about 1,950 QVUSD after the gate top-ups. Each set-up uses 60 QVUSD, so about 30 more set-ups can run before it needs more QVUSD.
+1. **ServicePass legacy faucet: closed.** `0.0.11377253` is empty (the last 98 claims were forwarded to PQFaucet), marked deprecated in `/papers/service-pass.json`, and `POST /api/pass` answers 410.
+2. **Bridge fraud and royalty gate: closed.** A selectable two-wallet mode lets a second real wallet be the challenger or beneficiary; the desk test wallet stays the default.
+3. **Operator QVUSD runway: closed.** Set-ups are paid by PQFaucet (988,240 QVUSD, 1,531.89 HBAR, about 612 set-ups). Still open: more QVUSD cannot be minted without the key of `0.0.10729772`; refunds and gate top-ups still come from the operator treasury; the operator is the only faucet desk; the other two guardians are owner test wallets; one 1-of-3 withdraw approval by the operator stays pending and cannot execute alone.
 4. **Funding.** On 9 Nov the owner added testnet HBAR: 500 HBAR from 0.0.11353312 to the operator (`0.0.11353312@1794234670.335104778`, memo `qvitrn/refill@owner`). The keys given for 0.0.6255927 and 0.0.6255880 do not match their on-chain keys (INVALID_SIGNATURE), so that refill came from 0.0.11353312. Separately, 509.41 HBAR arrived from 0.0.10721162 at 19:53 IST (`0.0.10721162@1794234122.335813817`). After the final runs, test-wallet HBAR was swept back to the operator (memo `qvitrn/e2e-sweep@1`).
 
 ## Commits (author BikramBiswas786, noreply)
 
-497cb03, 93bd275, c491331, f140cc1, 072d5d6, cea81dd, c2eb7a1, cc516ba (report and guide), 8ef2480, ee9dc0a, and the commit that updated this report.
+497cb03, 93bd275, c491331, f140cc1, 072d5d6, cea81dd, c2eb7a1, cc516ba (report and guide), 8ef2480, ee9dc0a, 3ca3682 (PQFaucet, two-wallet mode, ServicePass deprecation), 1a8bd47 (exactly-once fix for a second challenge), and the commit that updated this report.

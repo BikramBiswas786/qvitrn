@@ -22,7 +22,7 @@ All confirmed on the testnet mirror on 9 Nov 2026. No private keys.
 CUSTODY_TOPIC_ID=0.0.11361992
 LATTICE_CAGE_CONTRACT=0.0.11375395        # /cage, no admin key, topic seq 225
 LATTICE_CAGE_WITNESS_FILE=0.0.11375403    # ML-DSA-65 signature for the sealed leaf
-SERVICE_PASS_CONTRACT=0.0.11377253        # /start, EVM 0xA0987647c54A89731831C0F2b2c6c132C7F697D4, topic seq 226
+SERVICE_PASS_CONTRACT=0.0.11377253        # DEPRECATED 9 Nov, empty; superseded by PQFAUCET_CONTRACT. EVM 0xA0987647c54A89731831C0F2b2c6c132C7F697D4, topic seq 226
 SERVICE_PASS_FUND_TX_1=0.0.10729772@1794209630.202932722   # 200,000 QVUSD
 SERVICE_PASS_FUND_TX_2=0.0.10729772@1794209864.230382973   # 800,000 QVUSD
 SEGWIT_WITNESS_FILE=0.0.11370755          # named by topic seq 202
@@ -31,8 +31,8 @@ STAMP_PUBLIC_FILE=0.0.11379353            # created 9 Nov 16:24 IST, seconds bef
 
 | Item | Value |
 |---|---|
-| ServicePass balance (9 Nov) | 980,000 QVUSD, 98 claims of 10,000 left |
-| ServicePass claimers | `0.0.10721162`, `0.0.11353312` |
+| ServicePass balance | **0 QVUSD, deprecated** (9 Nov 21:23 IST): the last 98 claims were made by test accounts and forwarded to PQFaucet; ids in `faucet-evidence/servicepass-retire.json` |
+| ServicePass claimers | `0.0.10721162`, `0.0.11353312`, then 98 retire claims (see FAUCET.md) |
 | Cage drain by operator key | `0.0.10015230@1794197506.160784478` INVALID_SIGNATURE |
 | Cage release | `0x663535eb50133f6dae947300afa27eeddf490aa5951978493247279fea7d324d` SUCCESS |
 | SegWit chunk runs | seqs 207–212 (note 213), 214–219 (note 220) |
@@ -40,3 +40,27 @@ STAMP_PUBLIC_FILE=0.0.11379353            # created 9 Nov 16:24 IST, seconds bef
 | Desk test wallets | `0.0.11360721`, `0.0.11360722`, `0.0.11360723`, `0.0.11363363` (desk-held keys, long-zero EVM addresses) |
 
 Junk on the main topic: seqs 204–206 are test strings ("aaaa"), not records.
+
+## Added 9 Nov 2026 (evening): PQFaucet and two-wallet mode
+
+Details and evidence: `docs/qvitrn/FAUCET.md`. No private keys.
+
+```text
+PQFAUCET_CONTRACT=0.0.11382694            # onboarding faucet, EVM 0x792e314ac4a5c2aaccf4c97519347af0fd7f2627
+PQFAUCET_DEPLOY_TX=0x8cb5f32cf5de68a5fc4b2da3d67bff0bb007a742e8d48a1c345fb94cfd541698
+PQFAUCET_ASSOCIATE_TX=0xe30144175c5262e5708ba3fa97ff11daa258f827874423031e10e3ed93881417
+PQFAUCET_DESK=0.0.10015230                # only caller of claim()
+PQFAUCET_GUARDIANS=0.0.10015230,0.0.11353312,0.0.11353344   # any 1 pauses; 2 of 3 for everything else
+PQFAUCET_SUPERSEDED=0.0.11382663,0.0.11382682               # test deploys, emptied by 2-of-3 withdraws
+PQFAUCET_GATE_EVM=0x2fe108246ebff690629837415473e39294914e61 # PQSpendGate 0.0.11380194 real EVM address (long-zero is refused by HTS)
+```
+
+| Item | Value |
+|---|---|
+| Per claim | 0.5 HBAR + 10 QVUSD to the wallet, 50 QVUSD gate credit, 2 HBAR desk gas rebate; 150 claims a day |
+| Balance (9 Nov 21:55 IST) | 1,531.89 HBAR, 988,240 QVUSD, 35 claims, about 612 set-ups of runway |
+| Claim tx memo | `qvitrn/faucet-claim@1` (ContractExecute by `0.0.10015230`, gas 1,700,000) |
+| Two-wallet bridge (live API run) | claim #622, resolve #623, payout `0.0.10015230@1794240282.579441955` to `0.0.11382971` |
+| Two-wallet royalty (live API run) | checkpoint #624, offer #625, collect #626, payout `0.0.10015230@1794240305.199721532` |
+| Two-wallet UI run | bridge #663 / #666, royalty #668 / #670 / #674 (accounts `0.0.11383103`, `0.0.11383106`) |
+| QVUSD supply key | 2-of-2 threshold: operator key + key of `0.0.10729772` (not held by the desk), so no mint |

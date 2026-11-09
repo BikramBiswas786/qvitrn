@@ -1,0 +1,153 @@
+{
+ "base": "https://qvitrn.vercel.app",
+ "at": "2026-11-09T16:04:18.750Z",
+ "steps": [
+  {
+   "k": "onboard-A",
+   "evm": "0xF9E7F448Bb73DC9C85486650e1C80EbA863CB69d",
+   "ok": true,
+   "fundSource": "faucet",
+   "fundTx": "0.0.10015230@1794240257.606243981",
+   "bindTx": "0.0.10015230@1794240255.783491224",
+   "sequence": "686",
+   "account": "0.0.11382970",
+   "credit": 50,
+   "detail": "Account 0.0.11382970 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattice key is bound in the gate."
+  },
+  {
+   "k": "onboard-B",
+   "evm": "0xE15aCe27Fb27d96217a8424481ca92550fD5A873",
+   "ok": true,
+   "fundSource": "faucet",
+   "fundTx": "0.0.10015230@1794240261.264237206",
+   "bindTx": "0.0.10015230@1794240261.092419117",
+   "sequence": "687",
+   "account": "0.0.11382971",
+   "credit": 50,
+   "detail": "Account 0.0.11382971 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattice key is bound in the gate."
+  },
+  {
+   "k": "onboard-A-again",
+   "ok": true,
+   "already": true,
+   "detail": "This wallet is already set up. Nothing was sent twice."
+  },
+  {
+   "k": "bridge-bond-paid",
+   "spendTx": "0.0.10015230@1794240268.548943630",
+   "side": "688",
+   "authHash": "34ae0973b2f4178d1f6fb4c1663664829b59d4e762cf8aafdd6db8b98776cc4c"
+  },
+  {
+   "k": "bridge-claim",
+   "ok": true,
+   "seq": "622",
+   "tx": "0.0.10015230@1794240274.562121278",
+   "detail": "Claim open at main topic #622. Your 1 QVUSD bond is held by the gate treasury. Another wallet can challenge it for 300 s; send it the claim number 622."
+  },
+  {
+   "k": "bridge-claim-reuse-payment",
+   "ok": false,
+   "http": 409,
+   "detail": "That payment was signed for a different request."
+  },
+  {
+   "k": "bridge-self-challenge",
+   "ok": false,
+   "http": 403,
+   "detail": "The claimer cannot challenge its own claim. Use a second wallet."
+  },
+  {
+   "k": "bridge-challenge-unbound-key",
+   "ok": false,
+   "http": 401,
+   "detail": "This browser's lattice key is not the one bound to this wallet in PQSpendGate."
+  },
+  {
+   "k": "bridge-challenge-B",
+   "ok": true,
+   "seq": "623",
+   "tx": "0.0.10015230@1794240282.457774497",
+   "payoutTx": "0.0.10015230@1794240282.579441955",
+   "detail": "Fraud proof accepted. 1 QVUSD bond paid to your account 0.0.11382971. Resolve at main topic #623."
+  },
+  {
+   "k": "bridge-challenge-B-twice",
+   "ok": false,
+   "http": 409,
+   "detail": "This claim was already settled at main topic #623."
+  },
+  {
+   "k": "bridge-finalize-after-challenge",
+   "ok": false,
+   "http": 425,
+   "detail": "The challenge window is still open."
+  },
+  {
+   "k": "royalty-checkpoint",
+   "ok": true,
+   "seq": "624",
+   "tx": "0.0.10015230@1794240288.412336335",
+   "detail": "Checkpoint anchored at main topic #624, signed by your bound lattice key."
+  },
+  {
+   "k": "royalty-paid",
+   "spendTx": "0.0.10015230@1794240291.781895056",
+   "side": "691"
+  },
+  {
+   "k": "royalty-offer",
+   "ok": true,
+   "seq": "625",
+   "tx": "0.0.10015230@1794240300.667053499",
+   "detail": "Royalty of 1 QVUSD offered to 0.0.11382971 at main topic #625. That wallet collects it with its own lattice key."
+  },
+  {
+   "k": "royalty-collect-by-A",
+   "ok": false,
+   "http": 403,
+   "detail": "Only the named beneficiary wallet can collect this royalty."
+  },
+  {
+   "k": "royalty-collect-B",
+   "ok": true,
+   "seq": "626",
+   "tx": "0.0.10015230@1794240304.933200630",
+   "payoutTx": "0.0.10015230@1794240305.199721532",
+   "detail": "Collected 1 QVUSD into 0.0.11382971. The checkpoint at main topic #624 exists, so the royalty paid. Collect receipt at #626."
+  },
+  {
+   "k": "royalty-collect-B-twice",
+   "ok": false,
+   "http": 409,
+   "detail": "Already collected at main topic #626."
+  },
+  {
+   "k": "balance-A",
+   "account": "0.0.11382970",
+   "qvusd": 10
+  },
+  {
+   "k": "balance-B",
+   "account": "0.0.11382971",
+   "qvusd": 12
+  }
+ ],
+ "pass": true,
+ "checks": [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true
+ ]
+}

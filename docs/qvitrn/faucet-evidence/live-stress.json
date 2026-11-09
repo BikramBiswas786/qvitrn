@@ -1,0 +1,473 @@
+{
+ "base": "https://qvitrn.vercel.app",
+ "at": "2026-11-09T16:24:32.929Z",
+ "faucet": "0.0.11382694",
+ "tests": {
+  "S1_parallel_onboard": {
+   "total": 20,
+   "ok": 20,
+   "faucetFunded": 20,
+   "wallMs": 8160,
+   "results": [
+    {
+     "evm": "0x5a9a253432b5d50b79a4208179cd2c079ab94a74",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241474.304458323",
+     "bindTx": "0.0.10015230@1794241473.349908493",
+     "seq": "780",
+     "account": "0.0.11383201",
+     "credit": 50,
+     "detail": "Account 0.0.11383201 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0xf71488494f6c3247ffd413f6ef8d8af2fcd7a423",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241472.107325445",
+     "bindTx": "0.0.10015230@1794241473.659688805",
+     "seq": "794",
+     "account": "0.0.11383211",
+     "credit": 50,
+     "detail": "Account 0.0.11383211 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x64b4b9e4484487a7f0ffa86796ce6fe3eaaece91",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241471.779688511",
+     "bindTx": "0.0.10015230@1794241471.967188764",
+     "seq": "784",
+     "account": "0.0.11383194",
+     "credit": 50,
+     "detail": "Account 0.0.11383194 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x31fa74cb9d6e057907401923627942c8000cd357",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241470.066438956",
+     "bindTx": "0.0.10015230@1794241474.844911823",
+     "seq": "782",
+     "account": "0.0.11383202",
+     "credit": 50,
+     "detail": "Account 0.0.11383202 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x83ccd2d50c032c91037820228e17fa0d9fd061f8",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241474.087114643",
+     "bindTx": "0.0.10015230@1794241474.877391937",
+     "seq": "779",
+     "account": "0.0.11383198",
+     "credit": 50,
+     "detail": "Account 0.0.11383198 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x862f1e6f720029736dd059c08b4fee3891ce54a2",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241473.795533851",
+     "bindTx": "0.0.10015230@1794241472.955037308",
+     "seq": "775",
+     "account": "0.0.11383193",
+     "credit": 50,
+     "detail": "Account 0.0.11383193 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x4015c7191ef0673dd83af48c6fe9a552ab920414",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241472.021958527",
+     "bindTx": "0.0.10015230@1794241472.785781746",
+     "seq": "785",
+     "account": "0.0.11383199",
+     "credit": 50,
+     "detail": "Account 0.0.11383199 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x29c883b2cb4aeeaf219ba3c3d11b6889e00f382e",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241472.201068364",
+     "bindTx": "0.0.10015230@1794241474.330866909",
+     "seq": "783",
+     "account": "0.0.11383200",
+     "credit": 50,
+     "detail": "Account 0.0.11383200 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x905a83e56ea6462509296a6712cbc2b0cd58bf23",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241471.404214232",
+     "bindTx": "0.0.10015230@1794241470.309236928",
+     "seq": "776",
+     "account": "0.0.11383196",
+     "credit": 50,
+     "detail": "Account 0.0.11383196 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x65ba1d110bebca29ebd71e03c3403813b995f6b9",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241472.996132919",
+     "bindTx": "0.0.10015230@1794241471.885183322",
+     "seq": "781",
+     "account": "0.0.11383192",
+     "credit": 50,
+     "detail": "Account 0.0.11383192 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0xea9651df7493434f4e2bd542b1ad1c17423560bf",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241470.652784451",
+     "bindTx": "0.0.10015230@1794241471.516303708",
+     "seq": "791",
+     "account": "0.0.11383208",
+     "credit": 50,
+     "detail": "Account 0.0.11383208 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x6af2170b36b700887b6c2aa170730594556289d0",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241471.437411727",
+     "bindTx": "0.0.10015230@1794241474.488911340",
+     "seq": "777",
+     "account": "0.0.11383197",
+     "credit": 50,
+     "detail": "Account 0.0.11383197 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x0a9d9de68302d3790a3038b820269ec54181bd00",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241471.831939334",
+     "bindTx": "0.0.10015230@1794241472.026679440",
+     "seq": "788",
+     "account": "0.0.11383210",
+     "credit": 50,
+     "detail": "Account 0.0.11383210 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x4ef210015dd873c5bedaec24f3867917fb187863",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241470.458363386",
+     "bindTx": "0.0.10015230@1794241474.506658492",
+     "seq": "790",
+     "account": "0.0.11383207",
+     "credit": 50,
+     "detail": "Account 0.0.11383207 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x96fabd1978018e7395a56638adae42937e9468e0",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241469.892841171",
+     "bindTx": "0.0.10015230@1794241470.790923840",
+     "seq": "778",
+     "account": "0.0.11383195",
+     "credit": 50,
+     "detail": "Account 0.0.11383195 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x722edf0c6a93cc7e14370c5f53a7a916bde3e0b2",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241474.306740742",
+     "bindTx": "0.0.10015230@1794241474.594161834",
+     "seq": "793",
+     "account": "0.0.11383205",
+     "credit": 50,
+     "detail": "Account 0.0.11383205 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x3b7a9167944ac2c2b7a12d52a969c41f1fdd918e",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241474.720426550",
+     "bindTx": "0.0.10015230@1794241475.119010916",
+     "seq": "786",
+     "account": "0.0.11383203",
+     "credit": 50,
+     "detail": "Account 0.0.11383203 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x7359461650f17bb52c545cbd055cd2dbc47c0b3e",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241472.130361717",
+     "bindTx": "0.0.10015230@1794241472.277443528",
+     "seq": "789",
+     "account": "0.0.11383209",
+     "credit": 50,
+     "detail": "Account 0.0.11383209 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0x7d9be40c977d1127d5f367eec748d19a8b54c886",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241473.979432806",
+     "bindTx": "0.0.10015230@1794241473.851730125",
+     "seq": "792",
+     "account": "0.0.11383204",
+     "credit": 50,
+     "detail": "Account 0.0.11383204 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    },
+    {
+     "evm": "0xbfdc8b49ea0bcff0202d969deee0cc5de8334121",
+     "ok": true,
+     "tries": 1,
+     "fundSource": "faucet",
+     "fundTx": "0.0.10015230@1794241470.356805612",
+     "bindTx": "0.0.10015230@1794241471.350752531",
+     "seq": "787",
+     "account": "0.0.11383206",
+     "credit": 50,
+     "detail": "Account 0.0.11383206 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQFaucet contract 0.0.11382694. Your lattic"
+    }
+   ]
+  },
+  "S1b_mirror_funded_by_faucet": {
+   "checked": 20,
+   "contractCalls": 20,
+   "operatorTransfers": 0,
+   "proofs": [
+    {
+     "fundTx": "0.0.10015230@1794241474.304458323",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241472.107325445",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241471.779688511",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241470.066438956",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241474.087114643",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241473.795533851",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241472.021958527",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241472.201068364",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241471.404214232",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241472.996132919",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241470.652784451",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241471.437411727",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241471.831939334",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241470.458363386",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241469.892841171",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241474.306740742",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241474.720426550",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241472.130361717",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241473.979432806",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    },
+    {
+     "fundTx": "0.0.10015230@1794241470.356805612",
+     "name": "CONTRACTCALL",
+     "result": "SUCCESS",
+     "faucetTinybars": -250000000,
+     "entity": "0.0.11382694"
+    }
+   ]
+  },
+  "S2_second_setup_each": {
+   "total": 20,
+   "already": 20,
+   "sentAgain": 0
+  },
+  "S3_direct_second_claim_on_chain": {
+   "total": 20,
+   "revertedClaimed": 20,
+   "other": []
+  },
+  "S4_five_parallel_setups_one_wallet": {
+   "fundTxs": [
+    "0.0.10015230@1794241491.128204635"
+   ],
+   "results": [
+    {
+     "ok": false,
+     "http": 409,
+     "detail": "Setup for this wallet is already running. Wait a few seconds, then refresh."
+    },
+    {
+     "ok": false,
+     "http": 409,
+     "detail": "Setup for this wallet is already running. Wait a few seconds, then refresh."
+    },
+    {
+     "ok": false,
+     "http": 409,
+     "detail": "Setup for this wallet already ran a moment ago. Refresh the page to see the result."
+    },
+    {
+     "ok": true,
+     "http": 200,
+     "already": false,
+     "detail": "Account 0.0.11383215 is ready: 0.5 HBAR for fees, 10 QVUSD in the wallet and 50 QVUSD of service credit, paid by the PQF"
+    },
+    {
+     "ok": false,
+     "http": 409,
+     "detail": "Setup for this wallet is already running. Wait a few seconds, then refresh."
+    }
+   ],
+   "afterwards": {
+    "ok": true,
+    "already": true
+   }
+  },
+  "S5_claim_count": {
+   "expected": 21,
+   "delta": 21,
+   "operatorHbarDelta": 0.0421,
+   "faucetHbarDelta": -52.5,
+   "faucetQvusdDelta": -1260
+  }
+ },
+ "before": {
+  "claims": 14,
+  "faucet": {
+   "hbar": 1584.39425248,
+   "qvusd": 989500
+  },
+  "operatorHbar": 860.62287604
+ },
+ "after": {
+  "claims": 35,
+  "faucet": {
+   "hbar": 1531.89425248,
+   "qvusd": 988240
+  },
+  "operatorHbar": 860.66492662
+ },
+ "pass": true
+}

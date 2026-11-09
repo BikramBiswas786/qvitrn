@@ -38,7 +38,7 @@ Boundary: the seal is ML-DSA-65. Your Hedera account key is still ECDSA, because
 You need nothing but a browser. MetaMask is optional: without it, **Use a browser wallet (testnet)** makes a fresh key that stays in this browser. If MetaMask is missing, the page shows **MetaMask not found: install it** (link to https://metamask.io/download/).
 
 1. Open `/start` and press **Connect MetaMask** (or the browser wallet). The page adds Hedera testnet (chain 296) if needed.
-2. Press **Set up (free)** and approve one signature (no gas). The desk sends 0.5 HBAR for gas, 10 QVUSD to your wallet and 50 QVUSD of service credit into PQSpendGate `0.0.11380194`, and binds an ML-DSA-65 key made in your browser. Your account id (`0.0.x`) appears within a few seconds, without a refresh.
+2. Press **Set up (free)** and approve one signature (no gas). The PQFaucet contract `0.0.11382694` sends 0.5 HBAR for gas, 10 QVUSD to your wallet and 50 QVUSD of service credit into PQSpendGate `0.0.11380194`, and binds an ML-DSA-65 key made in your browser. Your account id (`0.0.x`) appears within a few seconds, without a refresh. The faucet pays each wallet once, enforced on chain; the panel shows its balance and how many more set-ups it can fund.
 3. Press **Run** on any service, or **Run all 24**. Every paid run costs **1 QVUSD** of credit (some pages offer 2). You sign each payment with your lattice key; there is no wallet popup per payment.
 4. Every result line links to Hashscan and the mirror: the payment receipt on side topic `0.0.11380093`, the gate transaction and the record on topic `0.0.11345042`.
 
@@ -56,7 +56,8 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 - Stamp paid with credit, seal topic `0.0.11345042` seq **578** ([Hashscan](https://hashscan.io/testnet/topic/0.0.11345042/message/578) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/578)); its ML-DSA-65 material is on material topic `0.0.11381220` and `/api/verify?sequence=578` returns `verified: true`
 - Every sidebar page via its Quick run panel: 30/30 the same evening (account 0.0.11381945)
 - Automatic refund, exactly once even with 3 parallel requests: side #677 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11380093/messages/677))
-- Full run tables and stress numbers: `docs/qvitrn/E2E-REPORT.md`.
+- Faucet build, same evening 21:49 IST: fresh MetaMask account [0.0.11383102](https://hashscan.io/testnet/account/0.0.11383102), faucet claim [0.0.10015230@1794241011.581721749](https://hashscan.io/testnet/transaction/0.0.10015230@1794241011.581721749), key bind [0.0.10015230@1794241014.909775533](https://hashscan.io/testnet/transaction/0.0.10015230@1794241014.909775533), setup receipt side [#730](https://hashscan.io/testnet/topic/0.0.11380093/message/730); 24/24 services. Pages 30/30 at 21:54 IST (account 0.0.11383149).
+- Full run tables and stress numbers: `docs/qvitrn/E2E-REPORT.md`. Faucet design, funding and guard checks: `docs/qvitrn/FAUCET.md`.
 
 ---
 
@@ -116,7 +117,7 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 
 **What it does.** Gets a brand-new wallet from nothing to a paid service in three steps, then runs any of the 24 services from one list.
 
-**Mechanism.** Set up is one `personal_sign` of `q-vitrn/onboard@1 / evm / nonce / keccak(ML-DSA-65 public key)` plus an ML-DSA-65 signature of the same line. The desk checks both, the per-network and desk caps, then sends one atomic transfer (0.5 HBAR and 10 QVUSD to your address, 50 QVUSD into the gate) and calls `onboard()` on PQSpendGate `0.0.11380194`, which stores the key hash and your credit. A payment is an ML-DSA-65 signature over `service / amount / payment number / request hash`. **The contract cannot verify ML-DSA itself:** the desk verifies the lattice signature off-chain; the desk accepts only 1–2 QVUSD per payment; the contract enforces the bound key hash, a strictly increasing payment number, one use per authorization, a hard cap of 5 QVUSD per payment and 60 per day, and refuses credit it cannot back. You can withdraw unspent credit at any time. Hedera still moves the token with classical keys.
+**Mechanism.** Set up is one `personal_sign` of `q-vitrn/onboard@1 / evm / nonce / keccak(ML-DSA-65 public key)` plus an ML-DSA-65 signature of the same line. The desk checks both, the per-network and desk caps, then calls `claim(you, keyHash)` on the PQFaucet contract `0.0.11382694` (gas 1.7M, memo `qvitrn/faucet-claim@1`). The contract refuses a second claim for the same address, any caller but the desk, more than 150 claims a day, or a paused faucet; it sends 0.5 HBAR and 10 QVUSD to your address and 50 QVUSD into the gate, and pays the desk a 2 HBAR gas rebate. Any one of three guardians (the operator and two owner wallets) can pause it; anything else needs 2 of 3. The older atomic transfer from the operator account is still available as an opt-in mode (`QVITRN_ONBOARD_SOURCE=operator`). The desk then calls `onboard()` on PQSpendGate `0.0.11380194`, which stores the key hash and your credit. A payment is an ML-DSA-65 signature over `service / amount / payment number / request hash`. **The contract cannot verify ML-DSA itself:** the desk verifies the lattice signature off-chain; the desk accepts only 1–2 QVUSD per payment; the contract enforces the bound key hash, a strictly increasing payment number, one use per authorization, a hard cap of 5 QVUSD per payment and 60 per day, and refuses credit it cannot back. You can withdraw unspent credit at any time. Hedera still moves the token with classical keys.
 
 **What to click / type.**
 1. Open `/start`. Press **Connect MetaMask** or **Use a browser wallet (testnet)**.
@@ -127,392 +128,12 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 
 **Mirror.** Setup and payment receipts on side topic `0.0.11380093`; records on `0.0.11345042`; seal material (ML-DSA-65 key and signature) in 1 KB chunks on material topic `0.0.11381220`, which `/api/verify?sequence=` checks free from the mirror.
 
-**Legacy faucet.** The older ServicePass claim (10,000 test QVUSD once per address, contract `0.0.11377253`, `/api/pass`) still exists on chain; it is a test-token grant, not a price, and /start no longer shows it.
+**Legacy faucet (deprecated, empty).** The older ServicePass claim (10,000 test QVUSD once per address, contract `0.0.11377253`) is retired: on 9 Nov its last 98 claims were made by test accounts and forwarded to PQFaucet, so it holds 0 QVUSD. `/papers/service-pass.json` marks it `deprecated` with `supersededBy: 0.0.11382694`; `POST /api/pass` answers 410; /start does not show it.
 
-**Evidence.** See Getting started above (account 0.0.11382016, side #502, seal 578) and `docs/qvitrn/E2E-REPORT.md`. Legacy ServicePass records:
+**Evidence.** See Getting started above and `docs/qvitrn/E2E-REPORT.md`. Faucet and retired ServicePass records:
 
-- Claim contract (v1, no withdraw): `0.0.11377253` — [Hashscan](https://hashscan.io/testnet/contract/0.0.11377253) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/0.0.11377253)
-- ServicePass deployment record: topic `0.0.11345042` seq **226** — [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/226)
-
----
-
-## Stamp
-
-![Stamp](screenshots/stamp.png)
-
-> **What you see:** Desktop (1280): Stamp form with text box, mode controls, and seal action ready to post an ML-DSA-65 commitment.
-
-**What it does.** Put a SHA-384 commitment of your text on the HCS topic, with an ML-DSA-65 (or hybrid Falcon) signature verified off-ledger.
-
-**Mechanism.** You type (or paste) text. The browser never uploads the plaintext for the default path that hashes client-side; the server verifies the lattice signature and posts a small JSON note to topic `0.0.11345042`. Additive modes (plain ML-DSA-65, Falcon hybrid, audit stamp) sit side by side — older modes stay valid.
-
-**What to click / type.**
-1. Open `/stamp`.
-2. Enter text in the box.
-3. Pick a mode if offered (default ML-DSA-65).
-4. Click the stamp / seal button.
-5. Wait for the receipt panel.
-
-**Expect.** A topic sequence number, topic tx id, and honesty line. `signerType` states desk-held vs outside key.
-
-**Mirror.** Open https://hashscan.io/testnet/topic/0.0.11345042 and jump to the sequence, or follow the on-page mirror link.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- ML-DSA-65 document stamp (default mode): topic `0.0.11345042` seq **227** (`q-vitrn/anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794221692.023082104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/227)
-- Falcon-512 stamp: topic `0.0.11345042` seq **228** (`q-vitrn/falcon-stamp@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222694.563122593) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/228)
-- Falcon-512 + ML-DSA-65 hybrid: topic `0.0.11345042` seq **229** (`q-vitrn/falcon-hybrid-stamp@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222699.158253620) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/229)
-- ML-DSA-65 + SLH-DSA hybrid: topic `0.0.11345042` seq **230** (`q-vitrn/hybrid-stamp@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222704.558258264) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/230)
-- Health audit-record stamp: topic `0.0.11345042` seq **100** (`q-vitrn/health-audit@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794110139.031556104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/100)
-- Finance audit-record stamp: topic `0.0.11345042` seq **101** (`q-vitrn/finance-audit@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794110139.691516104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/101)
-
----
-
-## Batch
-
-![Batch](screenshots/batch.png)
-
-> **What you see:** Desktop (1280): Batch seal UI for up to 32 lines under one Merkle root.
-
-**What it does.** Seal up to 32 lines under one Merkle root in a single topic message.
-
-**Mechanism.** Each line is hashed; a root is built; one ML-DSA-65 covers the batch root; the note is posted once.
-
-**What to click / type.**
-1. Open `/batch`.
-2. Enter one line per row (or paste a list).
-3. Click seal / submit.
-4. Read the root and sequence in the receipt.
-
-**Expect.** One sequence for the whole batch, plus the root hex.
-
-**Mirror.** Same topic; message body shows the batch schema and root.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Batch seal anchor: topic `0.0.11345042` seq **222** (`q-vitrn/anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794169558.551300104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/222)
-
----
-
-## Rollup
-
-![Rollup](screenshots/rollup.png)
-
-> **What you see:** Desktop (1280): Rollup page with the stage-2 rollup run control and honesty copy.
-
-**What it does.** Stage-2 style rollup: fold prior work into a posted rollup note.
-
-**Mechanism.** The desk recomputes a fixed rollup and anchors it. Signer type is labeled on the receipt.
-
-**What to click.** Open `/rollup` → run the rollup action → copy the sequence.
-
-**Expect.** A rollup receipt with sequence and honesty.
-
-**Mirror.** Topic sequence for the rollup message.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Stage 2 rollup root (n=3): topic `0.0.11345042` seq **16** (`q-vitrn/stage@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794053667.071768283) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/16)
-
----
-
-## Job
-
-![Job](screenshots/job.png)
-
-> **What you see:** Desktop (1280): Job page circuit picker (Bell / Deutsch / …) and run control.
-
-**What it does.** Run a fixed small circuit (Bell, Deutsch, triangle, GHZ, …) and anchor the result.
-
-**Mechanism.** The operator recomputes the circuit; a commitment is posted. Not a quantum processor — classical recompute with an honest label.
-
-**What to click.** Open `/job` → pick a circuit → run → read the receipt.
-
-**Expect.** Circuit name, output bits / scores, topic sequence.
-
-**Mirror.** Topic message with job schema.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Job receipt anchor: topic `0.0.11345042` seq **154** (`q-vitrn/anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794121563.829793104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/154)
-- ML-KEM-768 wrapped payload: topic `0.0.11345042` seq **183** (`q-vitrn/kem-payload@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155625.661344104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/183)
-- HQC wrapped payload (live after the 9 Nov fix): topic `0.0.11345042` seq **239** (`q-vitrn/hqc-payload@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794223786.786735479) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/239)
-
----
-
-## Relay
-
-![Relay](screenshots/relay.png)
-
-> **What you see:** Desktop (1280): Relay / caller form with capped paid-call fields.
-
-**What it does.** Relayed caller path (MCP / paid call pattern) with caps.
-
-**Mechanism.** A gross above the micro-USD cap is refused. Successful calls leave a topic note.
-
-**What to click.** Open `/relay` → fill the call fields → submit.
-
-**Expect.** Either a clear refusal (cap) or a receipt with sequence.
-
-**Mirror.** Topic sequence when accepted.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Relay submit record: topic `0.0.11345042` seq **33** (`q-vitrn/stage@2`) — [Hashscan](https://hashscan.io/testnet/transaction/1794073612.054736658) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/33)
-- User-signed 1 QVUSD transfer (operator did not sign): `0.0.10721162@1794073606.312286123` (SUCCESS) — [Hashscan](https://hashscan.io/testnet/transaction/1794073611.334805512) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/transactions/0.0.10721162-1794073606-312286123)
-
----
-
-## Escrow
-
-![Escrow](screenshots/escrow.png)
-
-> **What you see:** Desktop (1280): Escrow release/refund controls for tiny testnet QVUSD.
-
-**What it does.** Classical escrow / release demo on testnet QVUSD.
-
-**Mechanism.** Funds sit under a cage key policy; release or refund posts a note. Tiny amounts only.
-
-**What to click.** Open `/escrow` → follow release / refund buttons with the shown account ids.
-
-**Expect.** Transfer tx + topic sequence, or a clear error.
-
-**Mirror.** Account balances on Hashscan + topic note.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Stage 9 schedule-release record: topic `0.0.11345042` seq **40** (`q-vitrn/stage@2`) — [Hashscan](https://hashscan.io/testnet/transaction/1794084834.000180104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/40)
-- That schedule (created, not executed; the record says the user did not sign): `0.0.11358624` — [Hashscan](https://hashscan.io/testnet/schedule/0.0.11358624) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/schedules/0.0.11358624)
-- Early-release path: schedule deleted, release SUCCESS: topic `0.0.11345042` seq **25** (`q-vitrn/stage@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794054193.745060462) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/25)
-
----
-
-## Tescrow
-
-![Tescrow](screenshots/tescrow.png)
-
-> **What you see:** Desktop (1280): Threshold escrow — mint parties, register policy, release with k-of-n ML-DSA-65.
-
-**What it does.** Threshold post-quantum escrow: N parties register ML-DSA-65 keys; k signatures release.
-
-**Mechanism.** Browser mints party keys (secrets stay in the tab). Register posts the policy; release verifies k signatures then schedules the classical transfer. This is multi-signature aggregation, not a lattice threshold scheme.
-
-**What to click / type.**
-1. Open `/tescrow`.
-2. Mint parties (alice/bob/carol).
-3. Set k (e.g. 2), cage id, beneficiary, amount, nonce.
-4. Register → then Release with k approvals.
-
-**Expect.** Policy id, then release sequence / schedule tx.
-
-**Mirror.** Topic messages for register + release; account for the cage.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Threshold escrow anchor: topic `0.0.11345042` seq **177** (`q-vitrn/tescrow-anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155516.761367785) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/177)
-- Earlier threshold escrow anchor: topic `0.0.11345042` seq **43** (`q-vitrn/tescrow-anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794099436.553399571) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/43)
-
----
-
-## T-threshold
-
-![Tthreshold](screenshots/tthreshold.png)
-
-> **What you see:** Desktop (1280): True threshold ML-DSA-44 research UI beside multi-sig tescrow.
-
-**What it does.** True threshold ML-DSA-44 path (Mithril-style research mode) beside the multi-sig tescrow.
-
-**Mechanism.** Additive mode: threshold share combine → verify → anchor. Desk wallets label `signerType`.
-
-**What to click.** Open `/tthreshold` → follow register / combine / release steps on the form.
-
-**Expect.** Combined signature verify + topic sequence.
-
-**Mirror.** Topic note with threshold schema.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Threshold ML-DSA anchor: topic `0.0.11345042` seq **181** (`q-vitrn/tthreshold-anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155621.650757985) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/181)
-- Signing round: topic `0.0.11345042` seq **69** (`q-vitrn/tthreshold-round@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794105358.294158170) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/69)
-- Hybrid cover: topic `0.0.11345042` seq **104** (`q-vitrn/tthreshold-hybrid-cover@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794110145.751537104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/104)
-
----
-
-## Ladder
-
-![Ladder](screenshots/ladder.png)
-
-> **What you see:** Desktop (1280): Payment/proof ladder with additive rung modes (STARK, Falcon, hybrids).
-
-**What it does.** Payment / proof ladder: climb modes (STARK, Falcon, hybrids) with tiny QVUSD steps.
-
-**Mechanism.** Each rung posts a labeled mode. Older rungs stay valid (additive). Falcon hybrid and SP1 core STARK are available as research modes.
-
-**What to click.** Open `/ladder` → pick a rung / mode → run → read seq.
-
-**Expect.** Per-rung sequence and `signerType`.
-
-**Mirror.** Topic sequences listed in the receipt.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Ladder anchor: topic `0.0.11345042` seq **180** (`q-vitrn/ladder-anchor@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155619.241368477) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/180)
-- Falcon-512 cover: topic `0.0.11345042` seq **237** (`q-vitrn/ladder-falcon-cover@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222775.181491091) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/237)
-- Falcon-1024 cover: topic `0.0.11345042` seq **238** (`q-vitrn/ladder-falcon-cover@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222776.626784330) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/238)
-- Falcon hybrid cover: topic `0.0.11345042` seq **120** (`q-vitrn/ladder-falcon-hybrid-cover@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794113581.408299329) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/120)
-- ML-DSA + SLH-DSA hybrid cover: topic `0.0.11345042` seq **105** (`q-vitrn/ladder-hybrid-cover@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794110146.506974104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/105)
-- PQ accumulator (Merkle SHA-384): topic `0.0.11345042` seq **231** (`q-vitrn/pq-accumulator@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222709.427035396) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/231)
-
----
-
-## Custody
-
-![Custody](screenshots/custody.png)
-
-> **What you see:** Desktop (1280): Custody evidence / KEM pack controls aimed at the custody topic.
-
-**What it does.** Custody evidence pack / KEM payload notes on the custody topic.
-
-**Mechanism.** ML-KEM (and related) payloads are sealed and anchored on custody topic `0.0.11361992` (and/or main topic per mode).
-
-**What to click.** Open `/custody` → run the pack / verify actions shown.
-
-**Expect.** Custody topic sequence or verify result.
-
-**Mirror.** https://hashscan.io/testnet/topic/0.0.11361992
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Custody root on the main topic: topic `0.0.11345042` seq **199** (`q-vitrn/custody-root@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794163277.820320104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/199)
-- Custody root on the custody topic: topic `0.0.11361992` seq **9** (`q-vitrn/custody-root@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794163276.971166104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11361992/messages/9)
-- ML-KEM-768 sealed pack: topic `0.0.11361992` seq **2** (`q-vitrn/custody-root@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794110137.166456306) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11361992/messages/2)
-
----
-
-## Migrate
-
-![Migrate](screenshots/migrate.png)
-
-> **What you see:** Desktop (1280): Migration verify form — mode select plus topic sequence input.
-
-**What it does.** Verify an ECDSA → ML-DSA-65 (or threshold-2of3) migration bind already anchored.
-
-**Mechanism.** You paste a topic sequence; the server fetches and verifies the dual-sign ceremony receipt. Dual-sign itself is offline then anchored (see demos).
-
-**What to click / type.**
-1. Open `/migrate`.
-2. Pick mode (`ecdsa-mldsa65` or `threshold-2of3-mldsa65`).
-3. Paste sequence → Verify receipt.
-
-**Expect.** JSON verify result (`ok` + detail).
-
-**Mirror.** The sequence you verified on the main topic.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- ECDSA to ML-DSA-65 bind receipt: topic `0.0.11345042` seq **197** (`q-vitrn/migrate@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155774.401433104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/197)
-- Threshold migration receipt: topic `0.0.11345042` seq **99** (`q-vitrn/migrate@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794110135.491595191) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/99)
-
----
-
-## Guard
-
-![Guard](screenshots/guard.png)
-
-> **What you see:** Desktop (1280): Guard approve-before-spend — mint key, register, prepare spend fields.
-
-**What it does.** Approve-before-spend: bind ML-DSA-65 to an account, then PQ-signed spend prepare (optional quantum-clock wait).
-
-**Mechanism.** Register posts pk binding. Prepare verifies spend signature. Classical funds sit in a 2-of-2 cage; classical-only prepare is refused.
-
-**What to click / type.**
-1. Open `/guard`.
-2. Set account ids → Mint key → Register.
-3. Set cage / to / amount / nonce → Prepare spend (and clock path if shown).
-
-**Expect.** Register sequence, then prepare / schedule detail.
-
-**Mirror.** Topic register + spend notes; cage account.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Guard register: topic `0.0.11345042` seq **236** (`q-vitrn/guard@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222743.678274673) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/236)
-- Guarded spend receipt: topic `0.0.11345042` seq **176** (`q-vitrn/guard-receipt@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155513.897980375) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/176)
-- Bond: topic `0.0.11345042` seq **82** (`q-vitrn/guard-bond@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794107913.439924484) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/82)
-- Slash: topic `0.0.11345042` seq **84** (`q-vitrn/guard-slash@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794107916.601207104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/84)
-
----
-
-## Job batch
-
-![Job batch](screenshots/jobbatch.png)
-
-> **What you see:** Desktop (1280): Job batch form with worker/owner fields and proof-gated options.
-
-**What it does.** Batch of jobs with optional STARK / SP1 proof-gated royalty research path.
-
-**Mechanism.** Worker / data-owner desk wallets; proof modes are additive. Tiny QVUSD only.
-
-**What to click.** Open `/jobbatch` → fill worker/owner → run the posted ops → read sequences.
-
-**Expect.** Job batch receipt; optional proof flag (`pqSound` etc.).
-
-**Mirror.** Topic sequences in the receipt.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Merkle batch: topic `0.0.11345042` seq **194** (`q-vitrn/jobbatch@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155640.288258015) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/194)
-- STARK batch, n=2: topic `0.0.11345042` seq **113** (`q-vitrn/jobbatch-mldsa@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794113133.111992104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/113)
-- STARK digest: topic `0.0.11345042` seq **74** (`q-vitrn/jobbatch-stark@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794105455.973641036) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/74)
-- SP1 prover record: topic `0.0.11345042` seq **122** (`q-vitrn/prover-backend@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794116656.070139860) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/122)
-
----
-
-## Attest
-
-![Attest](screenshots/attest.png)
-
-> **What you see:** Desktop (1280): Bridge attest — chain select, fetch header, verify sequence.
-
-**What it does.** Fetch a foreign-chain header (Sepolia / Bitcoin testnet) and verify an anchored attest sequence.
-
-**Mechanism.** Fetch pulls public header data. Threshold ML-DSA-65 sign is offline; anchor + verify use the topic.
-
-**What to click.** Open `/attest` → pick chain → Fetch header → (after offline sign/anchor) Verify sequence.
-
-**Expect.** Header JSON; later a verify receipt.
-
-**Mirror.** Attest message sequence on the topic.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Sepolia header attestation: topic `0.0.11345042` seq **182** (`q-vitrn/bridge-attest@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155624.298187104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/182)
-
----
-
-## Auction2
-
-![Auction2](screenshots/auction2.png)
-
-> **What you see:** Desktop (1280): Auction2 commit–reveal fields with drand load and bid inputs.
-
-**What it does.** Commit–reveal auction with drand randomness (qrng stays false).
-
-**Mechanism.** Bid commitment from reveal fields; drand round seeds fairness; PQ signature covers the bid path; topic anchors commits/reveals.
-
-**What to click / type.**
-1. Open `/auction2`.
-2. Load drand → set auction id, account, price, size, salt.
-3. Compute commitment → submit commit / reveal as the buttons show (with PQ sig fields when required).
-
-**Expect.** Drand round, commitment hex, topic sequences.
-
-**Mirror.** Auction messages on the topic.
-
-**Evidence.** Checked 9 Nov 2026. Every mirror and site link below returned HTTP 200; every Hashscan link was opened in a browser and showed the record (The Hashscan server answers deep links with status 404 and renders them in the page).
-
-- Commit: topic `0.0.11345042` seq **188** (`q-vitrn/auction2-commit@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155631.781427104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/188)
-- Draw (drand): topic `0.0.11345042` seq **189** (`q-vitrn/auction2-draw@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794155632.501438104) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/189)
+- PQFaucet: `0.0.11382694` — [Hashscan](https://hashscan.io/testnet/contract/0.0.11382694) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/contracts/0.0.11382694)
+- ServicePass (deprecated): `0.0.11377253` — [Hashscan](https://hashscan.io/testnet/contract/0.0.11377253) · [token balance 0 (mirror)](https://testnet.mirrornode.hedera.com/api/v1/accounts/0.0.11377253/tokens?token.id=0.0.11345194) · deployment record seq **226** [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/226)
 
 ---
 
@@ -551,6 +172,24 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 - Claim: topic `0.0.11345042` seq **234** (`q-vitrn/bridge-fraud@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222726.525341733) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/234)
 - Fraud challenge resolved: topic `0.0.11345042` seq **235** (`q-vitrn/bridge-fraud-resolve@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222731.387274931) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/235)
 
+**Two-wallet mode (second real wallet challenges).** Under **Who plays the challenger?** pick **A second real wallet**, or open `/bridge-fraud?mode=two`. The desk test wallet stays the default.
+
+![Two-wallet bridge: claim](screenshots/two-wallet-bridge-claim.png)
+
+> **What you see:** Wallet A after **Open claim (pays bond)**: the claim number, a share link for wallet B and the Hashscan links for the bond payment and the claim record.
+
+![Two-wallet bridge: challenge](screenshots/two-wallet-bridge-challenge.png)
+
+> **What you see:** Wallet B (another browser) after **Challenge with a fraud proof**: "Fraud proof accepted. 1 QVUSD bond paid to your account", with the resolve record and the payout transaction.
+
+1. Wallet A: set up, enter a bond (1–2) and a window (30–900 s, default 300), press **Open claim (pays bond)**. The bond is a normal ML-DSA-65 gate payment. Send B the claim number or the share link.
+2. Wallet B (a different wallet with its own bound lattice key): enter the claim number, press **Look up**, then **Challenge with a fraud proof** inside the window. The bond goes to B, once.
+3. If nobody challenges, A presses **Take bond back (after the window)**.
+
+Refused on purpose: A challenging its own claim, a key not bound to the wallet, a second challenge, a reused payment, taking the bond back while the window is open. Treasury moves and topic posts are still done by the desk server.
+
+**Two-wallet evidence (9 Nov 2026, 21:46 IST, two browsers).** Claim [#663](https://hashscan.io/testnet/topic/0.0.11345042/message/663) (bond receipt side [#734](https://hashscan.io/testnet/topic/0.0.11380093/message/734)), resolve [#666](https://hashscan.io/testnet/topic/0.0.11345042/message/666), payout to `0.0.11383106` [0.0.10015230@1794241053.493488568](https://hashscan.io/testnet/transaction/0.0.10015230@1794241053.493488568). API run at 21:34 IST: claim [#622](https://hashscan.io/testnet/topic/0.0.11345042/message/622), resolve [#623](https://hashscan.io/testnet/topic/0.0.11345042/message/623), payout [0.0.10015230@1794240282.579441955](https://hashscan.io/testnet/transaction/0.0.10015230@1794240282.579441955).
+
 ---
 
 ## Royalty gate
@@ -587,6 +226,17 @@ You need nothing but a browser. MetaMask is optional: without it, **Use a browse
 
 - Checkpoint: topic `0.0.11345042` seq **232** (`q-vitrn/royalty-checkpoint@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222715.601566953) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/232)
 - Royalty paid after checkpoint: topic `0.0.11345042` seq **233** (`q-vitrn/royalty-gate@1`) — [Hashscan](https://hashscan.io/testnet/transaction/1794222721.882227285) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/233)
+
+**Two-wallet mode (second real wallet is the beneficiary).** Pick **A second real wallet** or open `/royalty-gate?mode=two`. The desk test wallet stays the default.
+
+![Two-wallet royalty: collect](screenshots/two-wallet-royalty-collect.png)
+
+> **What you see:** Wallet B after **3. Collect with my lattice key**: "Collected 1 QVUSD into 0.0.x. The checkpoint exists, so the royalty paid", with the collect record and the payout transaction.
+
+1. Wallet A: press **1. Anchor checkpoint** (signed by A's bound lattice key), enter wallet B's address (0x…) and a royalty of 1–2 QVUSD, press **2. Pay royalty to wallet B** (a gate payment from A's credit). Send B the offer number or the share link.
+2. Wallet B: enter the offer number, press **Look up**, then **3. Collect with my lattice key**. Only the named beneficiary can collect, once.
+
+**Two-wallet evidence (9 Nov 2026, 21:46 IST, two browsers).** Checkpoint [#668](https://hashscan.io/testnet/topic/0.0.11345042/message/668), offer [#670](https://hashscan.io/testnet/topic/0.0.11345042/message/670) (payment side [#740](https://hashscan.io/testnet/topic/0.0.11380093/message/740)), collect [#674](https://hashscan.io/testnet/topic/0.0.11345042/message/674), payout [0.0.10015230@1794241083.487776711](https://hashscan.io/testnet/transaction/0.0.10015230@1794241083.487776711). API run at 21:34 IST: checkpoint [#624](https://hashscan.io/testnet/topic/0.0.11345042/message/624), offer [#625](https://hashscan.io/testnet/topic/0.0.11345042/message/625), collect [#626](https://hashscan.io/testnet/topic/0.0.11345042/message/626), payout [0.0.10015230@1794240305.199721532](https://hashscan.io/testnet/transaction/0.0.10015230@1794240305.199721532).
 
 ---
 
