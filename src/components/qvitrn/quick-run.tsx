@@ -12,6 +12,7 @@ import {
   silentReconnect,
   tryBrowserWallet,
   tryMetaMask,
+  forgetWallet,
   writeAccount,
   writeLastEvm,
 } from "@/lib/qvitrn/wallet";
@@ -73,7 +74,7 @@ export function useUserWallet() {
         setNote("MetaMask is not installed in this browser. Install it from metamask.io/download, reload this page, or use the browser wallet.");
         return;
       }
-      const address = kind === "browser" ? await tryBrowserWallet() : await tryMetaMask();
+      const address = kind === "browser" ? await tryBrowserWallet() : await tryMetaMask(true);
       if (!address) {
         setNote(kind === "metamask" ? "MetaMask did not return an account. Unlock it and approve the connection, or use the browser wallet." : "The browser wallet did not start.");
         return;
@@ -119,8 +120,16 @@ export function useUserWallet() {
     }
   }
 
+  function disconnect() {
+    forgetWallet();
+    setEvm("");
+    setStatus(null);
+    setSetupEvidence([]);
+    setNote("Disconnected. Connect again and pick this account or a different one. The faucet pays an address once. Sealing a file does not need a second faucet.");
+  }
+
   const ready = Boolean(status?.onboarded && status.accountId);
-  return { evm, hasMetaMask, status, note, setNote, busy, setBusy, setupEvidence, connect, setup, refresh: () => refresh(evm), ready };
+  return { evm, hasMetaMask, status, note, setNote, busy, setBusy, setupEvidence, connect, setup, disconnect, refresh: () => refresh(evm), ready };
 }
 
 type FaucetView = {
@@ -188,12 +197,17 @@ export function WalletBar({ w }: { w: ReturnType<typeof useUserWallet> }) {
           </a>
         ) : (
           <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={w.busy !== ""} onClick={() => void w.connect("metamask")}>
-            {w.evm && w.status ? "Reconnect MetaMask" : "Connect MetaMask"}
+            {w.evm && w.status ? "Switch MetaMask account" : "Connect MetaMask"}
           </button>
         )}
         <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={w.busy !== ""} onClick={() => void w.connect("browser")}>
           Use a browser wallet (testnet)
         </button>
+        {w.evm ? (
+          <button type="button" className="border border-line px-3 py-2 font-mono text-sm" onClick={() => w.disconnect()}>
+            Disconnect
+          </button>
+        ) : null}
         {w.evm && !w.ready ? (
           <button type="button" className="border border-ink bg-ink px-3 py-2 font-mono text-sm text-paper disabled:opacity-40" disabled={w.busy !== ""} onClick={() => void w.setup()}>
             {w.busy === "setup" ? "Setting up…" : "Set up this wallet (free)"}
@@ -214,6 +228,7 @@ export function WalletBar({ w }: { w: ReturnType<typeof useUserWallet> }) {
           ) : (
             ` · not on testnet yet (Set up creates it: ${ONBOARD_HBAR} HBAR, ${ONBOARD_QVUSD} QVUSD, ${ONBOARD_CREDIT} QVUSD credit, free, paid by the PQFaucet contract ${FAUCET_ID})`
           )}{" "}
+          {w.ready ? <span> This address already took the faucet. It will not pay again. Need more QVUSD? Use Get QVUSD.</span> : null}{" "}
           <button type="button" className="underline" onClick={() => void w.refresh()}>
             refresh
           </button>

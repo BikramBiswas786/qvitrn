@@ -46,9 +46,10 @@ const desk = [
   { to: "/consume", label: "Consume" },
   { to: "/offer", label: "Offer" },
   { to: "/ready", label: "Readiness" },
+  { to: "/swap", label: "25 Get QVUSD" },
 ] as const;
 
-const demoPaths = new Set<string>(desk.map((item) => item.to));
+const demoPaths = new Set<string>(desk.map((item) => item.to).filter((to) => to !== "/swap"));
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -99,9 +100,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
         className="fixed top-3 left-3 z-30 min-h-11 border border-ink bg-paper px-3 font-mono text-xs lg:hidden"
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? "Close" : "Papers"}
+        {open ? "Close" : "Menu"}
       </button>
       <div className="min-h-screen">
+        <p className="border-b border-ink bg-paper py-2 pr-4 pl-24 text-center font-mono text-xs lg:pl-4" data-testid="onboard-bar">
+          New here?{" "}
+          <Link className="underline" to="/swap">
+            Swap testnet HBAR for QVUSD
+          </Link>
+          {" · "}
+          <Link className="underline" to="/start">
+            Free faucet, once
+          </Link>
+          {" · "}
+          <Link className="underline" to="/vault">
+            Vault holds the file
+          </Link>
+        </p>
         {isDemo ? (
           <p className="border-b border-line bg-paper px-4 py-2 text-center font-mono text-xs" data-testid="demo-banner">
             Demo service (testnet). The sealed file is the vault:{" "}

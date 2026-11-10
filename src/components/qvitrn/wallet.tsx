@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveAccount } from "@/lib/qvitrn/fns";
-import { ACCOUNT_RE, EVM_RE, metaMaskInstalled, readAccount, setWalletMode, tryBrowserWallet, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
+import { ACCOUNT_RE, EVM_RE, forgetWallet, metaMaskInstalled, readAccount, setWalletMode, tryBrowserWallet, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 
 export function WalletBar({
@@ -96,7 +96,7 @@ export function WalletBar({
             void (async () => {
               if (!(await metaMaskInstalled())) return null;
               setWalletMode("metamask");
-              return tryMetaMask();
+              return tryMetaMask(true);
             })()
               .then((id) => {
                 if (!id) {
@@ -130,6 +130,22 @@ export function WalletBar({
         >
           Browser wallet
         </button>
+        {account ? (
+          <button
+            type="button"
+            className="min-h-11 border border-line px-3 text-sm"
+            onClick={() => {
+              forgetWallet();
+              setAccount("");
+              setDraft("");
+              setNote("Disconnected. Connect a different wallet, or the same one, and run the steps again.");
+              onAccount("");
+              onWallet?.({ id: "", evm: "", qvusd: "" });
+            }}
+          >
+            Disconnect
+          </button>
+        ) : null}
       </div>
     </section>
   );

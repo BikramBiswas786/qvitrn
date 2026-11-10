@@ -147,8 +147,7 @@ function SwapPage() {
       <section className="flex flex-col gap-2 text-sm leading-relaxed">
         <h2 className="font-serif text-2xl">What the QVUSD is for</h2>
         <p>
-          Paid desk actions cost 1 QVUSD. The one product is the full-file seal: it signs every byte of a file with ML-DSA-65 and puts the
-          signature on a public topic. It does not store the file, encrypt it, or give it back. Keep your own copy.
+          Paid desk actions cost 1 QVUSD. The vault encrypts the file and puts the ciphertext in a .qvault you download. Open gives the original bytes back. The integrity receipt is separate: it signs a hash and does not hold the file.
         </p>
         <p>
           The other sidebar pages are labeled Demo. They show a mechanism on testnet. They are not separate businesses, and buying QVUSD
@@ -159,7 +158,9 @@ function SwapPage() {
           10 QVUSD and 50 of service credit, once per address. Use this page when you already have HBAR and the faucet will not pay you again.
         </p>
         <p>
-          <Link className="underline" to="/seal">Seal files</Link>
+          <Link className="underline" to="/vault">Vault</Link>
+          {" · "}
+          <Link className="underline" to="/seal">Integrity receipt</Link>
           {" · "}
           <Link className="underline" to="/verify">Verify</Link>
         </p>

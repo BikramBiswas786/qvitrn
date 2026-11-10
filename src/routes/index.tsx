@@ -24,6 +24,9 @@ function Home() {
             <Link className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" to="/vault">
               Open the vault
             </Link>
+            <Link className="border border-ink px-4 py-2 font-mono text-sm" to="/swap">
+              Get QVUSD
+            </Link>
             <Link className="border border-ink px-4 py-2 font-mono text-sm" to="/seal">
               Integrity receipt
             </Link>

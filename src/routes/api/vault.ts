@@ -21,7 +21,7 @@ async function paymentUsed(payHash: string): Promise<string | null> {
   for (const row of recent?.messages ?? []) {
     try {
       const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as { v?: string; pay?: string; file?: string };
-      if (note.v === VAULT_VERSION && note.pay === payHash && note.file) return note.file;
+      if (typeof note.v === "string" && note.v.startsWith("q-vitrn/vault@") && note.pay === payHash && note.file) return note.file;
     } catch {
       // not a vault note
     }
@@ -72,9 +72,9 @@ export const Route = createFileRoute("/api/vault")({
           return json({
             ok: true,
             v: VAULT_VERSION,
-            kem: "ML-KEM-768",
+            kem: "ML-KEM-768+X25519",
             cipher: "AES-256-GCM",
-            sig: "ML-DSA-65",
+            sig: "ML-DSA-65+SLH-DSA-SHA2-128s",
             maxPlainBytes: VAULT_MAX_PLAIN,
             ledgerPlainBytes: VAULT_LEDGER_MAX,
             storeHbar: 1,

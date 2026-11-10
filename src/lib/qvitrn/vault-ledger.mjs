@@ -5,7 +5,7 @@
  *
  * No TypeScript imports: the round-trip script loads this file directly.
  */
-import { packBytes, packSha384, VAULT_LEDGER_MAX, VAULT_VERSION, verifyVaultPack } from "./vault-core.mjs";
+import { packBytes, packSha384, VAULT_LEDGER_MAX, VAULT_PACKAGE_MAX, VAULT_VERSION, verifyVaultPack } from "./vault-core.mjs";
 
 const TOPIC_ID = "0.0.11345042";
 const OPERATOR_ID = "0.0.10015230";
@@ -48,7 +48,7 @@ export async function writeFrozenPackage(pack) {
   }
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded, so the file cannot be written." };
   const bytes = packBytes(pack);
-  if (bytes.length > 80_000) return { ok: false, detail: "Package is over 80,000 bytes." };
+  if (bytes.length > VAULT_PACKAGE_MAX) return { ok: false, detail: `Package is over ${VAULT_PACKAGE_MAX} bytes.` };
   const { sdk, client } = await clientOf();
   try {
     const chunks = chunksOf(bytes);

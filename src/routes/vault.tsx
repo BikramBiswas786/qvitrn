@@ -17,7 +17,16 @@ export const Route = createFileRoute("/vault")({ component: VaultPage });
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
 
-type Keys = { kemPublicKey: string; kemSecretKey: string; dsaPublicKey: string; dsaSecretKey: string };
+type Keys = {
+  kemPublicKey: string;
+  kemSecretKey: string;
+  dsaPublicKey: string;
+  dsaSecretKey: string;
+  xPublicKey?: string;
+  xSecretKey?: string;
+  slhPublicKey?: string;
+  slhSecretKey?: string;
+};
 
 function downloadBlob(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -37,7 +46,7 @@ function VaultPage() {
   const [opened, setOpened] = useState<{ name: string; mime: string; bytes: Uint8Array; plainSha384: string } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [fileKey, setFileKey] = useState(0);
 
   function cutKeys() {
     const next = generateVaultKeys();
@@ -91,11 +100,14 @@ function VaultPage() {
         recipientPublicKey: keys.kemPublicKey,
         signerPublicKey: keys.dsaPublicKey,
         signerSecretKey: keys.dsaSecretKey,
+        xPublicKey: keys.xPublicKey,
+        slhPublicKey: keys.slhPublicKey,
+        slhSecretKey: keys.slhSecretKey,
       });
       setPack(next);
       const base = file.name.replace(/\.[^.]+$/, "") || "file";
       downloadBlob(`${base}.qvault`, new Blob([JSON.stringify(next)], { type: "application/json" }));
-      setNote(`Sealed ${file.bytes.length} bytes. The .qvault holds the ciphertext, not a hash of a file left behind. Open it with the same secret.`);
+      setNote(`Sealed ${file.bytes.length} bytes into the .qvault. The ciphertext is inside that file. Open it with the same vault-keys.json. This server never saw the plaintext.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -141,7 +153,7 @@ function VaultPage() {
 
   async function openPack(next: Record<string, unknown>) {
     if (!keys) throw new Error("Load the vault secret first.");
-    const openedPack = await openVault(next, keys.kemSecretKey);
+    const openedPack = await openVault(next, keys);
     if (!openedPack.ok) throw new Error(openedPack.detail);
     setOpened({ name: openedPack.name, mime: openedPack.mime, bytes: openedPack.bytes, plainSha384: openedPack.plainSha384 });
     setNote(`Opened ${openedPack.bytes.length} bytes. SHA-384 ${openedPack.plainSha384}.`);
@@ -161,13 +173,28 @@ function VaultPage() {
     }
   }
 
+  function sealAnother() {
+    setFile(null);
+    setPack(null);
+    setOpened(null);
+    setStored(null);
+    setError("");
+    setFileKey((n) => n + 1);
+    setNote("Cleared. Cut or load a key, pick another file, and seal again. Disconnect the wallet above if you want a different account.");
+  }
+
   async function openFromLedger(fileId: string) {
+    const id = fileId.trim();
+    if (!/^0\.0\.[1-9]\d*$/.test(id)) {
+      setError("Type the 0.0. file id from step 3. If you never stored this file, open the downloaded .qvault instead. Hedera does not have a copy until that step succeeds.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(`/api/vault?file=${encodeURIComponent(fileId.trim())}`);
+      const res = await fetch(`/api/vault?file=${encodeURIComponent(id)}`);
       const body = (await res.json()) as { ok?: boolean; detail?: string; pack?: Record<string, unknown> };
-      if (!body.ok || !body.pack) throw new Error(body.detail || "No package in that file.");
+      if (!body.ok || !body.pack) throw new Error(body.detail || "No package in that file. Open the .qvault you downloaded.");
       setPack(body.pack);
       await openPack(body.pack);
     } catch (err) {
@@ -183,16 +210,16 @@ function VaultPage() {
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@1 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Vault</h1>
         <p className="mt-2 text-sm">
-          The file goes in. AES-256-GCM encrypts every byte. ML-KEM-768 wraps the AES key. ML-DSA-65 signs the package. The download is a <span className="font-mono">.qvault</span> that contains the ciphertext. Open returns the original bytes. The plaintext never comes to this server.
+          The file goes in. AES-256-GCM encrypts every byte. The AES key is wrapped twice: ML-KEM-768 and X25519. Breaking only one of those does not open the file. ML-DSA-65 and SLH-DSA-SHA2-128s both sign the package. The download is a <span className="font-mono">.qvault</span> that contains the ciphertext, not a hash of a file left behind. Open returns the original bytes. The plaintext never comes to this server.
         </p>
         <p className="mt-2 text-sm text-muted">
-          This is not the hash receipt on <Link className="underline" to="/seal">Seal files</Link>. That page does not hold the file. This page does. It is also not homomorphic and not a zero-knowledge decryption: you cannot use the document while it stays encrypted, and a proof does not open it. Lose the secret and nobody, including this desk, can open it. The Hedera account that pays the file fee is still a classical key.
+          This is not the hash receipt on <Link className="underline" to="/seal">Integrity receipt</Link>. That page does not hold the file. If this website is gone, the .qvault and vault-keys.json are still the sealed file: keep both. Hedera, if you pay to store a copy, receives ciphertext with the file key cleared. Hedera cannot open it and cannot rewrite it. A quantum computer that breaks today’s elliptic-curve wallets still has to break ML-KEM-768 as well, and the other way around. Lose the secret and nobody, including this desk, can open it. The account that pays the file fee is still a classical Hedera key. Need test QVUSD first? <Link className="underline" to="/swap">Swap HBAR for QVUSD</Link>.
         </p>
       </header>
 
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">1. Key</h2>
-        <p className="text-sm">One ML-KEM-768 key opens the file. One ML-DSA-65 key signs it. Both secrets stay in this tab.</p>
+        <p className="text-sm">One ML-KEM-768 key and one X25519 key open the file. ML-DSA-65 and SLH-DSA sign it. All four secrets stay in this tab and in the downloaded vault-keys.json.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" onClick={cutKeys} data-testid="vault-keygen">
             Cut a new key
@@ -207,7 +234,7 @@ function VaultPage() {
 
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">2. Seal the file</h2>
-        <input type="file" data-testid="vault-file" onChange={(e) => void pick(e.target.files)} className="font-mono text-sm" />
+        <input key={fileKey} type="file" data-testid="vault-file" onChange={(e) => void pick(e.target.files)} className="font-mono text-sm" />
         {file ? (
           <p className="font-mono text-xs">
             {file.name} · {file.bytes.length.toLocaleString()} bytes
@@ -216,9 +243,14 @@ function VaultPage() {
         ) : (
           <p className="text-sm text-muted">Any file up to {VAULT_MAX_PLAIN.toLocaleString()} bytes. A short contract, a note, a small PDF.</p>
         )}
-        <button type="button" className="self-start border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-40" disabled={!keys || !file || busy} onClick={() => void sealHere()} data-testid="vault-seal">
-          {busy ? "Working…" : "Seal and download .qvault"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="self-start border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-40" disabled={!keys || !file || busy} onClick={() => void sealHere()} data-testid="vault-seal">
+            {busy ? "Sealing… the hash-based signature can take a few seconds" : "Seal and download .qvault"}
+          </button>
+          <button type="button" className="border border-ink px-4 py-2 font-mono text-sm" onClick={sealAnother}>
+            Seal another file
+          </button>
+        </div>
         {pack ? <p className="font-mono text-xs">Package hash {String(packSha384(pack)).slice(0, 24)}… · plaintext hash {String(pack.plainSha384).slice(0, 24)}…</p> : null}
       </section>
 

@@ -40,10 +40,27 @@ export function readLastEvm(): string {
 }
 export function writeLastEvm(evm: string) {
   try {
-    if (EVM_RE.test(evm)) localStorage.setItem(EVM_KEY, evm.toLowerCase());
-    else localStorage.removeItem(EVM_KEY);
+    if (EVM_RE.test(evm)) {
+      localStorage.setItem(EVM_KEY, evm.toLowerCase());
+      localStorage.removeItem("qvitrn.disconnected");
+    } else localStorage.removeItem(EVM_KEY);
   } catch {
     // ignore
+  }
+}
+
+/** Drop the remembered wallet so the next connect can pick a different account. */
+export function forgetWallet() {
+  try {
+    if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(KEY);
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(EVM_KEY);
+      localStorage.setItem("qvitrn.disconnected", "1");
+    }
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("qvitrn:account", { detail: "" }));
+  } catch {
+    // Private mode: there was nothing stored.
   }
 }
 
@@ -53,6 +70,11 @@ export function writeLastEvm(evm: string) {
  */
 export async function silentReconnect(): Promise<string> {
   if (typeof window === "undefined") return "";
+  try {
+    if (localStorage.getItem("qvitrn.disconnected") === "1") return "";
+  } catch {
+    return "";
+  }
   const last = readLastEvm();
   if (!last) return "";
   try {
@@ -138,12 +160,20 @@ export async function tryBrowserWallet(): Promise<string | null> {
   return firstAddress(browserWalletProvider());
 }
 
-export async function tryMetaMask(): Promise<string | null> {
+export async function tryMetaMask(forcePicker = false): Promise<string | null> {
   if (typeof window === "undefined") return null;
   const list = await announced();
   const match = list.find((item) => /metamask/.test(label(item.info)));
-  if (match) return firstAddress(match.provider);
   const ethereum = (window as Window & { ethereum?: RequestProvider }).ethereum;
+  const provider = match?.provider ?? (ethereum?.isMetaMask ? ethereum : undefined);
+  if (forcePicker && provider?.request) {
+    try {
+      await provider.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+    } catch {
+      return null;
+    }
+  }
+  if (match) return firstAddress(match.provider);
   if (ethereum?.isMetaMask) return firstAddress(ethereum);
   return null;
 }
