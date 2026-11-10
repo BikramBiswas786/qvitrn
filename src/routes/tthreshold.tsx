@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { TTHRESHOLD_HONESTY, type ThresholdLevel } from "@/lib/qvitrn/tthreshold";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
+import { ProductStrip } from "@/components/qvitrn/product-strip";
 
 export const Route = createFileRoute("/tthreshold")({ component: TthresholdPage });
 
@@ -101,6 +102,18 @@ function TthresholdPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Relayer-TSaaS</p>
       <h1 className="mt-2 font-serif text-4xl">Threshold ML-DSA</h1>
+      <ProductStrip
+        line="Threshold suite · per policy"
+        price="Registering a policy is one topic message, paid in test credit. A later release is a separate message. No dollar invoice."
+        settles="The browser holds the share. The server checks the lattice signature and writes the short note. It does not keep a share."
+        limit="This is not an on-chain ML-DSA account. Hedera still spends with a classical key. The policy does not encrypt a file. Use the vault for the document."
+        links={[
+          { to: "/vault", label: "Seal the document" },
+          { to: "/escrow", label: "Escrow" },
+          { to: "/guard", label: "Guard" },
+          { to: "/products", label: "Products" },
+        ]}
+      />
       <QuickRun ids={["tthreshold"]} />
       <label className="mt-4 block font-mono text-xs">
         Auth mode (additive — default threshold-mldsa)

@@ -5,6 +5,7 @@ import { EvidenceLinks } from "@/components/qvitrn/evidence";
 import { leafOfFile, sealFiles, type LeafFile, type SealResult } from "@/lib/qvitrn/seal-browser";
 import { SEAL_MAX_FILES, SEAL_PRICE_QVUSD } from "@/lib/qvitrn/seal-request";
 import { ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
+import { ProductStrip } from "@/components/qvitrn/product-strip";
 
 export const Route = createFileRoute("/seal")({ component: SealPage });
 
@@ -75,6 +76,18 @@ function SealPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Seal files</h1>
+        <ProductStrip
+          line="Integrity receipt · batch"
+          price={`${SEAL_PRICE_QVUSD} QVUSD of test credit per batch, up to ${SEAL_MAX_FILES} files. Refunded once if the seal refuses. Check is free.`}
+          settles="Only SHA-384 leaves leave this browser. The full ML-DSA-65 signature stays in the witness you can re-read. There is no dollar invoice. Mainnet, when it exists, is HBAR from your account for the network messages plus a published service fee. No mainnet topic exists."
+          limit="A hash receipt is not the file. If the original must remain sealed after this site is gone, seal it in the vault as well. The paying account is still ECDSA."
+          links={[
+            { to: "/vault", label: "Seal the file itself" },
+            { to: "/verify", label: "Verify from the mirror" },
+            { to: "/products", label: "Products" },
+          ]}
+        />
+        <p className="mt-2 text-sm text-muted">Integrity product: public hash receipt. For full private ciphertext use <Link to="/vault" className="underline">Q-Vault</Link>. See <Link to="/products" className="underline">all products</Link>.</p>
         <p className="mt-2 text-sm">
           This page does not put the file in a lock. It writes a hash of every byte, and the file stays on your computer. There is nothing here to open. If you need the file itself sealed, so you can hand the ciphertext to someone and open it later with a post-quantum key, use the{" "}
           <Link className="underline" to="/vault">

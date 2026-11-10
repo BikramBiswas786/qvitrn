@@ -3,6 +3,7 @@ import { useState } from "react";
 
 /** The product: a full-file batch seal and a mirror-only verifier. Everything under "Demos" stays as it was. */
 const product = [
+  { to: "/products", label: "Products", note: "Business lines: Vault, Integrity, Custody, Attest, Jobs" },
   { to: "/vault", label: "Vault", note: "The file is inside. Open it with the lattice key" },
   { to: "/swap", label: "Get QVUSD", note: "Swap testnet HBAR, fixed rate" },
   { to: "/seal", label: "Integrity receipt", note: "Hash only. The file stays on your computer" },
@@ -70,7 +71,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        <p className="mt-6 font-serif text-xl">Papers</p>
+        <p className="mt-6 font-mono text-xs tracking-widest text-muted uppercase">Demos</p>
         <nav className="mt-4 flex flex-col gap-2">
           {papers.map((item) =>
             "to" in item ? (

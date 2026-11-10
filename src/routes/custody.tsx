@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { CUSTODY_TOPIC_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { CUSTODY_HONESTY } from "@/lib/qvitrn/custody";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
+import { ProductStrip } from "@/components/qvitrn/product-strip";
 
 export const Route = createFileRoute("/custody")({ component: CustodyPage });
 
@@ -62,6 +63,18 @@ function CustodyPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">I3 · Evidence packs</p>
       <h1 className="mt-2 font-serif text-4xl">Custody auditor pack</h1>
+      <ProductStrip
+        line="Custody · per pack"
+        price="One pack is one topic message. Test credit pays the desk fee. There is no dollar invoice."
+        settles="The pack names sequences already on a topic. It does not move the asset. A release still needs the threshold or guard rule on that other page."
+        limit="The Hedera account is still a classical key. Put the deal file in the vault if the document itself must stay sealed when this site is gone. A lattice signature does not open a vault."
+        links={[
+          { to: "/vault", label: "Seal the deal file" },
+          { to: "/tthreshold", label: "Threshold" },
+          { to: "/escrow", label: "Escrow" },
+          { to: "/products", label: "Products" },
+        ]}
+      />
       <QuickRun ids={["custody"]} />
       <label className="mt-4 block font-mono text-xs">
         Pack mode (additive)

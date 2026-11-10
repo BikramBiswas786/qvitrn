@@ -36,7 +36,7 @@ async function clientOf() {
   const sdk = await import("@hiero-ledger/sdk");
   const client = sdk.Client.forTestnet();
   client.setOperator(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID), sdk.PrivateKey.fromStringECDSA(operatorKey()));
-  client.setDefaultMaxTransactionFee(new sdk.Hbar(20));
+  client.setDefaultMaxTransactionFee(new sdk.Hbar(50));
   return { sdk, client };
 }
 
@@ -163,7 +163,7 @@ export async function appendVaultChunk(fileId, packSha, offset, chunk) {
       const appended = await new sdk.FileAppendTransaction()
         .setFileId(fileId)
         .setContents(Buffer.from(piece))
-        .setMaxTransactionFee(new sdk.Hbar(5))
+        .setMaxTransactionFee(new sdk.Hbar(50))
         .execute(client);
       const receipt = await appended.getReceipt(client);
       if (receipt.status.toString() !== "SUCCESS") {

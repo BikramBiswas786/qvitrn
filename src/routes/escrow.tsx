@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { QuickRun } from "@/components/qvitrn/quick-run";
+import { ProductStrip } from "@/components/qvitrn/product-strip";
 
 export const Route = createFileRoute("/escrow")({ component: Escrow });
 
@@ -82,6 +83,17 @@ function Escrow() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Stage 9</p>
         <h1 className="mt-2 font-serif text-4xl">Work escrow release</h1>
+        <ProductStrip
+          line="Threshold suite · escrow"
+          price="Release is one scheduled transaction. The desk fee is test credit. There is no dollar invoice."
+          settles="Two classical signatures still collect the Hedera schedule. The lattice check, where this page has one, happens before the desk submits."
+          limit="A schedule is not a vault. The work file, if it must stay sealed, goes in the vault. The account key is still ECDSA."
+          links={[
+            { to: "/vault", label: "Seal the work file" },
+            { to: "/tthreshold", label: "Threshold" },
+            { to: "/products", label: "Products" },
+          ]}
+        />
         <QuickRun ids={["escrow"]} />
         <p className="mt-3 text-sm leading-6">
           The desk already signed schedule {DEFAULT_SCHEDULE}. Your wallet adds the second signature. The operator alone

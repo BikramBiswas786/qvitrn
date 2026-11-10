@@ -5,6 +5,7 @@ import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_RECEIPT_PRICE_QVUSD, JOB_RECEIPT_PURPOSE } from "@/lib/qvitrn/job-payload";
 import { KEM_PAYLOAD_HONESTY, JOB_PAYLOAD_MODES, type JobPayloadMode } from "@/lib/qvitrn/kem-payload";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
+import { ProductStrip } from "@/components/qvitrn/product-strip";
 
 export const Route = createFileRoute("/job")({ component: JobPage });
 
@@ -161,6 +162,17 @@ function JobPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Paid job</p>
         <h1 className="mt-2 font-serif text-4xl">{JOB_RECEIPT_PURPOSE}</h1>
+        <ProductStrip
+          line="Job receipt"
+          price={`${JOB_RECEIPT_PRICE_QVUSD} QVUSD of test credit per receipt. Volume is a batch on the job-batch page, one Merkle root, one signature.`}
+          settles="The receipt binds the prompt, the model name, and the output hash. It does not prove the model ran. You keep the text. The topic stores the hash and the lattice signature's fingerprint."
+          limit="A receipt is not the output file. Seal the output in the vault if the bytes themselves must stay private. The paying account is still classical."
+          links={[
+            { to: "/vault", label: "Seal the output" },
+            { to: "/jobbatch", label: "Batch" },
+            { to: "/products", label: "Products" },
+          ]}
+        />
         <QuickRun ids={["job"]} />
       <label className="mt-4 block font-mono text-xs">
         Payload mode (additive — default plaintext-hash)

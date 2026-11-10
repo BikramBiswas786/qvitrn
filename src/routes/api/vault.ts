@@ -4,6 +4,13 @@ import { recoverPersonalSign } from "@/lib/qvitrn/payer";
 import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_STORE_TINYBARS, VAULT_VERSION, b64ToBytes, packSha384, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
+
+function mirrorTxId(payHash: string): string | null {
+  const match = /^0\.0\.[1-9]\d*@(\d+)\.(\d+)$/.exec(payHash);
+  if (!match) return null;
+  const [account] = payHash.split("@");
+  return `${account}-${match[1]}-${match[2].padStart(9, "0")}`;
+}
 const OPERATOR_EVM = "0x620b69e63699edf397146d1306e38fc9f289f981";
 
 function json(body: unknown, status = 200) {
@@ -48,11 +55,14 @@ async function checkPayment(payer: string, payHash: string, packSha: string, pay
     if (String(row.from ?? "").toLowerCase() !== recovered.toLowerCase()) return { ok: false as const, detail: "The HBAR came from a different address than the signature." };
     if (Number(row.amount ?? 0) < VAULT_STORE_TINYBARS) return { ok: false as const, detail: "The transfer is under 1 HBAR." };
   } else {
-    const body = (await mirrorJson(`/transactions/${encodeURIComponent(payHash.replace("@", "-"))}`)) as {
+    const mirrorId = mirrorTxId(payHash);
+    if (!mirrorId) return { ok: false as const, detail: "That transaction id is not a Hedera id." };
+    const body = (await mirrorJson(`/transactions/${mirrorId}`)) as {
       transactions?: { result?: string; name?: string; transfers?: { account: string; amount: number }[] }[];
     } | null;
-    const tx = body?.transactions?.[0];
-    if (!tx || tx.result !== "SUCCESS" || tx.name !== "CRYPTOTRANSFER") return { ok: false as const, detail: "That transaction is not a successful HBAR transfer." };
+    const txs = body?.transactions ?? [];
+    const tx = txs.find((row) => row.result === "SUCCESS" && row.name === "CRYPTOTRANSFER");
+    if (!tx) return { ok: false as const, detail: "That transaction is not a successful HBAR transfer." };
     const sent = (tx.transfers ?? []).some((row) => row.account === payer && row.amount <= -VAULT_STORE_TINYBARS);
     const got = (tx.transfers ?? []).some((row) => row.account === OPERATOR_ID && row.amount >= VAULT_STORE_TINYBARS);
     if (!sent || !got) return { ok: false as const, detail: `Need at least 1 HBAR from ${payer} to ${OPERATOR_ID}.` };

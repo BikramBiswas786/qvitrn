@@ -35,6 +35,7 @@ import { Route as MigrateRouteImport } from './routes/migrate'
 import { Route as OfferRouteImport } from './routes/offer'
 import { Route as PapersRouteImport } from './routes/papers'
 import { Route as PathRouteImport } from './routes/path'
+import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
@@ -212,6 +213,11 @@ const PapersRoute = PapersRouteImport.update({
 const PathRoute = PathRouteImport.update({
   id: '/path',
   path: '/path',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductsRoute = ProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReadyRoute = ReadyRouteImport.update({
@@ -482,6 +488,7 @@ export interface FileRoutesByFullPath {
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
+  '/products': typeof ProductsRoute
   '/ready': typeof ReadyRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
@@ -558,6 +565,7 @@ export interface FileRoutesByTo {
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
+  '/products': typeof ProductsRoute
   '/ready': typeof ReadyRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
@@ -635,6 +643,7 @@ export interface FileRoutesById {
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
+  '/products': typeof ProductsRoute
   '/ready': typeof ReadyRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
@@ -713,6 +722,7 @@ export interface FileRouteTypes {
     | '/offer'
     | '/papers'
     | '/path'
+    | '/products'
     | '/ready'
     | '/relay'
     | '/rollup'
@@ -789,6 +799,7 @@ export interface FileRouteTypes {
     | '/offer'
     | '/papers'
     | '/path'
+    | '/products'
     | '/ready'
     | '/relay'
     | '/rollup'
@@ -865,6 +876,7 @@ export interface FileRouteTypes {
     | '/offer'
     | '/papers'
     | '/path'
+    | '/products'
     | '/ready'
     | '/relay'
     | '/rollup'
@@ -942,6 +954,7 @@ export interface RootRouteChildren {
   OfferRoute: typeof OfferRoute
   PapersRoute: typeof PapersRoute
   PathRoute: typeof PathRoute
+  ProductsRoute: typeof ProductsRoute
   ReadyRoute: typeof ReadyRoute
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
@@ -1174,6 +1187,13 @@ declare module '@tanstack/react-router' {
       path: '/path'
       fullPath: '/path'
       preLoaderRoute: typeof PathRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/products': {
+      id: '/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof ProductsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ready': {
@@ -1542,6 +1562,7 @@ const rootRouteChildren: RootRouteChildren = {
   OfferRoute: OfferRoute,
   PapersRoute: PapersRoute,
   PathRoute: PathRoute,
+  ProductsRoute: ProductsRoute,
   ReadyRoute: ReadyRoute,
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,

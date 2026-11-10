@@ -24,6 +24,7 @@ import { WalletBar } from "@/components/qvitrn/wallet";
 import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
 import { QuickRun } from "@/components/qvitrn/quick-run";
+import { ProductStrip } from "@/components/qvitrn/product-strip";
 
 export const Route = createFileRoute("/stamp")({ component: Stamp });
 
@@ -258,6 +259,17 @@ function Stamp() {
         Back to the desk
       </Link>
       <h1 className="font-serif text-4xl">Document stamp</h1>
+      <ProductStrip
+        line="Integrity receipt · stamp"
+        price={royalty.ok ? `$${formatMicroUsd(royalty.grossMicroUsd)} test QVUSD per stamp. Check is free.` : "Price unavailable."}
+        settles="The text stays in this browser. The topic stores SHA-384 of it, inside a job signed with ML-DSA-65. You keep the signature. QVUSD here is test credit, not a dollar invoice. A mainnet stamp would be HBAR from your account at about this same published price. That topic is not deployed."
+        limit="This is not the file. A stamp does not encrypt anything. To put the file itself in a sealed package, use the vault. The account that pays is still classical."
+        links={[
+          { to: "/vault", label: "Seal the file" },
+          { to: "/check", label: "Check a stamp" },
+          { to: "/products", label: "Products" },
+        ]}
+      />
       <QuickRun ids={["stamp"]} />
       <p className="text-base leading-relaxed text-muted">
         The text stays in this browser. The topic receives a SHA-384 of it, inside a job signed with ML-DSA-65. One

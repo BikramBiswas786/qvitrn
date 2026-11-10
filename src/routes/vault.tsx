@@ -13,8 +13,10 @@ import {
   packBytes,
   packSha384,
   sealVault,
+  sha384Hex,
   vaultStoreMessage,
 } from "@/lib/qvitrn/vault-core.mjs";
+import { ProductStrip } from "@/components/qvitrn/product-strip";
 
 export const Route = createFileRoute("/vault")({ component: VaultPage });
 
@@ -30,6 +32,15 @@ type Keys = {
   slhPublicKey?: string;
   slhSecretKey?: string;
 };
+
+function publicFingerprint(keys: Keys): string {
+  const pub = [keys.kemPublicKey, keys.xPublicKey ?? "", keys.dsaPublicKey, keys.slhPublicKey ?? ""].join("\n");
+  return sha384Hex(new TextEncoder().encode(pub));
+}
+
+function downloadKeys(keys: Keys) {
+  downloadBlob("vault-keys.json", new Blob([JSON.stringify(keys, null, 2)], { type: "application/json" }));
+}
 
 function downloadBlob(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -56,7 +67,7 @@ function VaultPage() {
     const next = generateVaultKeys();
     setKeys(next);
     setError("");
-    downloadBlob("vault-keys.json", new Blob([JSON.stringify(next, null, 2)], { type: "application/json" }));
+    downloadKeys(next);
     setNote("Keys cut in this tab. vault-keys.json is the only copy of the secret. The server never receives it. Reloading this page deletes the tab copy.");
   }
 
@@ -229,6 +240,23 @@ function VaultPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@2 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Vault</h1>
+        <p className="mt-2 text-sm text-muted">
+          Full-file hybrid seal. Ciphertext stays in the .qvault you download.{" "}
+          <Link to="/products" className="underline">
+            All product lines
+          </Link>
+          .
+        </p>
+        <ProductStrip
+          line="Q-Vault · price"
+          price="Local seal and open: 0. Chain copy of the ciphertext: 1 HBAR, and only if the package is at most 1,000,000 bytes."
+          settles="There is no subscription and no invoice in dollars. Testnet QVUSD is not used for this page. A mainnet copy would be HBAR from your own account, at the network file fee plus this same 1 HBAR service fee, once that topic exists. It does not exist yet."
+          limit="Without vault-keys.json the file does not open, including for us. The Hedera account that pays the 1 HBAR is still a classical key. Set up sends 0.5 HBAR, which cannot pay the chain copy."
+          links={[
+            { to: "/swap", label: "Get QVUSD" },
+            { to: "/seal", label: "Hash receipt instead" },
+          ]}
+        />
         <p className="mt-2 text-sm">
           The file goes in. AES-256-GCM encrypts every byte in this browser. The AES key is wrapped twice, with ML-KEM-768 and X25519, so breaking only one of them does not open the file. ML-DSA-65 and SLH-DSA-SHA2-128s both sign the package. The download is a <span className="font-mono">.qvault</span> that contains the ciphertext. Open returns the original bytes. The plaintext is never uploaded.
         </p>
@@ -249,7 +277,17 @@ function VaultPage() {
             <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => void loadKeys(e.target.files)} />
           </label>
         </div>
-        {keys ? <p className="font-mono text-xs">Recipient {keys.kemPublicKey.slice(0, 24)}… · signer {keys.dsaPublicKey.slice(0, 24)}…</p> : <p className="font-mono text-xs text-muted">No key in this tab.</p>}
+        {keys ? (
+          <div className="font-mono text-xs" data-testid="vault-fingerprint">
+            <p>Public fingerprint {publicFingerprint(keys).slice(0, 24)}…</p>
+            <p className="mt-1 text-muted">SHA-384 of the four public keys only. It is safe to write down. It is not the secret.</p>
+            <button type="button" className="mt-2 border border-ink px-3 py-2" onClick={() => downloadKeys(keys)} data-testid="vault-key-export">
+              Download vault-keys.json again
+            </button>
+          </div>
+        ) : (
+          <p className="font-mono text-xs text-muted">No key in this tab.</p>
+        )}
       </section>
 
       <section className="flex flex-col gap-3 border border-ink p-4">
@@ -271,13 +309,39 @@ function VaultPage() {
             Seal another file
           </button>
         </div>
+        {pack && file ? (
+          <table className="text-sm" data-testid="vault-invoice">
+            <tbody>
+              <tr>
+                <td className="pr-4 font-mono text-xs">File</td>
+                <td>{file.name}</td>
+              </tr>
+              <tr>
+                <td className="pr-4 font-mono text-xs">Plain</td>
+                <td>{file.bytes.length.toLocaleString()} bytes</td>
+              </tr>
+              <tr>
+                <td className="pr-4 font-mono text-xs">Package</td>
+                <td>{packBytes(pack).length.toLocaleString()} bytes</td>
+              </tr>
+              <tr>
+                <td className="pr-4 font-mono text-xs">Local seal</td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <td className="pr-4 font-mono text-xs">Chain copy</td>
+                <td>{packBytes(pack).length <= HEDERA_FILE_MAX ? "1 HBAR, if you pay in step 3" : "does not fit in one Hedera file"}</td>
+              </tr>
+            </tbody>
+          </table>
+        ) : null}
         {pack ? <p className="font-mono text-xs">Package hash {String(packSha384(pack)).slice(0, 24)}… · plaintext hash {String(pack.plainSha384).slice(0, 24)}…</p> : null}
       </section>
 
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">3. Put the ciphertext on Hedera</h2>
         <p className="text-sm">
-          Optional. Pays 1 HBAR from your wallet to {OPERATOR_ID}, then the desk writes the ciphertext in small pieces and clears the file key. Hedera will not accept a file over 1,048,576 bytes, so a package over {HEDERA_FILE_MAX.toLocaleString()} bytes stays in the .qvault only. The secret is not in this step.
+          Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}. The desk then writes the sealed package in 4,096-byte pieces and clears the file key. A package over {HEDERA_FILE_MAX.toLocaleString()} bytes is refused here; keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough for this payment. The secret is not in this step. A paid example is file 0.0.11396236 (key cleared) and topic {TOPIC_ID} sequence 899.
         </p>
         <WalletBar w={w} />
         <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.status?.accountId || busy} onClick={() => void storeOnLedger()} data-testid="vault-store">
