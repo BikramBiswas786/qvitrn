@@ -52,7 +52,9 @@ function StartPage() {
           run costs {SERVICE_PRICE} QVUSD of credit, signed with your lattice key.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          Testnet only. QVUSD is a test token. Every price is 1 QVUSD; if a service refuses after you paid, the credit comes back
+          Already have testnet HBAR and the faucet will not pay this address again?{" "}
+          <a className="underline" href="/swap">Swap 1 HBAR for 50 QVUSD</a>. Same transaction, or it reverts and you keep the HBAR.
+          The rate is fixed. It is not a market. Testnet only. QVUSD is a test token. Every price is 1 QVUSD; if a service refuses after you paid, the credit comes back
           automatically. The gate contract {GATE_ID} cannot verify ML-DSA itself: the desk checks the lattice
           signature, the contract enforces the bound key hash, a fresh number per payment, caps and your credit, and every payment is
           receipted on topic {ONBOARD_TOPIC_ID}. You can withdraw unspent credit to your wallet at any time. Hedera itself still uses

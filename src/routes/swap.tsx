@@ -1,0 +1,169 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { WalletBar, useUserWallet } from "@/components/qvitrn/quick-run";
+import { entityAddress, walletProvider } from "@/lib/qvitrn/wallet";
+import { TOKEN_ID } from "@/lib/qvitrn/constants";
+import paper from "../../public/papers/hbar-swap.json" with { type: "json" };
+
+export const Route = createFileRoute("/swap")({ component: SwapPage });
+
+const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
+const CHAIN = "0x128";
+const SWAP_SELECTOR = "0x8119c065";
+const ASSOCIATE_SELECTOR = "0x49146bde";
+const HTS = "0x0000000000000000000000000000000000000167";
+
+function word(hex: string) {
+  return hex.replace(/^0x/, "").toLowerCase().padStart(64, "0");
+}
+
+function SwapPage() {
+  const w = useUserWallet();
+  const [stock, setStock] = useState<number | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
+  const [hbar, setHbar] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const [hash, setHash] = useState("");
+  const [busy, setBusy] = useState(false);
+  const amount = 1;
+
+  useEffect(() => {
+    void fetch(`${MIRROR}/accounts/${paper.contractId}/tokens?token.id=${TOKEN_ID}&limit=1`)
+      .then((r) => r.json())
+      .then((b: { tokens?: { balance: number }[] }) => setStock(b.tokens?.[0]?.balance ?? 0))
+      .catch(() => setStock(null));
+  }, [hash]);
+
+  useEffect(() => {
+    if (!w.evm) return;
+    void fetch(`${MIRROR}/accounts/${w.evm}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { balance?: { balance?: number; tokens?: { token_id: string; balance: number }[] } } | null) => {
+        if (!b?.balance) return;
+        setHbar((b.balance.balance ?? 0) / 1e8);
+        setHeld(b.balance.tokens?.find((t) => t.token_id === TOKEN_ID)?.balance ?? 0);
+      })
+      .catch(() => undefined);
+  }, [w.evm, hash]);
+
+  async function send(to: string, data: string, value?: bigint) {
+    const provider = await walletProvider();
+    if (!provider?.request) throw new Error("No wallet in this browser. Connect MetaMask, or use the browser wallet on this page.");
+    try {
+      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN }] });
+    } catch {
+      await provider.request({
+        method: "wallet_addEthereumChain",
+        params: [{ chainId: CHAIN, chainName: "Hedera Testnet", nativeCurrency: { name: "HBAR", symbol: "HBAR", decimals: 18 }, rpcUrls: ["https://testnet.hashio.io/api"], blockExplorerUrls: ["https://hashscan.io/testnet"] }],
+      });
+    }
+    const from = w.evm;
+    if (!from) throw new Error("Connect the wallet first.");
+    const tx: Record<string, string> = { from, to, data, gas: "0x16e360" };
+    if (value) tx.value = "0x" + value.toString(16);
+    const sent = await provider.request({ method: "eth_sendTransaction", params: [tx] });
+    if (typeof sent !== "string") throw new Error("The wallet did not send the transaction.");
+    return sent;
+  }
+
+  async function associate() {
+    if (!w.evm) return;
+    setBusy(true);
+    setNote("Associating QVUSD. Confirm it in the wallet.");
+    try {
+      const data = ASSOCIATE_SELECTOR + word(w.evm) + word(entityAddress(TOKEN_ID));
+      const sent = await send(HTS, data);
+      setHash(sent);
+      setNote("Association submitted. If the wallet already holds QVUSD, this step was already done.");
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Association stopped.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function swap() {
+    setBusy(true);
+    setNote(`Swapping ${amount} HBAR for ${amount * paper.qvusdPerHbar} QVUSD. Confirm it in the wallet. If it reverts, the HBAR stays with you.`);
+    try {
+      const sent = await send(paper.contractEvm, SWAP_SELECTOR, BigInt(amount) * 10n ** 18n);
+      setHash(sent);
+      setNote(`Submitted. ${amount} HBAR for ${amount * paper.qvusdPerHbar} QVUSD, or the transaction reverts and you keep the HBAR.`);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Swap stopped.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
+      <header>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Testnet</p>
+        <h1 className="mt-2 font-serif text-4xl">Swap HBAR for QVUSD</h1>
+        <p className="mt-4 text-lg leading-relaxed">
+          A judge or a developer who already has testnet HBAR can buy the test token here. {paper.qvusdPerHbar} QVUSD per 1 HBAR.
+          One transaction. If the contract cannot pay, the transaction reverts and the HBAR stays in the wallet.
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          This is not a market and not a DEX. The rate does not move. QVUSD is not a dollar. There is no cash-out: HBAR paid in stays in the
+          contract. Each address can buy at most {paper.maxQvusdPerAddress} QVUSD ({paper.maxHbarPerTx} HBAR per transaction). Contract{" "}
+          <a className="underline" href={`https://hashscan.io/testnet/contract/${paper.contractId}`}>{paper.contractId}</a>
+          {stock === null ? "" : ` · about ${stock.toLocaleString()} QVUSD left`}.
+        </p>
+      </header>
+
+      <section className="flex flex-col gap-3 border border-line p-4">
+        <h2 className="font-serif text-2xl">1. Connect</h2>
+        <WalletBar w={w} />
+        <p className="text-sm text-muted">
+          Need HBAR first? The Hedera portal gives testnet HBAR. This page does not.{" "}
+          <a className="underline" href="https://portal.hedera.com/" target="_blank" rel="noreferrer">portal.hedera.com</a>
+          {hbar === null ? "" : ` · this wallet shows ${hbar.toFixed(4)} HBAR and ${held ?? 0} QVUSD.`}
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3 border border-line p-4">
+        <h2 className="font-serif text-2xl">2. Associate, then swap</h2>
+        <p className="text-sm">
+          If this wallet has never held QVUSD, associate token {TOKEN_ID} first. Then swap 1 HBAR for {paper.qvusdPerHbar} QVUSD.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!w.evm || busy} onClick={() => void associate()}>
+            Associate QVUSD
+          </button>
+          <button type="button" className="border border-ink bg-ink px-3 py-1 font-mono text-xs text-paper disabled:opacity-40" disabled={!w.evm || busy} onClick={() => void swap()}>
+            Swap 1 HBAR for {paper.qvusdPerHbar} QVUSD
+          </button>
+        </div>
+        {note ? <p className="text-sm">{note}</p> : null}
+        {hash ? (
+          <p className="font-mono text-xs break-all">
+            <a className="underline" href={`https://hashscan.io/testnet/transaction/${hash}`} target="_blank" rel="noreferrer">{hash}</a>
+          </p>
+        ) : null}
+      </section>
+
+      <section className="flex flex-col gap-2 text-sm leading-relaxed">
+        <h2 className="font-serif text-2xl">What the QVUSD is for</h2>
+        <p>
+          Paid desk actions cost 1 QVUSD. The one product is the full-file seal: it signs every byte of a file with ML-DSA-65 and puts the
+          signature on a public topic. It does not store the file, encrypt it, or give it back. Keep your own copy.
+        </p>
+        <p>
+          The other sidebar pages are labeled Demo. They show a mechanism on testnet. They are not separate businesses, and buying QVUSD
+          does not make them one.
+        </p>
+        <p>
+          A new wallet can still skip this swap. <Link className="underline" to="/start">Start</Link> asks the faucet for free test HBAR,
+          10 QVUSD and 50 of service credit, once per address. Use this page when you already have HBAR and the faucet will not pay you again.
+        </p>
+        <p>
+          <Link className="underline" to="/seal">Seal files</Link>
+          {" · "}
+          <Link className="underline" to="/verify">Verify</Link>
+        </p>
+      </section>
+    </main>
+  );
+}

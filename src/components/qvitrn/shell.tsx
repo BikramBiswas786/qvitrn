@@ -3,6 +3,7 @@ import { useState } from "react";
 
 /** The product: a full-file batch seal and a mirror-only verifier. Everything under "Demos" stays as it was. */
 const product = [
+  { to: "/swap", label: "Get QVUSD", note: "Swap testnet HBAR, fixed rate" },
   { to: "/seal", label: "Seal files", note: "Full-file batch seal, ML-DSA-65" },
   { to: "/verify", label: "Verify", note: "Mirror only, no Q-VITRN API" },
 ] as const;

@@ -46,6 +46,7 @@ import { Route as StagesRouteImport } from './routes/stages'
 import { Route as StampRouteImport } from './routes/stamp'
 import { Route as StarstreamRouteImport } from './routes/starstream'
 import { Route as StartRouteImport } from './routes/start'
+import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as TthresholdRouteImport } from './routes/tthreshold'
@@ -266,6 +267,11 @@ const StartRoute = StartRouteImport.update({
   path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SwapRoute = SwapRouteImport.update({
+  id: '/swap',
+  path: '/swap',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TescrowRoute = TescrowRouteImport.update({
   id: '/tescrow',
   path: '/tescrow',
@@ -475,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
+  '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
@@ -548,6 +555,7 @@ export interface FileRoutesByTo {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
+  '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
@@ -622,6 +630,7 @@ export interface FileRoutesById {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
+  '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
@@ -697,6 +706,7 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
+    | '/swap'
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
@@ -770,6 +780,7 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
+    | '/swap'
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
@@ -843,6 +854,7 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
+    | '/swap'
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
@@ -917,6 +929,7 @@ export interface RootRouteChildren {
   StampRoute: typeof StampRoute
   StarstreamRoute: typeof StarstreamRoute
   StartRoute: typeof StartRoute
+  SwapRoute: typeof SwapRoute
   TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
   TthresholdRoute: typeof TthresholdRoute
@@ -1214,6 +1227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/swap': {
+      id: '/swap'
+      path: '/swap'
+      fullPath: '/swap'
+      preLoaderRoute: typeof SwapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tescrow': {
       id: '/tescrow'
       path: '/tescrow'
@@ -1493,6 +1513,7 @@ const rootRouteChildren: RootRouteChildren = {
   StampRoute: StampRoute,
   StarstreamRoute: StarstreamRoute,
   StartRoute: StartRoute,
+  SwapRoute: SwapRoute,
   TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,
   TthresholdRoute: TthresholdRoute,

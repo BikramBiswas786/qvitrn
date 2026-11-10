@@ -1,0 +1,29 @@
+{
+  "v": "q-vitrn/hbar-swap@1",
+  "contract": "HbarQvusdSwap",
+  "source": "contracts/HbarQvusdSwap.sol",
+  "contractId": "0.0.11389755",
+  "contractEvm": "0x8b9c956C0e55a11A3219A7067802DA3eCf827993",
+  "token": "0.0.11345194",
+  "faucet": "0.0.11383404",
+  "inventoryQvusd": 9950,
+  "qvusdPerHbar": 50,
+  "maxHbarPerTx": 2,
+  "maxQvusdPerAddress": 200,
+  "adminKey": "none. Hedera returned MODIFYING_IMMUTABLE_CONTRACT. The rate and the lack of a withdraw are in the bytecode.",
+  "deployTx": "0x5afb062c7c1c40ba999e8e5741f68106010dc3526ae0db4da3da85444a3f77ec",
+  "associateTx": "0xc13548f93af74a00cf65d7105a9f7ef629657fad82e095ef466da63c3f2238c7",
+  "fundTxs": [
+    "0x5cecf451d6fbb51e924f19aa4412c9db6029d5ae952d27ae307ac12faeea7344",
+    "0x8586a373c5ec94e12050bd5fa60cff633910a9ddff09e037d2616d4da68cc2b6"
+  ],
+  "hbarForFeesTx": "0.0.10015230@1794282046.292215959",
+  "drill": {
+    "buyer": "0xe05b27daacb0a787a2b4b16c5adaac3b93121d36",
+    "account": "0.0.11353312",
+    "tx": "0xd0bfe1d1e5da4c2071aa80b114372dbaf7868a53a2affe322d60e827b50b687e",
+    "hbar": 1,
+    "qvusd": 50
+  },
+  "note": "Fixed rate. Same transaction or a revert. Not an AMM. Testnet QVUSD is not a dollar. HBAR paid in stays in the contract."
+}
