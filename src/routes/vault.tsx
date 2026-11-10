@@ -46,6 +46,7 @@ function VaultPage() {
   const [opened, setOpened] = useState<{ name: string; mime: string; bytes: Uint8Array; plainSha384: string } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [fileKey, setFileKey] = useState(0);
 
   function cutKeys() {
