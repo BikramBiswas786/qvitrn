@@ -1,5 +1,5 @@
 import { OPERATOR_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
-import { browserWalletProvider, hasBrowserWallet } from "@/lib/qvitrn/embedded-wallet";
+import { browserWalletProvider, createBrowserWallet, hasBrowserWallet, listBrowserWallets, selectBrowserWallet } from "@/lib/qvitrn/embedded-wallet";
 
 export const ACCOUNT_RE = /^0\.0\.[1-9][0-9]{0,9}$/;
 export const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -154,10 +154,29 @@ export async function metaMaskInstalled(): Promise<boolean> {
   return Boolean((window as Window & { ethereum?: RequestProvider }).ethereum?.isMetaMask);
 }
 
-/** Connect the browser wallet (testnet-only key kept in this browser). */
+/** Connect the active browser wallet. The first call creates one. Later calls reuse it. */
 export async function tryBrowserWallet(): Promise<string | null> {
   setWalletMode("browser");
+  if (!hasBrowserWallet()) await createBrowserWallet();
   return firstAddress(browserWalletProvider());
+}
+
+/** Add another browser wallet and switch to it. Earlier wallets stay in this browser. */
+export async function tryNewBrowserWallet(): Promise<string | null> {
+  setWalletMode("browser");
+  await createBrowserWallet();
+  return firstAddress(browserWalletProvider());
+}
+
+/** Switch back to a browser wallet this browser already created. */
+export async function trySelectBrowserWallet(address: string): Promise<string | null> {
+  setWalletMode("browser");
+  if (!selectBrowserWallet(address)) return null;
+  return firstAddress(browserWalletProvider());
+}
+
+export function savedBrowserWallets(): string[] {
+  return listBrowserWallets();
 }
 
 export async function tryMetaMask(forcePicker = false): Promise<string | null> {

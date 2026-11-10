@@ -12,7 +12,10 @@ import {
   silentReconnect,
   tryBrowserWallet,
   tryMetaMask,
+  tryNewBrowserWallet,
+  trySelectBrowserWallet,
   forgetWallet,
+  savedBrowserWallets,
   writeAccount,
   writeLastEvm,
 } from "@/lib/qvitrn/wallet";
@@ -27,6 +30,7 @@ export function useUserWallet() {
   const [status, setStatus] = useState<GateStatus | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
+  const [saved, setSaved] = useState<string[]>([]);
   const [setupEvidence, setSetupEvidence] = useState<Evidence[]>([]);
 
   const refresh = useCallback(async (address?: string) => {
@@ -47,6 +51,7 @@ export function useUserWallet() {
 
   useEffect(() => {
     void metaMaskInstalled().then(setHasMetaMask);
+    setSaved(savedBrowserWallets());
     // Reconnect silently (no popup) to the wallet used last time.
     let stop = false;
     void silentReconnect().then(async (a) => {
@@ -66,7 +71,7 @@ export function useUserWallet() {
     };
   }, [refresh]);
 
-  async function connect(kind: "metamask" | "browser") {
+  async function connect(kind: "metamask" | "browser" | "new-browser") {
     setBusy("connect");
     setNote("");
     try {
@@ -74,7 +79,7 @@ export function useUserWallet() {
         setNote("MetaMask is not installed in this browser. Install it from metamask.io/download, reload this page, or use the browser wallet.");
         return;
       }
-      const address = kind === "browser" ? await tryBrowserWallet() : await tryMetaMask(true);
+      const address = kind === "new-browser" ? await tryNewBrowserWallet() : kind === "browser" ? await tryBrowserWallet() : await tryMetaMask(true);
       if (!address) {
         setNote(kind === "metamask" ? "MetaMask did not return an account. Unlock it and approve the connection, or use the browser wallet." : "The browser wallet did not start.");
         return;
@@ -82,9 +87,31 @@ export function useUserWallet() {
       const a = address.toLowerCase();
       setEvm(a);
       writeLastEvm(a);
+      setSaved(savedBrowserWallets());
       await refresh(a);
     } catch (err) {
       setNote(err instanceof Error ? err.message : "The wallet did not connect.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function useSaved(address: string) {
+    setBusy("connect");
+    setNote("");
+    try {
+      const next = await trySelectBrowserWallet(address);
+      if (!next) {
+        setNote("That browser wallet is not in this browser anymore.");
+        return;
+      }
+      const a = next.toLowerCase();
+      setEvm(a);
+      writeLastEvm(a);
+      setSaved(savedBrowserWallets());
+      await refresh(a);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Could not switch wallet.");
     } finally {
       setBusy("");
     }
@@ -125,11 +152,11 @@ export function useUserWallet() {
     setEvm("");
     setStatus(null);
     setSetupEvidence([]);
-    setNote("Disconnected. Connect again and pick this account or a different one. The faucet pays an address once. Sealing a file does not need a second faucet.");
+    setNote("Disconnected. The browser wallets stay in this browser. Use the same one again, switch to another saved one, or press New browser wallet.");
   }
 
   const ready = Boolean(status?.onboarded && status.accountId);
-  return { evm, hasMetaMask, status, note, setNote, busy, setBusy, setupEvidence, connect, setup, disconnect, refresh: () => refresh(evm), ready };
+  return { evm, hasMetaMask, status, note, setNote, busy, setBusy, setupEvidence, connect, setup, disconnect, useSaved, saved, refresh: () => refresh(evm), ready };
 }
 
 type FaucetView = {
@@ -200,11 +227,14 @@ export function WalletBar({ w }: { w: ReturnType<typeof useUserWallet> }) {
             {w.evm && w.status ? "Switch MetaMask account" : "Connect MetaMask"}
           </button>
         )}
-        <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={w.busy !== ""} onClick={() => void w.connect("browser")}>
-          Use a browser wallet (testnet)
+        <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={w.busy !== ""} data-testid="wallet-browser" onClick={() => void w.connect("browser")}>
+          Use browser wallet
+        </button>
+        <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={w.busy !== ""} data-testid="wallet-browser-new" onClick={() => void w.connect("new-browser")}>
+          New browser wallet
         </button>
         {w.evm ? (
-          <button type="button" className="border border-line px-3 py-2 font-mono text-sm" onClick={() => w.disconnect()}>
+          <button type="button" className="border border-line px-3 py-2 font-mono text-sm" data-testid="wallet-disconnect" onClick={() => w.disconnect()}>
             Disconnect
           </button>
         ) : null}
@@ -214,6 +244,23 @@ export function WalletBar({ w }: { w: ReturnType<typeof useUserWallet> }) {
           </button>
         ) : null}
       </div>
+      {w.saved.length ? (
+        <div className="flex flex-wrap gap-2" data-testid="wallet-saved">
+          {w.saved.map((address) => (
+            <button
+              key={address}
+              type="button"
+              className="border border-line px-2 py-1 font-mono text-xs disabled:opacity-40"
+              disabled={w.busy !== "" || address === w.evm}
+              data-testid="wallet-switch"
+              data-address={address}
+              onClick={() => void w.useSaved(address)}
+            >
+              {address === w.evm ? "Connected" : "Switch to"} {address.slice(0, 8)}…
+            </button>
+          ))}
+        </div>
+      ) : null}
       {w.evm ? (
         <p className="font-mono text-xs" data-testid="wallet-line">
           Wallet {w.evm}

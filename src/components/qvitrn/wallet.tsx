@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveAccount } from "@/lib/qvitrn/fns";
-import { ACCOUNT_RE, EVM_RE, forgetWallet, metaMaskInstalled, readAccount, setWalletMode, tryBrowserWallet, tryMetaMask, writeAccount } from "@/lib/qvitrn/wallet";
+import { ACCOUNT_RE, EVM_RE, forgetWallet, metaMaskInstalled, readAccount, savedBrowserWallets, setWalletMode, tryBrowserWallet, tryMetaMask, tryNewBrowserWallet, trySelectBrowserWallet, writeAccount } from "@/lib/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 
 export function WalletBar({
@@ -20,9 +20,11 @@ export function WalletBar({
     "Connect MetaMask on Hedera testnet. This page never asks for the private key.",
   );
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string[]>([]);
 
   useEffect(() => {
     const stored = readAccount();
+    setSaved(savedBrowserWallets());
     if (stored) void accept(stored);
   }, [onAccount]);
 
@@ -130,6 +132,24 @@ export function WalletBar({
         >
           Browser wallet
         </button>
+        <button
+          type="button"
+          className="min-h-11 border border-ink px-3 text-sm disabled:opacity-40"
+          disabled={busy}
+          data-testid="wallet-browser-new"
+          onClick={() => {
+            void tryNewBrowserWallet()
+              .then((id) => {
+                setSaved(savedBrowserWallets());
+                if (!id) return;
+                setDraft(id);
+                void accept(id);
+              })
+              .catch(() => setNote("This browser could not keep a wallet (local storage is blocked)."));
+          }}
+        >
+          New browser wallet
+        </button>
         {account ? (
           <button
             type="button"
@@ -147,6 +167,28 @@ export function WalletBar({
           </button>
         ) : null}
       </div>
+      {saved.length ? (
+        <div className="flex flex-wrap gap-2" data-testid="wallet-saved">
+          {saved.map((address) => (
+            <button
+              key={address}
+              type="button"
+              className="min-h-11 border border-line px-2 font-mono text-xs"
+              data-testid="wallet-switch"
+              data-address={address}
+              onClick={() => {
+                void trySelectBrowserWallet(address).then((id) => {
+                  if (!id) return;
+                  setDraft(id);
+                  void accept(id);
+                });
+              }}
+            >
+              Switch to {address.slice(0, 8)}…
+            </button>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

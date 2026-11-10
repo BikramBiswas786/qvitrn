@@ -319,7 +319,7 @@ function VaultPage() {
         ) : null}
       </section>
 
-      {note ? <p className="font-mono text-xs">{note}</p> : null}
+      {note ? <p className="font-mono text-xs" data-testid="vault-note">{note}</p> : null}
       {error ? (
         <p className="text-sm text-red-700" data-testid="vault-error">
           {error}
