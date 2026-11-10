@@ -5,7 +5,7 @@
  *
  * No TypeScript imports: the round-trip script loads this file directly.
  */
-import { packBytes, packSha384, VAULT_LEDGER_MAX, VAULT_PACKAGE_MAX, VAULT_VERSION, verifyVaultPack } from "./vault-core.mjs";
+import { packBytes, packSha384, HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_PACKAGE_MAX, VAULT_VERSION, verifyVaultPack } from "./vault-core.mjs";
 
 const TOPIC_ID = "0.0.11345042";
 const OPERATOR_ID = "0.0.10015230";
@@ -43,8 +43,8 @@ async function clientOf() {
 export async function writeFrozenPackage(pack) {
   const checked = verifyVaultPack(pack);
   if (!checked.ok) return { ok: false, detail: checked.detail };
-  if (pack.plainBytes > VAULT_LEDGER_MAX) {
-    return { ok: false, detail: `Ledger copy accepts up to ${VAULT_LEDGER_MAX} bytes. Download the package for a larger file.` };
+  if (packBytes(pack).length > HEDERA_FILE_MAX) {
+    return { ok: false, detail: `Hedera files stop at ${HEDERA_FILE_MAX} bytes. This package is larger. Keep the .qvault.` };
   }
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded, so the file cannot be written." };
   const bytes = packBytes(pack);
@@ -119,6 +119,84 @@ export async function readPackageFile(fileId) {
     return { ok: true, pack, bytes: bytes.length, packSha384: packSha384(pack), source: "FileContentsQuery" };
   } catch (err) {
     return { ok: false, detail: redact(err) };
+  } finally {
+    client.close();
+  }
+}
+
+export async function beginVaultFile(packSha) {
+  if (!/^[0-9a-f]{96}$/.test(packSha)) return { ok: false, detail: "Package hash is not SHA-384." };
+  if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded, so the file cannot be written." };
+  const { sdk, client } = await clientOf();
+  try {
+    const created = await new sdk.FileCreateTransaction()
+      .setKeys([sdk.PrivateKey.fromStringECDSA(operatorKey()).publicKey])
+      .setFileMemo(packSha)
+      .setExpirationTime(new sdk.Timestamp(Math.floor(Date.now() / 1000) + 90 * 86400, 0))
+      .setMaxTransactionFee(new sdk.Hbar(5))
+      .execute(client);
+    const receipt = await created.getReceipt(client);
+    const fileId = receipt.fileId;
+    if (receipt.status.toString() !== "SUCCESS" || !fileId) return { ok: false, detail: `File create ${receipt.status.toString()}.` };
+    return { ok: true, fileId: fileId.toString(), size: 0 };
+  } catch (err) {
+    return { ok: false, detail: redact(err) };
+  } finally {
+    client.close();
+  }
+}
+
+export async function appendVaultChunk(fileId, packSha, offset, chunk) {
+  if (!/^0\.0\.[1-9]\d*$/.test(String(fileId))) return { ok: false, detail: "File id must look like 0.0.123." };
+  if (!(chunk instanceof Uint8Array) || chunk.length < 1 || chunk.length > VAULT_CHUNK_BYTES) return { ok: false, detail: `Chunk must be 1 to ${VAULT_CHUNK_BYTES} bytes.` };
+  if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded." };
+  const { sdk, client } = await clientOf();
+  try {
+    const info = await new sdk.FileInfoQuery().setFileId(fileId).execute(client);
+    if ((info.fileMemo || "") !== packSha) return { ok: false, detail: "This file is not the package that was paid for." };
+    const size = Number(info.size);
+    if (size !== offset) return { ok: false, detail: `File is at byte ${size}. Send that offset next.` };
+    if (size + chunk.length > HEDERA_FILE_MAX) return { ok: false, detail: `Hedera files stop at ${HEDERA_FILE_MAX} bytes.` };
+    let written = 0;
+    for (let i = 0; i < chunk.length; i += FILE_CHUNK) {
+      const piece = chunk.subarray(i, Math.min(i + FILE_CHUNK, chunk.length));
+      const appended = await new sdk.FileAppendTransaction()
+        .setFileId(fileId)
+        .setContents(Buffer.from(piece))
+        .setMaxTransactionFee(new sdk.Hbar(5))
+        .execute(client);
+      const receipt = await appended.getReceipt(client);
+      if (receipt.status.toString() !== "SUCCESS") {
+        return { ok: false, detail: `File append ${receipt.status.toString()} at byte ${size + written}.`, fileId, size: size + written };
+      }
+      written += piece.length;
+    }
+    return { ok: true, fileId, size: size + written };
+  } catch (err) {
+    return { ok: false, detail: redact(err) };
+  } finally {
+    client.close();
+  }
+}
+
+export async function finishVaultFile(fileId, packSha) {
+  const read = await readPackageFile(fileId);
+  if (!read.ok) return read;
+  if (read.packSha384 !== packSha) return { ok: false, detail: "The file bytes are not the package that was paid for." };
+  if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded." };
+  const { sdk, client } = await clientOf();
+  try {
+    let frozen = false;
+    let freezeDetail = "";
+    try {
+      const cleared = await new sdk.FileUpdateTransaction().setFileId(fileId).setKeys([]).setMaxTransactionFee(new sdk.Hbar(5)).execute(client);
+      const receipt = await cleared.getReceipt(client);
+      frozen = receipt.status.toString() === "SUCCESS";
+      freezeDetail = receipt.status.toString();
+    } catch (err) {
+      freezeDetail = redact(err);
+    }
+    return { ok: true, fileId, frozen, freezeDetail, bytes: read.bytes, packSha384: read.packSha384, plainBytes: read.pack.plainBytes, plainSha384: read.pack.plainSha384, name: read.pack.name };
   } finally {
     client.close();
   }

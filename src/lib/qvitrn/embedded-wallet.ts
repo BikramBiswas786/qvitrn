@@ -154,11 +154,14 @@ export function browserWalletProvider(): Eip1193 {
         }
         case "eth_sendTransaction": {
           const [tx] = params as [{ to?: string; data?: string; value?: string; gas?: string }];
+          const fee = await wallet.provider?.getFeeData();
           const sent = await wallet.sendTransaction({
+            type: 0,
             to: tx.to,
             data: tx.data,
             value: tx.value ? BigInt(tx.value) : 0n,
-            gasLimit: tx.gas ? BigInt(tx.gas) : undefined,
+            gasLimit: tx.gas ? BigInt(tx.gas) : 1_000_000n,
+            gasPrice: fee?.gasPrice ?? undefined,
           });
           return sent.hash;
         }

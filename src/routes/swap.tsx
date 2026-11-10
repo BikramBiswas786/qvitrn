@@ -46,7 +46,7 @@ function SwapPage() {
       .catch(() => undefined);
   }, [w.evm, hash]);
 
-  async function send(to: string, data: string, value?: bigint) {
+  async function send(to: string, data: string, value?: bigint, gas = "0xf4240") {
     const provider = await walletProvider();
     if (!provider?.request) throw new Error("No wallet in this browser. Connect MetaMask, or use the browser wallet on this page.");
     try {
@@ -59,7 +59,7 @@ function SwapPage() {
     }
     const from = w.evm;
     if (!from) throw new Error("Connect the wallet first.");
-    const tx: Record<string, string> = { from, to, data, gas: "0x16e360" };
+    const tx: Record<string, string> = { from, to, data, gas };
     if (value) tx.value = "0x" + value.toString(16);
     const sent = await provider.request({ method: "eth_sendTransaction", params: [tx] });
     if (typeof sent !== "string") throw new Error("The wallet did not send the transaction.");
@@ -86,7 +86,7 @@ function SwapPage() {
     setBusy(true);
     setNote(`Swapping ${amount} HBAR for ${amount * paper.qvusdPerHbar} QVUSD. Confirm it in the wallet. If it reverts, the HBAR stays with you.`);
     try {
-      const sent = await send(paper.contractEvm, SWAP_SELECTOR, BigInt(amount) * 10n ** 18n);
+      const sent = await send(paper.contractEvm, SWAP_SELECTOR, BigInt(amount) * 10n ** 18n, "0x249f0");
       setHash(sent);
       setNote(`Submitted. ${amount} HBAR for ${amount * paper.qvusdPerHbar} QVUSD, or the transaction reverts and you keep the HBAR.`);
     } catch (err) {
@@ -117,7 +117,7 @@ function SwapPage() {
         <h2 className="font-serif text-2xl">1. Connect</h2>
         <WalletBar w={w} />
         <p className="text-sm text-muted">
-          Need HBAR first? The Hedera portal gives testnet HBAR. This page does not.{" "}
+          Need HBAR first? The Hedera portal gives testnet HBAR. This page does not. The one-time faucet sends 0.5 HBAR, which covers a fee but not this 1 HBAR purchase.{" "}
           <a className="underline" href="https://portal.hedera.com/" target="_blank" rel="noreferrer">portal.hedera.com</a>
           {hbar === null ? "" : ` · this wallet shows ${hbar.toFixed(4)} HBAR and ${held ?? 0} QVUSD.`}
         </p>

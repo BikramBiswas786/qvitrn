@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { recoverPersonalSign } from "@/lib/qvitrn/payer";
-import { VAULT_LEDGER_MAX, VAULT_MAX_PLAIN, VAULT_STORE_TINYBARS, VAULT_VERSION, packSha384, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
+import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_STORE_TINYBARS, VAULT_VERSION, b64ToBytes, packSha384, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
 const OPERATOR_EVM = "0x620b69e63699edf397146d1306e38fc9f289f981";
@@ -76,7 +76,8 @@ export const Route = createFileRoute("/api/vault")({
             cipher: "AES-256-GCM",
             sig: "ML-DSA-65+SLH-DSA-SHA2-128s",
             maxPlainBytes: VAULT_MAX_PLAIN,
-            ledgerPlainBytes: VAULT_LEDGER_MAX,
+            hederaFileMax: HEDERA_FILE_MAX,
+            chunkBytes: VAULT_CHUNK_BYTES,
             storeHbar: 1,
             operator: OPERATOR_ID,
             topic: TOPIC_ID,
@@ -96,8 +97,70 @@ export const Route = createFileRoute("/api/vault")({
         } catch {
           return json({ ok: false, detail: "Send JSON." }, 400);
         }
-        if (body.kemSecretKey || body.dsaSecretKey) return json({ ok: false, detail: "Do not send a secret key." }, 400);
-        if (String(body.op ?? "") !== "put") return json({ ok: false, detail: "op must be put." }, 400);
+        if (body.kemSecretKey || body.dsaSecretKey || body.xSecretKey || body.slhSecretKey) return json({ ok: false, detail: "Do not send a secret key." }, 400);
+        const op = String(body.op ?? "");
+        if (op === "begin" || op === "append" || op === "finish") {
+          const payer = String(body.payer ?? "");
+          const payHash = String(body.payHash ?? "");
+          const paySignature = String(body.paySignature ?? "");
+          const sha = String(body.packSha ?? "");
+          const paid = await checkPayment(payer, payHash, sha, paySignature);
+          if (!paid.ok) return json(paid, 402);
+          if (op === "begin") {
+            const { beginVaultFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
+            const started = await beginVaultFile(sha);
+            return json(started, started.ok ? 200 : 400);
+          }
+          const fileId = String(body.fileId ?? "");
+          if (op === "append") {
+            let chunk: Uint8Array;
+            try {
+              chunk = b64ToBytes(String(body.chunkB64 ?? ""));
+            } catch (err) {
+              return json({ ok: false, detail: err instanceof Error ? err.message : "Bad chunk." }, 400);
+            }
+            if (chunk.length > VAULT_CHUNK_BYTES) return json({ ok: false, detail: `Chunk is over ${VAULT_CHUNK_BYTES} bytes.` }, 413);
+            const { appendVaultChunk } = await import("@/lib/qvitrn/vault-ledger.mjs");
+            const appended = await appendVaultChunk(fileId, sha, Number(body.offset), chunk);
+            return json(appended, appended.ok ? 200 : 400);
+          }
+          const { finishVaultFile, anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
+          const finished = (await finishVaultFile(fileId, sha)) as {
+            ok?: boolean;
+            detail?: string;
+            fileId?: string;
+            name?: string;
+            plainBytes?: number;
+            plainSha384?: string;
+            packSha384?: string;
+            frozen?: boolean;
+            bytes?: number;
+          };
+          if (!finished.ok || !finished.fileId) return json({ ok: false, detail: finished.detail || "The file did not finish." }, 400);
+          const note = {
+            v: VAULT_VERSION,
+            file: finished.fileId,
+            name: String(finished.name ?? "").slice(0, 80),
+            plainBytes: finished.plainBytes,
+            plainSha384: finished.plainSha384,
+            packSha384: finished.packSha384,
+            frozen: finished.frozen,
+            pay: payHash,
+          };
+          const anchored = await anchorVaultNote(note);
+          return json({
+            ok: true,
+            fileId: finished.fileId,
+            frozen: finished.frozen,
+            bytes: finished.bytes,
+            packSha384: finished.packSha384,
+            topic: anchored.ok ? anchored.topic : TOPIC_ID,
+            sequence: anchored.ok ? anchored.sequence : "",
+            tx: anchored.ok ? anchored.tx : "",
+            anchorDetail: anchored.ok ? "" : anchored.detail,
+          });
+        }
+        if (op !== "put") return json({ ok: false, detail: "op must be begin, append, finish, or put." }, 400);
         const pack = body.pack as Record<string, unknown>;
         const payer = String(body.payer ?? "");
         const payHash = String(body.payHash ?? "");

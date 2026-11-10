@@ -19,11 +19,18 @@ import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 export const VAULT_V1 = "q-vitrn/vault@1";
 export const VAULT_V2 = "q-vitrn/vault@2";
 export const VAULT_VERSION = VAULT_V2;
-/** Browser package cap. The desk will not upload more than this. */
-export const VAULT_MAX_PLAIN = 1_048_576;
-/** Ciphertext copy written to a Hedera file. Larger files stay in the downloaded package only. */
-export const VAULT_LEDGER_MAX = 65_536;
-export const VAULT_PACKAGE_MAX = 400_000;
+/** Browser package cap. A few megabytes stay in the downloaded .qvault. */
+export const VAULT_MAX_PLAIN = 8 * 1024 * 1024;
+/**
+ * Hedera's file service refuses a file past 1,048,576 bytes.
+ * The on-chain copy stops at 1,000,000 bytes of the sealed package, under that cap.
+ */
+export const HEDERA_FILE_MAX = 1_000_000;
+/** One Hedera FileAppend. A larger HTTP body needs more than one consensus round and can die on a serverless timeout. */
+export const VAULT_CHUNK_BYTES = 4_096;
+/** @deprecated plaintext is no longer the ledger cap. Use HEDERA_FILE_MAX on the package. */
+export const VAULT_LEDGER_MAX = HEDERA_FILE_MAX;
+export const VAULT_PACKAGE_MAX = HEDERA_FILE_MAX;
 export const VAULT_STORE_TINYBARS = 100_000_000;
 
 export const ML_KEM_768 = { publicKeyBytes: 1184, secretKeyBytes: 2400, ciphertextBytes: 1088 };

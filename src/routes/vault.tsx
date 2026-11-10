@@ -4,10 +4,13 @@ import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { OPERATOR_EVM, signPayment, walletProvider } from "@/lib/qvitrn/wallet";
 import {
-  VAULT_LEDGER_MAX,
+  HEDERA_FILE_MAX,
+  VAULT_CHUNK_BYTES,
   VAULT_MAX_PLAIN,
+  bytesToB64,
   generateVaultKeys,
   openVault,
+  packBytes,
   packSha384,
   sealVault,
   vaultStoreMessage,
@@ -118,12 +121,14 @@ function VaultPage() {
 
   async function storeOnLedger() {
     if (!pack || !w.status?.accountId) return;
-    if (Number(pack.plainBytes) > VAULT_LEDGER_MAX) {
-      setError(`This file is over ${VAULT_LEDGER_MAX} bytes. Keep the .qvault. The testnet file copy is capped so one click cannot spend the desk's HBAR on a large upload.`);
+    const raw = packBytes(pack) as Uint8Array;
+    if (raw.length > HEDERA_FILE_MAX) {
+      setError(`This sealed package is ${raw.length.toLocaleString()} bytes. A Hedera file stops at ${HEDERA_FILE_MAX.toLocaleString()} bytes, which is the network limit. The .qvault you downloaded is the sealed file. Nothing was sent.`);
       return;
     }
     setBusy(true);
     setError("");
+    let fileId = "";
     try {
       const sha = packSha384(pack);
       const provider = await walletProvider();
@@ -136,17 +141,31 @@ function VaultPage() {
       if (typeof hash !== "string") throw new Error("The wallet did not send 1 HBAR.");
       const paySignature = await signPayment(vaultStoreMessage(sha));
       if (!paySignature) throw new Error("The wallet did not sign the package hash. 1 HBAR may already have moved. Do not pay again until you check HashScan.");
-      const res = await fetch("/api/vault", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ op: "put", pack, payer: w.status.accountId, payHash: hash, paySignature }),
-      });
-      const body = (await res.json()) as { ok?: boolean; detail?: string; fileId?: string; sequence?: string; tx?: string; frozen?: boolean; packSha384?: string };
-      if (!body.ok) throw new Error(body.detail || "The desk did not store the package.");
-      setStored(body);
-      setNote(body.frozen ? "Ciphertext is on a Hedera file with the file key removed. This desk cannot overwrite it." : "Ciphertext is on a Hedera file. The key clear did not succeed, so do not treat the file as frozen.");
+      const payer = w.status.accountId;
+      async function post(payload: Record<string, unknown>) {
+        const res = await fetch("/api/vault", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ payer, payHash: hash, paySignature, packSha: sha, ...payload }),
+        });
+        const body = (await res.json()) as { ok?: boolean; detail?: string; fileId?: string; size?: number; sequence?: string; tx?: string; frozen?: boolean; packSha384?: string };
+        if (!body.ok) throw new Error(body.detail || "The desk did not store the package.");
+        return body;
+      }
+      const started = await post({ op: "begin" });
+      fileId = started.fileId ?? "";
+      if (!fileId) throw new Error("No file id came back.");
+      for (let offset = 0; offset < raw.length; offset += VAULT_CHUNK_BYTES) {
+        const slice = raw.subarray(offset, Math.min(offset + VAULT_CHUNK_BYTES, raw.length));
+        setNote(`Writing ciphertext ${offset.toLocaleString()} / ${raw.length.toLocaleString()} bytes to Hedera.`);
+        await post({ op: "append", fileId, offset, chunkB64: bytesToB64(slice) });
+      }
+      const done = await post({ op: "finish", fileId });
+      setStored(done);
+      setNote(done.frozen ? "Ciphertext is on a Hedera file and the file key was removed. This desk cannot overwrite it or open it." : "Ciphertext is on a Hedera file. The key clear did not succeed, so do not treat the file as frozen.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const detail = err instanceof Error ? err.message : String(err);
+      setError(fileId ? `${detail} Incomplete ciphertext may sit on file ${fileId}. That 1 HBAR is not marked used until the last step finishes.` : detail);
     } finally {
       setBusy(false);
     }
@@ -208,13 +227,13 @@ function VaultPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="vault">
       <header>
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@1 · Hedera testnet</p>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@2 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Vault</h1>
         <p className="mt-2 text-sm">
-          The file goes in. AES-256-GCM encrypts every byte. The AES key is wrapped twice: ML-KEM-768 and X25519. Breaking only one of those does not open the file. ML-DSA-65 and SLH-DSA-SHA2-128s both sign the package. The download is a <span className="font-mono">.qvault</span> that contains the ciphertext, not a hash of a file left behind. Open returns the original bytes. The plaintext never comes to this server.
+          The file goes in. AES-256-GCM encrypts every byte in this browser. The AES key is wrapped twice, with ML-KEM-768 and X25519, so breaking only one of them does not open the file. ML-DSA-65 and SLH-DSA-SHA2-128s both sign the package. The download is a <span className="font-mono">.qvault</span> that contains the ciphertext. Open returns the original bytes. The plaintext is never uploaded.
         </p>
         <p className="mt-2 text-sm text-muted">
-          This is not the hash receipt on <Link className="underline" to="/seal">Integrity receipt</Link>. That page does not hold the file. If this website is gone, the .qvault and vault-keys.json are still the sealed file: keep both. Hedera, if you pay to store a copy, receives ciphertext with the file key cleared. Hedera cannot open it and cannot rewrite it. A quantum computer that breaks today’s elliptic-curve wallets still has to break ML-KEM-768 as well, and the other way around. Lose the secret and nobody, including this desk, can open it. The account that pays the file fee is still a classical Hedera key. Need test QVUSD first? <Link className="underline" to="/swap">Swap HBAR for QVUSD</Link>.
+          A file up to {(VAULT_MAX_PLAIN / (1024 * 1024)).toFixed(0)} MB stays in that .qvault on your computer. Hedera's file cap is 1,048,576 bytes, so the optional on-chain copy is the same ciphertext only when the package is under {HEDERA_FILE_MAX.toLocaleString()} bytes, and the file key is then removed. Hedera and this server never receive the secret, so they cannot open it. If this site is shut down, keep the .qvault and vault-keys.json. <span className="font-mono">node scripts/vault-open.mjs file.qvault vault-keys.json</span> opens them without the site. This is not a claim that every future attack is impossible. Lose the secret and nobody can open the file. The wallet that pays the file fee is still a classical Hedera key. Need test QVUSD first? <Link className="underline" to="/swap">Swap HBAR for QVUSD</Link>.
         </p>
       </header>
 
@@ -239,10 +258,10 @@ function VaultPage() {
         {file ? (
           <p className="font-mono text-xs">
             {file.name} · {file.bytes.length.toLocaleString()} bytes
-            {file.bytes.length > VAULT_LEDGER_MAX ? ` · over ${VAULT_LEDGER_MAX} bytes, so the Hedera copy is refused and the .qvault is the sealed file` : " · small enough for a Hedera file copy"}
+            {file.bytes.length > 700_000 ? " · the .qvault is the sealed file. A package this large does not fit in one Hedera file" : " · the .qvault is the sealed file. A Hedera copy is possible if the package stays under 1,000,000 bytes"}
           </p>
         ) : (
-          <p className="text-sm text-muted">Any file up to {VAULT_MAX_PLAIN.toLocaleString()} bytes. A short contract, a note, a small PDF.</p>
+          <p className="text-sm text-muted">Any file up to {(VAULT_MAX_PLAIN / (1024 * 1024)).toFixed(0)} MB. The bytes are encrypted here. A multi-megabyte file is the .qvault. Hedera can hold one ciphertext copy only up to its 1 MB file cap.</p>
         )}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="self-start border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper disabled:opacity-40" disabled={!keys || !file || busy} onClick={() => void sealHere()} data-testid="vault-seal">
@@ -258,10 +277,10 @@ function VaultPage() {
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">3. Put the ciphertext on Hedera</h2>
         <p className="text-sm">
-          Optional. Pays 1 HBAR from your wallet to {OPERATOR_ID}, then the desk writes the ciphertext to a file and clears the file key. Cap {VAULT_LEDGER_MAX.toLocaleString()} bytes. The .qvault from step 2 is already the sealed file if you skip this.
+          Optional. Pays 1 HBAR from your wallet to {OPERATOR_ID}, then the desk writes the ciphertext in small pieces and clears the file key. Hedera will not accept a file over 1,048,576 bytes, so a package over {HEDERA_FILE_MAX.toLocaleString()} bytes stays in the .qvault only. The secret is not in this step.
         </p>
         <WalletBar w={w} />
-        <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.ready || busy || Number(pack?.plainBytes ?? 0) > VAULT_LEDGER_MAX} onClick={() => void storeOnLedger()} data-testid="vault-store">
+        <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.status?.accountId || busy} onClick={() => void storeOnLedger()} data-testid="vault-store">
           Pay 1 HBAR and store
         </button>
         {stored?.fileId ? (
