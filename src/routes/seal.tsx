@@ -76,6 +76,13 @@ function SealPage() {
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Seal files</h1>
         <p className="mt-2 text-sm">
+          This page does not put the file in a lock. It writes a hash of every byte, and the file stays on your computer. There is nothing here to open. If you need the file itself sealed, so you can hand the ciphertext to someone and open it later with a post-quantum key, use the{" "}
+          <Link className="underline" to="/vault">
+            vault
+          </Link>
+          .
+        </p>
+        <p className="mt-2 text-sm">
           One batch, one ML-DSA-65 signature over the Merkle root. Each file's leaf is SHA-384 over the domain, its length and <strong>every byte</strong>; no
           byte range is left out, and an empty file cannot be sealed. Your public key is announced first on the material topic 0.0.11381220; the signature
           chunks and the leaf list (each leaf with its declared length) follow there; one commitment under 1,024 bytes goes on the main topic 0.0.11345042. Anyone can check it later from the mirror alone with <Link className="underline" to="/verify">Verify</Link> or{" "}

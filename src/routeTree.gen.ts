@@ -50,6 +50,7 @@ import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as TthresholdRouteImport } from './routes/tthreshold'
+import { Route as VaultRouteImport } from './routes/vault'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
@@ -80,6 +81,7 @@ import { Route as ApiSegwitRouteImport } from './routes/api/segwit'
 import { Route as ApiServiceRouteImport } from './routes/api/service'
 import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
+import { Route as ApiVaultRouteImport } from './routes/api/vault'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 
 const IndexRoute = IndexRouteImport.update({
@@ -287,6 +289,11 @@ const TthresholdRoute = TthresholdRouteImport.update({
   path: '/tthreshold',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VaultRoute = VaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
@@ -437,6 +444,11 @@ const ApiTthresholdRoute = ApiTthresholdRouteImport.update({
   path: '/api/tthreshold',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVaultRoute = ApiVaultRouteImport.update({
+  id: '/api/vault',
+  path: '/api/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVerifyRoute = ApiVerifyRouteImport.update({
   id: '/api/verify',
   path: '/api/verify',
@@ -485,6 +497,7 @@ export interface FileRoutesByFullPath {
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
+  '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
@@ -515,6 +528,7 @@ export interface FileRoutesByFullPath {
   '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
+  '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesByTo {
@@ -559,6 +573,7 @@ export interface FileRoutesByTo {
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
+  '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
@@ -589,6 +604,7 @@ export interface FileRoutesByTo {
   '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
+  '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRoutesById {
@@ -634,6 +650,7 @@ export interface FileRoutesById {
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
   '/tthreshold': typeof TthresholdRoute
+  '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
   '/api/attest': typeof ApiAttestRoute
@@ -664,6 +681,7 @@ export interface FileRoutesById {
   '/api/service': typeof ApiServiceRoute
   '/api/tescrow': typeof ApiTescrowRoute
   '/api/tthreshold': typeof ApiTthresholdRoute
+  '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
 }
 export interface FileRouteTypes {
@@ -710,6 +728,7 @@ export interface FileRouteTypes {
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
+    | '/vault'
     | '/verify'
     | '/why'
     | '/api/attest'
@@ -740,6 +759,7 @@ export interface FileRouteTypes {
     | '/api/service'
     | '/api/tescrow'
     | '/api/tthreshold'
+    | '/api/vault'
     | '/api/verify'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -784,6 +804,7 @@ export interface FileRouteTypes {
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
+    | '/vault'
     | '/verify'
     | '/why'
     | '/api/attest'
@@ -814,6 +835,7 @@ export interface FileRouteTypes {
     | '/api/service'
     | '/api/tescrow'
     | '/api/tthreshold'
+    | '/api/vault'
     | '/api/verify'
   id:
     | '__root__'
@@ -858,6 +880,7 @@ export interface FileRouteTypes {
     | '/tescrow'
     | '/timeline'
     | '/tthreshold'
+    | '/vault'
     | '/verify'
     | '/why'
     | '/api/attest'
@@ -888,6 +911,7 @@ export interface FileRouteTypes {
     | '/api/service'
     | '/api/tescrow'
     | '/api/tthreshold'
+    | '/api/vault'
     | '/api/verify'
   fileRoutesById: FileRoutesById
 }
@@ -933,6 +957,7 @@ export interface RootRouteChildren {
   TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
   TthresholdRoute: typeof TthresholdRoute
+  VaultRoute: typeof VaultRoute
   VerifyRoute: typeof VerifyRoute
   WhyRoute: typeof WhyRoute
   ApiAttestRoute: typeof ApiAttestRoute
@@ -963,6 +988,7 @@ export interface RootRouteChildren {
   ApiServiceRoute: typeof ApiServiceRoute
   ApiTescrowRoute: typeof ApiTescrowRoute
   ApiTthresholdRoute: typeof ApiTthresholdRoute
+  ApiVaultRoute: typeof ApiVaultRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
 }
 
@@ -1255,6 +1281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TthresholdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vault': {
+      id: '/vault'
+      path: '/vault'
+      fullPath: '/vault'
+      preLoaderRoute: typeof VaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify': {
       id: '/verify'
       path: '/verify'
@@ -1465,6 +1498,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTthresholdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/vault': {
+      id: '/api/vault'
+      path: '/api/vault'
+      fullPath: '/api/vault'
+      preLoaderRoute: typeof ApiVaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/verify': {
       id: '/api/verify'
       path: '/api/verify'
@@ -1517,6 +1557,7 @@ const rootRouteChildren: RootRouteChildren = {
   TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,
   TthresholdRoute: TthresholdRoute,
+  VaultRoute: VaultRoute,
   VerifyRoute: VerifyRoute,
   WhyRoute: WhyRoute,
   ApiAttestRoute: ApiAttestRoute,
@@ -1547,6 +1588,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiServiceRoute: ApiServiceRoute,
   ApiTescrowRoute: ApiTescrowRoute,
   ApiTthresholdRoute: ApiTthresholdRoute,
+  ApiVaultRoute: ApiVaultRoute,
   ApiVerifyRoute: ApiVerifyRoute,
 }
 export const routeTree = rootRouteImport

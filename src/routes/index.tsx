@@ -15,21 +15,21 @@ function Home() {
       <div className="mx-auto w-full max-w-3xl px-4 pt-6">
         <section className="flex flex-col gap-2 border-2 border-ink p-4" data-testid="home-product">
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here</p>
-          <h2 className="font-serif text-3xl">Seal files. Verify them from the mirror.</h2>
+          <h2 className="font-serif text-3xl">Put a file in a vault. Open it later.</h2>
           <p className="text-sm">
-            A batch of files, one ML-DSA-65 signature over their Merkle root. Each leaf covers every byte of its file. The signature, leaf list and key
-            stay on a public Hedera topic, so anyone can re-check a seal with only a mirror node, without this site.
+            The vault encrypts the file with AES-256-GCM, wraps the key with ML-KEM-768, and signs the package with ML-DSA-65. The download contains the
+            ciphertext. Opening it returns the original bytes. The page next to it, the integrity receipt, only stores a hash. That hash is not the file.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Link className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" to="/seal">
-              Seal files
+            <Link className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" to="/vault">
+              Open the vault
             </Link>
-            <Link className="border border-ink px-4 py-2 font-mono text-sm" to="/verify">
-              Verify a seal
+            <Link className="border border-ink px-4 py-2 font-mono text-sm" to="/seal">
+              Integrity receipt
             </Link>
-            <a className="border border-line px-4 py-2 font-mono text-sm" href="/tools/verify.mjs" download>
-              verify.mjs
-            </a>
+            <Link className="border border-line px-4 py-2 font-mono text-sm" to="/verify">
+              Verify a receipt
+            </Link>
           </div>
           <p className="font-mono text-xs text-muted">The desk below and every page under "Demos" are testnet demos of the same mechanism.</p>
         </section>

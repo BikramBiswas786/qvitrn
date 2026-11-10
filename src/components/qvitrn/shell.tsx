@@ -3,8 +3,9 @@ import { useState } from "react";
 
 /** The product: a full-file batch seal and a mirror-only verifier. Everything under "Demos" stays as it was. */
 const product = [
+  { to: "/vault", label: "Vault", note: "The file is inside. Open it with the lattice key" },
   { to: "/swap", label: "Get QVUSD", note: "Swap testnet HBAR, fixed rate" },
-  { to: "/seal", label: "Seal files", note: "Full-file batch seal, ML-DSA-65" },
+  { to: "/seal", label: "Integrity receipt", note: "Hash only. The file stays on your computer" },
   { to: "/verify", label: "Verify", note: "Mirror only, no Q-VITRN API" },
 ] as const;
 
@@ -103,13 +104,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen">
         {isDemo ? (
           <p className="border-b border-line bg-paper px-4 py-2 text-center font-mono text-xs" data-testid="demo-banner">
-            Demo service (testnet). The product is the full-file batch seal:{" "}
+            Demo service (testnet). The sealed file is the vault:{" "}
+            <Link className="underline" to="/vault">
+              Vault
+            </Link>
+            . The hash receipt is separate:{" "}
             <Link className="underline" to="/seal">
-              Seal files
-            </Link>{" "}
-            ·{" "}
-            <Link className="underline" to="/verify">
-              Verify from the mirror
+              Integrity receipt
             </Link>
           </p>
         ) : null}
