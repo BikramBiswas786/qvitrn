@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { OPERATOR_EVM, signPayment, walletProvider } from "@/lib/qvitrn/wallet";
@@ -42,13 +42,49 @@ function downloadKeys(keys: Keys) {
   downloadBlob("vault-keys.json", new Blob([JSON.stringify(keys, null, 2)], { type: "application/json" }));
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function downloadBlob(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
+  a.rel = "noopener";
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+const VAULT_SLOT = "qvitrn.vault.browser.v1";
+
+type PendingPay = { hash: string; paySignature: string; payer: string; packSha: string; at: number };
+
+type SavedVault = { keys?: Keys; pack?: Record<string, unknown>; pay?: PendingPay };
+
+function readSaved(): SavedVault {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(VAULT_SLOT) || "{}") as SavedVault;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSaved(next: SavedVault) {
+  try {
+    localStorage.setItem(VAULT_SLOT, JSON.stringify(next));
+    return true;
+  } catch {
+    try {
+      localStorage.setItem(VAULT_SLOT, JSON.stringify({ keys: next.keys, pay: next.pay }));
+    } catch {
+      // This browser refused the copy. The download link is the copy that matters.
+    }
+    return false;
+  }
 }
 
 function VaultPage() {
@@ -62,13 +98,54 @@ function VaultPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileKey, setFileKey] = useState(0);
+  const [pending, setPending] = useState<PendingPay | null>(null);
+  const [keyUrl, setKeyUrl] = useState("");
+  const [qvaultUrl, setQvaultUrl] = useState("");
+  const [qvaultName, setQvaultName] = useState("file.qvault");
+
+  useEffect(() => {
+    const saved = readSaved();
+    if (saved.keys?.kemSecretKey && saved.keys.dsaSecretKey) {
+      setKeys(saved.keys);
+      setKeyUrl(URL.createObjectURL(new Blob([JSON.stringify(saved.keys, null, 2)], { type: "application/json" })));
+    }
+    if (saved.pack && typeof saved.pack === "object") {
+      setPack(saved.pack);
+      const base = String(saved.pack.name ?? "file").replace(/\.[^.]+$/, "") || "file";
+      setQvaultName(`${base}.qvault`);
+      setQvaultUrl(URL.createObjectURL(new Blob([JSON.stringify(saved.pack)], { type: "application/json" })));
+    }
+    if (saved.pay?.hash && saved.pay.paySignature) setPending(saved.pay);
+  }, []);
+
+  function rememberKeys(next: Keys) {
+    const blob = new Blob([JSON.stringify(next, null, 2)], { type: "application/json" });
+    setKeyUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(blob);
+    });
+    downloadBlob("vault-keys.json", blob);
+    writeSaved({ ...readSaved(), keys: next });
+  }
+
+  function rememberPack(next: Record<string, unknown>, name: string) {
+    const blob = new Blob([JSON.stringify(next)], { type: "application/json" });
+    setQvaultName(name);
+    setQvaultUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(blob);
+    });
+    downloadBlob(name, blob);
+    const saved = writeSaved({ ...readSaved(), pack: next });
+    return saved;
+  }
 
   function cutKeys() {
     const next = generateVaultKeys();
     setKeys(next);
     setError("");
-    downloadKeys(next);
-    setNote("Keys cut in this tab. vault-keys.json is the only copy of the secret. The server never receives it. Reloading this page deletes the tab copy.");
+    rememberKeys(next);
+    setNote("Keys cut in this browser. Save vault-keys.json from the link if the automatic download was blocked. The secret is not uploaded. Forget secrets removes the browser copy.");
   }
 
   async function loadKeys(list: FileList | null) {
@@ -79,7 +156,8 @@ function VaultPage() {
       if (!parsed.kemSecretKey || !parsed.dsaSecretKey) throw new Error("That file has no vault secret.");
       setKeys(parsed);
       setError("");
-      setNote("Keys loaded in this tab only.");
+      rememberKeys(parsed);
+      setNote("Keys loaded. A copy stays in this browser until you forget it. It is not uploaded.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read the key file.");
     }
@@ -121,10 +199,91 @@ function VaultPage() {
       });
       setPack(next);
       const base = file.name.replace(/\.[^.]+$/, "") || "file";
-      downloadBlob(`${base}.qvault`, new Blob([JSON.stringify(next)], { type: "application/json" }));
-      setNote(`Sealed ${file.bytes.length} bytes into the .qvault. The ciphertext is inside that file. Open it with the same vault-keys.json. This server never saw the plaintext.`);
+      const kept = rememberPack(next, `${base}.qvault`);
+      setNote(
+        kept
+          ? `Sealed ${file.bytes.length} bytes. If the download did not start, use Save ${base}.qvault. The ciphertext is in that file and in this browser. Open needs the same vault-keys.json. This server never saw the plaintext.`
+          : `Sealed ${file.bytes.length} bytes. This package is too large for the browser copy. Use Save ${base}.qvault now. The server never saw the plaintext.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function writePaid(pay: PendingPay, mode: "fresh" | "again") {
+    if (!pack) return;
+    const raw = packBytes(pack) as Uint8Array;
+    if (raw.length > HEDERA_FILE_MAX) {
+      setError(`This sealed package is ${raw.length.toLocaleString()} bytes. A Hedera file stops at ${HEDERA_FILE_MAX.toLocaleString()} bytes. The .qvault is the sealed file. Nothing was sent.`);
+      return;
+    }
+    const sha = packSha384(pack);
+    if (pay.packSha !== sha) throw new Error("This payment was signed for a different package. Sign again for this file. Do not pay a second HBAR.");
+    setBusy(true);
+    setError("");
+    let fileId = "";
+    try {
+      async function post(payload: Record<string, unknown>) {
+        let allowFallback = mode === "again";
+        const windowSec = mode === "again" ? 72 * 3600 : 1800;
+        for (let attempt = 1; attempt <= 8; attempt += 1) {
+          const res = await fetch("/api/vault", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              payer: pay.payer,
+              payHash: pay.hash,
+              paySignature: pay.paySignature,
+              packSha: sha,
+              allowFallback,
+              windowSec,
+              notBefore: mode === "fresh" ? pay.at - 180 : 0,
+              ...payload,
+            }),
+          });
+          const body = (await res.json()) as {
+            ok?: boolean;
+            retry?: boolean;
+            detail?: string;
+            file?: string;
+            fileId?: string;
+            sequence?: string;
+            tx?: string;
+            frozen?: boolean;
+            packSha384?: string;
+          };
+          if (body.ok) return body;
+          if (body.file && /already stored/i.test(body.detail || "")) {
+            return { ok: true, fileId: body.file, frozen: true, sequence: "", tx: "", packSha384: sha };
+          }
+          if (body.retry && attempt < 8) {
+            setNote(`Payment ${pay.hash.slice(0, 10)}… is not on the mirror yet. Check ${attempt} of 8. Do not pay again.`);
+            if (attempt >= 3) allowFallback = true;
+            await sleep(4000);
+            continue;
+          }
+          throw new Error(body.detail || "The desk did not store the package.");
+        }
+        throw new Error("The mirror did not list this payment. Do not pay again. Use Store without paying.");
+      }
+      const started = await post({ op: "begin" });
+      fileId = started.fileId ?? "";
+      if (!fileId) throw new Error("No file id came back.");
+      for (let offset = 0; offset < raw.length; offset += VAULT_CHUNK_BYTES) {
+        const slice = raw.subarray(offset, Math.min(offset + VAULT_CHUNK_BYTES, raw.length));
+        setNote(`Writing ciphertext ${offset.toLocaleString()} / ${raw.length.toLocaleString()} bytes to Hedera.`);
+        await post({ op: "append", fileId, offset, chunkB64: bytesToB64(slice) });
+      }
+      const done = await post({ op: "finish", fileId });
+      setStored(done);
+      writeSaved({ ...readSaved(), pay: undefined });
+      setPending(null);
+      setNote(done.frozen ? `Ciphertext is on Hedera file ${done.fileId} and the file key was removed. This desk cannot open it.` : `Ciphertext is on Hedera file ${done.fileId}. The key clear did not succeed, so do not treat the file as frozen.`);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      setError(fileId ? `${detail} Incomplete ciphertext may sit on file ${fileId}. That 1 HBAR is not marked used until the last step finishes. Do not pay again.` : `${detail} Do not pay again if 1 HBAR already left the account.`);
     } finally {
       setBusy(false);
     }
@@ -139,7 +298,6 @@ function VaultPage() {
     }
     setBusy(true);
     setError("");
-    let fileId = "";
     try {
       const sha = packSha384(pack);
       const provider = await walletProvider();
@@ -149,35 +307,35 @@ function VaultPage() {
         method: "eth_sendTransaction",
         params: [{ from, to: OPERATOR_EVM, value: "0xde0b6b3a7640000" }],
       });
-      if (typeof hash !== "string") throw new Error("The wallet did not send 1 HBAR.");
+      if (typeof hash !== "string" || !hash.startsWith("0x")) throw new Error("The wallet did not return a transaction hash.");
       const paySignature = await signPayment(vaultStoreMessage(sha));
-      if (!paySignature) throw new Error("The wallet did not sign the package hash. 1 HBAR may already have moved. Do not pay again until you check HashScan.");
-      const payer = w.status.accountId;
-      async function post(payload: Record<string, unknown>) {
-        const res = await fetch("/api/vault", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ payer, payHash: hash, paySignature, packSha: sha, ...payload }),
-        });
-        const body = (await res.json()) as { ok?: boolean; detail?: string; fileId?: string; size?: number; sequence?: string; tx?: string; frozen?: boolean; packSha384?: string };
-        if (!body.ok) throw new Error(body.detail || "The desk did not store the package.");
-        return body;
-      }
-      const started = await post({ op: "begin" });
-      fileId = started.fileId ?? "";
-      if (!fileId) throw new Error("No file id came back.");
-      for (let offset = 0; offset < raw.length; offset += VAULT_CHUNK_BYTES) {
-        const slice = raw.subarray(offset, Math.min(offset + VAULT_CHUNK_BYTES, raw.length));
-        setNote(`Writing ciphertext ${offset.toLocaleString()} / ${raw.length.toLocaleString()} bytes to Hedera.`);
-        await post({ op: "append", fileId, offset, chunkB64: bytesToB64(slice) });
-      }
-      const done = await post({ op: "finish", fileId });
-      setStored(done);
-      setNote(done.frozen ? "Ciphertext is on a Hedera file and the file key was removed. This desk cannot overwrite it or open it." : "Ciphertext is on a Hedera file. The key clear did not succeed, so do not treat the file as frozen.");
+      if (!paySignature) throw new Error("1 HBAR may already have moved, and the wallet did not sign the package hash. Do not pay again. Use Store without paying once the wallet will sign.");
+      const pay: PendingPay = { hash, paySignature, payer: w.status.accountId, packSha: sha, at: Math.floor(Date.now() / 1000) };
+      setPending(pay);
+      writeSaved({ ...readSaved(), pay });
+      setNote(`1 HBAR sent as ${hash}. Waiting for the mirror. This page will not send another HBAR.`);
+      await writePaid(pay, "fresh");
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      setError(fileId ? `${detail} Incomplete ciphertext may sit on file ${fileId}. That 1 HBAR is not marked used until the last step finishes.` : detail);
-    } finally {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  }
+
+  async function storeWithoutPaying(pasted: string) {
+    if (!pack || !w.status?.accountId) return;
+    const sha = packSha384(pack);
+    setBusy(true);
+    setError("");
+    try {
+      const paySignature = await signPayment(vaultStoreMessage(sha));
+      if (!paySignature) throw new Error("The wallet did not sign the package hash. Nothing was sent.");
+      const hash = pasted.trim() || pending?.hash || "account";
+      const pay: PendingPay = { hash, paySignature, payer: w.status.accountId, packSha: sha, at: pending?.at ?? Math.floor(Date.now() / 1000) - 3600 };
+      setPending(pay);
+      writeSaved({ ...readSaved(), pay });
+      await writePaid(pay, "again");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
       setBusy(false);
     }
   }
@@ -204,6 +362,20 @@ function VaultPage() {
     }
   }
 
+  function forgetBrowserCopy() {
+    localStorage.removeItem(VAULT_SLOT);
+    setKeys(null);
+    setPack(null);
+    setPending(null);
+    setStored(null);
+    setOpened(null);
+    if (keyUrl) URL.revokeObjectURL(keyUrl);
+    if (qvaultUrl) URL.revokeObjectURL(qvaultUrl);
+    setKeyUrl("");
+    setQvaultUrl("");
+    setNote("Browser copy removed. A vault-keys.json you already downloaded still opens the .qvault. The server never had the secret.");
+  }
+
   function sealAnother() {
     setFile(null);
     setPack(null);
@@ -211,7 +383,10 @@ function VaultPage() {
     setStored(null);
     setError("");
     setFileKey((n) => n + 1);
-    setNote("Cleared. Cut or load a key, pick another file, and seal again. Disconnect the wallet above if you want a different account.");
+    if (qvaultUrl) URL.revokeObjectURL(qvaultUrl);
+    setQvaultUrl("");
+    writeSaved({ ...readSaved(), pack: undefined });
+    setNote("Cleared the package in this page. The key stays until you forget it. Disconnect the wallet above if you want a different account.");
   }
 
   async function openFromLedger(fileId: string) {
@@ -267,7 +442,7 @@ function VaultPage() {
 
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">1. Key</h2>
-        <p className="text-sm">One ML-KEM-768 key and one X25519 key open the file. ML-DSA-65 and SLH-DSA sign it. All four secrets stay in this tab and in the downloaded vault-keys.json.</p>
+        <p className="text-sm">One ML-KEM-768 key and one X25519 key open the file. ML-DSA-65 and SLH-DSA sign it. The secret stays in this browser until you forget it, and in the vault-keys.json you save. It is not uploaded.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" onClick={cutKeys} data-testid="vault-keygen">
             Cut a new key
@@ -276,17 +451,27 @@ function VaultPage() {
             Load vault-keys.json
             <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => void loadKeys(e.target.files)} />
           </label>
+          <button type="button" className="border border-ink px-4 py-2 font-mono text-sm" onClick={forgetBrowserCopy} data-testid="vault-forget">
+            Forget secrets in this browser
+          </button>
         </div>
         {keys ? (
           <div className="font-mono text-xs" data-testid="vault-fingerprint">
             <p>Public fingerprint {publicFingerprint(keys).slice(0, 24)}…</p>
-            <p className="mt-1 text-muted">SHA-384 of the four public keys only. It is safe to write down. It is not the secret.</p>
-            <button type="button" className="mt-2 border border-ink px-3 py-2" onClick={() => downloadKeys(keys)} data-testid="vault-key-export">
-              Download vault-keys.json again
-            </button>
+            <p className="mt-1 text-muted">SHA-384 of the four public keys only. It is safe to write down. It is not the secret. Leaving this page does not delete the browser copy.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className="border border-ink px-3 py-2" onClick={() => downloadKeys(keys)} data-testid="vault-key-export">
+                Download vault-keys.json again
+              </button>
+              {keyUrl ? (
+                <a className="border border-ink px-3 py-2" href={keyUrl} download="vault-keys.json" data-testid="vault-key-link">
+                  Save vault-keys.json
+                </a>
+              ) : null}
+            </div>
           </div>
         ) : (
-          <p className="font-mono text-xs text-muted">No key in this tab.</p>
+          <p className="font-mono text-xs text-muted">No key in this browser.</p>
         )}
       </section>
 
@@ -308,17 +493,22 @@ function VaultPage() {
           <button type="button" className="border border-ink px-4 py-2 font-mono text-sm" onClick={sealAnother}>
             Seal another file
           </button>
+          {qvaultUrl ? (
+            <a className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" href={qvaultUrl} download={qvaultName} data-testid="vault-qvault-link">
+              Save {qvaultName}
+            </a>
+          ) : null}
         </div>
-        {pack && file ? (
+        {pack ? (
           <table className="text-sm" data-testid="vault-invoice">
             <tbody>
               <tr>
                 <td className="pr-4 font-mono text-xs">File</td>
-                <td>{file.name}</td>
+                <td>{file?.name || String(pack.name ?? "")}</td>
               </tr>
               <tr>
                 <td className="pr-4 font-mono text-xs">Plain</td>
-                <td>{file.bytes.length.toLocaleString()} bytes</td>
+                <td>{Number(file?.bytes.length ?? pack.plainBytes ?? 0).toLocaleString()} bytes</td>
               </tr>
               <tr>
                 <td className="pr-4 font-mono text-xs">Package</td>
@@ -341,12 +531,43 @@ function VaultPage() {
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">3. Put the ciphertext on Hedera</h2>
         <p className="text-sm">
-          Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}. The desk then writes the sealed package in 4,096-byte pieces and clears the file key. A package over {HEDERA_FILE_MAX.toLocaleString()} bytes is refused here; keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough for this payment. The secret is not in this step. A paid example is file 0.0.11396236 (key cleared) and topic {TOPIC_ID} sequence 899.
+          Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}. The desk writes the sealed package in 4,096-byte pieces and clears the file key. The mirror lists this as an Ethereum transaction whose sender is the JSON-RPC relay. This page matches the 1 HBAR that left your account, then waits if the mirror is behind. It does not send a second HBAR while it waits. A package over {HEDERA_FILE_MAX.toLocaleString()} bytes is refused here; keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough. A paid example is file 0.0.11396236 and topic {TOPIC_ID} sequence 899.
         </p>
         <WalletBar w={w} />
         <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.status?.accountId || busy} onClick={() => void storeOnLedger()} data-testid="vault-store">
           Pay 1 HBAR and store
         </button>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            void storeWithoutPaying(String(data.get("pay") ?? ""));
+          }}
+        >
+          <label className="font-mono text-xs" htmlFor="vault-pay-hash">
+            Already paid? Paste the 0x hash or the HashScan id. Leave this blank to use the latest unused 1 HBAR from this account to the operator in the last 72 hours.
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <input id="vault-pay-hash" name="pay" placeholder="0x… or 0.0.x@seconds.nanos" className="min-w-64 flex-1 border border-ink px-2 py-2 font-mono text-sm" data-testid="vault-pay-hash" />
+            <button type="submit" className="border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.status?.accountId || busy} data-testid="vault-store-resume">
+              Store without paying
+            </button>
+          </div>
+        </form>
+        {pending ? (
+          <p className="font-mono text-xs" data-testid="vault-pending">
+            Payment saved in this browser:{" "}
+            {pending.hash.startsWith("0x") ? (
+              <a className="underline" href={`https://hashscan.io/testnet/transaction/${pending.hash}`} target="_blank" rel="noreferrer">
+                {pending.hash}
+              </a>
+            ) : (
+              pending.hash
+            )}
+            . Store without paying uses it. Pay 1 HBAR sends a new one.
+          </p>
+        ) : null}
         {stored?.fileId ? (
           <p className="font-mono text-xs" data-testid="vault-stored">
             File{" "}
@@ -369,7 +590,12 @@ function VaultPage() {
 
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">4. Open</h2>
-        <p className="text-sm">Use the secret from step 1. A wrong key fails the AES check. The server cannot open it.</p>
+        <p className="text-sm">Use the secret from step 1. A wrong key fails the AES check. The server cannot open it. If the download was blocked, the package can still be in this browser.</p>
+        {pack && keys ? (
+          <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm" disabled={busy} data-testid="vault-open-here" onClick={() => void openPack(pack).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))}>
+            Open the package in this browser
+          </button>
+        ) : null}
         <label className="font-mono text-sm">
           Open a .qvault
           <input type="file" accept=".qvault,application/json,.json" className="mt-1 block" onChange={(e) => void openDownload(e.target.files)} />

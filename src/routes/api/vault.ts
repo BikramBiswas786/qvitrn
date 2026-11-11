@@ -1,17 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { recoverPersonalSign } from "@/lib/qvitrn/payer";
-import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_STORE_TINYBARS, VAULT_VERSION, b64ToBytes, packSha384, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
+import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
+import { findVaultPayment } from "@/lib/qvitrn/vault-pay.mjs";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
-
-function mirrorTxId(payHash: string): string | null {
-  const match = /^0\.0\.[1-9]\d*@(\d+)\.(\d+)$/.exec(payHash);
-  if (!match) return null;
-  const [account] = payHash.split("@");
-  return `${account}-${match[1]}-${match[2].padStart(9, "0")}`;
-}
-const OPERATOR_EVM = "0x620b69e63699edf397146d1306e38fc9f289f981";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -19,16 +12,21 @@ function json(body: unknown, status = 200) {
 
 async function mirrorJson(path: string): Promise<Record<string, unknown> | null> {
   const res = await fetch(`${MIRROR}${path}`, { signal: AbortSignal.timeout(12_000) }).catch(() => null);
-  if (!res?.ok) return null;
+  if (!res) return { __error: 0 };
+  if (res.status === 404) return null;
+  if (!res.ok) return { __error: res.status };
   return (await res.json()) as Record<string, unknown>;
 }
 
-async function paymentUsed(payHash: string): Promise<string | null> {
+async function paymentUsed(ids: string[]): Promise<string | null> {
+  const want = new Set(ids.filter(Boolean));
+  if (!want.size) return null;
   const recent = (await mirrorJson(`/topics/${TOPIC_ID}/messages?limit=100&order=desc`)) as { messages?: { message: string }[] } | null;
   for (const row of recent?.messages ?? []) {
     try {
-      const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as { v?: string; pay?: string; file?: string };
-      if (typeof note.v === "string" && note.v.startsWith("q-vitrn/vault@") && note.pay === payHash && note.file) return note.file;
+      const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as { v?: string; pay?: string; payTx?: string; file?: string };
+      if (typeof note.v !== "string" || !note.v.startsWith("q-vitrn/vault@") || !note.file) continue;
+      if (want.has(String(note.pay ?? "")) || want.has(String(note.payTx ?? ""))) return note.file;
     } catch {
       // not a vault note
     }
@@ -36,40 +34,25 @@ async function paymentUsed(payHash: string): Promise<string | null> {
   return null;
 }
 
-async function checkPayment(payer: string, payHash: string, packSha: string, paySignature: string) {
-  if (!/^0\.0\.[1-9]\d*$/.test(payer)) return { ok: false as const, detail: "Payer account id is missing." };
-  const hashOk = /^0x[0-9a-fA-F]{64}$/.test(payHash);
-  const idOk = /^0\.0\.[1-9]\d*@\d+\.\d+$/.test(payHash);
-  if (!hashOk && !idOk) return { ok: false as const, detail: "Send the wallet transaction hash, or a HashScan transaction id." };
+async function checkPayment(payer: string, payHash: string, packSha: string, paySignature: string, allowFallback: boolean, windowSec: number, notBefore: number) {
   const recovered = recoverPersonalSign(vaultStoreMessage(packSha), paySignature);
-  if (!recovered) return { ok: false as const, detail: "The store signature did not recover. Sign the package hash in the wallet." };
-  const account = (await mirrorJson(`/accounts/${payer}`)) as { evm_address?: string } | null;
+  if (!recovered) return { ok: false as const, retry: false, detail: "The store signature did not recover. Sign the package hash in the wallet." };
+  const account = (await mirrorJson(`/accounts/${payer}`)) as { evm_address?: string; __error?: number } | null;
+  if (account?.__error) return { ok: false as const, retry: true, detail: "The mirror did not answer. Wait a few seconds and check again. Do not pay again." };
   if (!account?.evm_address || account.evm_address.toLowerCase() !== recovered.toLowerCase()) {
-    return { ok: false as const, detail: "The wallet that signed is not this account." };
+    return { ok: false as const, retry: false, detail: "The wallet that signed is not this account." };
   }
-  if (hashOk) {
-    const row = (await mirrorJson(`/contracts/results/${payHash}`)) as { from?: string; to?: string; amount?: number; error_message?: string } | null;
-    if (!row) return { ok: false as const, detail: "That hash is not on the mirror yet. Wait half a minute, or paste the HashScan transaction id." };
-    if (row.error_message) return { ok: false as const, detail: "The HBAR transfer failed." };
-    if (String(row.to ?? "").toLowerCase() !== OPERATOR_EVM.toLowerCase()) return { ok: false as const, detail: "That hash was not paid to the operator." };
-    if (String(row.from ?? "").toLowerCase() !== recovered.toLowerCase()) return { ok: false as const, detail: "The HBAR came from a different address than the signature." };
-    if (Number(row.amount ?? 0) < VAULT_STORE_TINYBARS) return { ok: false as const, detail: "The transfer is under 1 HBAR." };
-  } else {
-    const mirrorId = mirrorTxId(payHash);
-    if (!mirrorId) return { ok: false as const, detail: "That transaction id is not a Hedera id." };
-    const body = (await mirrorJson(`/transactions/${mirrorId}`)) as {
-      transactions?: { result?: string; name?: string; transfers?: { account: string; amount: number }[] }[];
-    } | null;
-    const txs = body?.transactions ?? [];
-    const tx = txs.find((row) => row.result === "SUCCESS" && row.name === "CRYPTOTRANSFER");
-    if (!tx) return { ok: false as const, detail: "That transaction is not a successful HBAR transfer." };
-    const sent = (tx.transfers ?? []).some((row) => row.account === payer && row.amount <= -VAULT_STORE_TINYBARS);
-    const got = (tx.transfers ?? []).some((row) => row.account === OPERATOR_ID && row.amount >= VAULT_STORE_TINYBARS);
-    if (!sent || !got) return { ok: false as const, detail: `Need at least 1 HBAR from ${payer} to ${OPERATOR_ID}.` };
-  }
-  const used = await paymentUsed(payHash);
-  if (used) return { ok: false as const, detail: `That payment already stored file ${used}.`, file: used };
-  return { ok: true as const };
+  const found = await findVaultPayment({
+    payer,
+    evm: recovered,
+    payHash,
+    allowFallback,
+    windowSec,
+    notBefore,
+    mirror: mirrorJson,
+    isUsed: paymentUsed,
+  });
+  return found;
 }
 
 export const Route = createFileRoute("/api/vault")({
@@ -114,8 +97,12 @@ export const Route = createFileRoute("/api/vault")({
           const payHash = String(body.payHash ?? "");
           const paySignature = String(body.paySignature ?? "");
           const sha = String(body.packSha ?? "");
-          const paid = await checkPayment(payer, payHash, sha, paySignature);
+          const allowFallback = body.allowFallback === true;
+          const windowSec = Math.min(72 * 3600, Math.max(0, Number(body.windowSec ?? 0) || 0));
+          const notBefore = Math.min(4_000_000_000, Math.max(0, Number(body.notBefore ?? 0) || 0));
+          const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
           if (!paid.ok) return json(paid, 402);
+          const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
           if (op === "begin") {
             const { beginVaultFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
             const started = await beginVaultFile(sha);
@@ -156,6 +143,7 @@ export const Route = createFileRoute("/api/vault")({
             packSha384: finished.packSha384,
             frozen: finished.frozen,
             pay: payHash,
+            payTx,
           };
           const anchored = await anchorVaultNote(note);
           return json({
@@ -176,8 +164,12 @@ export const Route = createFileRoute("/api/vault")({
         const payHash = String(body.payHash ?? "");
         const paySignature = String(body.paySignature ?? "");
         const sha = packSha384(pack);
-        const paid = await checkPayment(payer, payHash, sha, paySignature);
+        const allowFallback = body.allowFallback === true;
+        const windowSec = Math.min(72 * 3600, Math.max(0, Number(body.windowSec ?? 0) || 0));
+        const notBefore = Math.min(4_000_000_000, Math.max(0, Number(body.notBefore ?? 0) || 0));
+        const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
         if (!paid.ok) return json(paid, 402);
+        const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
         const { writeFrozenPackage, anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
         const written = await writeFrozenPackage(pack);
         if (!written.ok) return json(written, 400);
@@ -190,6 +182,7 @@ export const Route = createFileRoute("/api/vault")({
           packSha384: written.packSha384,
           frozen: written.frozen,
           pay: payHash,
+          payTx,
         };
         const anchored = await anchorVaultNote(note);
         return json({ ok: true, ...written, topic: anchored.ok ? anchored.topic : TOPIC_ID, sequence: anchored.ok ? anchored.sequence : "", tx: anchored.ok ? anchored.tx : "", anchorDetail: anchored.ok ? "" : anchored.detail });
