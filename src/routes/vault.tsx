@@ -760,7 +760,7 @@ function VaultPage() {
           <a className="underline" href="/tools/open-vault.mjs">open-vault.mjs</a>
           {" "}and check it against{" "}
           <a className="underline" href="/tools/open-vault.sha384">open-vault.sha384</a>
-          . Then <span className="font-mono text-xs">node open-vault.mjs file.qvault vault-keys.json</span>. You still trust the file you downloaded. There is no signed binary.
+          . Then <span className="font-mono text-xs">node open-vault.mjs file.qvault vault-keys.json</span>. The checksum file is signed by the testnet operator 0.0.10015230: <a className="underline" href="/tools/open-vault.sig">open-vault.sig</a>. That is not an independent release key, and there is no signed binary.
         </p>
         {pack && keys ? (
           <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm" disabled={busy} data-testid="vault-open-here" onClick={() => void openPack(pack).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))}>
