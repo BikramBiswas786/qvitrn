@@ -1,4 +1,5 @@
 /** Generate tools/verify.mjs from scripts/seal/seal-core.mjs + scripts/seal/verify-cli.mjs. --check fails if stale. */
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const root = new URL("../../", import.meta.url);
 const core = readFileSync(new URL("scripts/seal/seal-core.mjs", root), "utf8").replace(/^import .*;\n/gm, "");
@@ -35,4 +36,18 @@ for (const [rel, text] of targets) {
     writeFileSync(url, text, { mode: rel.endsWith(".mjs") ? 0o755 : 0o644 });
   }
 }
-console.log(check ? "verify.mjs copies are up to date" : "wrote tools/verify.mjs, public/tools/verify.mjs, public/tools/SEAL-SPEC.md");
+const sha = createHash("sha384").update(out).digest("hex");
+const shaLine = `${sha}  verify.mjs\n`;
+for (const rel of ["tools/verify.sha384", "public/tools/verify.sha384"]) {
+  const url = new URL(rel, root);
+  if (check) {
+    const cur = readFileSync(url, "utf8");
+    if (cur !== shaLine) {
+      console.error(`${rel} is stale; run node scripts/seal/build-verify.mjs`);
+      process.exit(1);
+    }
+  } else {
+    writeFileSync(url, shaLine);
+  }
+}
+console.log(check ? "verify.mjs copies are up to date" : `wrote verify.mjs ${sha}`);

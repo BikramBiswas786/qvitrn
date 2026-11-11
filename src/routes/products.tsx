@@ -36,8 +36,8 @@ const lines = [
     name: "Threshold and multi-party",
     tag: "Approvals, not a second chain",
     buyer: "Multi-party deals, custody, DAOs that want a lattice approval today",
-    uniqueness: "Browser 2-of-3 ML-DSA-65, a dual ECDSA and ML-DSA binding, a guard that refuses a classical-only spend, and a payment ladder. The deal file is sealed beside the approval.",
-    resistance: "The approval is a lattice signature. A quantum computer does not produce the vault key. It can, once one exists at the relevant size, forge the classical account that pays fees.",
+    uniqueness: "Two different constructions. Escrow and threshold escrow collect k independent ML-DSA-65 signatures. /tthreshold is an academic proof of concept that emits one FIPS-204 signature from shares; the Quick run holds every share in one browser tab, and the desk only checks the finished signature. A dual ECDSA and ML-DSA binding, a guard that refuses a classical-only spend, and a payment ladder. The deal file is sealed beside the approval.",
+    resistance: "The approval is a lattice signature. That is not a claim that the share split was enforced on separate devices. A quantum computer does not produce the vault key. It can, once one exists at the relevant size, forge the classical account that pays fees.",
     price: "1 QVUSD of test credit per policy or release on testnet. A per-policy price in dollars is not being collected.",
     routes: [
       { to: "/custody", label: "Custody" },
@@ -77,7 +77,7 @@ function ProductsPage() {
         </Link>
         <h1 className="mt-2 font-serif text-5xl">Products</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
-          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. The first internal pass is <a className="underline" href="/guide/AUDIT-PASS-1.md">AUDIT-PASS-1.md</a>. It is not an independent audit. Mainnet is a document only: <a className="underline" href="/guide/MAINNET-PLAN.md">MAINNET-PLAN.md</a>.
+          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. Internal passes, not independent audits: <a className="underline" href="/guide/AUDIT-PASS-1.md">AUDIT-PASS-1.md</a>, <a className="underline" href="/guide/AUDIT-PASS-2.md">AUDIT-PASS-2.md</a>. Mainnet is a document only: <a className="underline" href="/guide/MAINNET-PLAN.md">MAINNET-PLAN.md</a>. Next steps: <a className="underline" href="/guide/ADVISOR-NOTE.md">ADVISOR-NOTE.md</a>.
         </p>
       </div>
 
