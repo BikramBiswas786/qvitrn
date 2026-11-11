@@ -855,3 +855,12 @@ Private keys stay in `/workspace/secrets/qvitrn-agent-keys.json` (never committe
 - Main topic: `0.0.11345042` — [Hashscan](https://hashscan.io/testnet/topic/0.0.11345042) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042)
 - Custody topic: `0.0.11361992` — [Hashscan](https://hashscan.io/testnet/topic/0.0.11361992) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11361992)
 - QVUSD (test token): `0.0.11345194` — [Hashscan](https://hashscan.io/testnet/token/0.0.11345194) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11345194)
+
+## 11 Nov 2026 — one wallet, one transaction per product line
+
+A page opening is not a transaction. This run clicked each product. The mirror confirmed the ids. Full note: [LAUNCH-AUDIT.md](/guide/LAUNCH-AUDIT.md).
+
+Account `0.0.11409800`. Main topic sequences **901–920**. Vault ciphertext file `0.0.11409903` (key cleared), payment `0.0.7314364@1794396411.429047712` (1 HBAR to the operator, fee on top). The local `.qvault` is not itself a transaction. Check and Offer write nothing, on purpose. Set up gives 0.5 HBAR, which cannot pay the 1 HBAR copy.
+
+Do not read this as “a government with a quantum computer cannot break it.” Without the vault key, the ciphertext does not open, including if the host and the file service are read in full. The Hedera account key is still classical. There is no independent audit. This is testnet. It is not cleared for a corporate pilot of live client files.
+

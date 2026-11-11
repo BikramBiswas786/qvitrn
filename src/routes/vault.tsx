@@ -92,7 +92,7 @@ function VaultPage() {
   const [keys, setKeys] = useState<Keys | null>(null);
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
   const [pack, setPack] = useState<Record<string, unknown> | null>(null);
-  const [stored, setStored] = useState<{ fileId?: string; sequence?: string; tx?: string; frozen?: boolean; packSha384?: string } | null>(null);
+  const [stored, setStored] = useState<{ fileId?: string; sequence?: string; tx?: string; frozen?: boolean; packSha384?: string; payHash?: string } | null>(null);
   const [opened, setOpened] = useState<{ name: string; mime: string; bytes: Uint8Array; plainSha384: string } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -277,7 +277,7 @@ function VaultPage() {
         await post({ op: "append", fileId, offset, chunkB64: bytesToB64(slice) });
       }
       const done = await post({ op: "finish", fileId });
-      setStored(done);
+      setStored({ ...done, payHash: pay.hash });
       writeSaved({ ...readSaved(), pay: undefined });
       setPending(null);
       setNote(done.frozen ? `Ciphertext is on Hedera file ${done.fileId} and the file key was removed. This desk cannot open it.` : `Ciphertext is on Hedera file ${done.fileId}. The key clear did not succeed, so do not treat the file as frozen.`);
@@ -531,10 +531,15 @@ function VaultPage() {
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">3. Put the ciphertext on Hedera</h2>
         <p className="text-sm">
-          Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}. The desk writes the sealed package in 4,096-byte pieces and clears the file key. The mirror lists this as an Ethereum transaction whose sender is the JSON-RPC relay. This page matches the 1 HBAR that left your account, then waits if the mirror is behind. It does not send a second HBAR while it waits. A package over {HEDERA_FILE_MAX.toLocaleString()} bytes is refused here; keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough. A paid example is file 0.0.11396236 and topic {TOPIC_ID} sequence 899.
+          Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}, and the network fee is extra, so the account needs about 1.2 HBAR. The desk writes the sealed package in 4,096-byte pieces and clears the file key. The mirror lists this as an Ethereum transaction whose sender is the JSON-RPC relay. This page matches the 1 HBAR that left your account, then waits if the mirror is behind. It does not send a second HBAR while it waits. A package over {HEDERA_FILE_MAX.toLocaleString()} bytes is refused here; keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough for this copy. A paid example is file 0.0.11396236 and topic {TOPIC_ID} sequence 899.
         </p>
         <WalletBar w={w} />
-        <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.status?.accountId || busy} onClick={() => void storeOnLedger()} data-testid="vault-store">
+        {(w.status?.hbar ?? 0) > 0 && w.status.hbar < 1.2 ? (
+          <p className="text-sm" data-testid="vault-short">
+            This account has {w.status.hbar.toFixed(2)} HBAR. Pay 1 HBAR and store needs about 1.2 HBAR so the fee can clear. Nothing will be sent. The .qvault above is already the sealed file.
+          </p>
+        ) : null}
+        <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.status?.accountId || busy || (w.status?.hbar ?? 0) < 1.2} onClick={() => void storeOnLedger()} data-testid="vault-store">
           Pay 1 HBAR and store
         </button>
         <form
@@ -584,6 +589,24 @@ function VaultPage() {
               </>
             ) : null}
             {stored.frozen ? " · file key cleared" : " · file key not cleared"}
+            {stored.payHash ? (
+              <>
+                {" "}
+                · payment{" "}
+                <a className="underline" href={`https://hashscan.io/testnet/transaction/${stored.payHash}`} target="_blank" rel="noreferrer">
+                  {stored.payHash.slice(0, 14)}…
+                </a>
+              </>
+            ) : null}
+            {stored.tx ? (
+              <>
+                {" "}
+                · anchor{" "}
+                <a className="underline" href={`https://hashscan.io/testnet/transaction/${stored.tx}`} target="_blank" rel="noreferrer">
+                  {stored.tx}
+                </a>
+              </>
+            ) : null}
           </p>
         ) : null}
       </section>

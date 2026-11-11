@@ -26,6 +26,8 @@ export function makeSigner(privateKeyHex, { rejectSign = false } = {}) {
       case "wallet_addEthereumChain":
       case "wallet_watchAsset":
         return null;
+      case "wallet_requestPermissions":
+        return [{ parentCapability: "eth_accounts", caveats: [{ type: "restrictReturnedAccounts", value: [wallet.address.toLowerCase()] }] }];
       case "personal_sign": {
         if (rejectSign) throw Object.assign(new Error("User rejected the request."), { code: 4001 });
         const [msg] = params;

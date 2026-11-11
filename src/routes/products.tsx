@@ -35,7 +35,7 @@ const lines = [
     tag: "Multi-party, threshold, time-locked",
     buyer: "Asset managers, M&A, multi-sig deals, inheritance, regulated custody",
     uniqueness: "Threshold ML-DSA, hybrid, time-locks, and guarded exits. Files locked inside .qvault so the deal documents stay safe even if the chain is pressured. Not single-blockchain.",
-    resistance: "The approval is a lattice signature checked before release. The deal file, if sealed, still needs the vault key. A quantum computer does not hand that key over.",
+    resistance: "The approval is a lattice signature checked before release. The deal file, if sealed, still needs the vault key. A quantum computer does not produce that key. It can, once one exists at the relevant size, forge the classical Hedera account that pays fees.",
     price: "Service fee on successful release or timed exit. Testnet demos free with QVUSD.",
     routes: [
       { to: "/custody", label: "Custody" },
@@ -52,7 +52,7 @@ const lines = [
     tag: "PQ proofs for external chains",
     buyer: "Bridge operators, oracles, multi-chain protocols, auditors",
     uniqueness: "Optimistic fraud challenges and honest header attestations signed with ML-DSA. Works across Ethereum Sepolia, Bitcoin testnet, etc. Independent of any single chain.",
-    resistance: "Lattice signatures survive quantum. Challenges are public and mirror-verifiable.",
+    resistance: "The signature is ML-DSA-65, a NIST lattice scheme sized against known quantum attacks on ECDSA. That is an estimate, not a proof that every future attack fails. Challenges are public and mirror-verifiable. The paying account is still classical.",
     price: "Bond in QVUSD or HBAR. Honest attest free to check.",
     routes: [
       { to: "/attest", label: "Attest" },
@@ -133,7 +133,13 @@ function ProductsPage() {
           </li>
         </ul>
         <p className="mt-3 text-sm text-muted">
-          Set up still sends 0.5 HBAR. This copy costs 1 HBAR, so a wallet that only has the starter balance cannot pay it. The .qvault on disk does not need that payment.
+          Set up still sends 0.5 HBAR. This copy costs 1 HBAR plus a fee, so a wallet that only has the starter balance cannot pay it. The .qvault on disk does not need that payment. A second copy, 11 Nov 2026, is file{" "}
+          <a className="underline" href="https://hashscan.io/testnet/file/0.0.11409903">0.0.11409903</a>
+          , payment{" "}
+          <a className="underline" href="https://hashscan.io/testnet/transaction/0.0.7314364@1794396411.429047712">0.0.7314364@1794396411.429047712</a>
+          , topic{" "}
+          <a className="underline" href="https://hashscan.io/testnet/topic/0.0.11345042/message/920">920</a>
+          . The diligence note is <a className="underline" href="/guide/LAUNCH-AUDIT.md">LAUNCH-AUDIT.md</a>.
         </p>
       </section>
 
