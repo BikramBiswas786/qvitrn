@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
+import { FileVault } from "@/components/qvitrn/file-vault";
 
 export const Route = createFileRoute("/escrow")({ component: Escrow });
 
@@ -169,6 +170,7 @@ function Escrow() {
           <li>When the schedule executes, 1 ℏ leaves cage {CAGE} under both signatures.</li>
         </ol>
       </section>
+      <FileVault line="Escrow · the work file" />
     </main>
   );
 }

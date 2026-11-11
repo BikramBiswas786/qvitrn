@@ -6,6 +6,7 @@ import { leafOfFile, sealFiles, type LeafFile, type SealResult } from "@/lib/qvi
 import { SEAL_MAX_FILES, SEAL_PRICE_QVUSD } from "@/lib/qvitrn/seal-request";
 import { ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
+import { FileVault } from "@/components/qvitrn/file-vault";
 
 export const Route = createFileRoute("/seal")({ component: SealPage });
 
@@ -198,6 +199,7 @@ function SealPage() {
           </div>
         ) : null}
       </section>
+      <FileVault line="Integrity receipt · the file itself" />
     </main>
   );
 }

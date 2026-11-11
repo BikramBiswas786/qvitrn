@@ -5,6 +5,7 @@ import { CUSTODY_TOPIC_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { CUSTODY_HONESTY } from "@/lib/qvitrn/custody";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
+import { FileVault } from "@/components/qvitrn/file-vault";
 
 export const Route = createFileRoute("/custody")({ component: CustodyPage });
 
@@ -120,6 +121,7 @@ function CustodyPage() {
         {receipt ? <pre className="overflow-x-auto rounded bg-ink/5 p-3 font-mono text-xs">{receipt}</pre> : null}
       </section>
       <p className="mt-6 font-mono text-xs text-muted">{note}</p>
+      <FileVault line="Custody · the deal file" />
     </main>
   );
 }

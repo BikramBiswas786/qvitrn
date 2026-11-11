@@ -6,6 +6,7 @@ import { JOB_RECEIPT_PRICE_QVUSD, JOB_RECEIPT_PURPOSE } from "@/lib/qvitrn/job-p
 import { KEM_PAYLOAD_HONESTY, JOB_PAYLOAD_MODES, type JobPayloadMode } from "@/lib/qvitrn/kem-payload";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
+import { FileVault } from "@/components/qvitrn/file-vault";
 
 export const Route = createFileRoute("/job")({ component: JobPage });
 
@@ -279,6 +280,7 @@ function JobPage() {
         is the Stage 7 transfer path. This page is the named job payment. Docs:{" "}
         <span className="font-mono">docs/qvitrn/MCP.md</span>.
       </p>
+      <FileVault line="Job receipt · the output file" />
     </main>
   );
 }

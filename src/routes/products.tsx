@@ -9,7 +9,7 @@ const lines = [
     tag: "Full-file post-quantum seal",
     buyer: "Individuals, enterprises, legal teams, governments needing long-term confidential storage",
     uniqueness: "Self-contained .qvault: AES-256-GCM ciphertext + hybrid key wrap (ML-KEM-768 + X25519) + dual signature (ML-DSA-65 + SLH-DSA). Secrets never leave the browser. Opens offline forever, even if Hedera, Vercel, or any host is banned or compromised.",
-    resistance: "Quantum computers, government pressure on chains or hosts, AI-assisted classical attacks. The sealed file is the source of truth.",
+    resistance: "Without the key, lattice hardness plus the client-side secret keep the file closed even if the host and the ledger are fully read. That is not a claim that a party who has the key can do nothing. The paying account is still classical.",
     price: "Free to seal and open locally. Optional on-chain mirror (1 HBAR testnet) for public timestamp. Mainnet later at network cost + small fee.",
     routes: [{ to: "/vault", label: "Open Vault" }],
   },

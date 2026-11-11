@@ -9,6 +9,7 @@ import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa"
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
+import { FileVault } from "@/components/qvitrn/file-vault";
 import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
 import { QuickRun } from "@/components/qvitrn/quick-run";
@@ -217,6 +218,7 @@ function Batch() {
           Sequence {receipt.sequence ?? "—"}. Root {digest}. Paste the same lines on Check to match the payload.
         </p>
       ) : null}
+      <FileVault line="Integrity receipt · batch file" />
     </main>
   );
 }

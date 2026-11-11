@@ -25,6 +25,7 @@ import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
+import { FileVault } from "@/components/qvitrn/file-vault";
 
 export const Route = createFileRoute("/stamp")({ component: Stamp });
 
@@ -479,6 +480,7 @@ function Stamp() {
       {hybridReceipt ? (
         <pre className="ruled overflow-auto bg-paper p-3 font-mono text-[11px] text-ink">{hybridReceipt}</pre>
       ) : null}
+      <FileVault line="Integrity receipt · the file itself" />
     </main>
   );
 }
