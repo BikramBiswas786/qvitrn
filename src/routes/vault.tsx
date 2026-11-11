@@ -12,8 +12,10 @@ import {
   openVault,
   packBytes,
   packSha384,
+  predicateCanonical,
   sealVault,
   sha384Hex,
+  signPredicate,
   vaultStoreMessage,
 } from "@/lib/qvitrn/vault-core.mjs";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
@@ -93,6 +95,7 @@ function VaultPage() {
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
   const [pack, setPack] = useState<Record<string, unknown> | null>(null);
   const [stored, setStored] = useState<{ fileId?: string; sequence?: string; tx?: string; frozen?: boolean; packSha384?: string; payHash?: string } | null>(null);
+  const [predicate, setPredicate] = useState<{ sequence?: string; tx?: string; topic?: string } | null>(null);
   const [opened, setOpened] = useState<{ name: string; mime: string; bytes: Uint8Array; plainSha384: string } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -336,6 +339,46 @@ function VaultPage() {
       await writePaid(pay, "again");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  }
+
+  async function publishPredicate(label: string) {
+    if (!pack || !keys?.dsaSecretKey || !keys.slhSecretKey || !w.status?.accountId) return;
+    setBusy(true);
+    setError("");
+    try {
+      const canonical = predicateCanonical({
+        packSha384: String(packSha384(pack)),
+        plainSha384: String(pack.plainSha384 ?? ""),
+        label,
+      });
+      const signed = signPredicate(canonical, keys.dsaSecretKey, keys.slhSecretKey);
+      const accountSignature = await signPayment(canonical);
+      if (!accountSignature) throw new Error("The wallet did not sign the statement. Nothing was sent.");
+      const res = await fetch("/api/vault", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "predicate",
+          payer: w.status.accountId,
+          label,
+          packSha384: String(packSha384(pack)),
+          plainSha384: String(pack.plainSha384 ?? ""),
+          signerPk: keys.dsaPublicKey,
+          signature: signed.signature,
+          slhPk: keys.slhPublicKey,
+          slhSignature: signed.slhSignature,
+          accountSignature,
+        }),
+      });
+      const body = (await res.json()) as { ok?: boolean; detail?: string; sequence?: string; tx?: string; topic?: string };
+      if (!body.ok) throw new Error(body.detail || "The statement was not anchored.");
+      setPredicate({ sequence: body.sequence, tx: body.tx, topic: body.topic });
+      setNote("The topic has the hashes of this statement. It does not have the file, the key, or a homomorphic copy.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
       setBusy(false);
     }
   }
@@ -612,8 +655,44 @@ function VaultPage() {
       </section>
 
       <section className="flex flex-col gap-3 border border-ink p-4">
+        <h2 className="font-serif text-2xl">Optional public statement</h2>
+        <p className="text-sm">
+          This is not homomorphic encryption and not a zero-knowledge proof. A classical SNARK is not post-quantum, and a proof that opens AES-256-GCM plus ML-KEM is not built here. Fully homomorphic schemes that put an evaluation key on a public ledger can become a decryption path. This option keeps the secret off the chain. The browser signs the statement with ML-DSA-65 and SLH-DSA. The desk checks both signatures, then the topic stores only the hashes. The signature bytes stay in the .qvault, because they do not fit in one 1,024-byte topic message.
+        </p>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            void publishPredicate(String(data.get("label") ?? ""));
+          }}
+        >
+          <input name="label" placeholder="Exhibit A, not the document" className="border border-ink px-2 py-2 font-mono text-sm" data-testid="vault-predicate-label" />
+          <button type="submit" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !keys || !w.status?.accountId || busy} data-testid="vault-predicate">
+            Anchor the statement
+          </button>
+        </form>
+        {predicate?.sequence ? (
+          <p className="font-mono text-xs" data-testid="vault-predicate-result">
+            Topic{" "}
+            <a className="underline" href={`${MIRROR}/topics/${predicate.topic || TOPIC_ID}/messages/${predicate.sequence}`}>
+              #{predicate.sequence}
+            </a>
+            {predicate.tx ? (
+              <>
+                {" "}
+                · <a className="underline" href={`https://hashscan.io/testnet/transaction/${predicate.tx}`}>{predicate.tx}</a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+      </section>
+
+      <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">4. Open</h2>
-        <p className="text-sm">Use the secret from step 1. A wrong key fails the AES check. The server cannot open it. If the download was blocked, the package can still be in this browser.</p>
+        <p className="text-sm">
+          Use the secret from step 1. A wrong key fails the AES check. The server cannot open it. To open with no website at all, from a copy of this repo: <span className="font-mono text-xs">node scripts/seal/open-vault.mjs file.qvault vault-keys.json</span>
+        </p>
         {pack && keys ? (
           <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm" disabled={busy} data-testid="vault-open-here" onClick={() => void openPack(pack).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))}>
             Open the package in this browser

@@ -80,16 +80,35 @@ The distinctive piece is narrow and real: a browser-local hybrid seal whose ciph
 | “Even if the chain team and the host are hostile, old ciphertext stays closed” | Yes, for files already sealed, key offline | Not for the next seal performed on a hostile site. |
 | “A quantum computer cannot break it” | **No** | See above. |
 
-## What still has to be true before a public launch of the vault as a product
+## What still has to be true before a public launch
 
-1. A wallet that has just been set up must be able to complete one chain copy, or the button must stay off with the reason (0.5 HBAR in, about 1.2 HBAR required). The button now stays off under 1.2 HBAR. The faucet amount is unchanged.
-2. Every successful chain copy shows the file id, the payment hash, and the anchor transaction. That display is in this commit. A retry must not take a second HBAR. That part was already true.
-3. An independent review of `vault-core.mjs` and the payment matcher, published with the report. Until that exists, say “not audited.”
-4. A way to seal and open without trusting the website that served the JavaScript.
-5. Fiat invoicing, if a price is going to be stated in dollars. Today those lines are sketches. What moves is testnet HBAR and testnet QVUSD.
+These apply to the vault and to the other product lines. Closing one box on the vault does not make stamp, custody, or job receipts a public product.
+
+1. A wallet that has just been set up must be able to complete one chain copy, or the button must stay off with the reason (0.5 HBAR in, about 1.2 HBAR required). The button stays off under 1.2 HBAR. The faucet amount is unchanged. A one-time operator top-up was not added.
+2. Every successful chain copy shows the file id, the payment hash, and the anchor transaction. A retry must not take a second HBAR. That matcher is in `vault-pay.mjs` and was exercised on 11 Nov (file `0.0.11409903`).
+3. An independent review of `vault-core.mjs` and the payment matcher, published with the report. An author review is now in `docs/qvitrn/AUTHOR-REVIEW.md` (also `/guide/AUTHOR-REVIEW.md`). **That is not an independent audit. The product is not audited.**
+4. A way to seal and open without trusting the website that served the JavaScript. `scripts/seal/open-vault.mjs` opens a `.qvault` with no server. You still trust the source you run. There is no signed binary. This gate is not closed.
+5. Fiat invoicing, if a price is going to be stated in dollars. The product page now says testnet HBAR and QVUSD only. A figure near $0.01, and the 150 bp line, are labeled sketches. Nothing in dollars is collected. This gate stays open.
 6. Mainnet is a separate plan (`docs/qvitrn/MAINNET-PLAN.md`). It is not done.
 
-Specialized pages (Stages, Fault, Consume, Cage, Witness, and the rest) stay demos.
+## Four products, then modules
+
+Not twenty-four businesses.
+
+| Product | What the buyer does | What is on chain |
+|---|---|---|
+| Q-Vault | Seal, save `.qvault`, optional 1 HBAR ciphertext copy, open with the same key | Ciphertext file and a hash note, or nothing if they skip the copy |
+| Lattice stamp and integrity receipt | Stamp or batch the hash, then seal the file on the same page | Hash, signature commitment, not the file |
+| Threshold and multi-party | Approval or release stays on its page; the deal file is sealed beside it | Lattice approval and a credit spend |
+| AI job receipts | The receipt is the hash; the output file is sealed beside it | Receipt, not the output, unless they also store a ciphertext |
+
+Witness, attest, auction, royalty, bridge fraud, fault, consume, offer, and cage stay modules inside those lines.
+
+## Optional public statement (not FHE, not a SNARK)
+
+After a seal, the vault page can anchor `q-vitrn/vault-predicate@1`. The browser signs a label plus the package hash and the plaintext hash with ML-DSA-65 and SLH-DSA. The topic stores those hashes and hashes of the signatures. It does not store the key, the plaintext, the ciphertext, or a homomorphic evaluation key. A classical SNARK was not added: it would not be post-quantum. A reader of the topic alone cannot re-verify the lattice signature; they need the signature bytes, which stay in the `.qvault`. Detail is in the author review.
+
+Specialized pages are modules. They are not a fifth business.
 
 ## Live run, 11 November 2026
 

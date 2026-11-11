@@ -6,21 +6,22 @@ const lines = [
   {
     id: "vault",
     name: "Q-Vault",
-    tag: "Full-file post-quantum seal",
-    buyer: "Individuals, enterprises, legal teams, governments needing long-term confidential storage",
-    uniqueness: "Self-contained .qvault: AES-256-GCM ciphertext + hybrid key wrap (ML-KEM-768 + X25519) + dual signature (ML-DSA-65 + SLH-DSA). Secrets never leave the browser. Opens offline forever, even if Hedera, Vercel, or any host is banned or compromised.",
-    resistance: "Without the key, lattice hardness plus the client-side secret keep the file closed even if the host and the ledger are fully read. That is not a claim that a party who has the key can do nothing. The paying account is still classical.",
-    price: "Free to seal and open locally. Optional on-chain mirror (1 HBAR testnet) for public timestamp. Mainnet later at network cost + small fee.",
+    tag: "Core product",
+    buyer: "Legal teams, regulated industries, and anyone keeping a document for decades",
+    uniqueness: "The file is sealed in the browser: AES-256-GCM, ML-KEM-768 and X25519 together, ML-DSA-65 and SLH-DSA. The ciphertext is inside the .qvault you download. An optional Hedera file holds that ciphertext, not the key.",
+    resistance: "Without the key, reading the host or the ledger does not open the file. That is not a claim that a party who has the key can do nothing, and not a claim that every future attack fails. The paying account is still classical.",
+    price: "Local seal and open: 0. Optional ciphertext copy: 1 HBAR plus a network fee, so the account needs about 1.2 HBAR. Set up sends 0.5 HBAR. No dollar amount is collected.",
     routes: [{ to: "/vault", label: "Open Vault" }],
+    modules: [] as string[],
   },
   {
     id: "integrity",
-    name: "Integrity Receipts",
-    tag: "Document & batch sealing + verification",
-    buyer: "Compliance, audit, legal, supply-chain, notaries",
-    uniqueness: "Hash-only receipts for public proof + full .qvault for the private original. Mirror-only verification — no trust in our API. Batch seals for many files at once.",
-    resistance: "Same hybrid PQ. Public log gives order and hard-to-erase history; the file itself never depends on the chain.",
-    price: "Stamp ~$0.01. Batch priced by size. Check & verify free.",
+    name: "Lattice stamp and integrity receipt",
+    tag: "Hash on a public topic",
+    buyer: "Compliance, wills, contracts, IP",
+    uniqueness: "A file hash plus an ML-DSA-65 signature on a public topic. You keep the signature. Anyone can check it from the mirror, with no account on this desk. The original file can be sealed on the same page.",
+    resistance: "This is a lattice receipt, in the same job as OpenTimestamps, not a classical notary. The receipt does not contain the file.",
+    price: "1 QVUSD of test credit per stamp or batch. Check and verify: 0. A figure near $0.01 is a sketch of a future price. It is not an invoice and nothing in dollars is charged.",
     routes: [
       { to: "/seal", label: "Integrity receipt" },
       { to: "/stamp", label: "Stamp" },
@@ -28,66 +29,42 @@ const lines = [
       { to: "/check", label: "Check" },
       { to: "/verify", label: "Verify" },
     ],
+    modules: ["Witness / full signature storage", "Consume", "Fault"],
   },
   {
     id: "custody",
-    name: "PQ Custody & Escrow",
-    tag: "Multi-party, threshold, time-locked",
-    buyer: "Asset managers, M&A, multi-sig deals, inheritance, regulated custody",
-    uniqueness: "Threshold ML-DSA, hybrid, time-locks, and guarded exits. Files locked inside .qvault so the deal documents stay safe even if the chain is pressured. Not single-blockchain.",
-    resistance: "The approval is a lattice signature checked before release. The deal file, if sealed, still needs the vault key. A quantum computer does not produce that key. It can, once one exists at the relevant size, forge the classical Hedera account that pays fees.",
-    price: "Service fee on successful release or timed exit. Testnet demos free with QVUSD.",
+    name: "Threshold and multi-party",
+    tag: "Approvals, not a second chain",
+    buyer: "Multi-party deals, custody, DAOs that want a lattice approval today",
+    uniqueness: "Browser 2-of-3 ML-DSA-65, a dual ECDSA and ML-DSA binding, a guard that refuses a classical-only spend, and a payment ladder. The deal file is sealed beside the approval.",
+    resistance: "The approval is a lattice signature. A quantum computer does not produce the vault key. It can, once one exists at the relevant size, forge the classical account that pays fees.",
+    price: "1 QVUSD of test credit per policy or release on testnet. A per-policy price in dollars is not being collected.",
     routes: [
       { to: "/custody", label: "Custody" },
       { to: "/escrow", label: "Escrow" },
-      { to: "/tescrow", label: "Tescrow" },
+      { to: "/tescrow", label: "Threshold escrow" },
       { to: "/tthreshold", label: "Threshold" },
       { to: "/guard", label: "Guard" },
       { to: "/migrate", label: "Migrate" },
+      { to: "/ladder", label: "Ladder" },
     ],
-  },
-  {
-    id: "attest",
-    name: "Cross-Chain Attestation & Fraud",
-    tag: "PQ proofs for external chains",
-    buyer: "Bridge operators, oracles, multi-chain protocols, auditors",
-    uniqueness: "Optimistic fraud challenges and honest header attestations signed with ML-DSA. Works across Ethereum Sepolia, Bitcoin testnet, etc. Independent of any single chain.",
-    resistance: "The signature is ML-DSA-65, a NIST lattice scheme sized against known quantum attacks on ECDSA. That is an estimate, not a proof that every future attack fails. Challenges are public and mirror-verifiable. The paying account is still classical.",
-    price: "Bond in QVUSD or HBAR. Honest attest free to check.",
-    routes: [
-      { to: "/attest", label: "Attest" },
-      { to: "/bridge-fraud", label: "Bridge fraud" },
-      { to: "/relay", label: "Relay" },
-    ],
+    modules: ["Custody pack"],
   },
   {
     id: "jobs",
-    name: "Job & Computation Marketplace",
-    tag: "Paid PQ job submission",
-    buyer: "Research labs, enterprises needing verifiable computation results",
-    uniqueness: "Submit jobs with lattice agreement, get public ordered receipts. Results can be sealed in .qvault for privacy.",
-    resistance: "Agreement is PQ; result integrity is hash + signature. Chain is optional mirror.",
-    price: "You set the gross (cap applies). 150 bp fee on success.",
+    name: "AI job receipts",
+    tag: "Prompt, model, output hash",
+    buyer: "Labs and companies that need a paid record of a computation",
+    uniqueness: "The receipt binds the prompt, the model, and the output hash, and it is lattice-signed. A batch folds many jobs into one Merkle root. The output file can be sealed beside the receipt.",
+    resistance: "The chain sees the receipt. It does not see the output file unless you seal that file and choose a ciphertext copy.",
+    price: "1 QVUSD of test credit per receipt or batch. The 150 bp line on a job is testnet arithmetic, not a fiat invoice.",
     routes: [
       { to: "/job", label: "Job" },
       { to: "/jobbatch", label: "Job batch" },
+      { to: "/rollup", label: "Rollup" },
       { to: "/build", label: "Caller API" },
     ],
-  },
-  {
-    id: "economic",
-    name: "Economic Primitives",
-    tag: "Auctions, ladders, royalties, offers",
-    buyer: "Marketplaces, IP holders, DeFi protocols wanting PQ settlement",
-    uniqueness: "Bids, royalty gates, and offers signed with ML-DSA. Settlement can move value on Hedera while the agreement stays quantum-safe.",
-    resistance: "Signature scheme is lattice; economic logic is simple and auditable.",
-    price: "Small fee on successful settlement.",
-    routes: [
-      { to: "/auction2", label: "Auction" },
-      { to: "/ladder", label: "Ladder" },
-      { to: "/royalty-gate", label: "Royalty gate" },
-      { to: "/offer", label: "Offer" },
-    ],
+    modules: [],
   },
 ] as const;
 
@@ -100,7 +77,7 @@ function ProductsPage() {
         </Link>
         <h1 className="mt-2 font-serif text-5xl">Products</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
-          Six product lines. The sealed file is the record that matters. A chain is an optional public copy of ciphertext or a hash. The key that opens a vault never goes to a server.
+          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key.
         </p>
       </div>
 
@@ -151,6 +128,11 @@ function ProductsPage() {
           <li>The host and the ledger can be taken, banned, or fully read. They still do not have the secret, so they cannot open the file.</li>
           <li>That is not a claim that every future attack is impossible, or that a government with the key can do nothing. Lose the key and nobody can open the file, including us.</li>
           <li>The Hedera account that pays the 1 HBAR is still a classical key. The sealed content is not.</li>
+          <li>An optional public statement can be anchored after a seal. The topic stores hashes of the package, the plaintext, and the signatures. It does not store the key, the file, or a homomorphic evaluation key. A classical SNARK is not used. The full signature stays with you, because it does not fit in one 1,024-byte message.</li>
+          <li>
+            The code review of the vault and the payment matcher is an author review, not an independent audit.{" "}
+            <a className="underline" href="/guide/AUTHOR-REVIEW.md">AUTHOR-REVIEW.md</a>. Until an outside review exists, this is not audited.
+          </li>
         </ul>
       </section>
 
@@ -168,7 +150,10 @@ function ProductsPage() {
             <p className="mt-2 text-sm leading-relaxed text-muted">
               <strong>Resistance:</strong> {line.resistance}
             </p>
-            <p className="mt-2 font-mono text-sm">{line.price}</p>
+            <p className="mt-2 font-mono text-sm" data-testid="product-price">{line.price}</p>
+            {line.modules.length ? (
+              <p className="mt-2 text-sm text-muted">Modules, not separate products: {line.modules.join(", ")}.</p>
+            ) : null}
             <div className="mt-4 flex flex-wrap gap-3">
               {line.routes.map((r) => (
                 <Link
@@ -185,14 +170,31 @@ function ProductsPage() {
       </div>
 
       <section className="border border-line p-6">
-        <h2 className="font-serif text-2xl">What is still demo-grade</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          The remaining desk pages (Stages, Fault, Consume, Readiness, Cage, Witness, Starstream, Path, Timeline, Card,
-          Why, Books) are specialized circuits and explanations. They stay available. They are not yet full products.
-          Every product above can seal its documents or results into a .qvault.
+        <h2 className="font-serif text-2xl">Modules, until a buyer asks for a company</h2>
+        <p className="mt-2 text-sm leading-relaxed">
+          Witness, attest, auction, royalty gate, bridge fraud, fault, consume, offer, cage, and the stage pages stay on the desk. They are tools inside the four products above. They are not five more businesses.
         </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {[
+            ["/segwit", "Witness"],
+            ["/attest", "Attest"],
+            ["/auction2", "Auction"],
+            ["/royalty-gate", "Royalty"],
+            ["/bridge-fraud", "Bridge fraud"],
+            ["/fault", "Fault"],
+            ["/consume", "Consume"],
+            ["/offer", "Offer"],
+            ["/cage", "Cage"],
+            ["/relay", "Relay"],
+          ].map(([to, label]) => (
+            <Link key={to} to={to} className="border border-line px-3 py-1 font-mono text-xs">
+              {label}
+            </Link>
+          ))}
+        </div>
         <p className="mt-4 text-sm">
-          Get QVUSD: <Link to="/swap" className="underline">Swap HBAR → QVUSD</Link> on every product page.
+          Nothing on this page is a dollar invoice. Testnet charges are HBAR and QVUSD only.{" "}
+          <Link to="/swap" className="underline">Swap HBAR → QVUSD</Link>.
         </p>
       </section>
     </main>

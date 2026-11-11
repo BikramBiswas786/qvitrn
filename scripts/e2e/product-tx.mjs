@@ -4,7 +4,7 @@
  * and the mirror confirms it. Read-only steps are labeled, not counted as chain writes.
  *
  *   node scripts/e2e/product-tx.mjs https://qvitrn.vercel.app [line]
- * line: integrity | custody | attest | jobs | economic | vault | all
+ * line: integrity | custody | attest | jobs | economic | modules | vault | all
  *
  * Keys stay in /workspace/secrets. Nothing here is mainnet.
  */
@@ -60,6 +60,15 @@ const LINES = {
       ["/ladder", "ladder", "anchor"],
       ["/royalty-gate", "royalty", "anchor"],
       ["/offer", "offer", "read"],
+    ],
+  },
+  modules: {
+    pages: [
+      ["/segwit", "witness", "anchor"],
+      ["/rollup", "rollup", "anchor"],
+      ["/consume", "consume", "anchor"],
+      ["/fault", "fault", "read"],
+      ["/cage", "cage", "read"],
     ],
   },
 };
@@ -260,9 +269,9 @@ async function runVault() {
   }
   const line = ((await page.getByTestId("wallet-line").first().textContent()) ?? "").replace(/\s+/g, " ");
   let hbar = Number(line.match(/([\d.]+) ℏ/)?.[1] ?? "0");
-  if (hbar < 1.05) {
+  if (hbar < 1.2) {
     await page.getByRole("button", { name: "refresh" }).first().click().catch(() => {});
-    await page.waitForFunction(() => /[1-9]\d*\.\d+ ℏ|1\.\d+ ℏ/.test(document.querySelector('[data-testid="wallet-line"]')?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => {});
+    await page.waitForTimeout(1500).catch(() => {});
     const again = ((await page.getByTestId("wallet-line").first().textContent()) ?? "").replace(/\s+/g, " ");
     hbar = Number(again.match(/([\d.]+) ℏ/)?.[1] ?? hbar);
   }
@@ -278,10 +287,14 @@ async function runVault() {
   const invoice = ((await page.getByTestId("vault-invoice").innerText()) ?? "").replace(/\s+/g, " ");
   note(`vault local seal hbar=${hbar} ${invoice.slice(0, 180)}`);
   const row = { path: "/vault", id: "vault-local", kind: "local", state: invoice.includes("0") ? "ok" : "fail", text: invoice, hbar, chain: false, error: "" };
-  if (hbar < 1.05) {
-    row.store = "skipped";
-    row.error = `No chain copy. Wallet has ${hbar} HBAR. The ciphertext store sends 1 HBAR and Hedera still takes a fee on top. Set up only delivers 0.5 HBAR. The .qvault is sealed locally. Nothing was broadcast.`;
-    note(row.error);
+  if (hbar < 1.2) {
+    const short = ((await page.getByTestId("vault-short").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ");
+    const disabled = await page.getByTestId("vault-store").isDisabled().catch(() => false);
+    const held = Boolean(short) && disabled;
+    row.store = held ? "guard" : "open";
+    row.error = held ? "" : `Store stayed available at ${hbar} HBAR. Under 1.2 HBAR the button must stay off and say why. Set up sends 0.5 HBAR.`;
+    if (!held) row.state = "fail";
+    note(held ? `vault guard held at ${hbar} HBAR` : row.error);
   } else {
     await page.getByTestId("vault-store").click();
     await page.waitForFunction(() => {
@@ -324,7 +337,8 @@ const reports = {};
 for (const name of chosen) {
   if (name === "vault") {
     const row = await runVault();
-    reports.vault = { steps: [row], pass: row.chain === true, localSeal: row.state === "ok" || Boolean(row.text), fails: row.chain ? [] : [{ id: "vault", error: row.error }] };
+    const vaultPass = (row.chain === true || row.store === "guard") && !row.error && row.state === "ok";
+    reports.vault = { steps: [row], pass: vaultPass, localSeal: row.state === "ok", fails: vaultPass ? [] : [{ id: "vault", error: row.error || "vault did not pass" }] };
     writeFileSync(`${outDir}/vault.json`, JSON.stringify(reports.vault, null, 2));
     continue;
   }

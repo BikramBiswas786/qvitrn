@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { recoverPersonalSign } from "@/lib/qvitrn/payer";
-import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
+import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, predicateCanonical, sha384Hex, verifyPredicate, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
 import { findVaultPayment } from "@/lib/qvitrn/vault-pay.mjs";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
@@ -158,7 +158,52 @@ export const Route = createFileRoute("/api/vault")({
             anchorDetail: anchored.ok ? "" : anchored.detail,
           });
         }
-        if (op !== "put") return json({ ok: false, detail: "op must be begin, append, finish, or put." }, 400);
+        if (op === "predicate") {
+          const label = String(body.label ?? "").slice(0, 80);
+          const packSha = String(body.packSha384 ?? "");
+          const plainSha = String(body.plainSha384 ?? "");
+          const signerPk = String(body.signerPk ?? "");
+          const signature = String(body.signature ?? "");
+          const slhPk = String(body.slhPk ?? "");
+          const slhSignature = String(body.slhSignature ?? "");
+          const accountSig = String(body.accountSignature ?? "");
+          const payer = String(body.payer ?? "");
+          let canonical = "";
+          try {
+            canonical = predicateCanonical({ packSha384: packSha, plainSha384: plainSha, label });
+          } catch (err) {
+            return json({ ok: false, detail: err instanceof Error ? err.message : "Bad statement." }, 400);
+          }
+          if (!verifyPredicate(canonical, signerPk, signature, slhPk, slhSignature)) {
+            return json({ ok: false, detail: "The lattice signatures do not match this statement. Nothing was written." }, 400);
+          }
+          const recovered = recoverPersonalSign(canonical, accountSig);
+          if (!recovered) return json({ ok: false, detail: "The wallet did not sign this statement." }, 400);
+          const account = (await mirrorJson(`/accounts/${payer}`)) as { evm_address?: string; __error?: number } | null;
+          if (account?.__error) return json({ ok: false, retry: true, detail: "The mirror did not answer. Nothing was written." }, 503);
+          if (!account?.evm_address || account.evm_address.toLowerCase() !== recovered.toLowerCase()) {
+            return json({ ok: false, detail: "The wallet that signed is not this account." }, 400);
+          }
+          const signedLabel = canonical.slice(canonical.lastIndexOf("\n") + 1);
+          const { anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
+          const note = {
+            v: "q-vitrn/vault-predicate@1",
+            packSha384: packSha,
+            plainSha384: plainSha,
+            label: signedLabel,
+            account: payer,
+            signerPkSha384: sha384Hex(Buffer.from(signerPk, "hex")),
+            sigSha384: sha384Hex(Buffer.from(signature, "hex")),
+            slhSigSha384: sha384Hex(Buffer.from(slhSignature, "hex")),
+          };
+          const anchored = await anchorVaultNote(note);
+          if (!anchored.ok) return json(anchored, 400);
+          return json({
+            ...anchored,
+            not: "The topic holds hashes. It does not hold the key, the plaintext, the ciphertext, or a homomorphic evaluation.",
+          });
+        }
+        if (op !== "put") return json({ ok: false, detail: "op must be begin, append, finish, put, or predicate." }, 400);
         const pack = body.pack as Record<string, unknown>;
         const payer = String(body.payer ?? "");
         const payHash = String(body.payHash ?? "");

@@ -81,6 +81,39 @@ export function sha384Hex(bytes) {
   return bytesToHex(sha384(bytes));
 }
 
+/** Public statement. The topic can hold the hashes. It cannot hold the signatures: ML-DSA-65 is 3,309 bytes and SLH-DSA is 7,856, and a topic message stops at 1,024. */
+export const PREDICATE_V = "q-vitrn/vault-predicate@1";
+
+export function predicateCanonical({ packSha384, plainSha384, label }) {
+  const text = cleanLabel(label, "");
+  if (!text) throw new Error("The public statement is empty.");
+  if (!/^[0-9a-f]{96}$/.test(String(packSha384)) || !/^[0-9a-f]{96}$/.test(String(plainSha384))) {
+    throw new Error("A vault statement needs two SHA-384 hashes.");
+  }
+  return `${PREDICATE_V}\n${packSha384}\n${plainSha384}\n${text}`;
+}
+
+export function signPredicate(canonical, dsaSecretKey, slhSecretKey) {
+  const msg = utf8(canonical);
+  const signature = ml_dsa65.sign(msg, asBytes(dsaSecretKey, "Signer key"), { extraEntropy: false });
+  const slhSignature = slh_dsa_sha2_128s.sign(msg, asBytes(slhSecretKey, "SLH-DSA key"));
+  if (signature.length !== ML_DSA_65.signatureBytes || slhSignature.length !== SLH_DSA_128S.signatureBytes) {
+    throw new Error("Predicate signature length is wrong.");
+  }
+  return { signature: bytesToHex(signature), slhSignature: bytesToHex(slhSignature) };
+}
+
+export function verifyPredicate(canonical, signerPk, signature, slhPk, slhSignature) {
+  try {
+    const msg = utf8(canonical);
+    const mldsa = ml_dsa65.verify(hexToBytes(signature), msg, hexToBytes(signerPk));
+    const slh = slh_dsa_sha2_128s.verify(hexToBytes(slhSignature), msg, hexToBytes(slhPk));
+    return Boolean(mldsa && slh);
+  } catch {
+    return false;
+  }
+}
+
 function utf8(value) {
   return new TextEncoder().encode(value);
 }

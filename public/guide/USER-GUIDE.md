@@ -856,6 +856,14 @@ Private keys stay in `/workspace/secrets/qvitrn-agent-keys.json` (never committe
 - Custody topic: `0.0.11361992` — [Hashscan](https://hashscan.io/testnet/topic/0.0.11361992) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11361992)
 - QVUSD (test token): `0.0.11345194` — [Hashscan](https://hashscan.io/testnet/token/0.0.11345194) · [mirror](https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11345194)
 
+## 11 Nov 2026 — four products, one optional hash statement
+
+The desk is four products, not twenty-four businesses: Q-Vault, lattice stamp and integrity receipt, threshold and multi-party, AI job receipts. Witness, attest, auction, royalty, fault, consume, and the rest stay modules. Prices on `/products` are testnet HBAR and QVUSD. A dollar figure on an older page is a sketch, not an invoice.
+
+To open a `.qvault` with no website: from a copy of the repo, `node scripts/seal/open-vault.mjs file.qvault vault-keys.json`. That does not upload the key. You still trust the source you run. There is no signed binary.
+
+Optional, after a seal: **Anchor the statement**. The topic gets hashes only. It is not homomorphic encryption and not a zero-knowledge proof. The author review, which is not an independent audit, is [AUTHOR-REVIEW.md](/guide/AUTHOR-REVIEW.md). Launch limits: [LAUNCH-AUDIT.md](/guide/LAUNCH-AUDIT.md).
+
 ## 11 Nov 2026 — one wallet, one transaction per product line
 
 A page opening is not a transaction. This run clicked each product. The mirror confirmed the ids. Full note: [LAUNCH-AUDIT.md](/guide/LAUNCH-AUDIT.md).
