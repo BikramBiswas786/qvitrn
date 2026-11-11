@@ -110,17 +110,17 @@ function Books() {
         <p className="text-sm text-seal">{book.detail}</p>
       )}
       <p className="text-sm leading-relaxed text-muted">
-        At a $0.001 toll the network keeps $0.0008 and $0.0002 is left. Clearing $4,320,000 in a day on that remainder
+        The dollar figures in this paragraph are Hedera's published network fees, not a Q-VITRN invoice. At a $0.001 toll the network keeps $0.0008 and $0.0002 is left. Clearing $4,320,000 in a day on that remainder
         takes 21,600,000,000 messages, 250,000 a second, before any token movement. Add the token transfer and a
         $0.001 toll is a loss on every message. A topic with a custom fee costs about $0.05 to submit, so the essay’s
         tenth of a cent does not fit that topic either. Firms on a contract start at zero. Testnet tokens are not
         dollars.
       </p>
       <p className="text-sm leading-relaxed text-muted">
-        The price that clears the fee is a paid seal, not a tenth-of-a-cent toll. A document stamp is $0.01. Checking
-        that seal is free, so a counterparty does not pay to trust a text they already hold. The circuits are eight
-        amplitudes, not a quantum computer. A payer, a mainnet account, and a fee someone agreed to are the only way
-        the book leaves zero.
+        The price that clears the fee is a paid seal, not a tenth-of-a-cent toll. A document stamp on this desk charges
+        1 QVUSD of test credit. It does not charge $0.01. Checking that seal is free, so a counterparty does not pay to
+        trust a text they already hold. The circuits are eight amplitudes, not a quantum computer. A payer, a mainnet
+        account, and a fee someone agreed to are the only way the book leaves zero. No such fee is being collected.
       </p>
       <p className="font-mono text-xs">
         <a

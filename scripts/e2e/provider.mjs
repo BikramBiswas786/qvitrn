@@ -74,7 +74,10 @@ export async function attach(context, signer) {
     try {
       return await signer.handle(method, params);
     } catch (err) {
-      return { __error: String(err?.shortMessage ?? err?.message ?? err).slice(0, 300), code: err?.code ?? -32000 };
+      const nested = err?.info?.error?.message || err?.error?.message || err?.reason || "";
+      const msg = String(err?.shortMessage ?? err?.message ?? err);
+      const text = nested && !msg.includes(String(nested)) ? `${msg}: ${nested}` : msg;
+      return { __error: text.slice(0, 400), code: err?.code ?? -32000 };
     }
   });
   await context.addInitScript(INJECT);

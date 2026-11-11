@@ -84,12 +84,12 @@ The distinctive piece is narrow and real: a browser-local hybrid seal whose ciph
 
 These apply to the vault and to the other product lines. Closing one box on the vault does not make stamp, custody, or job receipts a public product.
 
-1. A wallet that has just been set up must be able to complete one chain copy, or the button must stay off with the reason (0.5 HBAR in, about 1.2 HBAR required). The button stays off under 1.2 HBAR. The faucet amount is unchanged. A one-time operator top-up was not added.
-2. Every successful chain copy shows the file id, the payment hash, and the anchor transaction. A retry must not take a second HBAR. That matcher is in `vault-pay.mjs` and was exercised on 11 Nov (file `0.0.11409903`).
-3. An independent review of `vault-core.mjs` and the payment matcher, published with the report. An author review is now in `docs/qvitrn/AUTHOR-REVIEW.md` (also `/guide/AUTHOR-REVIEW.md`). **That is not an independent audit. The product is not audited.**
-4. A way to seal and open without trusting the website that served the JavaScript. `scripts/seal/open-vault.mjs` opens a `.qvault` with no server. You still trust the source you run. There is no signed binary. This gate is not closed.
-5. Fiat invoicing, if a price is going to be stated in dollars. The product page now says testnet HBAR and QVUSD only. A figure near $0.01, and the 150 bp line, are labeled sketches. Nothing in dollars is collected. This gate stays open.
-6. Mainnet is a separate plan (`docs/qvitrn/MAINNET-PLAN.md`). It is not done.
+1. A wallet that has just been set up must be able to complete one chain copy, or the button must stay off with the reason (0.5 HBAR in, about 1.2 HBAR required). The button stays off under 1.2 HBAR and says the faucet was not raised. Raising it is a 2-of-3 `setAmounts` on PQFaucet2, ceiling 2 HBAR. That call was not sent.
+2. Every successful chain copy shows the file id, the payment hash, and the anchor transaction, and the page can download `q-vitrn/vault-receipt@1`. A retry must not take a second HBAR. That matcher is in `vault-pay.mjs` and was exercised on 11 Nov (file `0.0.11409903`). The receipt says it is not a tax document.
+3. An independent review of `vault-core.mjs` and the payment matcher, published with the report. The author's first pass of all four lines is `AUDIT-PASS-1.md` (also `/guide/AUDIT-PASS-1.md`). The vault-only reading is `AUTHOR-REVIEW.md`. **Neither is an independent audit. The product is not audited.**
+4. A way to seal and open without trusting the website that served the JavaScript. `public/tools/open-vault.mjs` is generated from `vault-core.mjs`. `open-vault.sha384` is the checksum. You still trust the file you run. There is no signed binary. This gate is not fully closed.
+5. Fiat invoicing, if a price is going to be stated in dollars. The product page, `/services`, `/path`, and the stamp sentence on `/books` no longer state a dollar charge. What moves is testnet HBAR and testnet QVUSD. No dollars are collected.
+6. Mainnet is `MAINNET-PLAN.md` (also `/guide/MAINNET-PLAN.md`). It is a document only. Nothing in it was deployed.
 
 ## Four products, then modules
 

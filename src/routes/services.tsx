@@ -67,9 +67,9 @@ function Services() {
       </Link>
       <h1 className="font-serif text-4xl">What is for service</h1>
       <p className="text-base leading-relaxed text-muted">
-        You pay to issue a seal. Anyone can check it free. A stamp is $0.01 gross. The operator pays the $0.0008
-        consensus fee in testnet HBAR, and stops when the reserve falls under 5 ℏ or the topic is busy. Prices below
-        are integer micro-USD on token {TOKEN_ID}. One token is one micro-USD because the decimals are 0. Topic{" "}
+        You pay 1 QVUSD of test credit to issue a seal. Anyone can check it free. Nothing on this page is a dollar invoice.
+        The operator pays the testnet network fee and stops when the reserve falls under 5 ℏ or the topic is busy. Token{" "}
+        {TOKEN_ID} has 0 decimals. The desk named that unit micro-USD. The name is not a dollar that anyone collects. Topic{" "}
         {TOPIC_ID}.
       </p>
       <ul className="flex flex-col gap-3">

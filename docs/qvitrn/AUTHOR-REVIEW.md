@@ -1,6 +1,6 @@
 # Author review of the vault — 11 November 2026
 
-This is not an independent audit. The same desk that wrote the code read `src/lib/qvitrn/vault-core.mjs`, `src/lib/qvitrn/vault-pay.mjs`, the predicate branch of `src/routes/api/vault.ts`, and `scripts/seal/open-vault.mjs`, and wrote down what they do. No outside reviewer signed this. Until that review exists, say **not audited**.
+This is not an independent audit. The same desk that wrote the code read `src/lib/qvitrn/vault-core.mjs`, `src/lib/qvitrn/vault-pay.mjs`, the predicate branch of `src/routes/api/vault.ts`, and `scripts/seal/open-vault.mjs`, and wrote down what they do. No outside reviewer signed this. The wider pass, including stamp, threshold, jobs, and the dollar-priced pages, is `AUDIT-PASS-1.md`. This note stays the vault-only reading. Neither one is an independent audit.
 
 ## What the seal is
 

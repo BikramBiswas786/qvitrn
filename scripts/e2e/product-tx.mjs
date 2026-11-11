@@ -287,14 +287,39 @@ async function runVault() {
   const invoice = ((await page.getByTestId("vault-invoice").innerText()) ?? "").replace(/\s+/g, " ");
   note(`vault local seal hbar=${hbar} ${invoice.slice(0, 180)}`);
   const row = { path: "/vault", id: "vault-local", kind: "local", state: invoice.includes("0") ? "ok" : "fail", text: invoice, hbar, chain: false, error: "" };
+  await page.getByTestId("vault-predicate-label").fill("Exhibit A");
+  await page.getByTestId("vault-predicate").click();
+  await page.waitForFunction(() => {
+    const result = (document.querySelector("[data-testid=vault-predicate-result]")?.textContent ?? "").trim();
+    const err = (document.querySelector("[data-testid=vault-error]")?.textContent ?? "").trim();
+    return result.length > 0 || err.length > 0;
+  }, null, { timeout: 180_000 });
+  const predText = ((await page.getByTestId("vault-predicate-result").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ");
+  const predErr = ((await page.getByTestId("vault-error").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ");
+  const predSeq = predText.match(/#(\d+)/)?.[1] ?? "";
+  row.predicate = predText || predErr;
+  if (!predSeq) {
+    row.state = "fail";
+    row.error = predErr || "The public statement was not anchored.";
+  } else {
+    const hit = await mirrorOk(`https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/${predSeq}`);
+    row.predicateChain = hit.ok;
+    if (!hit.ok) {
+      row.state = "fail";
+      row.error = `Predicate sequence ${predSeq} was not on the mirror.`;
+    }
+  }
+  note(`vault predicate seq=${predSeq || "none"} ${row.error || predText.slice(0, 140)}`);
   if (hbar < 1.2) {
     const short = ((await page.getByTestId("vault-short").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ");
     const disabled = await page.getByTestId("vault-store").isDisabled().catch(() => false);
     const held = Boolean(short) && disabled;
     row.store = held ? "guard" : "open";
-    row.error = held ? "" : `Store stayed available at ${hbar} HBAR. Under 1.2 HBAR the button must stay off and say why. Set up sends 0.5 HBAR.`;
-    if (!held) row.state = "fail";
-    note(held ? `vault guard held at ${hbar} HBAR` : row.error);
+    if (!held) {
+      row.state = "fail";
+      row.error = [row.error, `Store stayed available at ${hbar} HBAR. Under 1.2 HBAR the button must stay off and say why. Set up sends 0.5 HBAR.`].filter(Boolean).join(" ");
+    }
+    note(held && !row.error ? `vault guard held at ${hbar} HBAR` : row.error || `vault guard held at ${hbar} HBAR`);
   } else {
     await page.getByTestId("vault-store").click();
     await page.waitForFunction(() => {

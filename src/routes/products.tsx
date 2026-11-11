@@ -21,7 +21,7 @@ const lines = [
     buyer: "Compliance, wills, contracts, IP",
     uniqueness: "A file hash plus an ML-DSA-65 signature on a public topic. You keep the signature. Anyone can check it from the mirror, with no account on this desk. The original file can be sealed on the same page.",
     resistance: "This is a lattice receipt, in the same job as OpenTimestamps, not a classical notary. The receipt does not contain the file.",
-    price: "1 QVUSD of test credit per stamp or batch. Check and verify: 0. A figure near $0.01 is a sketch of a future price. It is not an invoice and nothing in dollars is charged.",
+    price: "1 QVUSD of test credit per stamp or batch. Check and verify: 0. No dollar amount is collected.",
     routes: [
       { to: "/seal", label: "Integrity receipt" },
       { to: "/stamp", label: "Stamp" },
@@ -57,7 +57,7 @@ const lines = [
     buyer: "Labs and companies that need a paid record of a computation",
     uniqueness: "The receipt binds the prompt, the model, and the output hash, and it is lattice-signed. A batch folds many jobs into one Merkle root. The output file can be sealed beside the receipt.",
     resistance: "The chain sees the receipt. It does not see the output file unless you seal that file and choose a ciphertext copy.",
-    price: "1 QVUSD of test credit per receipt or batch. The 150 bp line on a job is testnet arithmetic, not a fiat invoice.",
+    price: "1 QVUSD of test credit per receipt or batch. No dollar amount is collected.",
     routes: [
       { to: "/job", label: "Job" },
       { to: "/jobbatch", label: "Job batch" },
@@ -77,7 +77,7 @@ function ProductsPage() {
         </Link>
         <h1 className="mt-2 font-serif text-5xl">Products</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
-          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key.
+          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. The first internal pass is <a className="underline" href="/guide/AUDIT-PASS-1.md">AUDIT-PASS-1.md</a>. It is not an independent audit. Mainnet is a document only: <a className="underline" href="/guide/MAINNET-PLAN.md">MAINNET-PLAN.md</a>.
         </p>
       </div>
 

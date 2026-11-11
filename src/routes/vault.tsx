@@ -579,7 +579,7 @@ function VaultPage() {
         <WalletBar w={w} />
         {(w.status?.hbar ?? 0) > 0 && w.status.hbar < 1.2 ? (
           <p className="text-sm" data-testid="vault-short">
-            This account has {w.status.hbar.toFixed(2)} HBAR. Pay 1 HBAR and store needs about 1.2 HBAR so the fee can clear. Nothing will be sent. The .qvault above is already the sealed file.
+            This account has {w.status.hbar.toFixed(2)} HBAR. Pay 1 HBAR and store needs about 1.2 HBAR so the fee can clear. Nothing will be sent. The .qvault above is already the sealed file. Set up sends 0.5 HBAR. That amount is on the faucet contract and was not raised: two of three guardians must call setAmounts, and the contract ceiling is 2 HBAR. Add testnet HBAR to this account yourself if you want the copy. This page will not pay it for you.
           </p>
         ) : null}
         <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm disabled:opacity-40" disabled={!pack || !w.status?.accountId || busy || (w.status?.hbar ?? 0) < 1.2} onClick={() => void storeOnLedger()} data-testid="vault-store">
@@ -652,6 +652,41 @@ function VaultPage() {
             ) : null}
           </p>
         ) : null}
+        {stored?.fileId ? (
+          <button
+            type="button"
+            className="self-start border border-ink px-4 py-2 font-mono text-sm"
+            data-testid="vault-receipt"
+            onClick={() =>
+              downloadBlob(
+                `vault-receipt-${stored.fileId}.json`,
+                new Blob(
+                  [
+                    JSON.stringify(
+                      {
+                        v: "q-vitrn/vault-receipt@1",
+                        network: "hedera-testnet",
+                        fileId: stored.fileId,
+                        frozen: Boolean(stored.frozen),
+                        packSha384: stored.packSha384 ?? "",
+                        payHash: stored.payHash ?? "",
+                        anchorTx: stored.tx ?? "",
+                        topic: TOPIC_ID,
+                        sequence: stored.sequence ?? "",
+                        not: "Not a fiat invoice. Not a tax document. The payment is testnet HBAR.",
+                      },
+                      null,
+                      2,
+                    ),
+                  ],
+                  { type: "application/json" },
+                ),
+              )
+            }
+          >
+            Download the receipt
+          </button>
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-3 border border-ink p-4">
@@ -691,7 +726,11 @@ function VaultPage() {
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">4. Open</h2>
         <p className="text-sm">
-          Use the secret from step 1. A wrong key fails the AES check. The server cannot open it. To open with no website at all, from a copy of this repo: <span className="font-mono text-xs">node scripts/seal/open-vault.mjs file.qvault vault-keys.json</span>
+          Use the secret from step 1. A wrong key fails the AES check. The server cannot open it. With no website, download{" "}
+          <a className="underline" href="/tools/open-vault.mjs">open-vault.mjs</a>
+          {" "}and check it against{" "}
+          <a className="underline" href="/tools/open-vault.sha384">open-vault.sha384</a>
+          . Then <span className="font-mono text-xs">node open-vault.mjs file.qvault vault-keys.json</span>. You still trust the file you downloaded. There is no signed binary.
         </p>
         {pack && keys ? (
           <button type="button" className="self-start border border-ink px-4 py-2 font-mono text-sm" disabled={busy} data-testid="vault-open-here" onClick={() => void openPack(pack).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))}>
