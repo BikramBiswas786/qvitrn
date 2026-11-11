@@ -25,18 +25,23 @@ if (rest.status !== 200) console.log(restBody.slice(0, 180));
 
 const key = (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
 if (!key) {
-  console.log("FileContentsQuery skipped. HEDERA_OPERATOR_KEY is not set. The mirror 404 is expected. It does not mean /api/vault invented the file.");
+  console.log("FileContentsQuery skipped. HEDERA_OPERATOR_KEY is not set. The mirror 404 is expected. It does not mean the website invented the file.");
   process.exit(rest.status === 404 ? 0 : 1);
 }
+const { verifyVaultPack, packSha384 } = await import("../../src/lib/qvitrn/vault-core.mjs");
 const require = createRequire(new URL("../../package.json", import.meta.url));
 const sdk = require("@hiero-ledger/sdk");
 const client = sdk.Client.forTestnet();
 client.setOperator(sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || "0.0.10015230"), sdk.PrivateKey.fromStringECDSA(key));
 try {
   const raw = await new sdk.FileContentsQuery().setFileId(fileId).setMaxQueryPayment(new sdk.Hbar(1)).execute(client);
+  const pack = JSON.parse(Buffer.from(raw).toString("utf8"));
+  const checked = verifyVaultPack(pack);
   console.log(`FileContentsQuery ${raw.length} bytes`);
-  const text = Buffer.from(raw).toString("utf8");
-  console.log(text.slice(0, 120).replace(/\s+/g, " "));
+  console.log(`v ${pack.v} verify ${checked.ok ? "true" : "false"} ${checked.ok ? "" : checked.detail}`);
+  console.log(`pack ${packSha384(pack)}`);
+  console.log(`plain ${pack.plainSha384} name ${pack.name}`);
+  if (!checked.ok) process.exit(1);
 } finally {
   client.close();
 }
