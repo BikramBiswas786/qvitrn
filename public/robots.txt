@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://qvitrn.vercel.app/sitemap.xml

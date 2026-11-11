@@ -114,6 +114,75 @@ export function verifyPredicate(canonical, signerPk, signature, slhPk, slhSignat
   }
 }
 
+/**
+ * The bytes that re-check a topic statement. They are not written into the
+ * .qvault: packSha384 covers the whole package, and the topic already recorded
+ * that hash. The package signatures inside the .qvault sign the sealed file,
+ * not this statement.
+ */
+export const PREDICATE_FILE_V = "q-vitrn/vault-predicate-file@1";
+
+export function predicateFile({ label, signature, slhSignature, topic, sequence, tx }) {
+  const text = cleanLabel(label, "");
+  if (!text) throw new Error("The public statement is empty.");
+  const sig = String(signature ?? "").replace(/^0x/, "").toLowerCase();
+  const slh = String(slhSignature ?? "").replace(/^0x/, "").toLowerCase();
+  if (!/^[0-9a-f]+$/.test(sig) || !/^[0-9a-f]+$/.test(slh)) throw new Error("Predicate signatures must be hex.");
+  return {
+    v: PREDICATE_FILE_V,
+    label: text,
+    signature: sig,
+    slhSignature: slh,
+    topic: String(topic ?? ""),
+    sequence: String(sequence ?? ""),
+    tx: String(tx ?? ""),
+  };
+}
+
+/** Topic note plus the .qvault public keys plus the predicate file. No website. */
+export function checkPredicateAgainstNote(note, pack, sidecar) {
+  if (!note || note.v !== PREDICATE_V) return { ok: false, detail: "Topic note is not a vault predicate." };
+  if (!pack || typeof pack.signerPk !== "string" || typeof pack.slhPk !== "string") {
+    return { ok: false, detail: "The .qvault has no lattice public keys." };
+  }
+  if (!sidecar || sidecar.v !== PREDICATE_FILE_V) {
+    return { ok: false, detail: "Predicate file is not q-vitrn/vault-predicate-file@1. The signatures inside the .qvault sign the package, not this statement." };
+  }
+  let packSha = "";
+  try {
+    packSha = packSha384(pack);
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : "Package hash failed." };
+  }
+  if (packSha !== note.packSha384) return { ok: false, detail: "Package hash does not match the topic." };
+  if (pack.plainSha384 !== note.plainSha384) return { ok: false, detail: "Plaintext hash does not match the topic." };
+  const label = cleanLabel(sidecar.label, "");
+  if (!label || label !== note.label) return { ok: false, detail: "Statement label does not match the topic." };
+  let canonical = "";
+  try {
+    canonical = predicateCanonical({ packSha384: note.packSha384, plainSha384: note.plainSha384, label: note.label });
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : "Bad statement." };
+  }
+  let sigBytes;
+  let slhBytes;
+  let pkBytes;
+  try {
+    sigBytes = hexToBytes(sidecar.signature);
+    slhBytes = hexToBytes(sidecar.slhSignature);
+    pkBytes = hexToBytes(pack.signerPk);
+  } catch {
+    return { ok: false, detail: "Signature or public key is not hex." };
+  }
+  if (sha384Hex(sigBytes) !== note.sigSha384) return { ok: false, detail: "ML-DSA signature hash does not match the topic." };
+  if (sha384Hex(slhBytes) !== note.slhSigSha384) return { ok: false, detail: "SLH-DSA signature hash does not match the topic." };
+  if (sha384Hex(pkBytes) !== note.signerPkSha384) return { ok: false, detail: "ML-DSA public key hash does not match the topic." };
+  if (!verifyPredicate(canonical, pack.signerPk, sidecar.signature, pack.slhPk, sidecar.slhSignature)) {
+    return { ok: false, detail: "Lattice signatures do not verify." };
+  }
+  return { ok: true, canonical, packSha384: packSha, label };
+}
+
 function utf8(value) {
   return new TextEncoder().encode(value);
 }

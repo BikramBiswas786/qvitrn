@@ -124,6 +124,7 @@ function TthresholdPage() {
         </select>
       </label>
       <p className="mt-4 text-lg leading-relaxed text-ink/90">{TTHRESHOLD_HONESTY}</p>
+      <p className="mt-2 text-sm">The Quick run on this page keeps every share in this browser tab. That is a demo. It is not a three-device ceremony, and it is not a production 2-of-3.</p>
       <p className="mt-2 font-mono text-xs text-muted">
         Topic {TOPIC_ID} · token {TOKEN_ID} · multi-sig MVP stays at <Link to="/tescrow">/tescrow</Link> (ML-DSA-65).
       </p>

@@ -1,6 +1,6 @@
 # Author review of the vault — 11 November 2026
 
-This is not an independent audit. The same desk that wrote the code read `src/lib/qvitrn/vault-core.mjs`, `src/lib/qvitrn/vault-pay.mjs`, the predicate branch of `src/routes/api/vault.ts`, and `scripts/seal/open-vault.mjs`, and wrote down what they do. No outside reviewer signed this. The wider pass, including stamp, threshold, jobs, and the dollar-priced pages, is `AUDIT-PASS-1.md`. This note stays the vault-only reading. Neither one is an independent audit.
+This is not an independent audit. The same desk that wrote the code read `src/lib/qvitrn/vault-core.mjs`, `src/lib/qvitrn/vault-pay.mjs`, the predicate branch of `src/routes/api/vault.ts`, and `scripts/seal/open-vault.mjs`, and wrote down what they do. No outside reviewer signed this. A wider author pass is not published on this website. Neither reading is an independent audit.
 
 ## What the seal is
 
@@ -47,5 +47,5 @@ You still trust the copy of the code you run. There is no signed release binary 
 - Not an independent audit.
 - Not a proof that lattice schemes survive every future paper.
 - Not “a government with a quantum computer cannot break this.” The paying account is classical ECDSA.
-- Not mainnet. See `docs/qvitrn/MAINNET-PLAN.md`.
+- Not mainnet. Nothing has been deployed there.
 - Not a fiat invoice. What moves is testnet HBAR and testnet QVUSD.

@@ -77,7 +77,7 @@ function ProductsPage() {
         </Link>
         <h1 className="mt-2 font-serif text-5xl">Products</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
-          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. Internal passes, not independent audits: <a className="underline" href="/guide/AUDIT-PASS-1.md">AUDIT-PASS-1.md</a>, <a className="underline" href="/guide/AUDIT-PASS-2.md">AUDIT-PASS-2.md</a>. Mainnet is a document only: <a className="underline" href="/guide/MAINNET-PLAN.md">MAINNET-PLAN.md</a>. Next steps: <a className="underline" href="/guide/ADVISOR-NOTE.md">ADVISOR-NOTE.md</a>.
+          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. There is no independent audit. Mainnet is not deployed.
         </p>
       </div>
 
@@ -128,7 +128,7 @@ function ProductsPage() {
           <li>The host and the ledger can be taken, banned, or fully read. They still do not have the secret, so they cannot open the file.</li>
           <li>That is not a claim that every future attack is impossible, or that a government with the key can do nothing. Lose the key and nobody can open the file, including us.</li>
           <li>The Hedera account that pays the 1 HBAR is still a classical key. The sealed content is not.</li>
-          <li>An optional public statement can be anchored after a seal. The topic stores hashes of the package, the plaintext, and the signatures. It does not store the key, the file, or a homomorphic evaluation key. A classical SNARK is not used. The full signature stays with you, because it does not fit in one 1,024-byte message.</li>
+          <li>An optional public statement can be anchored after a seal. The topic stores hashes of the package, the plaintext, and the signatures. It does not store the key, the file, or a homomorphic evaluation key. A classical SNARK is not used. The signature bytes are a separate .qpredicate file, not the signatures inside the .qvault. <a className="underline" href="/tools/check-predicate.mjs">check-predicate.mjs</a> re-checks the topic without this website.</li>
           <li>
             The code review of the vault and the payment matcher is an author review, not an independent audit.{" "}
             <a className="underline" href="/guide/AUTHOR-REVIEW.md">AUTHOR-REVIEW.md</a>. Until an outside review exists, this is not audited.

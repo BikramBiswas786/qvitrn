@@ -13,6 +13,7 @@ import {
   packBytes,
   packSha384,
   predicateCanonical,
+  predicateFile,
   sealVault,
   sha384Hex,
   signPredicate,
@@ -95,7 +96,7 @@ function VaultPage() {
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
   const [pack, setPack] = useState<Record<string, unknown> | null>(null);
   const [stored, setStored] = useState<{ fileId?: string; sequence?: string; tx?: string; frozen?: boolean; packSha384?: string; payHash?: string } | null>(null);
-  const [predicate, setPredicate] = useState<{ sequence?: string; tx?: string; topic?: string } | null>(null);
+  const [predicate, setPredicate] = useState<{ sequence?: string; tx?: string; topic?: string; file?: Record<string, string> } | null>(null);
   const [opened, setOpened] = useState<{ name: string; mime: string; bytes: Uint8Array; plainSha384: string } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -374,8 +375,16 @@ function VaultPage() {
       });
       const body = (await res.json()) as { ok?: boolean; detail?: string; sequence?: string; tx?: string; topic?: string };
       if (!body.ok) throw new Error(body.detail || "The statement was not anchored.");
-      setPredicate({ sequence: body.sequence, tx: body.tx, topic: body.topic });
-      setNote("The topic has the hashes of this statement. It does not have the file, the key, or a homomorphic copy.");
+      const file = predicateFile({
+        label,
+        signature: signed.signature,
+        slhSignature: signed.slhSignature,
+        topic: body.topic,
+        sequence: body.sequence,
+        tx: body.tx,
+      });
+      setPredicate({ sequence: body.sequence, tx: body.tx, topic: body.topic, file });
+      setNote("The topic has the hashes. Download the .qpredicate file. Without it, a reader of the topic cannot check the signatures. The .qvault signatures are a different statement.");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -667,6 +676,7 @@ function VaultPage() {
                         v: "q-vitrn/vault-receipt@1",
                         network: "hedera-testnet",
                         fileId: stored.fileId,
+                        keyCleared: Boolean(stored.frozen),
                         frozen: Boolean(stored.frozen),
                         packSha384: stored.packSha384 ?? "",
                         payHash: stored.payHash ?? "",
@@ -692,7 +702,10 @@ function VaultPage() {
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">Optional public statement</h2>
         <p className="text-sm">
-          This is not homomorphic encryption and not a zero-knowledge proof. A classical SNARK is not post-quantum, and a proof that opens AES-256-GCM plus ML-KEM is not built here. Fully homomorphic schemes that put an evaluation key on a public ledger can become a decryption path. This option keeps the secret off the chain. The browser signs the statement with ML-DSA-65 and SLH-DSA. The desk checks both signatures, then the topic stores only the hashes. The signature bytes stay in the .qvault, because they do not fit in one 1,024-byte topic message.
+          This is not homomorphic encryption and not a zero-knowledge proof. A classical SNARK is not post-quantum, and a proof that opens AES-256-GCM plus ML-KEM is not built here. Fully homomorphic schemes that put an evaluation key on a public ledger can become a decryption path. This option keeps the secret off the chain. The browser signs the statement with ML-DSA-65 and SLH-DSA. The desk checks both signatures, then the topic stores only the hashes. The signature bytes do not fit in one 1,024-byte topic message, and they are not the signatures already inside the .qvault. Those sign the sealed package. Changing the package to hold these bytes would change the package hash the topic just recorded. Download the .qpredicate file and re-check it with no website:{" "}
+          <a className="underline" href="/tools/check-predicate.mjs">check-predicate.mjs</a>
+          {" "}against{" "}
+          <a className="underline" href="/tools/check-predicate.sha384">check-predicate.sha384</a>.
         </p>
         <form
           className="flex flex-col gap-2"
@@ -708,18 +721,35 @@ function VaultPage() {
           </button>
         </form>
         {predicate?.sequence ? (
-          <p className="font-mono text-xs" data-testid="vault-predicate-result">
-            Topic{" "}
-            <a className="underline" href={`${MIRROR}/topics/${predicate.topic || TOPIC_ID}/messages/${predicate.sequence}`}>
-              #{predicate.sequence}
-            </a>
-            {predicate.tx ? (
-              <>
-                {" "}
-                · <a className="underline" href={`https://hashscan.io/testnet/transaction/${predicate.tx}`}>{predicate.tx}</a>
-              </>
+          <div className="flex flex-col gap-2">
+            <p className="font-mono text-xs" data-testid="vault-predicate-result">
+              Topic{" "}
+              <a className="underline" href={`${MIRROR}/topics/${predicate.topic || TOPIC_ID}/messages/${predicate.sequence}`}>
+                #{predicate.sequence}
+              </a>
+              {predicate.tx ? (
+                <>
+                  {" "}
+                  · <a className="underline" href={`https://hashscan.io/testnet/transaction/${predicate.tx}`}>{predicate.tx}</a>
+                </>
+              ) : null}
+            </p>
+            {predicate.file ? (
+              <button
+                type="button"
+                className="self-start border border-ink px-4 py-2 font-mono text-sm"
+                data-testid="vault-predicate-file"
+                onClick={() =>
+                  downloadBlob(
+                    "statement.qpredicate.json",
+                    new Blob([JSON.stringify(predicate.file, null, 2)], { type: "application/json" }),
+                  )
+                }
+              >
+                Download .qpredicate
+              </button>
             ) : null}
-          </p>
+          </div>
         ) : null}
       </section>
 
