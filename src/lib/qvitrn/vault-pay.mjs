@@ -16,6 +16,58 @@ const HASH_RE = /^0x[0-9a-fA-F]{64}$/;
 const AT_RE = /^0\.0\.[1-9]\d*@\d+\.\d+$/;
 const DASH_RE = /^(0\.0\.[1-9]\d*)-(\d+)-(\d+)$/;
 
+function decodeVaultNote(message) {
+  try {
+    const note = JSON.parse(Buffer.from(String(message ?? ""), "base64").toString("utf8"));
+    if (!note || typeof note.v !== "string" || !note.v.startsWith("q-vitrn/vault@") || !note.file) return null;
+    return note;
+  } catch {
+    return null;
+  }
+}
+
+function noteNextPath(link) {
+  if (!link) return "";
+  const path = String(link).replace(/^https?:\/\/[^/]+/, "").replace(/^\/api\/v1/, "");
+  return path.startsWith("/topics/") ? path : "";
+}
+
+/**
+ * The file id already stored for one of these payment ids.
+ * One mirror page is not enough: sequence 899 sits behind newer notes.
+ * A mirror error throws { mirrorUnread: true }. A miss must not be treated as unused.
+ */
+export async function scanVaultNotes(mirror, topicId, ids, opts = {}) {
+  const want = (ids ?? []).map(String).filter(Boolean);
+  const cache = opts.cache instanceof Map ? opts.cache : new Map();
+  for (const id of want) if (cache.has(id)) return cache.get(id);
+  if (cache.get("__complete") === true) return null;
+  const pageLimit = Number(opts.pageLimit ?? 80);
+  let path = `/topics/${topicId}/messages?limit=100&order=desc`;
+  for (let page = 0; page < pageLimit && path; page++) {
+    const body = await mirror(path);
+    if (!body || body.__error) {
+      const err = new Error("The mirror did not answer.");
+      err.mirrorUnread = true;
+      throw err;
+    }
+    for (const row of Array.isArray(body.messages) ? body.messages : []) {
+      const note = decodeVaultNote(row.message);
+      if (!note) continue;
+      if (note.pay) cache.set(String(note.pay), String(note.file));
+      if (note.payTx) cache.set(String(note.payTx), String(note.file));
+    }
+    for (const id of want) if (cache.has(id)) return cache.get(id);
+    const next = noteNextPath(body.links && body.links.next);
+    if (!next) {
+      cache.set("__complete", true);
+      return null;
+    }
+    path = next;
+  }
+  return null;
+}
+
 export function hederaAtId(transactionId) {
   const match = DASH_RE.exec(String(transactionId ?? ""));
   if (!match) return "";
@@ -104,7 +156,15 @@ export async function findVaultPayment(input) {
   }
 
   const usedDetail = async (ids) => {
-    const file = await isUsed(ids.filter(Boolean));
+    let file = null;
+    try {
+      file = await isUsed(ids.filter(Boolean));
+    } catch (err) {
+      if (err && err.mirrorUnread) {
+        return { ok: false, retry: true, detail: "The mirror did not answer. Wait a few seconds and check again. Do not pay again." };
+      }
+      throw err;
+    }
     if (!file) return null;
     return { ok: false, retry: false, detail: `That payment already stored file ${file}.`, file };
   };

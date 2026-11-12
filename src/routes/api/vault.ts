@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { recoverPersonalSign } from "@/lib/qvitrn/payer";
 import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, predicateCanonical, sha384Hex, verifyPredicate, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
-import { findVaultPayment } from "@/lib/qvitrn/vault-pay.mjs";
+import { findVaultPayment, scanVaultNotes } from "@/lib/qvitrn/vault-pay.mjs";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
 
@@ -18,20 +18,11 @@ async function mirrorJson(path: string): Promise<Record<string, unknown> | null>
   return (await res.json()) as Record<string, unknown>;
 }
 
+const noteCache = new Map();
+
 async function paymentUsed(ids: string[]): Promise<string | null> {
-  const want = new Set(ids.filter(Boolean));
-  if (!want.size) return null;
-  const recent = (await mirrorJson(`/topics/${TOPIC_ID}/messages?limit=100&order=desc`)) as { messages?: { message: string }[] } | null;
-  for (const row of recent?.messages ?? []) {
-    try {
-      const note = JSON.parse(Buffer.from(row.message, "base64").toString("utf8")) as { v?: string; pay?: string; payTx?: string; file?: string };
-      if (typeof note.v !== "string" || !note.v.startsWith("q-vitrn/vault@") || !note.file) continue;
-      if (want.has(String(note.pay ?? "")) || want.has(String(note.payTx ?? ""))) return note.file;
-    } catch {
-      // not a vault note
-    }
-  }
-  return null;
+  const file = await scanVaultNotes(mirrorJson, TOPIC_ID, ids, { cache: noteCache, pageLimit: 80 });
+  return file ? String(file) : null;
 }
 
 async function checkPayment(payer: string, payHash: string, packSha: string, paySignature: string, allowFallback: boolean, windowSec: number, notBefore: number) {

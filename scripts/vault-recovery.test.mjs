@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { findVaultPayment } from "../src/lib/qvitrn/vault-pay.mjs";
+import { findVaultPayment, scanVaultNotes } from "../src/lib/qvitrn/vault-pay.mjs";
 
 const PAYER = "0.0.11402020";
 const OPERATOR = "0.0.10015230";
@@ -93,4 +93,51 @@ test("key-clear failure still returns the file", () => {
   const source = readFileSync(new URL("../src/lib/qvitrn/vault-ledger.mjs", import.meta.url), "utf8");
   assert.match(source, /frozen = receipt\.status\.toString\(\) === "SUCCESS"/);
   assert.match(source, /return \{ ok: true, fileId, frozen/);
+});
+
+test("a vault note older than one mirror page still blocks that payment", async () => {
+  const pay = "0.0.11396212@1794318978.049200396";
+  const note = Buffer.from(JSON.stringify({ v: "q-vitrn/vault@2", file: "0.0.11396236", pay })).toString("base64");
+  let calls = 0;
+  const mirror = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return { messages: [{ message: Buffer.from("not-json").toString("base64") }], links: { next: "/api/v1/topics/0.0.11345042/messages?page=2" } };
+    }
+    return { messages: [{ message: note }], links: { next: null } };
+  };
+  const file = await scanVaultNotes(mirror, "0.0.11345042", [pay]);
+  assert.equal(file, "0.0.11396236");
+  assert.equal(calls, 2);
+  const cached = await scanVaultNotes(mirror, "0.0.11345042", [pay], { cache: new Map([[pay, "0.0.11396236"]]) });
+  assert.equal(cached, "0.0.11396236");
+  assert.equal(calls, 2);
+});
+
+test("a mirror failure while reading notes does not open a second file", async () => {
+  const pay = "0.0.11402020@1794346957.858491076";
+  const found = await findVaultPayment({
+    payer: PAYER,
+    payHash: pay,
+    mirror: async () => ({
+      transactions: [
+        {
+          result: "SUCCESS",
+          transaction_id: "0.0.11402020-1794346957-858491076",
+          transfers: [
+            { account: PAYER, amount: -102_709_000 },
+            { account: OPERATOR, amount: 100_000_000 },
+          ],
+        },
+      ],
+    }),
+    isUsed: async () => {
+      const err = new Error("mirror");
+      err.mirrorUnread = true;
+      throw err;
+    },
+  });
+  assert.equal(found.ok, false);
+  assert.equal(found.retry, true);
+  assert.match(found.detail, /Do not pay again/);
 });

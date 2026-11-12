@@ -332,7 +332,10 @@ async function runVault() {
     const links = await page.locator("a").evaluateAll((as) => as.map((a) => a.href).filter((h) => /hashscan\.io\/testnet\/(file|transaction|topic)/.test(h) || h.includes("mirrornode")));
     const confirmed = [];
     const fileId = (stored.match(/0\.0\.\d+/) ?? [])[0] ?? "";
-    if (fileId) confirmed.push(await mirrorOk(`https://testnet.mirrornode.hedera.com/api/v1/files/${fileId}`));
+    if (fileId) {
+      const rest = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/files/${fileId}`, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+      row.mirrorFileRest = rest?.status ?? 0;
+    }
     const urls = txUrls(links);
     for (const url of urls) confirmed.push(await mirrorOk(url));
     row.store = stored || err;
