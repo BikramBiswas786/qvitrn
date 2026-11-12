@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ActionGuardRouteImport } from './routes/action-guard'
 import { Route as AttestRouteImport } from './routes/attest'
 import { Route as Auction2RouteImport } from './routes/auction2'
 import { Route as BatchRouteImport } from './routes/batch'
@@ -88,6 +89,11 @@ import { Route as ApiVerifyRouteImport } from './routes/api/verify'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActionGuardRoute = ActionGuardRouteImport.update({
+  id: '/action-guard',
+  path: '/action-guard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AttestRoute = AttestRouteImport.update({
@@ -463,6 +469,7 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/action-guard': typeof ActionGuardRoute
   '/attest': typeof AttestRoute
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
@@ -540,6 +547,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/action-guard': typeof ActionGuardRoute
   '/attest': typeof AttestRoute
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
@@ -618,6 +626,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/action-guard': typeof ActionGuardRoute
   '/attest': typeof AttestRoute
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
@@ -697,6 +706,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/action-guard'
     | '/attest'
     | '/auction2'
     | '/batch'
@@ -774,6 +784,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/action-guard'
     | '/attest'
     | '/auction2'
     | '/batch'
@@ -851,6 +862,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/action-guard'
     | '/attest'
     | '/auction2'
     | '/batch'
@@ -929,6 +941,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ActionGuardRoute: typeof ActionGuardRoute
   AttestRoute: typeof AttestRoute
   Auction2Route: typeof Auction2Route
   BatchRoute: typeof BatchRoute
@@ -1012,6 +1025,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/action-guard': {
+      id: '/action-guard'
+      path: '/action-guard'
+      fullPath: '/action-guard'
+      preLoaderRoute: typeof ActionGuardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/attest': {
@@ -1537,6 +1557,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ActionGuardRoute: ActionGuardRoute,
   AttestRoute: AttestRoute,
   Auction2Route: Auction2Route,
   BatchRoute: BatchRoute,

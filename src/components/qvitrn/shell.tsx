@@ -71,6 +71,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        <p className="mt-6 font-mono text-xs tracking-widest text-muted uppercase">Action Guard</p>
+        <nav className="mt-2 flex flex-col gap-1 border border-ink p-2">
+          <Link to="/action-guard" className="block" onClick={() => setOpen(false)}>
+            <span className="font-serif text-lg">Action Guard</span>
+            <span className="block font-mono text-xs text-muted">Local synthetic control desk. Separate from the lattice products.</span>
+          </Link>
+        </nav>
         <p className="mt-6 font-mono text-xs tracking-widest text-muted uppercase">Demos</p>
         <nav className="mt-4 flex flex-col gap-2">
           {papers.map((item) =>

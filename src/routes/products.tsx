@@ -78,6 +78,7 @@ function ProductsPage() {
         <h1 className="mt-2 font-serif text-5xl">Products</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
           Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. There is no independent audit. Mainnet is not deployed.
+          Action Guard is a separate local synthetic control desk on its own page. It is not one of these four products and does not share their claims.
         </p>
       </div>
 
