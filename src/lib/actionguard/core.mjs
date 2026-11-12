@@ -13,7 +13,7 @@ export const STATES = [
   "APPROVED",
   "STAGED",
   "CHECKS_PASSED",
-  "MERGED",
+  "MOCK_STAGED",
   "POSTCONDITION_FAILED",
   "RECOVERY_REQUESTED",
   "RECOVERED",
@@ -80,7 +80,7 @@ export function createMockProvider() {
         return { ok: false, state: "RECOVERY_BLOCKED", detail: "protected default branch write refused" };
       }
       const pr = {
-        id: `pr-${repos.size + 1}`,
+        id: `mock-pr-${repos.size + 1}`,
         branch: proposal.branch,
         patchDigest: proposal.patchDigest,
         state: "open",
@@ -91,19 +91,19 @@ export function createMockProvider() {
     merge(repository, patchDigest) {
       const pr = repos.get(repository);
       if (!pr || pr.patchDigest !== patchDigest) return { ok: false, detail: "provider does not have that patch" };
-      pr.state = "merged";
-      pr.commit = `commit-${patchDigest.slice(-12)}`;
-      return { ok: true, state: "MERGED", commit: pr.commit, observedDigest: pr.patchDigest };
+      pr.state = "mock-staged";
+      pr.record = `mock-record-${patchDigest.slice(-12)}`;
+      return { ok: true, state: "MOCK_STAGED", record: pr.record, observedDigest: pr.patchDigest };
     },
     revert(repository) {
       const pr = repos.get(repository);
-      if (!pr || pr.state !== "merged") {
-        return { ok: false, state: "RECOVERY_BLOCKED", detail: "nothing merged to revert" };
+      if (!pr || pr.state !== "mock-staged") {
+        return { ok: false, state: "RECOVERY_BLOCKED", detail: "nothing staged to revert" };
       }
       return {
         ok: true,
         state: "RECOVERED",
-        providerRef: `revert-${pr.id}`,
+        providerRef: `mock-revert-${pr.id}`,
         detail: "new revert pull request; deployment not reversed",
       };
     },
@@ -148,10 +148,11 @@ export function runLifecycle(input) {
       detail: merged.detail || "observed digest mismatch",
     };
   }
-  return { state: "MERGED", decision, proposal, execution: { ...staged, ...merged }, check };
+  return { state: "MOCK_STAGED", decision, proposal, execution: { ...staged, ...merged }, check };
 }
 
 export function evidencePackage(result) {
+  const check = result.check ?? null;
   const body = {
     type: "actionguard-receipt@1",
     state: result.state,
@@ -159,6 +160,10 @@ export function evidencePackage(result) {
     policyRuleIds: result.decision?.ruleIds ?? result.policyRuleIds ?? [],
     providerRef: result.execution?.providerRef ?? result.providerRef ?? null,
     observedDigest: result.execution?.observedDigest ?? result.observedDigest ?? null,
+    checkId: check?.id ?? result.checkId ?? null,
+    checkResult: check?.result ?? result.checkResult ?? null,
+    checkPatchDigest: check?.patchDigest ?? result.checkPatchDigest ?? null,
+    recoveryState: result.recovery?.state ?? result.recoveryState ?? "not-requested",
     limits: [
       "does not prove capture completeness",
       "does not prove code correctness",
@@ -170,9 +175,9 @@ export function evidencePackage(result) {
     ...body,
     packageDigest,
     signature: {
-      algorithm: "local-test-sha384",
-      keyId: "local-demo-only",
-      value: sha384(`${packageDigest}|local-test-key`),
+      algorithm: "demo_consistency_tag",
+      keyId: "recomputable-demo-tag",
+      value: sha384(`${packageDigest}|demo-consistency-tag`),
     },
   };
 }
@@ -181,20 +186,35 @@ export function verifyPackage(pack) {
   const { packageDigest, signature, ...body } = pack;
   const checks = {
     package_integrity: packageDigest === `sha384:${sha384(JSON.stringify(body))}`,
-    signature_validity: signature
-      ? signature.algorithm === "local-test-sha384" &&
-        signature.value === sha384(`${packageDigest}|local-test-key`)
+    demo_consistency_tag: signature
+      ? signature.algorithm === "demo_consistency_tag" && signature.value === sha384(`${packageDigest}|demo-consistency-tag`)
       : false,
     patch_digest_present: typeof pack.patchDigest === "string" && pack.patchDigest.startsWith("sha384:"),
     policy_recorded: Array.isArray(pack.policyRuleIds) && pack.policyRuleIds.length > 0,
+    test_evidence_match: pack.checkResult === "passed" && pack.checkPatchDigest === pack.patchDigest,
     provider_ref_present: Boolean(pack.providerRef),
+    postcondition_observed: Boolean(pack.observedDigest) && pack.observedDigest === pack.patchDigest,
+    recovery_recorded: typeof pack.recoveryState === "string" && pack.recoveryState.length > 0,
     authority_record_present: Boolean(pack.providerRef || pack.state),
     external_proof_unavailable: true,
   };
+  const lines = [
+    { id: "package_integrity", status: checks.package_integrity ? "passed" : "failed" },
+    { id: "demo_consistency_tag", status: checks.demo_consistency_tag ? "passed" : "failed" },
+    { id: "patch_digest_present", status: checks.patch_digest_present ? "passed" : "failed" },
+    { id: "policy_recorded", status: checks.policy_recorded ? "passed" : "failed" },
+    { id: "test_evidence_match", status: checks.test_evidence_match ? "passed" : "failed" },
+    { id: "provider_ref_present", status: checks.provider_ref_present ? "passed" : "failed" },
+    { id: "postcondition_observed", status: checks.postcondition_observed ? "passed" : "failed" },
+    { id: "recovery_recorded", status: checks.recovery_recorded ? "passed" : "failed" },
+    { id: "authority_record_present", status: checks.authority_record_present ? "passed" : "failed" },
+    { id: "external_proof_unavailable", status: "unavailable" },
+  ];
   return {
     checks,
+    lines,
     limits: pack.limits ?? [],
-    note: "A valid local test signature proves only that this package was not edited after export. It does not prove the action happened, that the code is correct, or that a deployment was safe.",
+    note: "demo_consistency_tag is recomputed from the package. It is not an authenticity proof, a production signature, or evidence that a person or a repository signed this object.",
   };
 }
 
@@ -398,31 +418,36 @@ function stage(desk, actionId) {
   if (action.state !== "CHECKS_PASSED") return { ok: false, state: action.state, detail: "stage only after matching checks" };
   if (action.branch === "main") return { ok: false, state: "DENIED", detail: "protected default branch write refused" };
   const pr = {
-    id: `pr-${desk.prs.length + 1}`,
+    id: `mock-pr-${desk.prs.length + 1}`,
     actionId: action.id,
     repository: action.repository,
     branch: action.branch,
     patchDigest: action.patchDigest,
-    state: "merged",
-    commit: `commit-${action.patchDigest.slice(-12)}`,
+    state: "mock-staged",
+    record: `mock-record-${action.patchDigest.slice(-12)}`,
   };
   desk.prs.push(pr);
   action.providerRef = pr.id;
   action.observedDigest = pr.patchDigest;
-  action.state = pr.patchDigest === action.patchDigest ? "MERGED" : "POSTCONDITION_FAILED";
-  event(desk, action.id, "merge", pr.id);
-  return { ok: action.state === "MERGED", state: action.state, providerRef: pr.id, detail: "mock provider merged the approved digest" };
+  action.state = pr.patchDigest === action.patchDigest ? "MOCK_STAGED" : "POSTCONDITION_FAILED";
+  event(desk, action.id, "mock_stage", pr.id);
+  return {
+    ok: action.state === "MOCK_STAGED",
+    state: action.state,
+    providerRef: pr.id,
+    detail: "mock provider staged the approved digest. No pull request, merge, or commit occurred.",
+  };
 }
 
 function recover(desk, actionId) {
   const action = desk.actions.find((item) => item.id === actionId);
   if (!action) return { ok: false, detail: "action missing" };
   action.recovery.state = "requested";
-  if (action.state !== "MERGED") {
+  if (action.state !== "MOCK_STAGED") {
     action.recovery.state = "blocked";
     action.state = "RECOVERY_BLOCKED";
-    event(desk, action.id, "recover-blocked", "nothing merged");
-    return { ok: false, state: "RECOVERY_BLOCKED", detail: "nothing merged to revert" };
+    event(desk, action.id, "recover-blocked", "nothing staged");
+    return { ok: false, state: "RECOVERY_BLOCKED", detail: "nothing staged to revert" };
   }
   if (action.baseMoved) {
     action.recovery.state = "blocked";
@@ -434,7 +459,7 @@ function recover(desk, actionId) {
   action.recovery = {
     classification: "git-revert-pr",
     state: "recovered",
-    providerRef: `revert-${action.providerRef}`,
+    providerRef: `mock-revert-${action.providerRef}`,
     detail: "New revert pull request. This does not reverse a deployment, an API call, or a database change.",
   };
   event(desk, action.id, "recover", action.recovery.providerRef);
@@ -507,5 +532,7 @@ export function packageForAction(desk, actionId) {
     policyRuleIds: action.decision.ruleIds,
     providerRef: action.providerRef,
     observedDigest: action.observedDigest,
+    check: action.check,
+    recoveryState: action.recovery?.state ?? "not-requested",
   });
 }

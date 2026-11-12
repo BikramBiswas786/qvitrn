@@ -65,7 +65,7 @@ export function ActionGuardPage() {
     const evidence = packageForAction(done, proposed.id);
     setDesk(done);
     setReport(evidence ? verifyPackage(evidence) : null);
-    setNote("Public test finished on the mock provider. Evidence is on this tab. No pull request was opened on BikramBiswas786/qvitrn.");
+    setNote("Public test finished MOCK_STAGED on the mock provider. No pull request, merge, or commit. BikramBiswas786/qvitrn was not written.");
     setTab("Evidence");
   }
 
@@ -97,7 +97,7 @@ export function ActionGuardPage() {
       <div className="mt-4 grid gap-3 border border-ink bg-paper p-4 sm:grid-cols-3">
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">What a visitor can do</p>
-          <p className="mt-1 text-sm">Run the public test. It approves src/receipt.ts, records a matching check, and stages on the mock provider. Then it verifies the package.</p>
+          <p className="mt-1 text-sm">Run the public test. It approves src/receipt.ts, records a matching check, and ends MOCK_STAGED on the mock provider. No pull request, merge, or commit.</p>
         </div>
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">What this page does not do</p>
@@ -116,7 +116,13 @@ export function ActionGuardPage() {
       </div>
       {tab === "Inbox" && (
         <section className="mt-6">
-          <ul className="divide-y divide-line border border-line">
+          <div className="border border-line bg-surface px-3 py-3">
+            <p className="font-mono text-xs tracking-widest text-muted uppercase">Expected controls, not unfinished work</p>
+            <p className="mt-2 text-sm">secrets/deploy.pem stays DENIED. No agent and no maintainer can approve a secret file. Remove the secret from the patch and rotate that credential in its secret manager.</p>
+            <p className="mt-2 text-sm">.github/workflows/ci.yml stays HELD until the named non-agent maintainer, mina-maintainer, approves that exact digest inside this marked demo. Then it can be mock-checked and MOCK_STAGED. It does not merge.</p>
+            <p className="mt-2 text-sm">src/receipt.ts is the safe walkthrough. Run the public test. It ends MOCK_STAGED. No repository is written.</p>
+          </div>
+          <ul className="mt-4 divide-y divide-line border border-line">
             {desk.actions.map((action) => (
               <li key={action.id}>
                 <button type="button" onClick={() => choose(action.id)} className="flex w-full items-start justify-between gap-4 px-3 py-3 text-left">
@@ -147,12 +153,12 @@ export function ActionGuardPage() {
           </div>
           <div className="flex flex-col gap-2">
             <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" onClick={() => run({ type: "approve", actionId: selected.id, approverId: "ada-platform" })}>Approve as sponsor</button>
-            <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "approve", actionId: selected.id, approverId: "mina-maintainer" })}>Approve as maintainer</button>
+            <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "approve", actionId: selected.id, approverId: "mina-maintainer" })}>Demo: impersonate mina-maintainer</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "approve", actionId: selected.id, approverId: "agent-ink" })}>Try agent self-approval</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "retarget", actionId: selected.id, patch: `${selected.patch} ` })}>Flip one byte</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "check", actionId: selected.id })}>Record matching tests</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "check", actionId: selected.id, check: { id: "unit", patchDigest: "sha384:other", result: "passed", runner: "mock-ci" } })}>Submit a mismatched test</button>
-            <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "stage", actionId: selected.id }, "Timeline")}>Stage on the mock provider</button>
+            <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "stage", actionId: selected.id }, "Timeline")}>Mock-stage this digest</button>
           </div>
         </section>
       )}
@@ -223,8 +229,10 @@ export function ActionGuardPage() {
       )}
       {tab === "Recovery" && selected && (
         <section className="mt-6">
-          <p className="font-serif text-2xl">Revert pull request only</p>
+          <p className="font-serif text-2xl">Mock revert of a staged record</p>
+          <p className="mt-2 max-w-2xl">This tab reverts a MOCK_STAGED record on the mock provider. It is not file-key recovery. File-key recovery for a synthetic sample is the Recovery lab.</p>
           <p className="mt-2 max-w-2xl">{selected.recovery.detail} Current recovery state: {selected.recovery.state}.</p>
+          <p className="mt-2 font-mono text-xs"><a className="underline" href="/recovery">Open the Recovery lab</a></p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={() => run({ type: "recover", actionId: selected.id })}>Open revert pull request</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "retarget", actionId: selected.id, baseMoved: true })}>Mark base as moved</button>
@@ -236,7 +244,7 @@ export function ActionGuardPage() {
           <p className="font-serif text-2xl">Limits of this desk</p>
           <ul className="mt-4 flex flex-col gap-2 text-sm leading-relaxed">
             <li>No live GitHub App, no secrets, no public ledger, no payment. The mock provider never writes to main.</li>
-            <li>The local signature is a test marker, not a production signature and not a post-quantum signature.</li>
+            <li>demo_consistency_tag is recomputed from the package. It is not an authenticity proof, a production signature, or a post-quantum signature.</li>
             <li>A green test is evidence about that test, not proof the code is correct.</li>
             <li>There is no independent security review and no customer commitment. Zero interviews. Zero paid pilots.</li>
             <li>Recovery on this page is a mock revert pull request. It does not undo a deployment.</li>
@@ -250,12 +258,13 @@ export function ActionGuardPage() {
 
 function hint(state: string) {
   if (state === "PROPOSED") return "A sponsor who is not the agent can approve. Approval binds this digest.";
-  if (state === "HELD") return "Only the named maintainer can approve a workflow change.";
-  if (state === "DENIED") return "This proposal cannot proceed. Policy denied it, or a later edit invalidated the grant.";
+  if (state === "HELD") return "Expected control. A workflow file stays held until mina-maintainer approves this exact digest. The maintainer button is a marked demo impersonation, not a GitHub review.";
+  if (state === "DENIED") return "Expected control when the path is a secret. It cannot be approved. Remove the secret from the patch and rotate the credential in its secret manager.";
   if (state === "APPROVED") return "Record the mock tests against this exact digest. A result for a different digest fails.";
-  if (state === "CHECKS_PASSED") return "Stage on the mock provider. It will not write to main.";
-  if (state === "MERGED" || state === "STAGED") return "You may open a revert pull request. That does not undo a deployment.";
-  if (state === "RECOVERED") return "Repository recovery is recorded. External effects are not.";
+  if (state === "CHECKS_PASSED") return "Mock-stage only. The provider will not write to main, open a pull request, or merge.";
+  if (state === "MOCK_STAGED") return "The mock provider staged this digest. No pull request, merge, or commit occurred. A revert here is also mock.";
+  if (state === "STAGED") return "Staged on the mock provider only. It is not a merge.";
+  if (state === "RECOVERED") return "Mock recovery is recorded. External effects are not reversed.";
   if (state === "POSTCONDITION_FAILED") return "The check or the observed digest did not match. This is not a success.";
   if (state === "RECOVERY_BLOCKED") return "Recovery stopped. A human is required. Nothing was force-pushed.";
   return state;
