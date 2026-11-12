@@ -34,8 +34,21 @@ export function ActionGuardPage() {
       <h1 className="mt-2 font-serif text-4xl">Action Guard</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
         A local control desk for one agent-authored change. Policy is deterministic. The mock provider never writes to main.
-        This is not a claim that the product has customers, an audit, or a market size.
       </p>
+      <div className="mt-4 grid gap-3 border border-ink bg-paper p-4 sm:grid-cols-3">
+        <div>
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">What it is</p>
+          <p className="mt-1 text-sm">A synthetic desk. One proposal, one policy, one mock provider. You can approve, invalidate, stage, and recover in this tab.</p>
+        </div>
+        <div>
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">What it is not</p>
+          <p className="mt-1 text-sm">Not a live repository. Not a customer product. Not audited. Not a market-size claim. No production access.</p>
+        </div>
+        <div>
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Try next</p>
+          <p className="mt-1 text-sm">Open a proposal. Approve it. Flip one byte. The grant dies. Stage only after checks match.</p>
+        </div>
+      </div>
       <p className="mt-4 border border-line bg-surface px-3 py-2 font-mono text-xs" role="status">
         {note}
       </p>
@@ -221,12 +234,14 @@ export function ActionGuardPage() {
 
       {tab === "Limits" && (
         <section className="mt-6 max-w-2xl">
-          <ul className="list-disc pl-5">
-            <li>No live GitHub App, no secrets, no public ledger, no payment.</li>
-            <li>The local signature is a test marker, not a production or post-quantum signature.</li>
+          <p className="font-serif text-2xl">Limits of this desk</p>
+          <ul className="mt-4 flex flex-col gap-2 text-sm leading-relaxed">
+            <li>No live GitHub App, no secrets, no public ledger, no payment. The mock provider never writes to main.</li>
+            <li>The local signature is a test marker, not a production signature and not a post-quantum signature.</li>
             <li>A green test is evidence about that test, not proof the code is correct.</li>
             <li>There is no independent security review and no customer commitment.</li>
-            <li>Recovery readiness, as a separate product, is not authorized. Its gates have zero interviews.</li>
+            <li>Recovery on this page is a mock revert pull request. It does not undo a deployment. Recovery Readiness as a separate product is not authorized.</li>
+            <li>This page is ready to show the control idea. It is not ready for a corporate pilot of live client files, and it is not an investment valuation.</li>
           </ul>
         </section>
       )}
@@ -236,7 +251,11 @@ export function ActionGuardPage() {
 
 function State({ name }: { name: string }) {
   const hot = name === "DENIED" || name === "HELD" || name === "POSTCONDITION_FAILED" || name === "RECOVERY_BLOCKED";
-  return <span className={`font-mono text-xs ${hot ? "text-seal" : "text-ink"}`}>{name}</span>;
+  return (
+    <span className={`border px-2 py-1 font-mono text-[10px] tracking-widest uppercase ${hot ? "border-seal text-seal" : "border-ink text-ink"}`}>
+      {name}
+    </span>
+  );
 }
 
 function onOff(value: boolean) {

@@ -78,12 +78,27 @@ function ProductsPage() {
         <h1 className="mt-2 font-serif text-5xl">Products</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
           Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. There is no independent audit. Mainnet is not deployed.
-          Action Guard is a separate local synthetic control desk on its own page. It is not one of these four products and does not share their claims.
         </p>
         <p className="mt-4 border border-ink bg-paper px-3 py-2 font-mono text-xs" data-testid="fee-line">
           Three different things. Testnet QVUSD is credit, not a dollar. An HBAR network fee is what Hedera charges the account. No commercial service fee is collected. A figure near $0.01 is a sketch, not a price.
         </p>
       </div>
+
+      <section className="border border-ink bg-paper p-6" data-testid="action-guard-card">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Separate desk · local synthetic</p>
+        <h2 className="mt-1 font-serif text-2xl">Action Guard</h2>
+        <p className="mt-2 text-sm leading-relaxed">
+          A control desk for one agent-authored change. Policy is deterministic. Approvals bind to the exact patch digest. A one-byte change invalidates the grant. The provider on this page is a mock. It never writes to a live repository.
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          This is not one of the four products above. It has no customers, no independent audit, and no production access. It is not a valuation and not a claim of market size. Recovery on the page is a mock revert pull request.
+        </p>
+        <p className="mt-3">
+          <Link className="border border-ink px-3 py-2 font-mono text-xs" to="/action-guard">
+            Open Action Guard
+          </Link>
+        </p>
+      </section>
 
       <section className="border border-ink bg-paper p-6" data-testid="vault-receipt">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Paid store, testnet, 10 Nov 2026</p>
