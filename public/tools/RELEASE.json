@@ -1,0 +1,25 @@
+{
+  "v": "q-vitrn/release@1",
+  "date": "2026-11-12",
+  "account": "0.0.10015230",
+  "evm": "0x620b69e63699edf397146d1306e38fc9f289f981",
+  "scheme": "EIP-191 personal_sign",
+  "not": "Each signed file recovers to the testnet operator. That is not an independent audit and not a signed binary. Hedera public mirror /api/v1/files returns 404 for vault files; bytes are a FileContentsQuery. verify.mjs is hashed. Its signature is absent because the operator key is not readable from this desk.",
+  "files": [
+    {
+      "path": "open-vault.mjs",
+      "sha384": "b5cea3f798af742e18a9156de858f629e39da84d5c30fcc3dcbaf3f666683f2527960ff737317bda3d26121f6061b43d",
+      "sig": "open-vault.sig"
+    },
+    {
+      "path": "check-predicate.mjs",
+      "sha384": "1fc3b2e5bc479a50bc822c91d41d7bf1225dcd6a01acb0bce58dee98b32988bfae412f5e5db5fee1d079a22ea597a601",
+      "sig": "check-predicate.sig"
+    },
+    {
+      "path": "verify.mjs",
+      "sha384": "7c62bb7f939b7af01f870a08f12eef0324865c73627af630cb6c081761788737f3c3a540116df392e417fcf885962f22",
+      "sig": null
+    }
+  ]
+}

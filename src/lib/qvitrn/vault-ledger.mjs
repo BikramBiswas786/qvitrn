@@ -22,6 +22,34 @@ function redact(error) {
   return message.slice(0, 280);
 }
 
+export function ledgerAccepts(byteLength) {
+  if (!Number.isInteger(byteLength) || byteLength < 1) return { ok: false, detail: "Package is empty." };
+  if (byteLength > HEDERA_FILE_MAX) {
+    return { ok: false, detail: `Hedera files stop at ${HEDERA_FILE_MAX} bytes. This package is larger. Keep the .qvault.` };
+  }
+  return { ok: true };
+}
+
+/** Interrupted append and a refreshed tab both land here. The ledger size is the next offset. */
+export function appendDecision({ size, offset, chunkLength, max = HEDERA_FILE_MAX }) {
+  if (!Number.isInteger(size) || !Number.isInteger(offset) || offset < 0 || size < 0) {
+    return { ok: false, retry: false, detail: "Offset is not a byte count." };
+  }
+  if (!Number.isInteger(chunkLength) || chunkLength < 1 || chunkLength > VAULT_CHUNK_BYTES) {
+    return { ok: false, retry: false, detail: `Chunk must be 1 to ${VAULT_CHUNK_BYTES} bytes.` };
+  }
+  if (size !== offset) return { ok: false, retry: true, detail: `File is at byte ${size}. Send that offset next.` };
+  if (size + chunkLength > max) return { ok: false, retry: false, detail: `Hedera files stop at ${max} bytes.` };
+  return { ok: true, next: size + chunkLength };
+}
+
+/** A failed key-clear still returns the file. frozen is false until status is SUCCESS. */
+export function freezeOutcome(status) {
+  const text = String(status ?? "").slice(0, 280);
+  if (text === "SUCCESS") return { frozen: true, freezeDetail: "SUCCESS" };
+  return { frozen: false, freezeDetail: text || "key clear failed" };
+}
+
 function chunksOf(bytes) {
   const chunks = [];
   for (let offset = 0; offset < bytes.length; offset += FILE_CHUNK) chunks.push(bytes.subarray(offset, offset + FILE_CHUNK));
@@ -43,9 +71,8 @@ async function clientOf() {
 export async function writeFrozenPackage(pack) {
   const checked = verifyVaultPack(pack);
   if (!checked.ok) return { ok: false, detail: checked.detail };
-  if (packBytes(pack).length > HEDERA_FILE_MAX) {
-    return { ok: false, detail: `Hedera files stop at ${HEDERA_FILE_MAX} bytes. This package is larger. Keep the .qvault.` };
-  }
+  const accepted = ledgerAccepts(packBytes(pack).length);
+  if (!accepted.ok) return accepted;
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded, so the file cannot be written." };
   const bytes = packBytes(pack);
   if (bytes.length > VAULT_PACKAGE_MAX) return { ok: false, detail: `Package is over ${VAULT_PACKAGE_MAX} bytes.` };
@@ -80,10 +107,12 @@ export async function writeFrozenPackage(pack) {
     try {
       const cleared = await new sdk.FileUpdateTransaction().setFileId(fileId).setKeys([]).setMaxTransactionFee(new sdk.Hbar(5)).execute(client);
       const clearReceipt = await cleared.getReceipt(client);
-      frozen = clearReceipt.status.toString() === "SUCCESS";
-      freezeDetail = clearReceipt.status.toString();
+      frozen = freezeOutcome(clearReceipt.status.toString()).frozen;
+      freezeDetail = freezeOutcome(clearReceipt.status.toString()).freezeDetail;
     } catch (err) {
-      freezeDetail = redact(err);
+      const outcome = freezeOutcome(redact(err));
+      frozen = outcome.frozen;
+      freezeDetail = outcome.freezeDetail;
     }
     return {
       ok: true,
@@ -155,8 +184,8 @@ export async function appendVaultChunk(fileId, packSha, offset, chunk) {
     const info = await new sdk.FileInfoQuery().setFileId(fileId).execute(client);
     if ((info.fileMemo || "") !== packSha) return { ok: false, detail: "This file is not the package that was paid for." };
     const size = Number(info.size);
-    if (size !== offset) return { ok: false, detail: `File is at byte ${size}. Send that offset next.` };
-    if (size + chunk.length > HEDERA_FILE_MAX) return { ok: false, detail: `Hedera files stop at ${HEDERA_FILE_MAX} bytes.` };
+    const decision = appendDecision({ size, offset: Number(offset), chunkLength: chunk.length });
+    if (!decision.ok) return { ok: false, retry: decision.retry, detail: decision.detail, fileId, size };
     let written = 0;
     for (let i = 0; i < chunk.length; i += FILE_CHUNK) {
       const piece = chunk.subarray(i, Math.min(i + FILE_CHUNK, chunk.length));
@@ -191,10 +220,12 @@ export async function finishVaultFile(fileId, packSha) {
     try {
       const cleared = await new sdk.FileUpdateTransaction().setFileId(fileId).setKeys([]).setMaxTransactionFee(new sdk.Hbar(5)).execute(client);
       const receipt = await cleared.getReceipt(client);
-      frozen = receipt.status.toString() === "SUCCESS";
-      freezeDetail = receipt.status.toString();
+      frozen = freezeOutcome(receipt.status.toString()).frozen;
+      freezeDetail = freezeOutcome(receipt.status.toString()).freezeDetail;
     } catch (err) {
-      freezeDetail = redact(err);
+      const outcome = freezeOutcome(redact(err));
+      frozen = outcome.frozen;
+      freezeDetail = outcome.freezeDetail;
     }
     return { ok: true, fileId, frozen, freezeDetail, bytes: read.bytes, packSha384: read.packSha384, plainBytes: read.pack.plainBytes, plainSha384: read.pack.plainSha384, name: read.pack.name };
   } finally {

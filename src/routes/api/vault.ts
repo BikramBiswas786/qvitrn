@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { recoverPersonalSign } from "@/lib/qvitrn/payer";
-import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, predicateCanonical, sha384Hex, verifyPredicate, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
+import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_HTTP_BODY_MAX, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, predicateCanonical, sha384Hex, verifyPredicate, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
 import { findVaultPayment, scanVaultNotes } from "@/lib/qvitrn/vault-pay.mjs";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
@@ -62,6 +62,7 @@ export const Route = createFileRoute("/api/vault")({
             maxPlainBytes: VAULT_MAX_PLAIN,
             hederaFileMax: HEDERA_FILE_MAX,
             chunkBytes: VAULT_CHUNK_BYTES,
+            httpBodyMax: VAULT_HTTP_BODY_MAX,
             storeHbar: 1,
             operator: OPERATOR_ID,
             topic: TOPIC_ID,
@@ -71,10 +72,21 @@ export const Route = createFileRoute("/api/vault")({
         const { readPackageFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
         const read = await readPackageFile(file);
         if (!read.ok) return json(read, 400);
-        return json({ ok: true, file, pack: read.pack, bytes: read.bytes, packSha384: read.packSha384, source: read.source, mirrorRest: false });
+        return json({
+          ok: true,
+          file,
+          pack: read.pack,
+          bytes: read.bytes,
+          packSha384: read.packSha384,
+          source: read.source,
+          mirrorRest: false,
+          mirrorFileRoute: 404,
+          retrieval: "FileContentsQuery",
+          mirrorNote: "The public mirror route /api/v1/files/{id} returns 404. Hedera does not serve file bytes there. These bytes are a FileContentsQuery.",
+        });
       },
       POST: async ({ request }) => {
-        if (Number(request.headers.get("content-length") ?? 0) > 200_000) return json({ ok: false, detail: "Body too large." }, 413);
+        if (Number(request.headers.get("content-length") ?? 0) > VAULT_HTTP_BODY_MAX) return json({ ok: false, detail: "Body too large." }, 413);
         let body: Record<string, unknown>;
         try {
           body = (await request.json()) as Record<string, unknown>;

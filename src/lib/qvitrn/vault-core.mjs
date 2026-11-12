@@ -32,6 +32,8 @@ export const VAULT_CHUNK_BYTES = 4_096;
 export const VAULT_LEDGER_MAX = HEDERA_FILE_MAX;
 export const VAULT_PACKAGE_MAX = HEDERA_FILE_MAX;
 export const VAULT_STORE_TINYBARS = 100_000_000;
+/** One store request. A multi-megabyte package is uploaded in VAULT_CHUNK_BYTES pieces, not one body. */
+export const VAULT_HTTP_BODY_MAX = 200_000;
 
 export const ML_KEM_768 = { publicKeyBytes: 1184, secretKeyBytes: 2400, ciphertextBytes: 1088 };
 export const ML_DSA_65 = { publicKeyBytes: 1952, secretKeyBytes: 4032, signatureBytes: 3309 };

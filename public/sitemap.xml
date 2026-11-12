@@ -4,8 +4,15 @@
   <url><loc>https://qvitrn.vercel.app/products</loc></url>
   <url><loc>https://qvitrn.vercel.app/vault</loc></url>
   <url><loc>https://qvitrn.vercel.app/seal</loc></url>
+  <url><loc>https://qvitrn.vercel.app/verify</loc></url>
   <url><loc>https://qvitrn.vercel.app/stamp</loc></url>
+  <url><loc>https://qvitrn.vercel.app/check</loc></url>
+  <url><loc>https://qvitrn.vercel.app/job</loc></url>
+  <url><loc>https://qvitrn.vercel.app/custody</loc></url>
+  <url><loc>https://qvitrn.vercel.app/action-guard</loc></url>
   <url><loc>https://qvitrn.vercel.app/guide</loc></url>
   <url><loc>https://qvitrn.vercel.app/compare</loc></url>
   <url><loc>https://qvitrn.vercel.app/why</loc></url>
+  <url><loc>https://qvitrn.vercel.app/tools/RELEASE.json</loc></url>
+  <url><loc>https://qvitrn.vercel.app/tools/STATUS.md</loc></url>
 </urlset>

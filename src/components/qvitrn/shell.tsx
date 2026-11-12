@@ -50,12 +50,35 @@ const desk = [
   { to: "/swap", label: "25 Get QVUSD" },
 ] as const;
 
-const demoPaths = new Set<string>(desk.map((item) => item.to).filter((to) => to !== "/swap"));
+const researchDemo = new Set([
+  "/",
+  "/tthreshold",
+  "/relay",
+  "/auction2",
+  "/bridge-fraud",
+  "/segwit",
+  "/cage",
+  "/stages",
+  "/fault",
+  "/consume",
+  "/offer",
+  "/ready",
+  "/attest",
+  "/build",
+  "/card",
+  "/field",
+  "/method",
+  "/path",
+  "/starstream",
+  "/timeline",
+  "/why",
+  "/books",
+]);
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const isDemo = demoPaths.has(path) || ["/build", "/card", "/field", "/method", "/path", "/rollup", "/segwit", "/starstream", "/timeline", "/why", "/auction2", "/books", "/job"].includes(path);
+  const isDemo = researchDemo.has(path);
 
   return (
     <div className="min-h-screen lg:pl-60">
@@ -98,7 +121,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav className="mt-3 flex flex-col gap-1" data-nav="demos">
           {desk.map((item) => (
             <Link key={item.to} to={item.to} className="font-mono text-sm" onClick={() => setOpen(false)}>
-              {item.label} <span className="text-[10px] tracking-widest text-muted uppercase">Demo</span>
+              {item.label}
+              {researchDemo.has(item.to) ? <span className="text-[10px] tracking-widest text-muted uppercase"> Demo</span> : null}
             </Link>
           ))}
         </nav>
@@ -124,6 +148,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link className="underline" to="/vault">
             Vault holds the file
           </Link>
+          . Testnet credit is not a dollar. Network HBAR is separate. No commercial invoice.
         </p>
         {isDemo ? (
           <p className="border-b border-line bg-paper px-4 py-2 text-center font-mono text-xs" data-testid="demo-banner">

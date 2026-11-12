@@ -87,12 +87,14 @@ test("append interrupted: the ledger tells the caller the current size", () => {
   const source = readFileSync(new URL("../src/lib/qvitrn/vault-ledger.mjs", import.meta.url), "utf8");
   assert.match(source, /File is at byte \$\{size\}\. Send that offset next\./);
   assert.match(source, /if \(size !== offset\)/);
+  assert.match(source, /appendDecision\(/);
 });
 
 test("key-clear failure still returns the file", () => {
   const source = readFileSync(new URL("../src/lib/qvitrn/vault-ledger.mjs", import.meta.url), "utf8");
-  assert.match(source, /frozen = receipt\.status\.toString\(\) === "SUCCESS"/);
+  assert.match(source, /freezeOutcome\(/);
   assert.match(source, /return \{ ok: true, fileId, frozen/);
+  assert.match(source, /frozen: false, freezeDetail/);
 });
 
 test("a vault note older than one mirror page still blocks that payment", async () => {
