@@ -3,7 +3,8 @@ import { useState } from "react";
 
 /** The product: a full-file batch seal and a mirror-only verifier. Everything under "Demos" stays as it was. */
 const product = [
-  { to: "/products", label: "Products", note: "Business lines: Vault, Integrity, Custody, Attest, Jobs" },
+  { to: "/products", label: "Products", note: "Four lines. Vault, receipt, custody, job receipts" },
+  { to: "/start", label: "Start", note: "Public onboarding. One faucet, then a service" },
   { to: "/vault", label: "Vault", note: "The file is inside. Open it with the lattice key" },
   { to: "/swap", label: "Get QVUSD", note: "Swap testnet HBAR, fixed rate" },
   { to: "/seal", label: "Integrity receipt", note: "Hash only. The file stays on your computer" },
@@ -82,9 +83,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen lg:pl-60">
-      <aside
-        className={`fixed inset-y-0 left-0 z-20 w-60 border-r border-line bg-paper px-4 py-6 ${open ? "block" : "hidden"} lg:block`}
-      >
+      <aside className={`fixed inset-y-0 left-0 z-20 w-60 border-r border-line bg-paper px-4 py-6 ${open ? "block" : "hidden"} lg:block`}>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Q-VITRN</p>
         <nav className="mt-3 flex flex-col gap-2 border border-ink p-2" data-nav="product">
           {product.map((item) => (
@@ -98,7 +97,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav className="mt-2 flex flex-col gap-1 border border-ink p-2">
           <Link to="/action-guard" className="block" onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Action Guard</span>
-            <span className="block font-mono text-xs text-muted">Local synthetic desk. Not a product line.</span>
+            <span className="block font-mono text-xs text-muted">Public test on a mock provider. Does not write this repo.</span>
           </Link>
         </nav>
         <p className="mt-6 font-mono text-xs tracking-widest text-muted uppercase">Demos</p>
@@ -127,39 +126,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
       </aside>
-      <button
-        type="button"
-        className="fixed top-3 left-3 z-30 min-h-11 border border-ink bg-paper px-3 font-mono text-xs lg:hidden"
-        onClick={() => setOpen((value) => !value)}
-      >
+      <button type="button" className="fixed top-3 left-3 z-30 min-h-11 border border-ink bg-paper px-3 font-mono text-xs lg:hidden" onClick={() => setOpen((value) => !value)}>
         {open ? "Close" : "Menu"}
       </button>
       <div className="min-h-screen">
         <p className="border-b border-ink bg-paper py-2 pr-4 pl-24 text-center font-mono text-xs lg:pl-4" data-testid="onboard-bar">
           New here?{" "}
-          <Link className="underline" to="/swap">
-            Swap testnet HBAR for QVUSD
-          </Link>
+          <Link className="underline" to="/start">Public onboarding</Link>
           {" · "}
-          <Link className="underline" to="/start">
-            Free faucet, once
-          </Link>
+          <Link className="underline" to="/swap">Swap testnet HBAR for QVUSD</Link>
           {" · "}
-          <Link className="underline" to="/vault">
-            Vault holds the file
-          </Link>
+          <Link className="underline" to="/vault">Vault holds the file</Link>
+          {" · "}
+          <Link className="underline" to="/action-guard">Action Guard test</Link>
           . Testnet credit is not a dollar. Network HBAR is separate. No commercial invoice.
         </p>
         {isDemo ? (
           <p className="border-b border-line bg-paper px-4 py-2 text-center font-mono text-xs" data-testid="demo-banner">
             Demo service (testnet). The sealed file is the vault:{" "}
-            <Link className="underline" to="/vault">
-              Vault
-            </Link>
+            <Link className="underline" to="/vault">Vault</Link>
             . The hash receipt is separate:{" "}
-            <Link className="underline" to="/seal">
-              Integrity receipt
-            </Link>
+            <Link className="underline" to="/seal">Integrity receipt</Link>
           </p>
         ) : null}
         {children}

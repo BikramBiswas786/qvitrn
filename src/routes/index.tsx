@@ -21,6 +21,9 @@ function Home() {
             ciphertext. Opening it returns the original bytes. The page next to it, the integrity receipt, only stores a hash. That hash is not the file.
           </p>
           <div className="flex flex-wrap gap-2">
+            <Link className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" to="/start">
+              Public onboarding
+            </Link>
             <Link className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" to="/vault">
               Open the vault
             </Link>
@@ -33,8 +36,16 @@ function Home() {
             <Link className="border border-line px-4 py-2 font-mono text-sm" to="/verify">
               Verify a receipt
             </Link>
+            <Link className="border border-line px-4 py-2 font-mono text-sm" to="/products">
+              Products
+            </Link>
+            <Link className="border border-line px-4 py-2 font-mono text-sm" to="/action-guard">
+              Action Guard test
+            </Link>
           </div>
-          <p className="font-mono text-xs text-muted">The desk below and every page under "Demos" are testnet demos of the same mechanism.</p>
+          <p className="font-mono text-xs text-muted">
+            Public onboarding is a new testnet wallet, one faucet credit, then a service. Testnet credit is not a dollar. The desk below is the same mechanism.
+          </p>
         </section>
         <QuickRun ids={["desk"]} title="Run the desk circuit with your wallet" />
       </div>
