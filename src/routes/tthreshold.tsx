@@ -145,7 +145,7 @@ function TthresholdPage() {
         <label className="block font-mono text-xs">
           Joint public key (hex)
           <textarea
-            className="mt-1 w-full rounded border border-line bg-white p-2 font-mono text-xs"
+            className="mt-1 w-full rounded border border-line bg-surface p-2 font-mono text-xs"
             rows={3}
             value={pkHex}
             onChange={(e) => setPkHex(e.target.value.trim())}
@@ -223,7 +223,7 @@ function TthresholdPage() {
 
       <p className="mt-6 text-sm leading-relaxed">{note}</p>
       {receipt ? (
-        <pre className="mt-4 overflow-x-auto rounded border border-line bg-white p-3 font-mono text-xs">{receipt}</pre>
+        <pre className="mt-4 overflow-x-auto rounded border border-line bg-surface p-3 font-mono text-xs">{receipt}</pre>
       ) : null}
 
       <p className="mt-8 font-mono text-xs text-muted">

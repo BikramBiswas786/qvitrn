@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: APP_NAME },
       { name: "description", content: "Lattice desk. ML-DSA-65 traces, SHA-384 anchors, Hedera testnet." },
-      { name: "theme-color", content: "#161410" },
+      { name: "theme-color", content: "#0b1210" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },

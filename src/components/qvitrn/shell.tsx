@@ -80,92 +80,95 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   if (path === "/pitch") return <>{children}</>;
   const isDemo = researchDemo.has(path);
+  const itemClass = (to: string) =>
+    `block rounded-md px-2 py-1 ${path === to ? "bg-panel-2 text-foam" : "hover:bg-panel-2/70"}`;
 
   return (
     <div className="min-h-screen lg:pl-60">
-      <aside className={`fixed inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-line bg-paper ${open ? "flex" : "hidden"} lg:flex`}>
-        <div className="shrink-0 border-b border-ink px-4 py-4">
-          <p className="font-mono text-xs tracking-widest text-muted uppercase">Q-VITRN</p>
-          <Link to="/pitch" className="mt-3 block border border-ink p-2" onClick={() => setOpen(false)}>
+      <aside className={`fixed inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-line bg-panel ${open ? "flex" : "hidden"} lg:flex`}>
+        <div className="shrink-0 border-b border-line px-4 py-4">
+          <p className="font-mono text-[10px] tracking-[0.22em] text-copper uppercase">Q-VITRN</p>
+          <p className="mt-1 font-serif text-2xl leading-none text-foam">Lattice desk</p>
+          <Link to="/pitch" className="mt-3 block rounded-md bg-copper px-3 py-2 text-seal-ink" onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Pitch</span>
-            <span className="block font-mono text-xs text-muted">Mechanism, sizes, market, twenty-four uses</span>
+            <span className="block font-mono text-[11px] opacity-80">Mechanism, sizes, market, twenty-four uses</span>
           </Link>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <nav className="flex flex-col gap-2 border border-ink p-2" data-nav="product">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+        <nav className="flex flex-col gap-1" data-nav="product">
           {product.map((item) => (
-            <Link key={item.to} to={item.to} className="block" onClick={() => setOpen(false)}>
+            <Link key={item.to} to={item.to} className={itemClass(item.to)} onClick={() => setOpen(false)}>
               <span className="font-serif text-lg">{item.label}</span>
-              <span className="block font-mono text-xs text-muted">{item.note}</span>
+              <span className="block font-mono text-[11px] text-mist">{item.note}</span>
             </Link>
           ))}
         </nav>
-        <p className="mt-6 font-mono text-xs tracking-widest text-muted uppercase">Action Guard</p>
-        <nav className="mt-2 flex flex-col gap-1 border border-ink p-2">
-          <Link to="/action-guard" className="block" onClick={() => setOpen(false)}>
+        <p className="mt-6 font-mono text-[10px] tracking-[0.18em] text-signal uppercase">Action Guard</p>
+        <nav className="mt-2 flex flex-col gap-1">
+          <Link to="/action-guard" className={itemClass("/action-guard")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Action Guard</span>
-            <span className="block font-mono text-xs text-muted">Public test on a mock provider. Does not write this repo.</span>
+            <span className="block font-mono text-[11px] text-mist">Public test on a mock provider. Does not write this repo.</span>
           </Link>
-          <Link to="/recovery" className="block" onClick={() => setOpen(false)}>
+          <Link to="/recovery" className={itemClass("/recovery")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Recovery lab</span>
-            <span className="block font-mono text-xs text-muted">Synthetic file-key recovery. One process unless you move the public cards.</span>
+            <span className="block font-mono text-[11px] text-mist">Synthetic file-key recovery. One process unless you move the public cards.</span>
           </Link>
-          <Link to="/evidence" className="block" onClick={() => setOpen(false)}>
+          <Link to="/evidence" className={itemClass("/evidence")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Evidence and gates</span>
-            <span className="block font-mono text-xs text-muted">What passed in a local run. Audit and a three-device ceremony stay unknown.</span>
+            <span className="block font-mono text-[11px] text-mist">What passed in a local run. Audit and a three-device ceremony stay unknown.</span>
           </Link>
         </nav>
-        <p className="mt-6 font-mono text-xs tracking-widest text-muted uppercase">Demos</p>
-        <nav className="mt-4 flex flex-col gap-2">
+        <p className="mt-6 font-mono text-[10px] tracking-[0.18em] text-copper uppercase">Demos</p>
+        <nav className="mt-2 flex flex-col gap-1">
           {papers.map((item) =>
             "to" in item ? (
-              <Link key={item.label} to={item.to} className="block" onClick={() => setOpen(false)}>
+              <Link key={item.label} to={item.to} className={itemClass(item.to)} onClick={() => setOpen(false)}>
                 <span className="font-serif text-lg">{item.label}</span>
-                <span className="block font-mono text-xs text-muted">{item.note}</span>
+                <span className="block font-mono text-[11px] text-mist">{item.note}</span>
               </Link>
             ) : (
-              <a key={item.label} href={item.href} className="block" target="_blank" rel="noreferrer">
+              <a key={item.label} href={item.href} className="block rounded-md px-2 py-1 hover:bg-panel-2/70" target="_blank" rel="noreferrer">
                 <span className="font-serif text-lg">{item.label}</span>
-                <span className="block font-mono text-xs text-muted">{item.note}</span>
+                <span className="block font-mono text-[11px] text-mist">{item.note}</span>
               </a>
             ),
           )}
         </nav>
-        <p className="mt-8 font-mono text-xs tracking-widest text-muted uppercase">Demos (desk services)</p>
-        <nav className="mt-3 flex flex-col gap-1" data-nav="demos">
+        <p className="mt-6 font-mono text-[10px] tracking-[0.18em] text-mist uppercase">Desk services</p>
+        <nav className="mt-2 flex flex-col gap-0.5" data-nav="demos">
           {desk.map((item) => (
-            <Link key={item.to} to={item.to} className="font-mono text-sm" onClick={() => setOpen(false)}>
+            <Link key={item.to} to={item.to} className={`rounded-md px-2 py-1 font-mono text-sm ${path === item.to ? "bg-panel-2 text-copper" : "text-mist hover:text-foam"}`} onClick={() => setOpen(false)}>
               {item.label}
-              {researchDemo.has(item.to) ? <span className="text-[10px] tracking-widest text-muted uppercase"> Demo</span> : null}
+              {researchDemo.has(item.to) ? <span className="text-[10px] tracking-widest text-signal uppercase"> Demo</span> : null}
             </Link>
           ))}
         </nav>
         </div>
       </aside>
-      <button type="button" className="fixed top-3 left-3 z-30 min-h-11 border border-ink bg-paper px-3 font-mono text-xs lg:hidden" onClick={() => setOpen((value) => !value)}>
+      <button type="button" className="fixed top-3 left-3 z-30 min-h-11 rounded-md border border-line bg-panel px-3 font-mono text-xs text-foam lg:hidden" onClick={() => setOpen((value) => !value)}>
         {open ? "Close" : "Menu"}
       </button>
       <div className="min-h-screen">
-        <p className="border-b border-ink bg-paper py-2 pr-4 pl-24 text-center font-mono text-xs lg:pl-4" data-testid="onboard-bar">
-          New here? <Link className="underline" to="/pitch">Pitch</Link>
+        <p className="border-b border-line bg-panel/90 py-2 pr-4 pl-24 text-center font-mono text-xs text-mist backdrop-blur lg:pl-4" data-testid="onboard-bar">
+          New here? <Link className="text-copper underline" to="/pitch">Pitch</Link>
           {" · "}
-          <Link className="underline" to="/start">Public onboarding</Link>
+          <Link className="text-foam underline" to="/start">Public onboarding</Link>
           {" · "}
-          <Link className="underline" to="/swap">Swap testnet HBAR for QVUSD</Link>
+          <Link className="text-foam underline" to="/swap">Swap testnet HBAR for QVUSD</Link>
           {" · "}
-          <Link className="underline" to="/vault">Vault holds the file</Link>
+          <Link className="text-foam underline" to="/vault">Vault holds the file</Link>
           {" · "}
-          <Link className="underline" to="/action-guard">Action Guard test</Link>
+          <Link className="text-foam underline" to="/action-guard">Action Guard test</Link>
           {" · "}
-          <Link className="underline" to="/recovery">Recovery lab</Link>
+          <Link className="text-foam underline" to="/recovery">Recovery lab</Link>
           {" · "}
-          <Link className="underline" to="/evidence">Gates</Link>
+          <Link className="text-foam underline" to="/evidence">Gates</Link>
           . Testnet credit is not a dollar. Network HBAR is separate. No commercial invoice.
         </p>
         {isDemo ? (
-          <p className="border-b border-line bg-paper px-4 py-2 text-center font-mono text-xs" data-testid="demo-banner">
-            Demo service (testnet). The sealed file is the vault: <Link className="underline" to="/vault">Vault</Link>
-            . The hash receipt is separate: <Link className="underline" to="/seal">Integrity receipt</Link>
+          <p className="border-b border-line bg-panel px-4 py-2 text-center font-mono text-xs text-mist" data-testid="demo-banner">
+            Demo service (testnet). The sealed file is the vault: <Link className="text-copper underline" to="/vault">Vault</Link>
+            . The hash receipt is separate: <Link className="text-copper underline" to="/seal">Integrity receipt</Link>
           </p>
         ) : null}
         {children}
