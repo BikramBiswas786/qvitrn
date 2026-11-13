@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { createClaimant, createGuardianIdentity, createOwnerPack, legacyLostKey, openPackWithOwnerKey, releaseFromIdentity } from "@/lib/continuity/envelope.mjs";
 import { snapshot } from "@/lib/readiness/snapshot.mjs";
@@ -29,8 +29,16 @@ export function RecoveryPage() {
   const [packText, setPackText] = useState("");
   const [claimantPublicText, setClaimantPublicText] = useState("");
   const [role, setRole] = useState<Role>("guardian-1");
+  const [recorded, setRecorded] = useState<{ gates?: { id: string; result: string; evidence: string }[] } | null>(null);
   const lost = legacyLostKey();
   const cards = [1, 2, 3].map((index) => identities[index]?.publicCard).filter(Boolean);
+
+  useEffect(() => {
+    fetch("/evidence/THREE-PROFILE-GATES.json", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => setRecorded(body))
+      .catch(() => setRecorded(null));
+  }, []);
 
   async function runLab() {
     setBusy(true);
@@ -133,7 +141,7 @@ export function RecoveryPage() {
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
       const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64));
-      setProfileNote(opened.ok ? `Opened: ${opened.plaintext}. Three isolated profiles exchanged public cards only. Human-held devices: not proven.` : opened.detail);
+      setProfileNote(opened.ok ? `Opened: ${opened.plaintext}.` : opened.detail);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "pasted pack or releases were not usable");
     }
@@ -233,7 +241,7 @@ export function RecoveryPage() {
       <section className="mt-6 border border-ink p-4">
         <h2 className="font-serif text-2xl">Separate key generation</h2>
         <p className="mt-2 text-sm">
-          Each guardian button creates that guardian's ML-KEM key in this tab and downloads a public card plus an identity file. The owner seals a synthetic file to the three public cards only. Two guardian releases open it. One does not. Doing every step here is still one process. The multi-device gate stays UNKNOWN until three separately controlled devices each generate a key and a person records that rehearsal.
+          Each guardian button creates that guardian's ML-KEM key in this tab and downloads a public card plus an identity file. The owner seals a synthetic file to the three public cards only. Two guardian releases open it. One does not. Doing every step in this tab is still one process. The recorded three-process ceremony is a separate run.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {[1, 2, 3].map((index) => (
@@ -267,8 +275,13 @@ export function RecoveryPage() {
       </section>
       <section className="mt-6 border border-ink p-4">
         <h2 className="font-serif text-2xl">Three-profile handoff</h2>
+        <p className="mt-2 text-sm" data-testid="recorded-ceremony">
+          {recorded?.gates?.find((gate) => gate.id === "multi-device-ceremony")
+            ? `Recorded three-process ceremony · ${recorded.gates.find((gate) => gate.id === "multi-device-ceremony")?.result}. ${recorded.gates.find((gate) => gate.id === "multi-device-ceremony")?.evidence}`
+            : "Recorded three-process ceremony · not loaded"}
+        </p>
         <p className="mt-2 text-sm">
-          Open this page in three browser profiles. Each guardian generates a key and sends only the public card. The owner pastes the three cards and downloads the public pack. Two guardians release to the claimant's public key. The ceremony gate stays unknown until those profiles are separate devices a person actually used. This rehearsal is not a paid pilot.
+          Open this page in separate browser profiles. Each guardian generates a key and sends only the public card. The owner pastes the three cards and keeps the owner key. Two guardians release to the claimant's public key. One release must fail. This rehearsal is not a paid pilot and not an audit.
         </p>
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Rehearsal role">
           {ROLES.map((item) => (

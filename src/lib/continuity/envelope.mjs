@@ -147,6 +147,10 @@ function openFile(dek, nonce, ciphertext) {
   return new TextDecoder().decode(plain);
 }
 
+function commitmentOf(plaintext) {
+  return digestBytes(utf8(plaintext));
+}
+
 function signBody(body, signing) {
   const bytes = utf8(canonical(body));
   return {
@@ -337,13 +341,18 @@ export function currentEnvelope(session) {
 
 export function openWithPrimary(session) {
   if (session.primaryDisabled) return { ok: false, detail: "primary test key is disabled" };
-  const envelope = currentEnvelope(session);
-  const wrap = envelope.primaryWrap;
-  const shared = ml_kem768.decapsulate(unb64(wrap.kemCiphertext), session.primarySk);
-  const kek = derive(shared, unb64(wrap.salt), [session.vaultId, String(envelope.epoch), session.packageDigest, wrap.recipientFingerprint, "primary", "AES-KW"]);
-  const dek = unwrapKey(kek, unb64(wrap.wrappedDek));
-  const plain = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
-  return { ok: plain === session.plaintext, plaintext: plain, detail: plain === session.plaintext ? "primary key opened the synthetic file" : "plaintext mismatch" };
+  try {
+    const envelope = currentEnvelope(session);
+    const wrap = envelope.primaryWrap;
+    const shared = ml_kem768.decapsulate(unb64(wrap.kemCiphertext), session.primarySk);
+    const kek = derive(shared, unb64(wrap.salt), [session.vaultId, String(envelope.epoch), session.packageDigest, wrap.recipientFingerprint, "primary", "AES-KW"]);
+    const dek = unwrapKey(kek, unb64(wrap.wrappedDek));
+    const plain = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
+    const matched = session.plaintext == null || plain === session.plaintext;
+    return { ok: matched, plaintext: plain, detail: matched ? "primary key opened the synthetic file" : "plaintext mismatch" };
+  } catch {
+    return { ok: false, detail: "primary open failed" };
+  }
 }
 
 function guardianByIndex(session, index) {
@@ -380,43 +389,39 @@ export function releaseShare(session, index, claimantPublicKey) {
 }
 
 export async function recoverWithReleases(session, releases, claimantSecretKey) {
-  if (!Array.isArray(releases) || new Set(releases.map((item) => item.index)).size < 2) {
+  if (!Array.isArray(releases) || new Set(releases.map((item) => item?.index)).size < 2) {
     return { ok: false, detail: "two distinct guardian releases are required" };
   }
   const envelope = currentEnvelope(session);
   const shares = [];
-  for (const release of releases) {
-    if (release.vaultId !== envelope.vaultId || release.epoch !== envelope.epoch || release.packageDigest !== envelope.packageDigest) {
-      return { ok: false, detail: "release is for a different file, epoch, or digest" };
-    }
-    const shared = ml_kem768.decapsulate(unb64(release.kemCiphertext), claimantSecretKey);
-    const kek = derive(shared, unb64(release.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "claimant-session", String(release.index), "AES-KWP"]);
-    try {
-      shares.push(unwrapShare(kek, unb64(release.wrappedShare)));
-    } catch {
-      return { ok: false, detail: "claimant could not unwrap a share" };
-    }
-  }
-  let root;
   try {
-    root = await combine(shares);
+    for (const release of releases) {
+      if (!release || release.ok === false) return { ok: false, detail: release?.detail || "release was not usable" };
+      if (release.vaultId !== envelope.vaultId || release.epoch !== envelope.epoch || release.packageDigest !== envelope.packageDigest) {
+        return { ok: false, detail: "release is for a different file, epoch, or digest" };
+      }
+      const shared = ml_kem768.decapsulate(unb64(release.kemCiphertext), claimantSecretKey);
+      const kek = derive(shared, unb64(release.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "claimant-session", String(release.index), "AES-KWP"]);
+      try {
+        shares.push(unwrapShare(kek, unb64(release.wrappedShare)));
+      } catch {
+        return { ok: false, detail: "claimant could not unwrap a share" };
+      }
+    }
+    const root = await combine(shares);
+    const kek = derive(root, unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
+    const dek = unwrapKey(kek, unb64(envelope.recoveryWrap.wrappedDek));
+    const plain = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
+    const matched = session.plaintext == null || plain === session.plaintext;
+    return {
+      ok: matched,
+      plaintext: plain,
+      packageDigest: session.packageDigest,
+      detail: matched ? "2-of-3 recovery opened the synthetic file" : "plaintext mismatch",
+    };
   } catch {
-    return { ok: false, detail: "shares did not reconstruct" };
+    return { ok: false, detail: "recovery failed closed" };
   }
-  const kek = derive(root, unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
-  let dek;
-  try {
-    dek = unwrapKey(kek, unb64(envelope.recoveryWrap.wrappedDek));
-  } catch {
-    return { ok: false, detail: "recovery unwrap failed" };
-  }
-  const plain = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
-  return {
-    ok: plain === session.plaintext,
-    plaintext: plain,
-    packageDigest: session.packageDigest,
-    detail: plain === session.plaintext ? "2-of-3 recovery opened the synthetic file" : "plaintext mismatch",
-  };
 }
 
 export async function rotateRecipient(session) {
@@ -550,7 +555,7 @@ export function exportProfileKits(session) {
     liveProvider: false,
     ceremony: "profile-artifact-exchange",
     provenIndependentDevices: false,
-    expectedPlaintext: session.plaintext,
+    plaintextCommitment: commitmentOf(session.plaintext),
     envelope,
     note: "This pack has no DEK, no ML-KEM private key, and no guardian secret. Move each guardian kit to its own browser profile. An automated run that creates the keys in one process is not a three-device ceremony.",
   };
@@ -585,12 +590,20 @@ export function guardianReleaseFromKit(kit, claimantPublicKey) {
 
 export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey) {
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
-  const standIn = {
-    plaintext: publicPack.expectedPlaintext,
-    packageDigest: publicPack.envelope.packageDigest,
-    envelopes: [publicPack.envelope],
-  };
-  return recoverWithReleases(standIn, releases, claimantSecretKey);
+  const opened = await recoverWithReleases(
+    {
+      plaintext: null,
+      packageDigest: publicPack.envelope.packageDigest,
+      envelopes: [publicPack.envelope],
+    },
+    releases,
+    claimantSecretKey,
+  );
+  if (typeof opened.plaintext !== "string") return opened;
+  if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
+    return { ok: false, detail: "plaintext commitment did not match" };
+  }
+  return { ...opened, ok: true };
 }
 
 export async function rehearseProfiles(plaintext = "synthetic-canary-qvitrn") {
@@ -710,7 +723,7 @@ export async function createOwnerPack(plaintext, cards) {
       liveProvider: false,
       ceremony: "guardian-public-cards",
       provenIndependentDevices: false,
-      expectedPlaintext: plaintext,
+      plaintextCommitment: commitmentOf(plaintext),
       envelope,
       note: "No DEK and no guardian secret. Each guardian generates a key on their own device and sends only a public card.",
     },
@@ -725,14 +738,19 @@ export async function createOwnerPack(plaintext, cards) {
 
 export function openPackWithOwnerKey(publicPack, ownerKey) {
   if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
-  return openWithPrimary({
+  const opened = openWithPrimary({
     primaryDisabled: false,
     primarySk: unb64(ownerKey.secretKeyB64),
-    plaintext: publicPack.expectedPlaintext,
+    plaintext: null,
     vaultId: publicPack.envelope.vaultId,
     packageDigest: publicPack.envelope.packageDigest,
     envelopes: [publicPack.envelope],
   });
+  if (typeof opened.plaintext !== "string") return opened;
+  if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
+    return { ok: false, detail: "plaintext commitment did not match" };
+  }
+  return { ...opened, ok: true };
 }
 
 export function releaseFromIdentity(identity, publicPack, claimantPublicKey) {

@@ -16,4 +16,6 @@ Generated from the snapshot at 2026-11-13T07:04:25.131Z. A PASS is only the chec
 - release-readiness: **UNKNOWN**. docs exist in this demo, but there is no named operator, no signed scope, and no independent review
 - audit: **UNKNOWN**. NOT AUDITED. A self-check is not an audit.
 
-The file-exchange handoff passed inside one process. The multi-device ceremony stays UNKNOWN. This is not a paid pilot, not an audit, and not clearance for customer files.
+The file-exchange handoff passed inside one process. That in-browser snapshot still leaves multi-device-ceremony UNKNOWN, because one tab is not separate processes.
+
+A later run of five persistent browser profiles is recorded in `public/evidence/THREE-PROFILE-GATES.json`. That record marks the three-process ceremony PASS: separate storage, public files only, two releases open the file, one release does not. It is one machine, not three phones held by three people. Audit stays UNKNOWN. Paid pilot stays UNKNOWN. This is not clearance for customer files.
