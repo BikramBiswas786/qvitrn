@@ -100,7 +100,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <Link to="/recovery" className="block" onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Recovery lab</span>
-            <span className="block font-mono text-xs text-muted">Synthetic file-key recovery. Not a customer restore.</span>
+            <span className="block font-mono text-xs text-muted">Synthetic file-key recovery. One process unless you move the public cards.</span>
+          </Link>
+          <Link to="/evidence" className="block" onClick={() => setOpen(false)}>
+            <span className="font-serif text-lg">Evidence and gates</span>
+            <span className="block font-mono text-xs text-muted">What passed in a local run. Audit and a three-device ceremony stay unknown.</span>
           </Link>
         </nav>
         <p className="mt-6 font-mono text-xs tracking-widest text-muted uppercase">Demos</p>
@@ -143,6 +147,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link className="underline" to="/action-guard">Action Guard test</Link>
           {" · "}
           <Link className="underline" to="/recovery">Recovery lab</Link>
+          {" · "}
+          <Link className="underline" to="/evidence">Gates</Link>
           . Testnet credit is not a dollar. Network HBAR is separate. No commercial invoice.
         </p>
         {isDemo ? (

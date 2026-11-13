@@ -1,20 +1,40 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { legacyLostKey, rehearse } from "@/lib/continuity/envelope.mjs";
+import { createClaimant, createGuardianIdentity, createOwnerPack, legacyLostKey, openPackWithOwnerKey, releaseFromIdentity } from "@/lib/continuity/envelope.mjs";
+import { snapshot } from "@/lib/readiness/snapshot.mjs";
 
-type Report = Awaited<ReturnType<typeof rehearse>>;
+type Report = Awaited<ReturnType<typeof snapshot>>;
+type Identity = ReturnType<typeof createGuardianIdentity>;
+
+function downloadJson(name: string, value: unknown) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 export function RecoveryPage() {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
+  const [profileNote, setProfileNote] = useState("No guardian keys yet. Generate each one, then move only the public card.");
+  const [identities, setIdentities] = useState<Record<number, Identity>>({});
+  const [pack, setPack] = useState<Awaited<ReturnType<typeof createOwnerPack>> | null>(null);
+  const [claimant, setClaimant] = useState<ReturnType<typeof createClaimant> | null>(null);
+  const [releaseText, setReleaseText] = useState("");
+  const [cardsText, setCardsText] = useState("");
+  const [role, setRole] = useState<Role>("guardian-1");
   const lost = legacyLostKey();
+  const cards = [1, 2, 3].map((index) => identities[index]?.publicCard).filter(Boolean);
 
   async function runLab() {
     setBusy(true);
     setError("");
     try {
-      setReport(await rehearse("synthetic-canary-qvitrn"));
+      setReport(await snapshot());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "the lab failed closed");
     } finally {
@@ -22,53 +42,123 @@ export function RecoveryPage() {
     }
   }
 
+  async function sealImported() {
+    setError("");
+    let cards: unknown;
+    try {
+      cards = JSON.parse(cardsText);
+    } catch {
+      setError("Public cards must be one JSON array of three qv-guardian-public objects.");
+      return;
+    }
+    const list = Array.isArray(cards) ? cards : [cards];
+    const owner = await createOwnerPack("synthetic-profile-canary", list);
+    if (!owner.ok) {
+      setError(owner.detail ?? "owner pack failed");
+      return;
+    }
+    setPack(owner);
+    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey });
+    downloadJson("public-pack.json", owner.publicPack);
+    const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
+    setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. The owner key stayed in this browser. Guardian secrets were not in those cards." : opened.detail);
+  }
+
+  function saveGuardian(index: number) {
+    const made = createGuardianIdentity(index);
+    if (!made.ok) {
+      setError(made.detail ?? "guardian key failed");
+      return;
+    }
+    writeRole(`guardian-${index}`, { identity: made.identity, publicCard: made.publicCard });
+    setIdentities((current) => ({ ...current, [index]: made }));
+    downloadJson(`guardian-${index}-public.json`, made.publicCard);
+    setProfileNote(`Guardian ${index} public card downloaded. The secret stayed in this browser under this role. Send only the public card. Same-tab generation is not a witnessed three-device ceremony.`);
+  }
+
+  async function sealToCards() {
+    if (cards.length !== 3) {
+      setError("Generate public cards 1, 2, and 3 first. A card from another profile can be pasted later; this button uses the three keys in this tab.");
+      return;
+    }
+    setError("");
+    const owner = await createOwnerPack("synthetic-profile-canary", cards);
+    if (!owner.ok) {
+      setError(owner.detail ?? "owner pack failed");
+      return;
+    }
+    setPack(owner);
+    downloadJson("public-pack.json", owner.publicPack);
+    const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
+    setProfileNote(opened.ok ? "Owner key opened the synthetic file. Ciphertext is in the public pack. Guardian secrets are not." : opened.detail);
+  }
+
+  function makeClaimant() {
+    const next = createClaimant();
+    setClaimant(next);
+    downloadJson("claimant-public.json", next.publicCard);
+    setProfileNote("Claimant one-time public key is ready in this tab. A guardian releases a share to that public key only.");
+  }
+
+  function localRelease(index: number) {
+    const identity = identities[index]?.identity;
+    if (!identity || !pack?.ok || !claimant) {
+      setError("Need the guardian identity, the public pack, and a claimant public key in this tab.");
+      return;
+    }
+    const release = releaseFromIdentity(identity, pack.publicPack, unb64(claimant.publicCard.publicKeyB64));
+    if (!release.ok) {
+      setError(release.detail ?? "release failed");
+      return;
+    }
+    downloadJson(`release-${index}.json`, release);
+    setProfileNote(`Guardian ${index} release downloaded. Paste two release objects as a JSON array, then open. One release must fail.`);
+  }
+
+  async function openFromReleases() {
+    if (!pack?.ok || !claimant) {
+      setError("Seal a pack and create a claimant key in this tab first.");
+      return;
+    }
+    try {
+      const parsed = JSON.parse(releaseText);
+      const releases = Array.isArray(parsed) ? parsed : [parsed];
+      const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
+      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64));
+      setProfileNote(opened.ok ? `Opened: ${opened.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : opened.detail);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "release JSON was not usable");
+    }
+  }
+
   function downloadBundle() {
-    if (!report) return;
-    const blob = new Blob([JSON.stringify(report.bundle, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "qv-key-continuity-bundle.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
+    if (!report?.bundle) return;
+    downloadJson("qv-key-continuity-bundle.json", report.bundle);
   }
 
   function downloadReport() {
     if (!report) return;
-    const body = {
-      type: "qv-continuity-test-report@1",
-      synthetic: true,
-      environment: "browser-synthetic",
-      liveProvider: false,
-      network: false,
-      generatedAt: new Date().toISOString(),
-      steps: report.steps,
-      gates: report.gates,
-      passed: report.steps.filter((step) => step.ok).length,
-      failed: report.steps.filter((step) => !step.ok).length,
-    };
-    const blob = new Blob([JSON.stringify(body, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "continuity-test-report.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
+    const { bundle: _bundle, ...body } = report;
+    downloadJson("readiness-report.json", { ...body, bundleIncluded: false, paidPilot: false });
   }
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-20 pb-16 lg:px-8 lg:pt-12">
       <p className="font-mono text-xs tracking-widest text-seal uppercase">
-        Live demo — crypto operations run locally — synthetic files / testnet only
+        Browser-run cryptographic rehearsal on synthetic data — one device until each guardian generates a key elsewhere — no customer restore
       </p>
       <h1 className="mt-2 font-serif text-4xl">Recovery readiness lab</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug">
-        SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER. This tab creates a synthetic file, seals it, and recovers the file key with 2 of 3 shares. It is a one-tab rehearsal. Three accounts in this profile are not three guardians.
+        SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER. Crypto runs in this browser. The server does not receive the file, the DEK, or a guardian share.
       </p>
       <p className="mt-3 font-mono text-xs">
-        Environment: synthetic. Live provider: none.{" "}
+        Rehearsal tenant: rehearsal-testnet-local. Live provider: none. Paid pilot: no.{" "}
         <Link to="/action-guard" className="underline decoration-line underline-offset-4">
           Action Guard
+        </Link>
+        {" · "}
+        <Link to="/evidence" className="underline decoration-line underline-offset-4">
+          Evidence
         </Link>
       </p>
       <p className="mt-4 border border-line bg-surface px-3 py-2 text-sm">{lost.detail}</p>
@@ -88,25 +178,94 @@ export function RecoveryPage() {
           onClick={() => {
             if (!window.confirm("This deletes only the lab result in this tab. It does not touch wallet keys or vault files.")) return;
             setReport(null);
+            setIdentities({});
+            setPack(null);
+            setClaimant(null);
+            setCardsText("");
             setError("");
+            clearRoles();
+            setProfileNote("Lab state in this tab was cleared. Role keys stored for this demo were cleared too.");
           }}
         >
           Reset lab state
         </button>
       </div>
       {error && <p className="mt-3 font-mono text-xs text-seal">{error}</p>}
+      <section className="mt-6 border border-ink p-4">
+        <h2 className="font-serif text-2xl">Separate key generation</h2>
+        <p className="mt-2 text-sm">
+          Each guardian button creates that guardian's ML-KEM key in this tab and downloads a public card plus an identity file. The owner seals a synthetic file to the three public cards only. Two guardian releases open it. One does not. Doing every step here is still one process. The multi-device gate stays UNKNOWN until three separately controlled devices each generate a key and a person records that rehearsal.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[1, 2, 3].map((index) => (
+            <button key={index} type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={() => saveGuardian(index)}>
+              {identities[index] ? `Guardian ${index} ready` : `Generate guardian ${index}`}
+            </button>
+          ))}
+          <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={sealToCards}>
+            Seal to these public cards
+          </button>
+          <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={makeClaimant}>
+            New claimant key
+          </button>
+          <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!pack || !claimant} onClick={() => localRelease(1)}>
+            Release guardian 1
+          </button>
+          <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!pack || !claimant} onClick={() => localRelease(2)}>
+            Release guardian 2
+          </button>
+          <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={openFromReleases}>
+            Open from pasted releases
+          </button>
+        </div>
+        <label className="mt-3 block font-mono text-xs text-muted" htmlFor="releases">
+          Two release JSON objects, as an array
+        </label>
+        <textarea id="releases" className="mt-1 min-h-24 w-full border border-line bg-paper p-2 font-mono text-xs" value={releaseText} onChange={(event) => setReleaseText(event.target.value)} />
+        <p className="mt-2 text-sm" role="status">
+          {profileNote}
+        </p>
+      </section>
+      <section className="mt-6 border border-ink p-4">
+        <h2 className="font-serif text-2xl">Three-profile handoff</h2>
+        <p className="mt-2 text-sm">
+          Open this page in three browser profiles. Each guardian generates a key and sends only the public card. The owner pastes the three cards and downloads the public pack. Two guardians release to the claimant's public key. The ceremony gate stays unknown until those profiles are separate devices a person actually used. This rehearsal is not a paid pilot.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Rehearsal role">
+          {ROLES.map((item) => (
+            <button key={item} type="button" className={`min-h-11 border px-3 font-mono text-xs ${role === item ? "border-ink bg-ink text-paper" : "border-line"}`} onClick={() => setRole(item)}>
+              {item}
+            </button>
+          ))}
+        </div>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
+          <li>On each guardian profile, generate that guardian. Keep the secret. Move only the public JSON.</li>
+          <li>On the owner profile, paste the three public cards and seal. Move only public-pack.json.</li>
+          <li>On the claimant profile, create a claimant key and move only the public card.</li>
+          <li>On two guardian profiles, paste the pack and the claimant public key, then download a release.</li>
+          <li>On the claimant profile, paste two releases and open. One release must fail.</li>
+        </ol>
+        <label className="mt-3 block font-mono text-xs text-muted" htmlFor="cards">
+          Owner: three guardian public cards as a JSON array
+        </label>
+        <textarea id="cards" className="mt-1 min-h-24 w-full border border-line bg-paper p-2 font-mono text-xs" value={cardsText} onChange={(event) => setCardsText(event.target.value)} />
+        <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" onClick={sealImported}>
+          Seal imported public cards
+        </button>
+        <p className="mt-3 text-sm text-muted">Active role: {role}. A note you type here cannot mark the multi-device gate passed.</p>
+      </section>
       {report && (
         <section className="mt-6">
           <h2 className="font-serif text-2xl">This run</h2>
           <p className="mt-2 font-mono text-xs text-muted">
-            {report.steps.filter((step) => step.ok).length} passed, {report.steps.filter((step) => !step.ok).length} failed. Network used: no. One tab: yes.
+            {report.passed} passed, {report.failed} failed. Runner: {report.runner}. Network used: no. Independent devices proven: no. Paid pilot: no.
           </p>
           <ul className="mt-3 divide-y divide-line border border-line">
-            {report.steps.map((step) => (
-              <li key={step.id} className="flex items-center justify-between gap-3 px-3 py-2 font-mono text-xs">
-                <span>{step.id}</span>
+            {report.steps.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 font-mono text-xs">
+                <span>{item.id}</span>
                 <span>
-                  {step.actual} · {step.ok ? "pass" : "fail"}
+                  {item.actual} · {item.ok ? "pass" : "fail"}
                 </span>
               </li>
             ))}
@@ -122,10 +281,36 @@ export function RecoveryPage() {
             ))}
           </ul>
           <p className="mt-3 text-sm text-muted">
-            Verify the download with the site closed: node src/lib/continuity/verify-bundle.mjs qv-key-continuity-bundle.json. The anchor is a local hash. It does not store the file.
+            What leaves this browser: the page assets, and a file only if you download one. This crypto does not call a Q-VITRN API. Offline check, with the site closed: node src/lib/continuity/verify-bundle.mjs qv-key-continuity-bundle.json
           </p>
         </section>
       )}
     </main>
   );
+}
+
+type Role = "guardian-1" | "guardian-2" | "guardian-3" | "owner" | "claimant";
+const ROLES: Role[] = ["guardian-1", "guardian-2", "guardian-3", "owner", "claimant"];
+
+function writeRole(role: string, value: unknown) {
+  try {
+    localStorage.setItem(`qv-rehearsal:v1:${role}`, JSON.stringify(value));
+  } catch {
+    /* private mode: the download is the copy */
+  }
+}
+
+function clearRoles() {
+  try {
+    for (const role of ROLES) localStorage.removeItem(`qv-rehearsal:v1:${role}`);
+  } catch {
+    /* nothing stored */
+  }
+}
+
+function unb64(value: string) {
+  const text = atob(value);
+  const bytes = new Uint8Array(text.length);
+  for (let index = 0; index < text.length; index += 1) bytes[index] = text.charCodeAt(index);
+  return bytes;
 }

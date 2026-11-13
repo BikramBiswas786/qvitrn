@@ -541,6 +541,366 @@ export function verifyBundle(bundle) {
   };
 }
 
+export function exportProfileKits(session) {
+  const envelope = currentEnvelope(session);
+  const publicPack = {
+    type: "qv-profile-public@1",
+    label: "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER",
+    environment: "synthetic",
+    liveProvider: false,
+    ceremony: "profile-artifact-exchange",
+    provenIndependentDevices: false,
+    expectedPlaintext: session.plaintext,
+    envelope,
+    note: "This pack has no DEK, no ML-KEM private key, and no guardian secret. Move each guardian kit to its own browser profile. An automated run that creates the keys in one process is not a three-device ceremony.",
+  };
+  const kits = session.guardians.map((guardian) => ({
+    type: "qv-guardian-kit@1",
+    role: "guardian",
+    id: guardian.id,
+    index: guardian.index,
+    fingerprint: guardian.fingerprint,
+    state: guardian.state,
+    secretKeyB64: b64(guardian.secretKey),
+    publicEnvelope: envelope,
+    warning: "Keep this file in one browser profile. Do not send it to the server.",
+  }));
+  return { publicPack, kits };
+}
+
+export function guardianReleaseFromKit(kit, claimantPublicKey) {
+  if (!kit || kit.type !== "qv-guardian-kit@1") return { ok: false, detail: "not a guardian kit" };
+  const standIn = {
+    guardians: [{
+      id: kit.id,
+      index: kit.index,
+      fingerprint: kit.fingerprint,
+      state: kit.state || "ACTIVE",
+      secretKey: unb64(kit.secretKeyB64),
+    }],
+    envelopes: [kit.publicEnvelope],
+  };
+  return releaseShare(standIn, kit.index, claimantPublicKey);
+}
+
+export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey) {
+  if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
+  const standIn = {
+    plaintext: publicPack.expectedPlaintext,
+    packageDigest: publicPack.envelope.packageDigest,
+    envelopes: [publicPack.envelope],
+  };
+  return recoverWithReleases(standIn, releases, claimantSecretKey);
+}
+
+export async function rehearseProfiles(plaintext = "synthetic-canary-qvitrn") {
+  const session = await createSession(plaintext);
+  const { publicPack, kits } = exportProfileKits(session);
+  const publicText = JSON.stringify(publicPack);
+  const leaked = /secretKey|primarySk|dekB64/.test(publicText);
+  const claimant = ml_kem768.keygen();
+  const one = guardianReleaseFromKit(kits[0], claimant.publicKey);
+  const alone = await claimantOpenFromPack(publicPack, [one], claimant.secretKey);
+  const second = guardianReleaseFromKit(kits[1], claimant.publicKey);
+  const opened = await claimantOpenFromPack(publicPack, [one, second], claimant.secretKey);
+  const steps = [
+    { id: "public-pack-has-no-secret", expected: "clean", actual: leaked ? "leaked" : "clean", ok: leaked === false, network: false },
+    { id: "profile-one-share", expected: "fail", actual: alone.ok ? "opened" : "fail", ok: alone.ok === false, network: false },
+    { id: "profile-pair-1-2", expected: "open", actual: opened.ok ? "open" : opened.detail, ok: opened.ok === true && opened.plaintext === plaintext, network: false },
+  ];
+  return {
+    steps,
+    provenIndependentDevices: false,
+    ceremony: "ONE_PROCESS_CREATED_KEYS_THEN_SPLIT_ARTIFACTS",
+    gates: [
+      { id: "profile-artifact-exchange", result: steps.every((step) => step.ok) ? "PASS" : "FAIL", evidence: "two kits opened the synthetic file; one kit failed" },
+      { id: "multi-device-ceremony", result: "UNKNOWN", evidence: "keys were created in one process; three separately controlled devices have not been recorded" },
+      { id: "real-world-validation", result: "UNKNOWN", evidence: "synthetic testnet rehearsal only; not a customer and not a paid pilot" },
+    ],
+  };
+}
+
+export const REHEARSAL_LABEL = "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER";
+export const REHEARSAL_TENANT = "rehearsal-testnet-local";
+
+export function createGuardianIdentity(index) {
+  const n = Number(index);
+  if (![1, 2, 3].includes(n)) return { ok: false, detail: "guardian index must be 1, 2, or 3" };
+  const keys = ml_kem768.keygen();
+  const id = `guardian-${n}`;
+  const fp = fingerprint(keys.publicKey);
+  return {
+    ok: true,
+    identity: {
+      type: "qv-guardian-identity@1",
+      id,
+      index: n,
+      fingerprint: fp,
+      state: "ACTIVE",
+      secretKeyB64: b64(keys.secretKey),
+      warning: "Keep this identity on the guardian device. Do not send it to a server.",
+    },
+    publicCard: {
+      type: "qv-guardian-public@1",
+      id,
+      index: n,
+      fingerprint: fp,
+      state: "ACTIVE",
+      publicKeyB64: b64(keys.publicKey),
+    },
+  };
+}
+
+function cardToGuardian(card) {
+  if (!card || card.type !== "qv-guardian-public@1") throw new Error("not a guardian public card");
+  if (card.secretKeyB64 || card.secretKey) throw new Error("public card carried a secret");
+  const publicKey = unb64(card.publicKeyB64);
+  if (fingerprint(publicKey) !== card.fingerprint) throw new Error("fingerprint does not match the public key");
+  return { id: card.id, index: card.index, publicKey, fingerprint: card.fingerprint, state: card.state || "ACTIVE" };
+}
+
+export async function createOwnerPack(plaintext, cards) {
+  if (!Array.isArray(cards) || cards.length !== 3) return { ok: false, detail: "three public cards are required" };
+  let guardians;
+  try {
+    guardians = cards.map(cardToGuardian).sort((a, b) => a.index - b.index);
+  } catch (error) {
+    return { ok: false, detail: error.message };
+  }
+  if (guardians.map((item) => item.index).join(",") !== "1,2,3") return { ok: false, detail: "cards must be guardians 1, 2, and 3" };
+  const dek = random(32);
+  const sealed = sealFile(dek, plaintext);
+  const vaultId = `synthetic-${hex(random(8))}`;
+  const primary = ml_kem768.keygen();
+  const dsa = ml_dsa65.keygen();
+  const slh = slh_dsa_sha2_128f.keygen();
+  const signing = { dsaId: "dsa-demo-1", dsaPk: dsa.publicKey, dsaSk: dsa.secretKey, slhId: "slh-demo-1", slhPk: slh.publicKey, slhSk: slh.secretKey };
+  const recipient = { id: "owner-1", publicKey: primary.publicKey, fingerprint: fingerprint(primary.publicKey) };
+  const recovery = await recoveryMaterial(dek, vaultId, 1, sealed.packageDigest, guardians);
+  const registry = [
+    registryEntry(signing.dsaId, DSA_ID, signing.dsaPk, "ACTIVE"),
+    registryEntry(signing.slhId, SLH_ID, signing.slhPk, "ACTIVE"),
+    registryEntry("owner-1", "ML-KEM-768", primary.publicKey, "ACTIVE"),
+    ...guardians.map((guardian) => registryEntry(guardian.id, "ML-KEM-768", guardian.publicKey, "ACTIVE")),
+  ];
+  const envelope = finishEnvelope(
+    publicBody({
+      vaultId,
+      epoch: 1,
+      packageDigest: sealed.packageDigest,
+      nonce: sealed.nonce,
+      ciphertext: sealed.ciphertext,
+      primaryWrap: primaryWrap(dek, vaultId, 1, sealed.packageDigest, recipient),
+      recoverySalt: recovery.recoverySalt,
+      wrappedDek: recovery.wrappedDek,
+      wrappedShares: recovery.wrappedShares,
+      registry,
+      previousEnvelopeDigest: null,
+    }),
+    signing,
+  );
+  return {
+    ok: true,
+    publicPack: {
+      type: "qv-profile-public@1",
+      label: REHEARSAL_LABEL,
+      tenant: REHEARSAL_TENANT,
+      paidPilot: false,
+      environment: "synthetic",
+      liveProvider: false,
+      ceremony: "guardian-public-cards",
+      provenIndependentDevices: false,
+      expectedPlaintext: plaintext,
+      envelope,
+      note: "No DEK and no guardian secret. Each guardian generates a key on their own device and sends only a public card.",
+    },
+    ownerKey: {
+      type: "qv-owner-primary@1",
+      vaultId,
+      secretKeyB64: b64(primary.secretKey),
+      warning: "Owner device only. This is not a guardian key.",
+    },
+  };
+}
+
+export function openPackWithOwnerKey(publicPack, ownerKey) {
+  if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
+  return openWithPrimary({
+    primaryDisabled: false,
+    primarySk: unb64(ownerKey.secretKeyB64),
+    plaintext: publicPack.expectedPlaintext,
+    vaultId: publicPack.envelope.vaultId,
+    packageDigest: publicPack.envelope.packageDigest,
+    envelopes: [publicPack.envelope],
+  });
+}
+
+export function releaseFromIdentity(identity, publicPack, claimantPublicKey) {
+  if (!identity || identity.type !== "qv-guardian-identity@1") return { ok: false, detail: "not a guardian identity" };
+  if (!publicPack?.envelope) return { ok: false, detail: "public pack missing" };
+  return guardianReleaseFromKit(
+    {
+      type: "qv-guardian-kit@1",
+      id: identity.id,
+      index: identity.index,
+      fingerprint: identity.fingerprint,
+      state: identity.state || "ACTIVE",
+      secretKeyB64: identity.secretKeyB64,
+      publicEnvelope: publicPack.envelope,
+    },
+    claimantPublicKey,
+  );
+}
+
+export function createClaimant() {
+  const keys = ml_kem768.keygen();
+  return {
+    publicCard: { type: "qv-claimant-public@1", publicKeyB64: b64(keys.publicKey) },
+    secretKeyB64: b64(keys.secretKey),
+  };
+}
+
+export async function rehearseSeparated(plaintext = "synthetic-separated-canary") {
+  const made = [1, 2, 3].map((index) => createGuardianIdentity(index));
+  if (made.some((item) => item.ok !== true)) {
+    return { steps: [{ id: "separated-keygen", expected: "ok", actual: "identity failed", ok: false, network: false }], provenIndependentDevices: false, ceremony: "SEPARATE_KEYGEN_CALLS_ONE_PROCESS", tenant: REHEARSAL_TENANT, paidPilot: false, gates: [] };
+  }
+  const cards = made.map((item) => item.publicCard);
+  const cardLeak = /secretKey/.test(JSON.stringify(cards));
+  const owner = await createOwnerPack(plaintext, cards);
+  if (!owner.ok) {
+    return {
+      steps: [{ id: "separated-pack-clean", expected: "clean", actual: owner.detail, ok: false, network: false }],
+      provenIndependentDevices: false,
+      ceremony: "SEPARATE_KEYGEN_CALLS_ONE_PROCESS",
+      tenant: REHEARSAL_TENANT,
+      paidPilot: false,
+      gates: [{ id: "separated-keygen", result: "FAIL", evidence: owner.detail }],
+    };
+  }
+  const packLeak = /secretKey|primarySk|dekB64/.test(JSON.stringify(owner.publicPack));
+  const claimant = createClaimant();
+  const claimantPk = unb64(claimant.publicCard.publicKeyB64);
+  const claimantSk = unb64(claimant.secretKeyB64);
+  const one = releaseFromIdentity(made[0].identity, owner.publicPack, claimantPk);
+  const alone = await claimantOpenFromPack(owner.publicPack, [one], claimantSk);
+  const second = releaseFromIdentity(made[1].identity, owner.publicPack, claimantPk);
+  const opened = await claimantOpenFromPack(owner.publicPack, [one, second], claimantSk);
+  const other = ml_kem768.keygen();
+  const left = releaseFromIdentity(made[0].identity, owner.publicPack, other.publicKey);
+  const right = releaseFromIdentity(made[2].identity, owner.publicPack, other.publicKey);
+  const pair13 = await claimantOpenFromPack(owner.publicPack, [left, right], other.secretKey);
+  const primary = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
+  const steps = [
+    { id: "separated-cards-clean", expected: "clean", actual: cardLeak ? "leaked" : "clean", ok: cardLeak === false, network: false },
+    { id: "separated-pack-clean", expected: "clean", actual: packLeak ? "leaked" : "clean", ok: packLeak === false, network: false },
+    { id: "separated-primary-open", expected: "open", actual: primary.ok ? "open" : primary.detail, ok: primary.ok === true, network: false },
+    { id: "separated-one-share", expected: "fail", actual: alone.ok ? "opened" : "fail", ok: alone.ok === false, network: false },
+    { id: "separated-pair-1-2", expected: "open", actual: opened.ok ? "open" : opened.detail, ok: opened.ok === true && opened.plaintext === plaintext, network: false },
+    { id: "separated-pair-1-3", expected: "open", actual: pair13.ok ? "open" : pair13.detail, ok: pair13.ok === true, network: false },
+  ];
+  const passed = steps.every((step) => step.ok);
+  return {
+    steps,
+    provenIndependentDevices: false,
+    ceremony: "SEPARATE_KEYGEN_CALLS_ONE_PROCESS",
+    tenant: REHEARSAL_TENANT,
+    paidPilot: false,
+    gates: [
+      { id: "separated-keygen", result: passed ? "PASS" : "FAIL", evidence: "each guardian key was generated first; the owner received only public cards" },
+      { id: "multi-device-ceremony", result: "UNKNOWN", evidence: "one process created the three keys. Three separately controlled devices are not recorded." },
+      { id: "real-world-validation", result: "UNKNOWN", evidence: "rehearsal tenant only; not a customer and not a paid pilot" },
+    ],
+  };
+}
+
+export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
+  const devices = {
+    1: createGuardianIdentity(1),
+    2: createGuardianIdentity(2),
+    3: createGuardianIdentity(3),
+  };
+  if ([1, 2, 3].some((index) => devices[index].ok !== true)) {
+    return fileExchangeFail("identity failed");
+  }
+  let wireCards;
+  let wirePack;
+  let wireClaimant;
+  try {
+    wireCards = [1, 2, 3].map((index) => publicHandoff(devices[index].publicCard));
+  } catch (error) {
+    return fileExchangeFail(error.message);
+  }
+  const owner = await createOwnerPack(plaintext, wireCards);
+  if (!owner.ok) return fileExchangeFail(owner.detail);
+  try {
+    wirePack = publicHandoff(owner.publicPack);
+    const claimantDevice = createClaimant();
+    wireClaimant = publicHandoff(claimantDevice.publicCard);
+    const claimantPk = unb64(wireClaimant.publicKeyB64);
+    const claimantSk = unb64(claimantDevice.secretKeyB64);
+    const pair12 = [1, 2].map((index) => publicHandoff(releaseFromIdentity(devices[index].identity, wirePack, claimantPk)));
+    const alone = await claimantOpenFromPack(wirePack, [pair12[0]], claimantSk);
+    const opened = await claimantOpenFromPack(wirePack, pair12, claimantSk);
+    const other = createClaimant();
+    const otherPk = unb64(other.publicCard.publicKeyB64);
+    const pair23 = [2, 3].map((index) => publicHandoff(releaseFromIdentity(devices[index].identity, wirePack, otherPk)));
+    const opened23 = await claimantOpenFromPack(wirePack, pair23, unb64(other.secretKeyB64));
+    const primary = openPackWithOwnerKey(wirePack, owner.ownerKey);
+    const ownerKeyOnWire = JSON.stringify(wirePack).includes(owner.ownerKey.secretKeyB64);
+    const steps = [
+      { id: "handoff-cards-public", expected: "public", actual: "public", ok: true, network: false },
+      { id: "handoff-owner-key-stays", expected: "local", actual: ownerKeyOnWire ? "on-wire" : "local", ok: ownerKeyOnWire === false, network: false },
+      { id: "handoff-primary-open", expected: "open", actual: primary.ok ? "open" : primary.detail, ok: primary.ok === true, network: false },
+      { id: "handoff-one-release", expected: "fail", actual: alone.ok ? "opened" : "fail", ok: alone.ok === false, network: false },
+      { id: "handoff-pair-1-2", expected: "open", actual: opened.ok ? "open" : opened.detail, ok: opened.ok === true && opened.plaintext === plaintext, network: false },
+      { id: "handoff-pair-2-3", expected: "open", actual: opened23.ok ? "open" : opened23.detail, ok: opened23.ok === true && opened23.plaintext === plaintext, network: false },
+    ];
+    const passed = steps.every((step) => step.ok);
+    return {
+      steps,
+      provenIndependentDevices: false,
+      ceremony: "SERIALIZED_HANDOFF_ONE_PROCESS",
+      tenant: REHEARSAL_TENANT,
+      paidPilot: false,
+      gates: [
+        {
+          id: "file-exchange-handoff",
+          result: passed ? "PASS" : "FAIL",
+          evidence: "public cards, the public pack, and releases crossed as JSON. Guardian secrets and the owner key stayed on the object that created them.",
+        },
+        {
+          id: "multi-device-ceremony",
+          result: "UNKNOWN",
+          evidence: "the handoff was serialized inside one process. Three separately controlled devices have not been witnessed.",
+        },
+      ],
+    };
+  } catch (error) {
+    return fileExchangeFail(error.message);
+  }
+}
+
+function publicHandoff(value) {
+  const text = JSON.stringify(value);
+  if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey/.test(text)) throw new Error("a secret crossed the handoff");
+  return JSON.parse(text);
+}
+
+function fileExchangeFail(detail) {
+  return {
+    steps: [{ id: "file-exchange-handoff", expected: "pass", actual: detail, ok: false, network: false }],
+    provenIndependentDevices: false,
+    ceremony: "SERIALIZED_HANDOFF_ONE_PROCESS",
+    tenant: REHEARSAL_TENANT,
+    paidPilot: false,
+    gates: [
+      { id: "file-exchange-handoff", result: "FAIL", evidence: detail },
+      { id: "multi-device-ceremony", result: "UNKNOWN", evidence: "handoff did not complete; devices were not witnessed" },
+    ],
+  };
+}
+
 export function legacyLostKey() {
   return {
     ok: false,

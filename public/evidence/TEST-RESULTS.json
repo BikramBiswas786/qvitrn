@@ -1,0 +1,308 @@
+{
+  "type": "qv-readiness-report@1",
+  "label": "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER",
+  "tenant": "rehearsal-testnet-local",
+  "paidPilot": false,
+  "synthetic": true,
+  "liveProvider": false,
+  "network": false,
+  "oneProcess": true,
+  "provenIndependentDevices": false,
+  "audit": "NOT AUDITED",
+  "customerData": "NOT READY FOR REAL CUSTOMER DATA",
+  "walkthrough": "SYNTHETIC CHECKS PASSED IN THIS RUN",
+  "generatedAt": "2026-11-13T07:04:25.131Z",
+  "runner": "node v22.23.3",
+  "command": "node --test src/lib/continuity/envelope.test.mjs src/lib/actionguard/desk.test.mjs src/lib/readiness/snapshot.test.mjs",
+  "steps": [
+    {
+      "id": "primary-open",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "one-share",
+      "expected": "fail",
+      "actual": "fail",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "pair-1-2",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "pair-1-3",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "pair-2-3",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "rotation-ciphertext-unchanged",
+      "expected": "unchanged",
+      "actual": "unchanged",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "rotated-primary-open",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "compromise-new-dek",
+      "expected": "new-digest",
+      "actual": "new-digest",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "legacy-without-wrap",
+      "expected": "impossible",
+      "actual": "impossible",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "offline-bundle",
+      "expected": "verify",
+      "actual": "verify",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "public-pack-has-no-secret",
+      "expected": "clean",
+      "actual": "clean",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "profile-one-share",
+      "expected": "fail",
+      "actual": "fail",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "profile-pair-1-2",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "separated-cards-clean",
+      "expected": "clean",
+      "actual": "clean",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "separated-pack-clean",
+      "expected": "clean",
+      "actual": "clean",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "separated-primary-open",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "separated-one-share",
+      "expected": "fail",
+      "actual": "fail",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "separated-pair-1-2",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "separated-pair-1-3",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "handoff-cards-public",
+      "expected": "public",
+      "actual": "public",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "handoff-owner-key-stays",
+      "expected": "local",
+      "actual": "local",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "handoff-primary-open",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "handoff-one-release",
+      "expected": "fail",
+      "actual": "fail",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "handoff-pair-1-2",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "handoff-pair-2-3",
+      "expected": "open",
+      "actual": "open",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "secret-stays-denied",
+      "expected": "pass",
+      "actual": "DENIED",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "workflow-stays-held",
+      "expected": "pass",
+      "actual": "HELD",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "agent-self-approval",
+      "expected": "pass",
+      "actual": "agent cannot approve itself",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "safe-walk-mock-staged",
+      "expected": "pass",
+      "actual": "MOCK_STAGED",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "demo-tag-not-authenticity",
+      "expected": "pass",
+      "actual": "demo_consistency_tag",
+      "ok": true,
+      "network": false
+    },
+    {
+      "id": "no-merged-claim",
+      "expected": "pass",
+      "actual": "mock-pr-1",
+      "ok": true,
+      "network": false
+    }
+  ],
+  "gates": [
+    {
+      "id": "artifact-integrity",
+      "result": "PASS",
+      "evidence": "verifyBundle"
+    },
+    {
+      "id": "key-continuity",
+      "result": "PASS",
+      "evidence": "rehearse pairs"
+    },
+    {
+      "id": "rotation",
+      "result": "PASS",
+      "evidence": "rotateRecipient + compromise"
+    },
+    {
+      "id": "evidence-availability",
+      "result": "PASS",
+      "evidence": "bundle carries ciphertext; mirror bytes are not assumed"
+    },
+    {
+      "id": "real-world-validation",
+      "result": "UNKNOWN",
+      "evidence": "no buyer, no paid pilot, no independent review"
+    },
+    {
+      "id": "profile-artifact-exchange",
+      "result": "PASS",
+      "evidence": "two kits opened the synthetic file; one kit failed"
+    },
+    {
+      "id": "multi-device-ceremony",
+      "result": "UNKNOWN",
+      "evidence": "keys were created in one process; three separately controlled devices have not been recorded"
+    },
+    {
+      "id": "separated-keygen",
+      "result": "PASS",
+      "evidence": "each guardian key was generated first; the owner received only public cards"
+    },
+    {
+      "id": "file-exchange-handoff",
+      "result": "PASS",
+      "evidence": "public cards, the public pack, and releases crossed as JSON. Guardian secrets and the owner key stayed on the object that created them."
+    },
+    {
+      "id": "action-guard",
+      "result": "PASS",
+      "evidence": "seed desk: secret denied, workflow held, safe path MOCK_STAGED, no live provider"
+    },
+    {
+      "id": "pilot-rehearsal-label",
+      "result": "PASS",
+      "evidence": "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER Tenant rehearsal-testnet-local is a local rehearsal id. paidPilot is false."
+    },
+    {
+      "id": "release-readiness",
+      "result": "UNKNOWN",
+      "evidence": "docs exist in this demo, but there is no named operator, no signed scope, and no independent review"
+    },
+    {
+      "id": "audit",
+      "result": "UNKNOWN",
+      "evidence": "NOT AUDITED. A self-check is not an audit."
+    }
+  ],
+  "passed": 31,
+  "failed": 0,
+  "ceremony": "SEPARATE_KEYGEN_CALLS_ONE_PROCESS",
+  "bundleIncluded": false,
+  "bundleBytes": 50663
+}
