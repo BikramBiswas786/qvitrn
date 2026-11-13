@@ -1,0 +1,53 @@
+{
+  "type": "qv-three-profile-gates@1",
+  "generatedAt": "2026-11-13T07:33:33.499Z",
+  "url": "http://127.0.0.1:8080",
+  "profiles": 3,
+  "extraContexts": [
+    "owner",
+    "claimant"
+  ],
+  "paidPilot": false,
+  "humanDevices": false,
+  "isolatedBrowserProfiles": true,
+  "opened": "Opened: synthetic-profile-canary. Three isolated profiles exchanged public cards only. Human-held devices: not proven.",
+  "oneShare": "Claimant one-time public key is ready in this tab. A guardian releases a share to that public key only.",
+  "isolation": {
+    "hasOwn": true,
+    "hasOther": false,
+    "hasOwner": false
+  },
+  "snapshotVisible": true,
+  "gates": [
+    {
+      "id": "three-isolated-profiles",
+      "result": "PASS",
+      "evidence": "three Chromium contexts generated guardian keys; storage did not cross"
+    },
+    {
+      "id": "public-card-handoff",
+      "result": "PASS",
+      "evidence": "owner sealed from public cards only; two releases opened the synthetic file; one release did not"
+    },
+    {
+      "id": "in-page-snapshot",
+      "result": "PASS",
+      "evidence": "owner profile ran the synthetic recovery snapshot"
+    },
+    {
+      "id": "multi-device-ceremony",
+      "result": "UNKNOWN",
+      "evidence": "three isolated browser profiles on one machine are not three human-held devices"
+    },
+    {
+      "id": "audit",
+      "result": "UNKNOWN",
+      "evidence": "NOT AUDITED"
+    },
+    {
+      "id": "real-world-validation",
+      "result": "UNKNOWN",
+      "evidence": "no buyer, no paid pilot"
+    }
+  ]
+}

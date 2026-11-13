@@ -26,6 +26,8 @@ export function RecoveryPage() {
   const [claimant, setClaimant] = useState<ReturnType<typeof createClaimant> | null>(null);
   const [releaseText, setReleaseText] = useState("");
   const [cardsText, setCardsText] = useState("");
+  const [packText, setPackText] = useState("");
+  const [claimantPublicText, setClaimantPublicText] = useState("");
   const [role, setRole] = useState<Role>("guardian-1");
   const lost = legacyLostKey();
   const cards = [1, 2, 3].map((index) => identities[index]?.publicCard).filter(Boolean);
@@ -59,7 +61,6 @@ export function RecoveryPage() {
     }
     setPack(owner);
     writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey });
-    downloadJson("public-pack.json", owner.publicPack);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
     setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. The owner key stayed in this browser. Guardian secrets were not in those cards." : opened.detail);
   }
@@ -72,8 +73,7 @@ export function RecoveryPage() {
     }
     writeRole(`guardian-${index}`, { identity: made.identity, publicCard: made.publicCard });
     setIdentities((current) => ({ ...current, [index]: made }));
-    downloadJson(`guardian-${index}-public.json`, made.publicCard);
-    setProfileNote(`Guardian ${index} public card downloaded. The secret stayed in this browser under this role. Send only the public card. Same-tab generation is not a witnessed three-device ceremony.`);
+    setProfileNote(`Guardian ${index} public card is ready. The secret stayed in this browser under this role. Send only the public card. Same-tab generation is not a witnessed three-device ceremony.`);
   }
 
   async function sealToCards() {
@@ -96,8 +96,47 @@ export function RecoveryPage() {
   function makeClaimant() {
     const next = createClaimant();
     setClaimant(next);
-    downloadJson("claimant-public.json", next.publicCard);
+    writeRole("claimant", next);
     setProfileNote("Claimant one-time public key is ready in this tab. A guardian releases a share to that public key only.");
+  }
+
+  function releaseStored() {
+    const stored = readRole(role);
+    if (!stored?.identity) {
+      setError("This profile has no guardian identity yet. Generate that guardian here first.");
+      return;
+    }
+    try {
+      const importedPack = JSON.parse(packText);
+      const card = JSON.parse(claimantPublicText);
+      const release = releaseFromIdentity(stored.identity, importedPack, unb64(card.publicKeyB64));
+      if (!release.ok) {
+        setError(release.detail ?? "release failed");
+        return;
+      }
+      writeRole(`${role}:release`, release);
+      setProfileNote(`Release from ${role} is ready. It has no guardian secret. Paste two releases into the claimant profile.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "pack or claimant card was not usable");
+    }
+  }
+
+  async function openPastedPack() {
+    const stored = readRole("claimant");
+    if (!stored?.secretKeyB64) {
+      setError("Create the claimant key in this profile first.");
+      return;
+    }
+    try {
+      const importedPack = JSON.parse(packText);
+      const parsed = JSON.parse(releaseText);
+      const releases = Array.isArray(parsed) ? parsed : [parsed];
+      const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
+      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64));
+      setProfileNote(opened.ok ? `Opened: ${opened.plaintext}. Three isolated profiles exchanged public cards only. Human-held devices: not proven.` : opened.detail);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "pasted pack or releases were not usable");
+    }
   }
 
   function localRelease(index: number) {
@@ -198,14 +237,14 @@ export function RecoveryPage() {
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {[1, 2, 3].map((index) => (
-            <button key={index} type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={() => saveGuardian(index)}>
+            <button key={index} type="button" data-testid={`generate-guardian-${index}`} className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={() => saveGuardian(index)}>
               {identities[index] ? `Guardian ${index} ready` : `Generate guardian ${index}`}
             </button>
           ))}
           <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={sealToCards}>
             Seal to these public cards
           </button>
-          <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={makeClaimant}>
+          <button type="button" data-testid="new-claimant" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={makeClaimant}>
             New claimant key
           </button>
           <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!pack || !claimant} onClick={() => localRelease(1)}>
@@ -221,8 +260,8 @@ export function RecoveryPage() {
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="releases">
           Two release JSON objects, as an array
         </label>
-        <textarea id="releases" className="mt-1 min-h-24 w-full border border-line bg-paper p-2 font-mono text-xs" value={releaseText} onChange={(event) => setReleaseText(event.target.value)} />
-        <p className="mt-2 text-sm" role="status">
+        <textarea id="releases" data-testid="releases" className="mt-1 min-h-24 w-full border border-line bg-paper p-2 font-mono text-xs" value={releaseText} onChange={(event) => setReleaseText(event.target.value)} />
+        <p className="mt-2 text-sm" role="status" data-testid="profile-note">
           {profileNote}
         </p>
       </section>
@@ -233,7 +272,7 @@ export function RecoveryPage() {
         </p>
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Rehearsal role">
           {ROLES.map((item) => (
-            <button key={item} type="button" className={`min-h-11 border px-3 font-mono text-xs ${role === item ? "border-ink bg-ink text-paper" : "border-line"}`} onClick={() => setRole(item)}>
+            <button key={item} type="button" data-testid={`role-${item}`} className={`min-h-11 border px-3 font-mono text-xs ${role === item ? "border-ink bg-ink text-paper" : "border-line"}`} onClick={() => setRole(item)}>
               {item}
             </button>
           ))}
@@ -248,11 +287,27 @@ export function RecoveryPage() {
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="cards">
           Owner: three guardian public cards as a JSON array
         </label>
-        <textarea id="cards" className="mt-1 min-h-24 w-full border border-line bg-paper p-2 font-mono text-xs" value={cardsText} onChange={(event) => setCardsText(event.target.value)} />
-        <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" onClick={sealImported}>
+        <textarea id="cards" data-testid="public-cards" className="mt-1 min-h-24 w-full border border-line bg-paper p-2 font-mono text-xs" value={cardsText} onChange={(event) => setCardsText(event.target.value)} />
+        <button type="button" data-testid="seal-imported" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" onClick={sealImported}>
           Seal imported public cards
         </button>
-        <p className="mt-3 text-sm text-muted">Active role: {role}. A note you type here cannot mark the multi-device gate passed.</p>
+        <label className="mt-3 block font-mono text-xs text-muted" htmlFor="pack">
+          Guardian or claimant: public pack JSON
+        </label>
+        <textarea id="pack" data-testid="pack-json" className="mt-1 min-h-24 w-full border border-line bg-paper p-2 font-mono text-xs" value={packText} onChange={(event) => setPackText(event.target.value)} />
+        <label className="mt-3 block font-mono text-xs text-muted" htmlFor="claimant-public">
+          Guardian: claimant public card
+        </label>
+        <textarea id="claimant-public" data-testid="claimant-public" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={claimantPublicText} onChange={(event) => setClaimantPublicText(event.target.value)} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" data-testid="release-stored" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={releaseStored}>
+            Release this profile's share
+          </button>
+          <button type="button" data-testid="open-pasted" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={openPastedPack}>
+            Open pasted pack
+          </button>
+        </div>
+        <p className="mt-3 text-sm text-muted">Active role: {role}. A note you type here cannot mark a human three-device ceremony passed.</p>
       </section>
       {report && (
         <section className="mt-6">
@@ -291,6 +346,15 @@ export function RecoveryPage() {
 
 type Role = "guardian-1" | "guardian-2" | "guardian-3" | "owner" | "claimant";
 const ROLES: Role[] = ["guardian-1", "guardian-2", "guardian-3", "owner", "claimant"];
+
+function readRole(role: string) {
+  try {
+    const raw = localStorage.getItem(`qv-rehearsal:v1:${role}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 function writeRole(role: string, value: unknown) {
   try {
