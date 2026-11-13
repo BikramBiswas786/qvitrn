@@ -78,13 +78,21 @@ const researchDemo = new Set([
 export function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
+  if (path === "/pitch") return <>{children}</>;
   const isDemo = researchDemo.has(path);
 
   return (
     <div className="min-h-screen lg:pl-60">
-      <aside className={`fixed inset-y-0 left-0 z-20 w-60 border-r border-line bg-paper px-4 py-6 ${open ? "block" : "hidden"} lg:block`}>
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">Q-VITRN</p>
-        <nav className="mt-3 flex flex-col gap-2 border border-ink p-2" data-nav="product">
+      <aside className={`fixed inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-line bg-paper ${open ? "flex" : "hidden"} lg:flex`}>
+        <div className="shrink-0 border-b border-ink px-4 py-4">
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Q-VITRN</p>
+          <Link to="/pitch" className="mt-3 block border border-ink p-2" onClick={() => setOpen(false)}>
+            <span className="font-serif text-lg">Pitch</span>
+            <span className="block font-mono text-xs text-muted">Mechanism, sizes, market, twenty-four uses</span>
+          </Link>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <nav className="flex flex-col gap-2 border border-ink p-2" data-nav="product">
           {product.map((item) => (
             <Link key={item.to} to={item.to} className="block" onClick={() => setOpen(false)}>
               <span className="font-serif text-lg">{item.label}</span>
@@ -132,13 +140,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        </div>
       </aside>
       <button type="button" className="fixed top-3 left-3 z-30 min-h-11 border border-ink bg-paper px-3 font-mono text-xs lg:hidden" onClick={() => setOpen((value) => !value)}>
         {open ? "Close" : "Menu"}
       </button>
       <div className="min-h-screen">
         <p className="border-b border-ink bg-paper py-2 pr-4 pl-24 text-center font-mono text-xs lg:pl-4" data-testid="onboard-bar">
-          New here? <Link className="underline" to="/start">Public onboarding</Link>
+          New here? <Link className="underline" to="/pitch">Pitch</Link>
+          {" · "}
+          <Link className="underline" to="/start">Public onboarding</Link>
           {" · "}
           <Link className="underline" to="/swap">Swap testnet HBAR for QVUSD</Link>
           {" · "}

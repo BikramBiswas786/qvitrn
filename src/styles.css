@@ -11,6 +11,14 @@
   --color-surface: #ebe4d6;
   --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-night: #0c1211;
+  --color-panel: #16201d;
+  --color-panel-2: #1e2b27;
+  --color-foam: #e8f0ea;
+  --color-mist: #93a39a;
+  --color-copper: #e07a4c;
+  --color-signal: #3dbe8c;
+  --color-line-dark: #2c3d36;
   --radius-card: 0.375rem;
 }
 
