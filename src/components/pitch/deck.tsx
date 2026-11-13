@@ -136,9 +136,13 @@ export function PitchDeck() {
   return (
     <div className="min-h-screen bg-night text-foam">
       <div className="lg:grid lg:grid-cols-[240px_1fr]">
-        <aside className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col overflow-y-auto border-r border-line-dark bg-panel px-4 py-5 lg:static lg:h-screen ${open ? "flex" : "hidden"} lg:!flex`}>
-          <p className="font-mono text-xs tracking-widest text-copper uppercase">Q-VITRN pitch</p>
-          <p className="mt-1 font-serif text-2xl leading-tight">The whole desk</p>
+        <aside className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col overflow-y-auto border-r border-[#9a3412] bg-[#e85d04] px-4 py-5 text-[#1a0d09] lg:static lg:h-screen ${open ? "flex" : "hidden"} lg:!flex`}>
+          <p className="font-mono text-xs tracking-widest uppercase">Q-VITRN pitch</p>
+          <h1 className="mt-1 font-serif text-3xl leading-tight">The whole desk</h1>
+          <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
+            <span className="font-serif text-lg">Download this app</span>
+            <span className="block font-mono text-[11px]">qvitrn-app.zip</span>
+          </a>
           <nav className="mt-5 flex flex-col gap-1">
             {sections.map((item) => {
               const Icon = item.icon;
@@ -148,7 +152,7 @@ export function PitchDeck() {
                   key={item.id}
                   type="button"
                   onClick={() => go(item.id)}
-                  className={`flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm ${active ? "bg-panel-2 text-foam" : "text-mist"}`}
+                  className={`flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm ${active ? "bg-[#9a3412] text-[#fff4ec]" : "text-[#1a0d09] hover:bg-[#c2410c]"}`}
                 >
                   <Icon size={16} strokeWidth={1.75} />
                   {item.label}
@@ -156,7 +160,7 @@ export function PitchDeck() {
               );
             })}
           </nav>
-          <Link to="/" className="mt-6 inline-flex min-h-11 items-center gap-2 font-mono text-xs text-mist">
+          <Link to="/" className="mt-6 inline-flex min-h-11 items-center gap-2 font-mono text-xs text-[#1a0d09]">
             <ArrowLeft size={14} />
             Back to the desk
           </Link>

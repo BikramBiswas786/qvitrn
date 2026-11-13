@@ -3,7 +3,7 @@
 @theme {
   --color-ink: #e7f3ec;
   --color-paper: #0b1210;
-  --color-seal: #e07a4c;
+  --color-seal: #e85d04;
   --color-seal-ink: #1a0d09;
   --color-line: #2c4038;
   --color-muted: #8eaba0;
@@ -16,7 +16,7 @@
   --color-panel-2: #1c2b26;
   --color-foam: #e7f3ec;
   --color-mist: #8eaba0;
-  --color-copper: #e07a4c;
+  --color-copper: #ff7a1a;
   --color-signal: #3dbe8c;
   --color-line-dark: #2c4038;
   --radius-card: 0.5rem;
@@ -55,6 +55,17 @@
   h3 {
     font-family: var(--font-serif);
     letter-spacing: -0.02em;
+    color: #ffb072;
+  }
+
+  a {
+    color: #ff8a3d;
+  }
+
+  a.bg-ink,
+  button.bg-ink {
+    background-color: #e85d04;
+    color: #1a0d09;
   }
 
   input,
