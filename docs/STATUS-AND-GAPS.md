@@ -1,37 +1,20 @@
 # STATUS-AND-GAPS.md
 
-Generated: 2026-11-13
-Source commit: 17d60f35 (Action Guard page restore) + prior continuity commits
-Environment: synthetic / testnet only
+Generated from the local snapshot committed with `543afe7`. A PASS is only the check named in that row. See `docs/diligence/STATUS-AND-GAPS.md` and `public/evidence/TEST-RESULTS.json` for the machine-readable run.
 
-## Gates
+| Gate | Status | Evidence |
+| --- | --- | --- |
+| Artifact integrity | PASS | verifyBundle on the synthetic bundle |
+| Key continuity | PASS | primary open, one share fails, each pair opens |
+| Rotation | PASS | same ciphertext on recipient rotation; compromise uses a new DEK |
+| Evidence availability | PASS | bundle carries ciphertext; mirror bytes are not assumed |
+| File-exchange handoff | PASS | public cards, pack, and releases crossed as JSON inside one process |
+| Separated keygen | PASS | owner received public cards only |
+| Action Guard | PASS | secret denied, workflow held, safe path MOCK_STAGED |
+| Pilot rehearsal label | PASS | simulated tenant `rehearsal-testnet-local`; paidPilot is false |
+| Multi-device ceremony | UNKNOWN | three separately controlled devices have not been witnessed |
+| Release readiness | UNKNOWN | no named operator, no signed scope, no independent review |
+| Real-world validation | UNKNOWN | no buyer, no paid pilot, no independent review |
+| Audit | UNKNOWN | NOT AUDITED |
 
-| Gate | Status | Evidence | Notes |
-|------|--------|----------|-------|
-| Artifact integrity | PASS | Local verifyPackage + offline bundle | demo_consistency_tag only; not a production signature |
-| Key continuity (synthetic) | PASS | Recovery lab rehearse() | One-tab simulation; not three-device |
-| Rotation (same DEK) | PASS | envelope.mjs rotateRecipient | Original ciphertext digest unchanged |
-| Evidence availability | PASS | Downloadable bundle + verify-bundle.mjs | externalProof: unavailable |
-| Action Guard controls | PASS | DENIED on secrets, HELD on workflow, MOCK_STAGED on safe path | Mock provider only |
-| Pilot flow (testnet credit) | PASS | Existing /start + /swap pages | Testnet credits are not money |
-| Release readiness docs | PASS | This file + Recovery lab | Clean-checkout commands documented below |
-| Real-world validation | UNKNOWN | None | Zero interviews, zero paid pilots, no independent review, no named operator |
-
-## What remains UNKNOWN
-
-- Independent cryptographic review of vault-core.mjs, vault-pay.mjs, SEAL-SPEC.md, verify.mjs, threshold boundary, and the new continuity module.
-- True multi-device 2-of-3 guardian ceremony.
-- Live GitHub App installation against any repository.
-- Customer data handling, retention, or incident process for real files.
-- Mainnet topic, dollar product, or production launch.
-
-## Clean-checkout commands
-
-```
-git clone https://github.com/BikramBiswas786/qvitrn
-cd qvitrn
-npm install
-npm test
-```
-
-All synthetic activity is labeled as such. No claim of paid pilot, audit, or production readiness.
+This is not a paid pilot. Testnet credits are not money. Customer data is not ready.
