@@ -4,9 +4,12 @@
  * A letter is sealed to the alias key, the inbox file, and a device key.
  * The device key stays in this process. It is not in either file.
  * Those two files do not open the letter. A memory image of this process still can.
+ * The letter opens once (the device key is wiped). To read it again, keep it in a sealed letter store: a file
+ * encrypted under a passphrase (scrypt, AES-256-GCM). The store holds no plaintext and no key from either file.
  * Local files and localhost listeners only: no public mail server, no public name server, no public calendar host. Separate from vault@2.
  */
 import { gcm } from "@noble/ciphers/aes.js";
+import { scrypt } from "@noble/hashes/scrypt.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
@@ -219,8 +222,9 @@ export function sendMail(fromAlias, toCard, subject, body, options = {}) {
  * @param {any} [inbox]
  * @param {any} [receipt]
  * @param {any} [trust]
+ * @param {{ store?: any, passphrase?: string }} [keep] when given, the opened letter is also sealed into this letter store
  */
-export function receiveMail(alias, letter, senderCard, inbox, receipt, trust) {
+export function receiveMail(alias, letter, senderCard, inbox, receipt, trust, keep) {
   if (alias?.type !== "qv-alias@1") return fail("alias refused");
   if (alias.state !== "active" || !alias.boxSk) return fail("alias retired");
   if (inbox?.type !== "qv-inbox@1" || inbox.id !== alias.id || typeof inbox.inboxSk !== "string") return fail("inbox file missing");
@@ -240,11 +244,102 @@ export function receiveMail(alias, letter, senderCard, inbox, receipt, trust) {
     const parsed = JSON.parse(opened);
     if (typeof parsed.subject !== "string" || typeof parsed.body !== "string") return fail("letter refused");
     if (bytesToHex(sha512(te.encode(parsed.subject))) !== letter.subjectHash) return fail("letter refused");
+    /** @type {any} */
+    let kept = null;
+    if (keep) {
+      kept = keepLetter(keep.store, keep.passphrase, letter, parsed.subject, parsed.body);
+      if (!kept.ok) return kept;
+    }
     deviceSk.fill(0);
     devices.delete(alias.id);
+    if (kept) return { ok: true, subject: parsed.subject, body: parsed.body, store: kept.store, detail: "Letter opened and kept in your sealed letter store. The device key in this process was wiped." };
     return { ok: true, subject: parsed.subject, body: parsed.body, detail: "Letter opened. The device key in this process was wiped." };
   } catch {
     return fail("letter refused");
+  }
+}
+
+export const LETTER_STORE_TYPE = "qv-letter-store@1";
+const STORE_CHECK = "qv-letter-store@1|check";
+const STORE_N = 2 ** 15;
+
+/** @param {any} [passphrase] @param {any} [kdf] */
+function storeKey(passphrase, kdf) {
+  if (typeof passphrase !== "string" || passphrase.length < 10 || passphrase.length > 200) return null;
+  if (kdf?.name !== "scrypt" || kdf.N !== STORE_N || kdf.r !== 8 || kdf.p !== 1 || typeof kdf.salt !== "string") return null;
+  return scrypt(te.encode(passphrase), unb64(kdf.salt), { N: kdf.N, r: kdf.r, p: kdf.p, dkLen: 32 });
+}
+
+/** @param {any} [store] @param {any} [passphrase] */
+function unlockStore(store, passphrase) {
+  if (store?.type !== LETTER_STORE_TYPE || !Array.isArray(store.entries) || !store.check) return fail("letter store refused");
+  const key = storeKey(passphrase, store.kdf);
+  if (!key) return fail("passphrase refused");
+  try {
+    const check = td.decode(gcm(key, unb64(store.check.nonce), te.encode(LETTER_STORE_TYPE)).decrypt(unb64(store.check.cipher)));
+    if (check !== STORE_CHECK) return fail("passphrase refused");
+  } catch {
+    key.fill(0);
+    return fail("passphrase refused");
+  }
+  return { ok: true, key };
+}
+
+/** A new, empty sealed letter store. The passphrase is not stored. @param {any} [passphrase] */
+export function createLetterStore(passphrase) {
+  const kdf = { name: "scrypt", N: STORE_N, r: 8, p: 1, salt: b64(randomBytes(16)) };
+  const key = storeKey(passphrase, kdf);
+  if (!key) return fail("passphrase refused");
+  const nonce = randomBytes(12);
+  const check = { nonce: b64(nonce), cipher: b64(gcm(key, nonce, te.encode(LETTER_STORE_TYPE)).encrypt(te.encode(STORE_CHECK))) };
+  key.fill(0);
+  return { ok: true, store: { type: LETTER_STORE_TYPE, kdf, check, entries: [] }, detail: "Sealed letter store created. It is a file; the passphrase is not in it." };
+}
+
+/** @param {any} [entry] */
+function entryAad(entry) {
+  return te.encode(`${LETTER_STORE_TYPE}|${entry.id}|${entry.from}|${entry.to}|${entry.subjectHash}|${entry.letterDigest}`);
+}
+
+/** @param {any} [store] @param {any} [passphrase] @param {any} [letter] @param {any} [subject] @param {any} [body] */
+function keepLetter(store, passphrase, letter, subject, body) {
+  const unlocked = unlockStore(store, passphrase);
+  if (!unlocked.ok) return unlocked;
+  if (store.entries.some(/** @param {any} [item] */ (item) => item.id === letter.id)) {
+    unlocked.key.fill(0);
+    return fail("letter already kept");
+  }
+  const padded = pad(JSON.stringify({ subject, body }));
+  if (!padded) return fail("letter refused");
+  const nonce = randomBytes(12);
+  const entry = { id: letter.id, from: letter.from, to: letter.to, subjectHash: letter.subjectHash, letterDigest: bytesToHex(sha512(te.encode(canonical(letter)))), nonce: b64(nonce), cipher: "" };
+  entry.cipher = b64(gcm(unlocked.key, nonce, entryAad(entry)).encrypt(padded));
+  unlocked.key.fill(0);
+  return { ok: true, store: { ...store, entries: [...store.entries, entry] } };
+}
+
+/**
+ * Read a kept letter again. Needs the store file and its passphrase; any edit to an entry is refused.
+ * @param {any} [store] @param {any} [passphrase] @param {any} [id]
+ */
+export function readKeptLetter(store, passphrase, id) {
+  const unlocked = unlockStore(store, passphrase);
+  if (!unlocked.ok) return unlocked;
+  const entry = store.entries.find(/** @param {any} [item] */ (item) => item.id === id);
+  if (!entry) {
+    unlocked.key.fill(0);
+    return fail("letter not in store");
+  }
+  try {
+    const opened = unpad(gcm(unlocked.key, unb64(entry.nonce), entryAad(entry)).decrypt(unb64(entry.cipher)));
+    if (!opened) return fail("kept letter refused");
+    const parsed = JSON.parse(opened);
+    if (bytesToHex(sha512(te.encode(parsed.subject))) !== entry.subjectHash) return fail("kept letter refused");
+    return { ok: true, subject: parsed.subject, body: parsed.body, from: entry.from, detail: "Read again from your sealed letter store." };
+  } catch {
+    return fail("kept letter refused");
+  } finally {
+    unlocked.key.fill(0);
   }
 }
 
@@ -363,7 +458,14 @@ export async function rehearsePost() {
   const after550 = directory ? deliverSmtp(["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, "RCPT TO:<nobody@qvitrn.local>", "DATA", JSON.stringify(sent.letter), ".", "QUIT"], directory, hosted.trust, hosted.host) : fail("alias refused");
   const strangerFrom = directory ? deliverSmtp(["EHLO qvitrn.local", "MAIL FROM:<ceo@bank.example>", `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"], directory, hosted.trust, hosted.host) : fail("sender is not a listed alias card");
   const wrongFrom = directory ? deliverSmtp(["EHLO qvitrn.local", `MAIL FROM:<${bo.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"], directory, hosted.trust, hosted.host) : fail("MAIL FROM does not match the letter sender");
-  const opened = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox, dialogue.receipt, hosted.trust) : fail("letter refused");
+  const pass = `store-${bytesToHex(randomBytes(8))}`;
+  const made = createLetterStore(pass);
+  const opened = dialogue.ok && made.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox, dialogue.receipt, hosted.trust, { store: made.store, passphrase: pass }) : fail("letter refused");
+  const storeText = opened.store ? JSON.stringify(opened.store) : "";
+  const reread = opened.store ? readKeptLetter(JSON.parse(storeText), pass, dialogue.letter.id) : fail("letter store refused");
+  const badPass = opened.store ? readKeptLetter(opened.store, "not-the-passphrase", dialogue.letter.id) : fail("letter store refused");
+  const editedStore = opened.store ? { ...opened.store, entries: opened.store.entries.map(/** @param {any} [entry] */ (entry) => ({ ...entry, from: card.card.id })) } : null;
+  const edited = editedStore ? readKeptLetter(editedStore, pass, dialogue.letter.id) : fail("letter store refused");
   const wiped = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox, dialogue.receipt, hosted.trust) : fail("device key is not in this process");
   const wrong = sent.ok ? receiveMail(ada.alias, sent.letter, sender.card, ada.inbox) : fail("letter refused");
   const away = sent.ok ? parkDevices() : () => {};
@@ -411,7 +513,12 @@ export async function rehearsePost() {
     { id: "smtp-550-ends-session", ok: after550.ok === false && after550.ended === true && after550.replies.at(-2) === "550 alias refused" && !after550.replies.includes("354 end with .") && !after550.replies.includes("250 queued"), detail: "After a 550 the session ends. DATA is never read and nothing is queued." },
     { id: "mail-from-bound", ok: strangerFrom.detail === "sender is not a listed alias card" && wrongFrom.detail === "MAIL FROM does not match the letter sender", detail: "MAIL FROM must name a listed, signed sender card, and that card must have signed the letter." },
     { id: "delivery-receipt-required", ok: handed.detail === "delivery receipt required" && foreignOpen.detail === "delivery keys are not pinned in your trust root", detail: "A letter handed over outside the mail handshake, or with a receipt from a host your trust root doesn't pin, does not open." },
-    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. Mail handshake delivered with a signed receipt. The letter opens once: the device key was wiped." },
+    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. Mail handshake delivered with a signed receipt. The letter itself opens once: the device key was wiped." },
+    {
+      id: "sealed-letter-store",
+      ok: reread.ok === true && opened.ok === true && reread.subject === opened.subject && reread.body === opened.body && badPass.detail === "passphrase refused" && edited.detail === "kept letter refused" && !storeText.includes(opened.subject ?? "\u0000") && !storeText.includes(bo.inbox.inboxSk) && !storeText.includes(pass),
+      detail: "The opened letter was kept in a sealed store file and read again with its passphrase. A wrong passphrase and an edited entry were refused. The store holds no plaintext, no inbox key, and no passphrase.",
+    },
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },
     { id: "wrong-alias", ok: wrong.ok === false, detail: "Wrong alias refused." },
     { id: "alias-retired", ok: after.detail === "alias retired", detail: "Alias retired." },
@@ -430,7 +537,7 @@ export async function rehearsePost() {
     steps,
     ms,
     status: ok
-      ? `Mail handshake delivered the letter on this device. Saved files refused. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. No public mail server.`
+      ? `Mail handshake delivered the letter on this device. Kept letter read again from the sealed store. Saved files refused. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. No public mail server.`
       : `Post failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }
