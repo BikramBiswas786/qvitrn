@@ -27,8 +27,8 @@ test("public pack + all public points cannot open the lattice note (H1)", () => 
   const env = pub.pack.envelope;
   const member = (g, i) => sealed.members.find((m) => m.groupId === g && m.memberIndex === i);
   // Every committed scalar the oracle could return.
-  const g1 = openOwnShare(member("devices", 1), sealed.vault.pack).share.value;
-  const g3 = openOwnShare(member("offline", 1), sealed.vault.pack).share.value;
+  const g1 = openOwnShare(member("devices", 1), sealed.vault.pack, sealed.trust).share.value;
+  const g3 = openOwnShare(member("offline", 1), sealed.vault.pack, sealed.trust).share.value;
   const root = lagrange0([[1, g1], [3, g3]]);
   assert.ok(Point.BASE.multiply(root).equals(Point.fromBytes(unb64(env.feldman.group[0]))), "oracle stand-in matches the published point");
   const committed = [root, g1, g3];
@@ -40,8 +40,8 @@ test("public pack + all public points cannot open the lattice note (H1)", () => 
     }
   }
   // The real key secret is not the discrete log of any published point.
-  const keyShare1 = openOwnShare(member("devices", 1), sealed.vault.pack).share.key;
-  const keyShare3 = openOwnShare(member("offline", 1), sealed.vault.pack).share.key;
+  const keyShare1 = openOwnShare(member("devices", 1), sealed.vault.pack, sealed.trust).share.key;
+  const keyShare3 = openOwnShare(member("offline", 1), sealed.vault.pack, sealed.trust).share.key;
   const keySecret = lagrange0([[1, keyShare1], [3, keyShare3]]);
   const kp = Point.BASE.multiply(keySecret);
   assert.ok(published.every((p) => !p.equals(kp)), "the key secret has a published point");

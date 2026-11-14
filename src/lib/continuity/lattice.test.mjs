@@ -23,15 +23,15 @@ test("qv-vault@4 opens with the holder and with two groups, and is not hybridAes
   assert.equal(sealed.vault.type, "qv-vault@4");
   assert.equal(JSON.stringify(sealed.vault).includes("hybridAesKey"), true);
   assert.equal(JSON.stringify(sealed.vault).includes(sealed.holder.secretKeyB64), false);
-  const opened = openNote(sealed.vault, sealed.holder);
+  const opened = openNote(sealed.vault, sealed.holder, sealed.trust);
   assert.equal(opened.ok, true);
   assert.equal(opened.plaintext, "vault-canary");
   const groups = recoverNote(sealed.vault, sealed.members, [
     { groupId: "devices", memberIndex: 1 },
     { groupId: "offline", memberIndex: 1 },
-  ]);
+  ], sealed.trust);
   assert.equal(groups.ok, true);
   assert.equal(groups.plaintext, "vault-canary");
-  const alone = recoverNote(sealed.vault, sealed.members, [{ groupId: "offline", memberIndex: 1 }]);
+  const alone = recoverNote(sealed.vault, sealed.members, [{ groupId: "offline", memberIndex: 1 }], sealed.trust);
   assert.equal(alone.ok, false);
 });

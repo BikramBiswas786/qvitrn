@@ -6,11 +6,12 @@ type Sealed = {
   vault: { type: string; hybridAesKey: boolean; note: string; pack: unknown };
   holder: { type: string; secretKeyB64: string; publicKeyB64: string; warning: string };
   members: { groupId: string; groupIndex: number; memberIndex: number; publicKeyB64: string; secretKeyB64: string; type: string }[];
+  trust: unknown;
 };
 
 function takeSealed(value: ReturnType<typeof sealNote>): Sealed | null {
-  if (!value.ok || !("vault" in value) || !value.vault || !value.holder || !value.members) return null;
-  return { vault: value.vault, holder: value.holder, members: value.members };
+  if (!value.ok || !("vault" in value) || !value.vault || !value.holder || !value.members || !("trust" in value) || !value.trust) return null;
+  return { vault: value.vault, holder: value.holder, members: value.members, trust: value.trust };
 }
 
 function openedText(result: { ok: boolean }) {
@@ -47,7 +48,7 @@ export function LatticeNote() {
         return;
       }
       setSealed(next);
-      const holder = openNote(next.vault, next.holder);
+      const holder = openNote(next.vault, next.holder, next.trust);
       const plain = openedText(holder);
       setOpened(plain);
       setNote(plain ? "Holder key opened the same bytes. This file is not a .qvault and hybridAesKey is false." : "detail" in holder && typeof holder.detail === "string" ? holder.detail : "holder key did not open");
@@ -60,7 +61,7 @@ export function LatticeNote() {
 
   function recover(selection: { groupId: string; memberIndex: number }[], label: string) {
     if (!sealed) return;
-    const result = recoverNote(sealed.vault, sealed.members, selection);
+    const result = recoverNote(sealed.vault, sealed.members, selection, sealed.trust);
     const plain = openedText(result);
     if (plain) {
       setNote(`${label}: ${plain}`);
@@ -78,7 +79,7 @@ export function LatticeNote() {
         AES-256-GCM seals this note. The key wrap is ML-KEM-1024, P-384, and X25519 together, then HKDF-SHA-384. That is not the vault@2 SHA-256 combiner above, and this section does not open an old .qvault.
       </p>
       <p className="text-sm text-muted">
-        Recovery is two of three groups: one device, two custodians, or the offline shard. A bad share fails the SHA-384 binding under the category-5 signatures before combine. Feldman is secp256k1 and owner-dealt, so that check is not post-quantum, but the file key now comes from a second shared secret with no published point: solving every public point still leaves the note shut.{" "}
+        Recovery is two of three groups: one device, two custodians, or the offline shard. A bad share fails the SHA-384 binding under the category-5 signatures before combine. Those signatures are checked against a trust root this file does not carry. Feldman is secp256k1 and owner-dealt, so that check is not post-quantum, but the file key now comes from a second shared secret with no published point: solving every public point still leaves the note shut.{" "}
         <Link to="/recovery" className="underline">
           Recovery lab
         </Link>

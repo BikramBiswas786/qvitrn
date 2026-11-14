@@ -21,6 +21,7 @@ import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { Fn, Point } from "../secp-compat.mjs";
 import { canonical } from "./envelope.mjs";
 import { HYBRID_ID, PUBLIC_KEY_BYTES, hybridDecapsulate, hybridEncapsulate, hybridKeygen, hybridSelfCheck } from "./hybrid3.mjs";
+import { createSigner, pinnedDual } from "../trust/trust.mjs";
 
 export { hybridSelfCheck };
 export const LATTICE_TYPE = "qv-lattice@2";
@@ -28,6 +29,8 @@ export const VAULT_TYPE = "qv-vault@4";
 export const DSA_ID = "ML-DSA-87";
 export const SLH_ID = "SLH-DSA-SHA2-256f";
 export { HYBRID_ID };
+
+export const LATTICE_PURPOSE = "lattice-note";
 
 export const LATTICE_POLICY = {
   type: "qv-two-level@1",
@@ -168,7 +171,7 @@ function signBody(body, signing) {
   };
 }
 
-function verifySignatures(body, signatures, registry) {
+function verifySignatures(body, signatures, registry, trust) {
   if (!signatures?.mlDsa87 || !signatures?.slhDsa) return { ok: false, detail: "both category-5 signatures are required" };
   if (signatures.mlDsa87.algorithm !== DSA_ID || signatures.slhDsa.algorithm !== SLH_ID) {
     return { ok: false, detail: "unknown or downgraded signature algorithm" };
@@ -176,6 +179,10 @@ function verifySignatures(body, signatures, registry) {
   const dsaKey = registry.find((item) => item.keyId === signatures.mlDsa87.keyId && item.state === "ACTIVE");
   const slhKey = registry.find((item) => item.keyId === signatures.slhDsa.keyId && item.state === "ACTIVE");
   if (!dsaKey || !slhKey) return { ok: false, detail: "signing key is not an active registry key" };
+  if (dsaKey.publicKey !== signatures.mlDsa87.publicKey || slhKey.publicKey !== signatures.slhDsa.publicKey) {
+    return { ok: false, detail: "signing key is not the trust root" };
+  }
+  if (!pinnedDual(trust, LATTICE_PURPOSE, signatures)) return { ok: false, detail: "signing key is not pinned in your trust root" };
   let bytes;
   try {
     bytes = signedBytes(body);
@@ -383,16 +390,14 @@ function bodyFor(input) {
   };
 }
 
-function newSigning(epoch) {
-  const dsa = ml_dsa87.keygen();
-  const slh = slh_dsa_sha2_256f.keygen();
+function newSigning(epoch, signer) {
   return {
     dsaId: `dsa-e${epoch}`,
-    dsaPk: dsa.publicKey,
-    dsaSk: dsa.secretKey,
+    dsaPk: signer.dsa.publicKey,
+    dsaSk: signer.dsa.secretKey,
     slhId: `slh-e${epoch}`,
-    slhPk: slh.publicKey,
-    slhSk: slh.secretKey,
+    slhPk: signer.slh.publicKey,
+    slhSk: signer.slh.secretKey,
   };
 }
 
@@ -432,7 +437,8 @@ export function createLattice(plaintext) {
   const holderKeys = hybridKeygen();
   const holder = { id: "holder-e1", publicKey: holderKeys.publicKey, secretKey: holderKeys.secretKey, fingerprint: fingerprint(holderKeys.publicKey) };
   const members = generateMembers();
-  const signing = newSigning(epoch);
+  const signer = createSigner(LATTICE_PURPOSE);
+  const signing = newSigning(epoch, signer);
   const recovery = dealRecovery(dek, vaultId, epoch, sealed.packageDigest, members);
   const primaryParts = [vaultId, String(epoch), sealed.packageDigest, holder.fingerprint, "primary"];
   const primary = hybridWrap(holder.publicKey, primaryParts);
@@ -480,6 +486,8 @@ export function createLattice(plaintext) {
       warning: "Holder device only. Not a member share. Not vault@2.",
     },
     signing: exportSigning(signing),
+    trust: signer.trust,
+    signer,
     members: members.map((member) => ({
       type: "qv-lattice-member@1",
       groupId: member.groupId,
@@ -492,20 +500,20 @@ export function createLattice(plaintext) {
   };
 }
 
-export function verifyLattice(pack) {
+export function verifyLattice(pack, trust) {
   const envelope = pack?.envelope ?? pack;
   if (!envelope || envelope.type !== LATTICE_TYPE) return { ok: false, detail: "not a qv-lattice@2 pack" };
   if (envelope.algorithms?.hybrid !== HYBRID_ID) return { ok: false, detail: "hybrid algorithm mismatch" };
   const { signatures, ...body } = envelope;
-  return verifySignatures(body, signatures, envelope.registry ?? []);
+  return verifySignatures(body, signatures, envelope.registry ?? [], trust);
 }
 
 function envelopeOf(pack) {
   return pack?.envelope ?? pack;
 }
 
-export function openHolder(pack, holder) {
-  const verified = verifyLattice(pack);
+export function openHolder(pack, holder, trust) {
+  const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   const envelope = envelopeOf(pack);
   try {
@@ -530,8 +538,8 @@ function commitmentBytes(envelope, groupId) {
   return encoded.map((item) => unb64(item));
 }
 
-export function openOwnShare(identity, pack) {
-  const verified = verifyLattice(pack);
+export function openOwnShare(identity, pack, trust) {
+  const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   return readShare(identity, envelopeOf(pack));
 }
@@ -603,8 +611,8 @@ function plaintextFromRoot(envelope, root) {
   return { plaintext, dek };
 }
 
-export function recoverSelection(pack, members, picks) {
-  const verified = verifyLattice(pack);
+export function recoverSelection(pack, members, picks, trust) {
+  const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   const envelope = envelopeOf(pack);
   const shares = [];
@@ -637,8 +645,8 @@ export function createClaimant() {
   };
 }
 
-export function authorizeClaimant(signing, pack, claimantPublicKey) {
-  const verified = verifyLattice(pack);
+export function authorizeClaimant(signing, pack, claimantPublicKey, trust) {
+  const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   const envelope = envelopeOf(pack);
   let pk;
@@ -661,22 +669,22 @@ export function authorizeClaimant(signing, pack, claimantPublicKey) {
   return { ok: true, auth: { ...body, signatures: signBody(body, signer) } };
 }
 
-function verifyAuth(auth, envelope) {
+function verifyAuth(auth, envelope, trust) {
   if (!auth || auth.type !== "qv-lattice-auth@1") return { ok: false, detail: "claimant authorization missing" };
   const { signatures, ...body } = auth;
   if (body.vaultId !== envelope.vaultId || body.epoch !== envelope.epoch || body.packageDigest !== envelope.packageDigest) {
     return { ok: false, detail: "authorization is for a different file, epoch, or digest" };
   }
-  const checked = verifySignatures(body, signatures, envelope.registry ?? []);
+  const checked = verifySignatures(body, signatures, envelope.registry ?? [], trust);
   if (!checked.ok) return checked;
   return { ok: true, claimantFingerprint: body.claimantFingerprint, nonce: body.nonce };
 }
 
-export function releaseFromMember(identity, pack, claimantPublicKey, auth) {
-  const verified = verifyLattice(pack);
+export function releaseFromMember(identity, pack, claimantPublicKey, auth, trust) {
+  const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   const envelope = envelopeOf(pack);
-  const authCheck = verifyAuth(auth, envelope);
+  const authCheck = verifyAuth(auth, envelope, trust);
   if (!authCheck.ok) return authCheck;
   let claimant;
   try {
@@ -709,8 +717,8 @@ export function releaseFromMember(identity, pack, claimantPublicKey, auth) {
   };
 }
 
-function reconstructReleases(pack, releases, claimantSecretKey) {
-  const verified = verifyLattice(pack);
+function reconstructReleases(pack, releases, claimantSecretKey, trust) {
+  const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   const envelope = envelopeOf(pack);
   const secret = claimantSecretKey instanceof Uint8Array ? claimantSecretKey : unb64(claimantSecretKey);
@@ -754,20 +762,20 @@ function reconstructReleases(pack, releases, claimantSecretKey) {
   }
 }
 
-export function recoverFromReleases(pack, releases, claimantSecretKey) {
-  const opened = reconstructReleases(pack, releases, claimantSecretKey);
+export function recoverFromReleases(pack, releases, claimantSecretKey, trust) {
+  const opened = reconstructReleases(pack, releases, claimantSecretKey, trust);
   if (!opened.ok) return opened;
   return { ok: true, plaintext: opened.plaintext, groups: opened.groups, detail: opened.detail };
 }
 
-export function settleLattice(pack, releases, claimantSecretKey, members) {
-  const opened = reconstructReleases(pack, releases, claimantSecretKey);
+export function settleLattice(pack, releases, claimantSecretKey, members, signer) {
+  const opened = reconstructReleases(pack, releases, claimantSecretKey, signer?.trust);
   if (!opened.ok) return opened;
   const envelope = envelopeOf(pack);
   const epoch = envelope.epoch + 1;
   const holderKeys = hybridKeygen();
   const holder = { id: `holder-e${epoch}`, publicKey: holderKeys.publicKey, secretKey: holderKeys.secretKey, fingerprint: fingerprint(holderKeys.publicKey) };
-  const signing = newSigning(epoch);
+  const signing = newSigning(epoch, signer);
   const kept = members.map((member) => ({
     groupId: member.groupId,
     groupIndex: member.groupIndex,
@@ -840,20 +848,20 @@ export function rehearseLattice(plaintext = "lattice-canary") {
     note("seal", false, sealed.detail);
     return { ok: false, steps };
   }
-  const holderOpen = openHolder(sealed.publicPack, sealed.holder);
+  const holderOpen = openHolder(sealed.publicPack, sealed.holder, sealed.trust);
   note("holder-opens", holderOpen.ok && holderOpen.plaintext === plaintext, holderOpen.detail ?? "");
-  const oneGroup = recoverSelection(sealed.publicPack, sealed.members, picks([["devices", 1]]));
+  const oneGroup = recoverSelection(sealed.publicPack, sealed.members, picks([["devices", 1]]), sealed.trust);
   note("one-group-fails", !oneGroup.ok, oneGroup.detail ?? "");
-  const oneCustodian = recoverSelection(sealed.publicPack, sealed.members, picks([["custodians", 1], ["devices", 1]]));
+  const oneCustodian = recoverSelection(sealed.publicPack, sealed.members, picks([["custodians", 1], ["devices", 1]]), sealed.trust);
   note("custodian-threshold-fails", !oneCustodian.ok, oneCustodian.detail ?? "");
-  const deviceAndCustodians = recoverSelection(sealed.publicPack, sealed.members, picks([["devices", 2], ["custodians", 1], ["custodians", 3]]));
+  const deviceAndCustodians = recoverSelection(sealed.publicPack, sealed.members, picks([["devices", 2], ["custodians", 1], ["custodians", 3]]), sealed.trust);
   note("devices-plus-two-custodians", deviceAndCustodians.ok && deviceAndCustodians.plaintext === plaintext, deviceAndCustodians.detail ?? "");
-  const custodiansAndOffline = recoverSelection(sealed.publicPack, sealed.members, picks([["custodians", 2], ["custodians", 3], ["offline", 1]]));
+  const custodiansAndOffline = recoverSelection(sealed.publicPack, sealed.members, picks([["custodians", 2], ["custodians", 3], ["offline", 1]]), sealed.trust);
   note("custodians-plus-offline", custodiansAndOffline.ok && custodiansAndOffline.plaintext === plaintext, custodiansAndOffline.detail ?? "");
   const claimant = createClaimant();
-  const auth = authorizeClaimant(sealed.signing, sealed.publicPack, unb64(claimant.publicCard.publicKeyB64));
+  const auth = authorizeClaimant(sealed.signing, sealed.publicPack, unb64(claimant.publicCard.publicKeyB64), sealed.trust);
   const wrong = createClaimant();
-  const refused = releaseFromMember(sealed.members[0], sealed.publicPack, unb64(wrong.publicCard.publicKeyB64), auth.auth);
+  const refused = releaseFromMember(sealed.members[0], sealed.publicPack, unb64(wrong.publicCard.publicKeyB64), auth.auth, sealed.trust);
   note("wrong-claimant-refused", auth.ok && !refused.ok, refused.detail ?? "");
   const chosen = [
     ["devices", 1],
@@ -862,22 +870,22 @@ export function rehearseLattice(plaintext = "lattice-canary") {
   const releases = [];
   for (const [groupId, memberIndex] of chosen) {
     const member = sealed.members.find((item) => item.groupId === groupId && item.memberIndex === memberIndex);
-    const released = releaseFromMember(member, sealed.publicPack, unb64(claimant.publicCard.publicKeyB64), auth.auth);
+    const released = releaseFromMember(member, sealed.publicPack, unb64(claimant.publicCard.publicKeyB64), auth.auth, sealed.trust);
     if (!released.ok) {
       note("claimant-release", false, released.detail);
       return { ok: false, steps };
     }
     releases.push(released.release);
   }
-  const claimed = recoverFromReleases(sealed.publicPack, releases, unb64(claimant.secretKeyB64));
+  const claimed = recoverFromReleases(sealed.publicPack, releases, unb64(claimant.secretKeyB64), sealed.trust);
   note("claimant-opens", claimed.ok && claimed.plaintext === plaintext, claimed.detail ?? "");
   const tampered = { ...releases[0], wrappedShare: b64(randomBytes(40)) };
-  const caught = recoverFromReleases(sealed.publicPack, [tampered, releases[1]], unb64(claimant.secretKeyB64));
+  const caught = recoverFromReleases(sealed.publicPack, [tampered, releases[1]], unb64(claimant.secretKeyB64), sealed.trust);
   note("tampered-release-fails", !caught.ok, caught.detail ?? "");
-  const settled = settleLattice(sealed.publicPack, releases, unb64(claimant.secretKeyB64), sealed.members);
+  const settled = settleLattice(sealed.publicPack, releases, unb64(claimant.secretKeyB64), sealed.members, sealed.signer);
   const oldStill = claimed.ok;
-  const oldOnNew = settled.ok ? recoverFromReleases(settled.publicPack, releases, unb64(claimant.secretKeyB64)) : { ok: true };
-  const newHolder = settled.ok ? openHolder(settled.publicPack, settled.holder) : { ok: false, plaintext: "" };
+  const oldOnNew = settled.ok ? recoverFromReleases(settled.publicPack, releases, unb64(claimant.secretKeyB64), sealed.trust) : { ok: true };
+  const newHolder = settled.ok ? openHolder(settled.publicPack, settled.holder, sealed.trust) : { ok: false, plaintext: "" };
   note(
     "settlement-keeps-digest",
     Boolean(settled.ok && oldStill && !oldOnNew.ok && newHolder.ok && newHolder.plaintext === plaintext && settled.publicPack.envelope.packageDigest === sealed.publicPack.envelope.packageDigest),
@@ -902,16 +910,17 @@ export function sealNote(plaintext) {
     holder: sealed.holder,
     members: sealed.members,
     signing: sealed.signing,
+    trust: sealed.trust,
     detail: sealed.detail,
   };
 }
 
-export function openNote(vault, holder) {
+export function openNote(vault, holder, trust) {
   if (vault?.type !== VAULT_TYPE || vault.hybridAesKey !== false) return { ok: false, detail: "not a qv-vault@4 file" };
-  return openHolder(vault.pack, holder);
+  return openHolder(vault.pack, holder, trust);
 }
 
-export function recoverNote(vault, members, selection) {
+export function recoverNote(vault, members, selection, trust) {
   if (vault?.type !== VAULT_TYPE) return { ok: false, detail: "not a qv-vault@4 file" };
-  return recoverSelection(vault.pack, members, selection);
+  return recoverSelection(vault.pack, members, selection, trust);
 }

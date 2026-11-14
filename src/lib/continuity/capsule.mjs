@@ -88,6 +88,10 @@ function parseLine(line) {
   return { group: Number(group[1]), member: Number(member[1]), bytes: payload };
 }
 
+function shareHash(share) {
+  return bytesToHex(sha384(te.encode(canonical({ t: "qv-capsule-share@2", group: share.group, member: share.member, bytes: b64(share.bytes) }))));
+}
+
 function lineOf(share) {
   return `qvcap1 g${share.group} m${share.member} ${encodeShare(share.bytes)}`;
 }
@@ -126,7 +130,7 @@ export async function dealCapsule(secret = randomBytes(32), signer = createSigne
       shares.push({ group: group + 1, member: member + 1, bytes: members[member] });
     }
   }
-  const shareHashes = shares.map((share) => bytesToHex(sha384(share.bytes))).sort();
+  const shareHashes = shares.map((share) => shareHash(share)).sort();
   const statement = {
     type: CAPSULE_TYPE,
     environment: "synthetic",
@@ -139,6 +143,7 @@ export async function dealCapsule(secret = randomBytes(32), signer = createSigne
     limits: [
       "two groups, and two members inside each group",
       "a flipped word fails the checksum",
+      "a swapped group or member label does not open",
       "own 4-letter alphabet and own frame codec",
       "a share line can be recovered from any full-rank set of drip frames",
       "this app has not had an independent review",
@@ -200,7 +205,7 @@ export async function openCapsule(lines, pack, trust) {
   for (const line of lines || []) {
     const share = parseLine(line);
     if (!share) return fail("share line refused");
-    const hash = bytesToHex(sha384(share.bytes));
+    const hash = shareHash(share);
     if (!allowed.has(hash)) return fail("share is not in this capsule");
     parsed.push(share);
   }
@@ -240,6 +245,8 @@ export async function rehearseCapsule() {
   const alphabet = "bcdfghjklmnprstv";
   parts[3] = alphabet[(alphabet.indexOf(word[0]) + 1) % alphabet.length] + word.slice(1);
   const flipped = await openCapsule([parts.join(" "), dealt.lines[1], dealt.lines[3], dealt.lines[4]], dealt.pack, dealt.trust);
+  const swapped = dealt.lines[0].replace(" g1 m1 ", " g3 m3 ");
+  const relabeled = await openCapsule([swapped, dealt.lines[3], dealt.lines[4], dealt.lines[6]], dealt.pack, dealt.trust);
   const checked = checkShareLine(dealt.lines[0]);
   const gap = inspectLines([dealt.lines[0], dealt.lines[1], dealt.lines[3]]);
   const sprayed = spray(te.encode(dealt.lines[0]));
@@ -257,6 +264,7 @@ export async function rehearseCapsule() {
     { id: "two-levels-open", ok: opened.ok === true && equal(opened.secret, secret), detail: "Two levels opened." },
     { id: "one-group-refused", ok: oneGroup.detail === "one group is not enough", detail: "One group refused." },
     { id: "flipped-word-refused", ok: flipped.ok === false, detail: "A flipped word refused." },
+    { id: "swapped-label-refused", ok: relabeled.ok === false && relabeled.detail === "share is not in this capsule", detail: "A swapped label refused." },
     { id: "drip-frames-any-order", ok: lineBack === dealt.lines[0], detail: "The share line came back from the parity frames, in any order." },
     { id: "frames", ok: framed.ok === true && frameLine === dealt.lines[0] && framed.frames.length > 2, detail: "Line recovered even with the first two frames dropped." },
     { id: "unpinned-keys-refused", ok: foreignOpen.ok === false, detail: "Keys not pinned in your trust root were refused." },

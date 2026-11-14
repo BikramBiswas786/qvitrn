@@ -14,11 +14,11 @@ test("either hybrid half fails closed, and the share hash is inside the signed p
   const last = hash.at(-1);
   flipped.envelope.shares[0].shareHash = `${hash.slice(0, -1)}${last === "a" ? "b" : "a"}`;
   assert.notEqual(flipped.envelope.shares[0].shareHash, sealed.publicPack.envelope.shares[0].shareHash);
-  assert.equal(verifyLattice(flipped).ok, false);
+  assert.equal(verifyLattice(flipped, sealed.trust).ok, false);
   const downgraded = structuredClone(sealed.publicPack);
   downgraded.envelope.type = "qv-lattice@1";
-  assert.equal(verifyLattice(downgraded).ok, false);
-  const opened = openHolder(sealed.publicPack, sealed.holder);
+  assert.equal(verifyLattice(downgraded, sealed.trust).ok, false);
+  const opened = openHolder(sealed.publicPack, sealed.holder, sealed.trust);
   assert.equal(opened.plaintext, "bind-canary");
 });
 
@@ -34,18 +34,18 @@ test("stress: random files, failed groups, and a time budget", () => {
     assert.equal(sealed.vault.type, "qv-vault@4");
     assert.equal(JSON.stringify(sealed.vault).includes(sealed.holder.secretKeyB64), false);
     const t1 = performance.now();
-    const opened = openNote(sealed.vault, sealed.holder);
+    const opened = openNote(sealed.vault, sealed.holder, sealed.trust);
     openTimes.push(performance.now() - t1);
     assert.equal(opened.ok, true);
     assert.equal(opened.plaintext, plaintext);
     const wrong = { ...sealed.holder, secretKeyB64: sealed.members[0].secretKeyB64 };
-    assert.equal(openNote(sealed.vault, wrong).ok, false);
-    assert.equal(recoverNote(sealed.vault, sealed.members, [{ groupId: "devices", memberIndex: 1 }]).ok, false);
-    assert.equal(recoverNote(sealed.vault, sealed.members, [{ groupId: "custodians", memberIndex: 1 }]).ok, false);
+    assert.equal(openNote(sealed.vault, wrong, sealed.trust).ok, false);
+    assert.equal(recoverNote(sealed.vault, sealed.members, [{ groupId: "devices", memberIndex: 1 }], sealed.trust).ok, false);
+    assert.equal(recoverNote(sealed.vault, sealed.members, [{ groupId: "custodians", memberIndex: 1 }], sealed.trust).ok, false);
     const pair = recoverNote(sealed.vault, sealed.members, [
       { groupId: "devices", memberIndex: 2 },
       { groupId: "offline", memberIndex: 1 },
-    ]);
+    ], sealed.trust);
     assert.equal(pair.ok, true);
     assert.equal(pair.plaintext, plaintext);
   }
