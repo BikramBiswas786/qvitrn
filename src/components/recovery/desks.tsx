@@ -58,17 +58,6 @@ export function CategoryDesks() {
       setBusy(false);
     }
   }
-    setBusy(true);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    try {
-      const report = (await rehearseDkg()) as { ok: boolean; ms: number; status: string };
-      setDkgNote(report.ok ? `${report.status} ${report.ms} ms.` : "DKG rehearsal failed closed.");
-    } catch (cause) {
-      setDkgNote(cause instanceof Error ? cause.message : "DKG rehearsal failed");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <section className="mt-8 border border-line bg-paper p-4" data-testid="category5-desks">
@@ -109,6 +98,7 @@ export function CategoryDesks() {
         {busy ? "Running the desk…" : "Run fountain, mail, calendar, alias, and login"}
       </button>
       <p className="mt-2 text-sm" data-testid="all-status" role="status">{allNote}</p>
+      <button type="button" className="mt-3 min-h-11 border border-ink px-3 font-mono text-xs" data-testid="lattice-run" disabled={busy} onClick={run}>
         {busy ? "Running lattice…" : "Run the lattice rehearsal"}
       </button>
       <p className="mt-2 text-sm" data-testid="lattice-status" role="status">{note}</p>
