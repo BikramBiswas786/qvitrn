@@ -4,7 +4,8 @@
  * Each process has its own private temp directory; only public files go to the shared directory.
  * The parent never reads a joint share or a key. Sealing runs in guardian 1 with two joint shares (the threshold),
  * and the second share arrives sealed to guardian 1's card. That sealing process holds the file key briefly.
- * Each process signs with keys it made itself; nothing outside pins them. Not three witnessed devices. Not an audit.
+ * Each process signs with keys it made itself. The opener pins those keys in its own trust root when the contributions
+ * arrive and refuses a pack signed by any other keys. Not three witnessed devices. Not an audit.
  * The browser cannot spawn these processes. The node test does.
  */
 import { spawn } from "node:child_process";
@@ -12,7 +13,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { finishDkg } from "./dkg.mjs";
+import { finishDkg, reSignedDkg } from "./dkg.mjs";
 
 const worker = fileURLToPath(new URL("./ceremony-worker.mjs", import.meta.url));
 
@@ -49,6 +50,8 @@ export async function rehearseCeremony(plaintext = "ceremony-canary-kappa") {
     push("three-processes-card", cards.every((item) => item.code === 0), "Three guardians and one opener wrote public cards.");
     const contributions = await Promise.all([1, 2, 3].map((index) => go("contribute", index)));
     push("three-processes-contribute", contributions.every((item) => item.code === 0), contributions.find((item) => item.code !== 0)?.err || "Three processes wrote contributions.");
+    const pinned = await go("pin", 0);
+    push("opener-pins-signers", pinned.code === 0, pinned.err || "The opener pinned contribution 1's ML-DSA key and contribution 2's SLH-DSA key in its own trust root.");
     const joints = await Promise.all([1, 2, 3].map((index) => go("joint", index)));
     push("three-processes-joint", joints.every((item) => item.code === 0), joints.find((item) => item.code !== 0)?.err || "Each process checked every share against the Pedersen commitments.");
     const contributionFiles = await Promise.all([1, 2, 3].map((index) => readJson(shared, `contrib-${index}.json`)));
@@ -70,6 +73,12 @@ export async function rehearseCeremony(plaintext = "ceremony-canary-kappa") {
     const opened = packed.ok && handoffs.every((item) => item.code === 0) ? await go("open", 0) : { code: 1, err: "" };
     const openedFile = opened.code === 0 ? await readJson(own[0], "opened.json") : { ok: false, plaintext: "", detail: "" };
     push("opened-in-another-process", opened.code === 0 && openedFile.plaintext === plaintext, openedFile.detail || opened.err || "Open process failed.");
+    if (packed.ok) {
+      await writeFile(join(shared, "pack.json"), JSON.stringify(reSignedDkg(packed.pack)));
+      const forged = handoffs.every((item) => item.code === 0) ? await go("open", 0) : { code: 0, err: "" };
+      const said = forged.code !== 0 ? (await readJson(shared, "result-open-0.json")).detail : "";
+      push("re-signed-pack-refused", forged.code !== 0 && said === "key-deal signer keys are not pinned in your trust root", said || "A re-signed pack was opened.");
+    }
     const sharedNames = await readdir(shared);
     const sharedText = (await Promise.all(sharedNames.filter((name) => name.endsWith(".json")).map((name) => readFile(join(shared, name), "utf8")))).join("\n");
     push("parent-holds-no-share", !sharedText.includes("jointShare") && !sharedText.includes("kemSk") && !sharedText.includes("dsaSk"), "The shared directory holds no joint share and no key in the clear. The parent never read one.");
@@ -95,7 +104,7 @@ export async function rehearseCeremony(plaintext = "ceremony-canary-kappa") {
       witnessed: false,
       processes: 3,
       status: ok
-        ? "Three processes opened the file. Separate private directories. A tampered contribution was refused. Signing keys are made by those processes, not pinned outside them. Not a witnessed room. Not an audit."
+        ? "Three processes opened the file. Separate private directories. A tampered contribution was refused. Signing keys are made by those processes and pinned by the opener; a re-signed pack was refused. Not a witnessed room. Not an audit."
         : `Ceremony failed. ${steps.filter(/** @param {any} [step] */ (step) => !step.ok).map(/** @param {any} [step] */ (step) => step.id).join(", ")}`,
     };
   } finally {

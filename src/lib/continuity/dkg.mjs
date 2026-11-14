@@ -8,6 +8,9 @@
  * The file key is SHA-384 of the joint scalar. No contribution contains it.
  * ML-DSA-65 is signed by contribution 1. SLH-DSA-SHA2-128f is signed by contribution 2.
  * One rehearsal can call both. The secret keys are not in the pack.
+ * Pinning: the opener pins those two public keys in its own trust root under key-deal/ML-DSA-65 and
+ * key-deal/SLH-DSA-SHA2-128f when the contributions arrive. With that trust, verifyDkg and dkgOpen refuse a pack
+ * whose keys are not pinned, even if its signatures check. Without trust the result says "self-consistent only".
  * Not an audit. Not three witnessed devices. Not a mailbox.
  */
 import { gcm } from "@noble/ciphers/aes.js";
@@ -17,8 +20,12 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { slh_dsa_sha2_128f } from "@noble/post-quantum/slh-dsa.js";
 import { Fn, Point } from "../secp-compat.mjs";
+import { createTrustRoot, foreignTrust, isPinned, shortOwner } from "../trust/trust.mjs";
 
 export const DKG_TYPE = "qv-dkg@2";
+export const KEY_DEAL_PURPOSE = "key-deal";
+const DSA_PIN = `${KEY_DEAL_PURPOSE}/ML-DSA-65`;
+const SLH_PIN = `${KEY_DEAL_PURPOSE}/SLH-DSA-SHA2-128f`;
 const te = new TextEncoder();
 const td = new TextDecoder();
 
@@ -351,8 +358,27 @@ export function finishDkg(body, ml, slh) {
   return { ok: true, pack };
 }
 
-/** @param {any} [pack] */
-export function verifyDkg(pack) {
+/**
+ * The opener's trust root for one key deal: pins contribution 1's ML-DSA key and contribution 2's SLH-DSA key,
+ * read from the contribution files when they arrive. Keep `trust` (or its owner fingerprint); never take keys from a pack.
+ * @param {any} [contributions]
+ */
+export function pinKeyDeal(contributions) {
+  const dsa = Array.isArray(contributions) ? contributions.find((item) => item?.index === 1) : null;
+  const slh = Array.isArray(contributions) ? contributions.find((item) => item?.index === 2) : null;
+  if (!dsa?.dsaPk || !slh?.slhPk) return fail("contribution signer keys missing");
+  const made = createTrustRoot("key deal signers", [
+    { purpose: DSA_PIN, algorithm: "ML-DSA-65", publicKey: unb64(dsa.dsaPk) },
+    { purpose: SLH_PIN, algorithm: "SLH-DSA-SHA2-128f", publicKey: unb64(slh.slhPk) },
+  ]);
+  return { ok: true, trust: made.trust };
+}
+
+/**
+ * Signatures must check. With `trust`, both signer keys must also be pinned there for the key deal.
+ * @param {any} [pack] @param {any} [trust]
+ */
+export function verifyDkg(pack, trust) {
   if (!pack || pack.type !== DKG_TYPE || !pack.body) return fail("not a qv-dkg@1 pack");
   const bytes = te.encode(canonical(pack.body));
   let dsaOk = false;
@@ -364,12 +390,20 @@ export function verifyDkg(pack) {
     return fail("signature bytes refused");
   }
   if (!dsaOk || !slhOk) return fail("a contribution signature did not verify");
-  return { ok: true };
+  if (!trust) return { ok: true, pinned: false, assurance: "self-consistent only", detail: "Signatures check against keys carried in the pack. Nothing outside the pack pins them." };
+  let pinned = false;
+  try {
+    pinned = isPinned(trust, DSA_PIN, unb64(pack.body.dsaPk)) && isPinned(trust, SLH_PIN, unb64(pack.body.slhPk));
+  } catch {
+    pinned = false;
+  }
+  if (!pinned) return fail("key-deal signer keys are not pinned in your trust root");
+  return { ok: true, pinned: true, assurance: "pinned", detail: `Signer keys pinned by trust root ${shortOwner(trust)}.` };
 }
 
-/** @param {any} [pack] @param {any} [joints] */
-export async function dkgOpen(pack, joints) {
-  const verdict = verifyDkg(pack);
+/** @param {any} [pack] @param {any} [joints] @param {any} [trust] */
+export async function dkgOpen(pack, joints, trust) {
+  const verdict = verifyDkg(pack, trust);
   if (!verdict.ok) return verdict;
   if (!Array.isArray(joints) || joints.length < 2) return fail("threshold is 2");
   for (const joint of joints.slice(0, 2)) {
@@ -388,7 +422,24 @@ export async function dkgOpen(pack, joints) {
     return fail("shares did not open the file");
   }
   if (bytesToHex(sha384(te.encode(plain))) !== pack.body.noteDigest) return fail("file digest moved");
-  return { ok: true, plaintext: plain, detail: "Opened from two joint shares. Neither contribution was the file key." };
+  const signer = verdict.pinned ? `Signers pinned by trust root ${shortOwner(trust)}.` : "Signers self-consistent only (no trust root given).";
+  return { ok: true, plaintext: plain, pinned: Boolean(verdict.pinned), detail: `Opened from two joint shares. Neither contribution was the file key. ${signer}` };
+}
+
+/**
+ * Test helper: the same body re-signed by fresh keys that the pack now carries. Its signatures check.
+ * @param {any} [pack]
+ */
+export function reSignedDkg(pack) {
+  const dsa = ml_dsa65.keygen();
+  const slh = slh_dsa_sha2_128f.keygen();
+  const body = { ...pack.body, dsaPk: b64(dsa.publicKey), slhPk: b64(slh.publicKey) };
+  const bytes = te.encode(canonical(body));
+  return {
+    type: DKG_TYPE,
+    body,
+    signatures: { mlDsa65: { algorithm: "ML-DSA-65", value: b64(ml_dsa65.sign(bytes, dsa.secretKey)) }, slhDsa: { algorithm: "SLH-DSA-SHA2-128f", value: b64(slh_dsa_sha2_128f.sign(bytes, slh.secretKey)) } },
+  };
 }
 
 /** Test helper: a contribution whose box for guardian 1 carries a random value share and the honest blinding share. * @param {any} [contribution]
@@ -442,8 +493,20 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   const wrongSigner = drafted.ok ? signDkgMl(drafted.body, made[1].local) : fail("no body");
   push("split-signers", ml.ok && slh.ok && !wrongSigner.ok, "ML-DSA is contribution 1. SLH-DSA is contribution 2. Contribution 2 cannot mint the ML-DSA signature.");
   const packed = drafted.ok ? finishDkg(drafted.body, ml, slh) : drafted;
-  const opened = packed.ok ? await dkgOpen(packed.pack, [joints[0], joints[2]]) : packed;
-  push("two-shares-open", opened.ok && opened.plaintext === plaintext, opened.detail || "open failed");
+  const pinnedBy = pinKeyDeal(made.map((item) => item.contribution));
+  const trust = pinnedBy.ok ? pinnedBy.trust : null;
+  const opened = packed.ok && trust ? await dkgOpen(packed.pack, [joints[0], joints[2]], trust) : packed;
+  push("two-shares-open", opened.ok && opened.plaintext === plaintext && opened.pinned === true, opened.detail || "open failed");
+  const forged = packed.ok ? reSignedDkg(packed.pack) : null;
+  const forgedLoose = forged ? verifyDkg(forged) : fail("no pack");
+  const forgedPinned = forged && trust ? await dkgOpen(forged, [joints[0], joints[2]], trust) : fail("no pack");
+  push(
+    "unpinned-signers-refused",
+    forgedLoose.ok && forgedLoose.assurance === "self-consistent only" && !forgedPinned.ok && forgedPinned.detail === "key-deal signer keys are not pinned in your trust root",
+    "A pack re-signed with other keys checks only as self-consistent; with the opener's trust root it is refused.",
+  );
+  const otherOwner = packed.ok ? verifyDkg(packed.pack, foreignTrust()) : fail("no pack");
+  push("other-trust-root-refused", !otherOwner.ok, otherOwner.detail || "another owner's trust root was accepted");
   const ownOnly = packed.ok
     ? await dkgOpen(packed.pack, made[0].local.ownShares.slice(0, 2).map(/** @param {any} [share] */ (share) => ({ index: share.x, jointShare: Fn.toBytes(share.y), jointBlind: share.blind })))
     : fail("no pack");
@@ -462,7 +525,7 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
     steps,
     ms: Date.now() - started,
     status: ok
-      ? "DKG: 3 contributions, every combined share checked against Pedersen commitments, a cheating contributor refused, file opened from two joint shares. Not an audit. Not three devices."
+      ? "DKG: 3 contributions, every combined share checked against Pedersen commitments, a cheating contributor refused, file opened from two joint shares, signer keys pinned in the opener's trust root and re-signed packs refused. Not an audit. Not three devices."
       : "DKG rehearsal failed closed.",
   };
 }

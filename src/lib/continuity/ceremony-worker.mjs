@@ -11,7 +11,7 @@ import { gcm } from "@noble/ciphers/aes.js";
 import { randomBytes } from "@noble/hashes/utils.js";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { Fn } from "../secp-compat.mjs";
-import { dkgBody, dkgContribute, dkgJoint, dkgOpen, signDkgMl, signDkgSlh } from "./dkg.mjs";
+import { dkgBody, dkgContribute, dkgJoint, dkgOpen, pinKeyDeal, signDkgMl, signDkgSlh } from "./dkg.mjs";
 
 const [command, shared, own, indexText, toText] = process.argv.slice(2);
 const index = Number(indexText);
@@ -79,6 +79,13 @@ try {
     writeFileSync(join(own, `device-${index}.json`), JSON.stringify(device));
     finish({ ok: true, detail: "contribution written" });
   }
+  if (command === "pin") {
+    // The opener pins contribution 1's ML-DSA key and contribution 2's SLH-DSA key in its own trust root, kept in its own directory.
+    const pinned = pinKeyDeal([1, 2, 3].map((item) => readShared(`contrib-${item}.json`)));
+    if (!pinned.ok) finish(pinned);
+    writeFileSync(join(own, "trust.json"), JSON.stringify(pinned.trust));
+    finish({ ok: true, detail: "key-deal signers pinned in the opener's trust root" });
+  }
   if (command === "joint") {
     const device = readOwn(`device-${index}.json`);
     const contributions = [1, 2, 3].map((item) => readShared(`contrib-${item}.json`));
@@ -128,7 +135,7 @@ try {
   if (command === "open") {
     const pack = readShared("pack.json");
     const joints = [1, 2].map((from) => openHandoff(from));
-    const opened = await dkgOpen(pack, joints);
+    const opened = await dkgOpen(pack, joints, readOwn("trust.json"));
     writeFileSync(join(own, "opened.json"), JSON.stringify({ ok: opened.ok, plaintext: opened.plaintext || "", detail: opened.detail || "" }));
     finish(opened.ok ? { ok: true, detail: opened.detail } : opened);
   }
