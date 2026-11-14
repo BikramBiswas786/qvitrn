@@ -6,10 +6,12 @@
  * A different verifier refuses it. Accept needs the head file and a ticket key.
  * That ticket key is not in the verifier and not in the head file.
  * A saved head cannot read the claims. This process can, once.
- * A memory image of this process still can. Not OIDC, not SD-JWT, not FHE, not an audit.
+ * The disclosed claims are an SD-JWT tilde form signed with ML-DSA-87, then sealed to the ticket.
+ * An authorization code is redeemed once in this process. A saved code string is not enough.
+ * The ticket bytes are wiped after accept. Not a public issuer. Not FHE. Not an audit.
  */
 import { gcm } from "@noble/ciphers/aes.js";
-import { sha512 } from "@noble/hashes/sha2.js";
+import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
@@ -91,6 +93,7 @@ function signedBytes(statement) {
 
 const directory = new Map();
 const tickets = new Map();
+const codes = new Map();
 
 function slot(id) {
   if (!directory.has(id)) directory.set(id, { issued: new Set(), spent: new Set() });
@@ -161,7 +164,7 @@ export function issueCredential(claims) {
     maySpend: false,
     curve: "none",
     liveTopic: false,
-    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "a saved head file does not hold the ticket key"],
+    limits: ["local authorization code", "SD-JWT tilde form signed with ML-DSA-87", "not a public issuer", "not FHE", "a saved head file does not hold the ticket key"],
   };
   const dsa = ml_dsa87.keygen();
   const slh = slh_dsa_sha2_256f.keygen();
@@ -174,6 +177,7 @@ export function issueCredential(claims) {
     proofs: tree.proofs,
     holderPublic: b64(holder.publicKey),
     holderSecret: b64(holder.secretKey),
+    issuerSecret: b64(dsa.secretKey),
     signatures: {
       mlDsa87: { algorithm: "ML-DSA-87", publicKey: b64(dsa.publicKey), value: b64(ml_dsa87.sign(bytes, dsa.secretKey)) },
       slhDsa: { algorithm: "SLH-DSA-SHA2-256f", publicKey: b64(slh.publicKey), value: b64(slh_dsa_sha2_256f.sign(bytes, slh.secretKey)) },
@@ -200,6 +204,94 @@ function verifyCredential(credential) {
   return { ok: true };
 }
 
+function b64urlText(text) {
+  return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
+}
+
+function b64urlBytes(bytes) {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return b64urlText(text);
+}
+
+function unb64url(value) {
+  const pad = value.length % 4 === 0 ? "" : "=".repeat(4 - (value.length % 4));
+  const text = atob(value.replaceAll("-", "+").replaceAll("_", "/") + pad);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i);
+  return out;
+}
+
+function sdCompact(credential, disclosed) {
+  const disclosures = disclosed.map((item) => b64urlText(JSON.stringify([item.salt, item.key, item.value])));
+  const digests = disclosures.map((item) => b64urlBytes(sha256(te.encode(item)))).sort();
+  const header = b64urlText(JSON.stringify({ alg: "ML-DSA-87", typ: "qv-sdjwt@1" }));
+  const payload = b64urlText(canonical({ _sd: digests, _sd_alg: "sha-256", root: credential.statement.root }));
+  const input = `${header}.${payload}`;
+  const sig = b64urlBytes(ml_dsa87.sign(te.encode(input), unb64(credential.issuerSecret)));
+  return `${input}.${sig}~${disclosures.join("~")}`;
+}
+
+function readSd(compact, publicKey) {
+  if (typeof compact !== "string" || !compact.includes("~")) return null;
+  const parts = compact.split("~");
+  const pieces = parts[0].split(".");
+  if (pieces.length !== 3) return null;
+  let signed = false;
+  try {
+    signed = ml_dsa87.verify(unb64url(pieces[2]), te.encode(`${pieces[0]}.${pieces[1]}`), publicKey);
+  } catch {
+    return null;
+  }
+  if (!signed) return null;
+  let body;
+  try {
+    body = JSON.parse(new TextDecoder().decode(unb64url(pieces[1])));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(body?._sd) || body._sd_alg !== "sha-256") return null;
+  const disclosed = [];
+  for (const disc of parts.slice(1)) {
+    if (!disc) return null;
+    const digest = b64urlBytes(sha256(te.encode(disc)));
+    if (!body._sd.includes(digest)) return null;
+    let parsed;
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(unb64url(disc)));
+    } catch {
+      return null;
+    }
+    if (!Array.isArray(parsed) || parsed.length !== 3) return null;
+    disclosed.push({ salt: parsed[0], key: parsed[1], value: parsed[2] });
+  }
+  return disclosed.length > 0 ? disclosed : null;
+}
+
+export function issueAuthCode(verifier, challenge) {
+  if (verifier?.type !== "qv-verifier@1" || typeof challenge !== "string") return fail("code refused");
+  const code = bytesToHex(randomBytes(16));
+  codes.set(code, { verifierId: verifier.id, challenge });
+  return { ok: true, code, detail: "Authorization code. It is not in the head file." };
+}
+
+export function parkCodes() {
+  const saved = new Map(codes);
+  codes.clear();
+  return () => {
+    for (const [key, value] of saved) if (!codes.has(key)) codes.set(key, value);
+    saved.clear();
+  };
+}
+
+export function redeemAuthCode(code, verifier) {
+  if (typeof code !== "string" || verifier?.type !== "qv-verifier@1") return fail("code refused");
+  const row = codes.get(code);
+  if (!row || row.verifierId !== verifier.id) return fail("code is not in this process");
+  codes.delete(code);
+  return { ok: true, challenge: row.challenge, detail: "Code redeemed once." };
+}
+
 export function present(credential, fields, challenge, verifierId, iat, ticketPk) {
   const verdict = verifyCredential(credential);
   if (!verdict.ok) return verdict;
@@ -217,8 +309,10 @@ export function present(credential, fields, challenge, verifierId, iat, ticketPk
     const enc = hybridEncapsulate(unb64(ticketPk));
     sealNonce = randomBytes(12);
     const aad = te.encode(`qv-present@1|${challenge}|${verifierId}`);
+    const compact = sdCompact(credential, disclosed);
+    const sealed = JSON.stringify({ compact, proofs: disclosed.map((item) => item.proof) });
     kem = b64(enc.cipherText);
-    cipher = b64(gcm(enc.sharedSecret, sealNonce, aad).encrypt(te.encode(JSON.stringify(disclosed))));
+    cipher = b64(gcm(enc.sharedSecret, sealNonce, aad).encrypt(te.encode(sealed)));
     sealNonce = b64(sealNonce);
   } catch {
     return fail("presentation refused");
@@ -239,8 +333,8 @@ export function present(credential, fields, challenge, verifierId, iat, ticketPk
   const presentation = { ...body, credential: publicCredential(credential), value: b64(ml_dsa87.sign(te.encode(canonical(body)), unb64(credential.holderSecret))) };
   const text = JSON.stringify(presentation);
   const leaked = Object.values(credential.claims).some((value) => text.includes(value));
-  if (leaked || text.includes(credential.holderSecret)) return fail("presentation leaked a claim");
-  return { ok: true, presentation, detail: "Claims are sealed to the ticket key. The head file does not hold that key." };
+  if (leaked || text.includes(credential.holderSecret) || text.includes(credential.issuerSecret)) return fail("presentation leaked a claim");
+  return { ok: true, presentation, detail: "SD-JWT claims are sealed to the ticket key. The head file does not hold that key." };
 }
 
 function publicCredential(credential) {
@@ -285,7 +379,10 @@ export function acceptPresentation(verifier, presentation, now, head) {
   try {
     const shared = hybridDecapsulate(unb64(presentation.kem), ticket);
     const aad = te.encode(`qv-present@1|${presentation.challenge}|${presentation.verifierId}`);
-    disclosed = JSON.parse(new TextDecoder().decode(gcm(shared, unb64(presentation.sealNonce), aad).decrypt(unb64(presentation.cipher))));
+    const sealed = JSON.parse(new TextDecoder().decode(gcm(shared, unb64(presentation.sealNonce), aad).decrypt(unb64(presentation.cipher))));
+    const opened = readSd(sealed.compact, unb64(credential.signatures.mlDsa87.publicKey));
+    if (!opened || !Array.isArray(sealed.proofs) || sealed.proofs.length !== opened.length) return fail("login refused");
+    disclosed = opened.map((item, index) => ({ ...item, proof: sealed.proofs[index] }));
   } catch {
     return fail("ticket is not in this process");
   }
@@ -294,6 +391,7 @@ export function acceptPresentation(verifier, presentation, now, head) {
     if (!item || typeof item.key !== "string" || typeof item.value !== "string" || typeof item.salt !== "string") return fail("login refused");
     if (!walk(leafHash(item.key, item.value, item.salt), item.proof, presentation.root)) return fail("login refused");
   }
+  ticket.fill(0);
   tickets.delete(presentation.challenge);
   const book = slot(verifier.id);
   book.spent.add(presentation.nonce);
@@ -331,6 +429,12 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   const expired = shown.ok && staleCopy ? acceptPresentation(JSON.parse(JSON.stringify(staleCopy)), shown.presentation, now + MAX_LIFE + 1, priorHead) : fail("stale login");
   const merged = accepted.ok ? mergeVerifiers(staleCopy, accepted.verifier) : fail("verifier refused");
   const afterMerge = merged.ok && shown.ok ? acceptPresentation(merged.verifier, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
+  const coded = challenged.ok ? issueAuthCode(madeA.verifier, challenged.challenge) : fail("code refused");
+  const codeAway = coded.ok ? parkCodes() : () => {};
+  const codeRemote = coded.ok ? redeemAuthCode(coded.code, madeA.verifier) : fail("code is not in this process");
+  codeAway();
+  const codeOnce = coded.ok && codeRemote.ok === false ? redeemAuthCode(coded.code, madeA.verifier) : fail("code refused");
+  const codeAgain = codeOnce.ok ? redeemAuthCode(coded.code, madeA.verifier) : fail("code refused");
   const text = JSON.stringify(shown.ok ? shown.presentation : {});
   const headText = JSON.stringify(priorHead || {});
   const steps = [
@@ -342,6 +446,7 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     { id: "loaded-head-refused", ok: loaded.detail === "login replay refused", detail: "The same copy refused the proof once it loaded the updated head." },
     { id: "saved-head", ok: remote.detail === "ticket is not in this process" && oldHead.detail === "ticket is not in this process" && !headText.includes("secret"), detail: "A saved head cannot read the claims. The ticket key is not in that file." },
     { id: "stale-copy-after-window", ok: expired.detail === "stale login", detail: "That copy refuses the proof after 60 seconds." },
+    { id: "auth-code", ok: codeRemote.detail === "code is not in this process" && codeOnce.detail === "Code redeemed once." && codeAgain.detail === "code is not in this process", detail: "A saved code was refused until this process redeemed it once." },
     { id: "merged-verifier", ok: merged.ok === true && afterMerge.detail === "login replay refused", detail: "Verifier files merged." },
   ];
   const ok = steps.every((step) => step.ok);
@@ -350,6 +455,6 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     ok,
     steps,
     ms,
-    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Saved head refused. Verifier files merged. ${ms} ms. Not OIDC. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
+    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Saved head refused. Code redeemed once. Verifier files merged. ${ms} ms. SD-JWT form. Not a public issuer. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

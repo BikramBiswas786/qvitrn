@@ -2,14 +2,16 @@
 /**
  * qv-smtp@1
  * A local SMTP dialogue: EHLO, MAIL FROM, RCPT TO, DATA, QUIT.
- * The DATA payload is the sealed letter. This process is not a public MX.
+ * The receiver must load a qv-alias-directory@1 file. A loose card list is refused.
+ * This process is not a public MX and not DNS.
  */
 function fail(detail) {
   return { ok: false, detail };
 }
 
-export function deliverSmtp(lines, cards) {
-  if (!Array.isArray(lines) || !Array.isArray(cards)) return fail("smtp refused");
+export function deliverSmtp(lines, directory) {
+  if (!Array.isArray(lines) || directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) return fail("directory file required");
+  const cards = directory.cards;
   let state = "need-ehlo";
   let from = "";
   let to = "";

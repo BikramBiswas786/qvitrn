@@ -69,7 +69,7 @@ const rows = [
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "SMTP dialogue on this device, not a public MX. A saved head cannot read the claim. Saved alias and inbox files cannot open a letter. Pad and beacon cannot open without the witness. Not UR, not DNS, not OIDC, not an audit. The paid topic stamp stays ML-DSA-65.",
+    note: "SD-JWT form under ML-DSA-87, local auth code, not a public issuer. Alias directory file, not DNS. ICS on 127.0.0.1 in the node test, not a public calendar host. Not UR. Not an audit. The paid topic stamp stays ML-DSA-65.",
   },
   {
     name: "Claimant binding and lattice note",

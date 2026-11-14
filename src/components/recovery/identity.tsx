@@ -30,7 +30,7 @@ export function IdentityDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="identity-desk">
       <h2 className="font-serif text-2xl">Selective disclosure login</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        The issuer signs the claim root with ML-DSA-87 and SLH-DSA-SHA2-256f. The holder seals the disclosed claim to a ticket key. That key is not in the verifier object and not in the head file. A saved head cannot read the claim. This process can, once. A memory image of this process still can. A different verifier refuses the proof. Not OIDC, not SD-JWT, and not FHE.
+        The issuer signs an SD-JWT tilde disclosure with ML-DSA-87. That disclosure is sealed to a ticket key that is not in the head file. A saved head cannot read the claim. An authorization code is redeemed once in this process. A saved code string is not enough. The ticket bytes are wiped after accept. Not a public issuer and not FHE.
       </p>
       <button type="button" data-testid="identity-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the login…" : "Run selective disclosure"}

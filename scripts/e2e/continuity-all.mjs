@@ -4,12 +4,14 @@
  */
 import { rehearseAll } from "../../src/lib/continuity/alldesk.mjs";
 import { rehearseCeremony } from "../../src/lib/continuity/ceremony.mjs";
+import { serveIcs } from "../../src/lib/continuity/calserver.mjs";
 
 const desk = await rehearseAll();
 const ceremony = await rehearseCeremony();
+const calendar = await serveIcs("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR");
 const failed = [...desk.steps, ...ceremony.steps].filter((step) => !step.ok);
-if (!desk.ok || !ceremony.ok) {
-  console.error(JSON.stringify(failed, null, 2));
+if (!desk.ok || !ceremony.ok || !calendar.ok) {
+  console.error(JSON.stringify({ failed, calendar }, null, 2));
   process.exit(1);
 }
-console.log(`${desk.status} Ceremony ${ceremony.ms} ms. ${ceremony.steps.length} steps.`);
+console.log(`${desk.status} Ceremony ${ceremony.ms} ms. ${ceremony.steps.length} steps. ${calendar.detail}`);

@@ -9,5 +9,5 @@ test("a presentation hides a claim and refuses another verifier", async () => {
   assert.match(report.status, /Hidden claim stayed hidden/);
   assert.match(report.status, /Wrong verifier/);
   assert.match(report.status, /Verifier files merged/);
-  assert.match(report.status, /Not OIDC/);
+  assert.match(report.status, /Not a public issuer/);
 });

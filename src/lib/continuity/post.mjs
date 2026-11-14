@@ -165,6 +165,14 @@ function verifyLetter(letter, senderCard) {
   return { ok: true, body };
 }
 
+export function hostDirectory(cards) {
+  if (!Array.isArray(cards) || cards.length < 1) return fail("alias refused");
+  for (const card of cards) {
+    if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string") return fail("alias refused");
+  }
+  return { ok: true, directory: { type: "qv-alias-directory@1", cards }, detail: "Alias directory file. Not DNS." };
+}
+
 export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   if (fromAlias?.type !== "qv-alias@1" || fromAlias.state !== "active" || !fromAlias.signSk || !fromAlias.boxSk) return fail("alias retired");
   if (toCard?.type !== "qv-alias-card@1" || toCard.state === "retired" || typeof toCard.boxPk !== "string" || typeof toCard.inboxPk !== "string" || typeof toCard.devicePk !== "string") return fail("alias refused");
@@ -218,7 +226,9 @@ export function receiveMail(alias, letter, senderCard, inbox) {
     const parsed = JSON.parse(opened);
     if (typeof parsed.subject !== "string" || typeof parsed.body !== "string") return fail("letter refused");
     if (bytesToHex(sha512(te.encode(parsed.subject))) !== letter.subjectHash) return fail("letter refused");
-    return { ok: true, subject: parsed.subject, body: parsed.body, detail: "Letter opened." };
+    deviceSk.fill(0);
+    devices.delete(alias.id);
+    return { ok: true, subject: parsed.subject, body: parsed.body, detail: "Letter opened. The device key in this process was wiped." };
   } catch {
     return fail("letter refused");
   }
@@ -297,14 +307,23 @@ export async function rehearsePost() {
   const card = publishAlias(bo.alias);
   const sender = publishAlias(ada.alias);
   const sent = card.ok ? sendMail(ada.alias, card.card, "quantum-note", "pad-body-qv") : fail("letter refused");
-  const skipped = deliverSmtp(["DATA", "."], [card.card]);
-  const dialogue = sent.ok && card.ok
+  const hosted = card.ok ? hostDirectory([card.card]) : fail("alias refused");
+  const directory = hosted.ok ? JSON.parse(JSON.stringify(hosted.directory)) : null;
+  const skipped = directory ? deliverSmtp(["DATA", "."], directory) : fail("smtp refused");
+  const loose = sent.ok && card.ok
     ? deliverSmtp(
         ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"],
         [card.card],
       )
+    : fail("directory file required");
+  const dialogue = sent.ok && directory
+    ? deliverSmtp(
+        ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"],
+        directory,
+      )
     : fail("smtp refused");
   const opened = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox) : fail("letter refused");
+  const wiped = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox) : fail("device key is not in this process");
   const wrong = sent.ok ? receiveMail(ada.alias, sent.letter, sender.card, ada.inbox) : fail("letter refused");
   const away = sent.ok ? parkDevices() : () => {};
   const savedOpen = sent.ok ? receiveMail(saved, sent.letter, sender.card) : fail("letter refused");
@@ -332,7 +351,7 @@ export async function rehearsePost() {
   const ics = merged.ok ? eventsToIcs(merged.events) : fail("calendar refused");
   const steps = [
     { id: "card-public", ok: card.ok === true && !JSON.stringify(card.card).includes(bo.alias.boxSk), detail: "Public card only." },
-    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && dialogue.ok === true && opened.ok === true, detail: "SMTP dialogue delivered the letter. A skipped dialogue did not." },
+    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. SMTP delivered. The device key was wiped." },
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },
     { id: "wrong-alias", ok: wrong.ok === false, detail: "Wrong alias refused." },
     { id: "alias-retired", ok: after.detail === "alias retired", detail: "Alias retired." },
