@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import dgram from "node:dgram";
 import test from "node:test";
 import { createVerifier, issueAuthCode } from "./identity.mjs";
-import { dnsQuery, listenLocal, smtpExchange } from "./localnet.mjs";
+import { dnsLabelOf, dnsQuery, listenLocal, smtpExchange } from "./localnet.mjs";
+import { createAlias, hostDirectory, publishAlias } from "./post.mjs";
 
 function ask(port, name) {
   return new Promise((resolve) => {
@@ -16,17 +17,17 @@ function ask(port, name) {
 }
 
 test("localhost SMTP, DNS, and the token endpoint answer only this directory", async () => {
-  const directory = {
-    type: "qv-alias-directory@1",
-    cards: [{ type: "qv-alias-card@1", id: "bo-desk", state: "active" }],
-  };
-  const bound = await listenLocal(directory);
+  const bo = publishAlias(createAlias("bo-desk").alias).card;
+  const ada = publishAlias(createAlias("ada-desk").alias).card;
+  const hosted = hostDirectory([bo, ada]);
+  assert.equal((await listenLocal({ type: "qv-alias-directory@1", cards: [bo, ada] }, hosted.trust)).ok, false, "an unsigned directory is refused");
+  const bound = await listenLocal(hosted.directory, hosted.trust);
   assert.equal(bound.ok, true, bound.detail);
   try {
     const known = await smtpExchange(bound.smtpPort, [
       "EHLO qvitrn.local",
-      "MAIL FROM:<ada-desk@qvitrn.local>",
-      "RCPT TO:<bo-desk@qvitrn.local>",
+      `MAIL FROM:<${ada.id}@qvitrn.local>`,
+      `RCPT TO:<${bo.id}@qvitrn.local>`,
       "DATA",
       "sealed",
       ".",
@@ -37,12 +38,19 @@ test("localhost SMTP, DNS, and the token endpoint answer only this directory", a
     assert.match(known.replies, /250 queued/);
     const missing = await smtpExchange(bound.smtpPort, [
       "EHLO qvitrn.local",
-      "MAIL FROM:<ada-desk@qvitrn.local>",
+      `MAIL FROM:<${ada.id}@qvitrn.local>`,
       "RCPT TO:<nobody@qvitrn.local>",
+      "DATA",
+      "sealed",
+      ".",
       "QUIT",
     ]);
     assert.match(missing.replies, /550 unknown/);
-    const mx = await ask(bound.dnsPort, "bo-desk.qvitrn.local");
+    assert.doesNotMatch(missing.replies, /354|250 queued/, "after a 550 the session ends; DATA is never read");
+    const stranger = await smtpExchange(bound.smtpPort, ["EHLO qvitrn.local", "MAIL FROM:<ceo@bank.example>", `RCPT TO:<${bo.id}@qvitrn.local>`, "DATA", "x", ".", "QUIT"]);
+    assert.match(stranger.replies, /550 sender not listed/);
+    assert.doesNotMatch(stranger.replies, /354|250 queued/);
+    const mx = await ask(bound.dnsPort, `${dnsLabelOf(bo.id)}.qvitrn.local`);
     assert.equal(mx.readUInt16BE(2) & 0x000f, 0);
     assert.equal(mx.readUInt16BE(6), 1);
     const nx = await ask(bound.dnsPort, "nobody.qvitrn.local");

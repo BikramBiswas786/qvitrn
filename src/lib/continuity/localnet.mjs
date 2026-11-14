@@ -8,6 +8,8 @@ import dgram from "node:dgram";
 import http from "node:http";
 import net from "node:net";
 import { redeemAuthCode } from "./identity.mjs";
+import { verifyCard } from "./aliascard.mjs";
+import { verifyDirectory } from "./smtp.mjs";
 
 function encodeName(name) {
   const parts = [];
@@ -31,11 +33,16 @@ function readName(packet, offset) {
   return { name: labels.join("."), next: cursor + 1 };
 }
 
+/** Alias ids are longer than a DNS label; the label is the first 60 hex digits of the id, after "q". */
+export function dnsLabelOf(id) {
+  return `q${String(id).replace(/^sha512:/, "").slice(0, 60)}`;
+}
+
 function mxAnswer(query, directory) {
   const parsed = readName(query, 12);
   if (!parsed) return null;
-  const id = parsed.name.split(".")[0];
-  const known = directory.cards.some((card) => card.id === id && card.state !== "retired");
+  const label = parsed.name.split(".")[0];
+  const known = directory.cards.some((card) => typeof card?.id === "string" && dnsLabelOf(card.id) === label && card.state !== "retired");
   const header = Buffer.alloc(12);
   query.copy(header, 0, 0, 2);
   header.writeUInt16BE(known ? 0x8180 : 0x8183, 2);
@@ -55,11 +62,20 @@ function mxAnswer(query, directory) {
   return Buffer.concat([header, question, answer]);
 }
 
+function listed(directory, path) {
+  const inner = path.trim().replace(/^</, "").replace(/>$/, "");
+  const id = inner.lastIndexOf("@") > 0 ? inner.slice(0, inner.lastIndexOf("@")) : "";
+  const card = directory.cards.find((item) => item?.id === id);
+  return card && card.state !== "retired" && verifyCard(card).ok ? card : null;
+}
+
+/** A 550 ends the session: the server says goodbye and closes, so DATA after it is never read. */
 function smtpSession(socket, directory) {
   let state = "ehlo";
   let pending = "";
   socket.write("220 qvitrn.local ESMTP\r\n");
   socket.on("data", (chunk) => {
+    if (state === "closed") return;
     pending += chunk.toString("utf8");
     let cut;
     while ((cut = pending.indexOf("\r\n")) >= 0) {
@@ -77,13 +93,23 @@ function smtpSession(socket, directory) {
         state = "mail";
         socket.write("250 qvitrn.local\r\n");
       } else if (state === "mail" && upper.startsWith("MAIL FROM:")) {
+        if (!listed(directory, line.slice(10))) {
+          socket.write("550 sender not listed\r\n221 bye\r\n");
+          state = "closed";
+          socket.end();
+          return;
+        }
         state = "rcpt";
         socket.write("250 ok\r\n");
       } else if (state === "rcpt" && upper.startsWith("RCPT TO:")) {
-        const id = line.slice(8).trim().replace(/^</, "").replace(/>$/, "").split("@")[0];
-        const card = directory.cards.find((item) => item.id === id && item.state !== "retired");
+        if (!listed(directory, line.slice(8))) {
+          socket.write("550 unknown\r\n221 bye\r\n");
+          state = "closed";
+          socket.end();
+          return;
+        }
         state = "data";
-        socket.write(card ? "250 ok\r\n" : "550 unknown\r\n");
+        socket.write("250 ok\r\n");
       } else if (state === "data" && upper === "DATA") {
         state = "body";
         socket.write("354 end with .\r\n");
@@ -105,10 +131,12 @@ function readBody(request) {
   });
 }
 
-export function listenLocal(directory) {
+export function listenLocal(directory, trust, options = {}) {
   if (directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) {
     return Promise.resolve({ ok: false, detail: "directory file required" });
   }
+  const signed = verifyDirectory(directory, trust);
+  if (!signed.ok) return Promise.resolve(signed);
   const smtp = net.createServer((socket) => smtpSession(socket, directory));
   const dns = dgram.createSocket("udp4");
   dns.on("message", (query, remote) => {

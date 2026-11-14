@@ -13,9 +13,9 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { canonical } from "./envelope.mjs";
 import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mjs";
-import { deliverSmtp, signDirectory } from "./smtp.mjs";
+import { createMailHost, deliverSmtp, signDirectory, verifyDeliveryReceipt } from "./smtp.mjs";
 import { foreignTrust } from "../trust/trust.mjs";
-import { aliasIdOf, signCard, verifyCard } from "./aliascard.mjs";
+import { aliasIdOf, signCard, verifyCard, verifyLetter } from "./aliascard.mjs";
 
 const BUCKET = 512;
 const te = new TextEncoder();
@@ -147,42 +147,13 @@ function mixSecrets(...parts) {
   return out;
 }
 
-function verifyLetter(letter, senderCard, requireCard = true) {
-  if (letter?.type !== "qv-letter@2" || typeof letter.sig !== "string" || typeof letter.signPk !== "string") return fail("letter refused");
-  if (requireCard || senderCard) {
-    if (!senderCard) return fail("sender card required");
-    if (!verifyCard(senderCard).ok || senderCard.id !== letter.from || senderCard.signPk !== letter.signPk) return fail("sender card refused");
-  }
-  const body = {
-    type: letter.type,
-    id: letter.id,
-    from: letter.from,
-    to: letter.to,
-    subjectHash: letter.subjectHash,
-    kem: letter.kem,
-    inboxKem: letter.inboxKem,
-    deviceKem: letter.deviceKem,
-    nonce: letter.nonce,
-    cipher: letter.cipher,
-    signPk: letter.signPk,
-  };
-  let signed = false;
-  try {
-    signed = ml_dsa87.verify(unb64(letter.sig), te.encode(canonical(body)), unb64(letter.signPk));
-  } catch {
-    signed = false;
-  }
-  if (!signed) return fail("letter refused");
-  return { ok: true, body };
-}
-
-export function hostDirectory(cards, signer) {
+export function hostDirectory(cards, signer = createMailHost()) {
   if (!Array.isArray(cards) || cards.length < 1) return fail("alias refused");
   for (const card of cards) {
     if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string") return fail("alias refused");
   }
   const signed = signDirectory(cards, signer);
-  return { ok: true, directory: signed.directory, trust: signed.trust, detail: "Signed alias directory file. You decide who is listed." };
+  return { ok: true, directory: signed.directory, trust: signed.trust, host: signer, detail: "Signed alias directory file. You decide who is listed. The same local host signs delivery receipts." };
 }
 
 export function sendMail(fromAlias, toCard, subject, body, options = {}) {
@@ -221,12 +192,18 @@ export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   return { ok: true, letter, detail: "Letter sealed to that alias. It is a file you hand over." };
 }
 
-export function receiveMail(alias, letter, senderCard, inbox) {
+/**
+ * Open a letter once. It needs the sender card and a delivery receipt from a mail host pinned in `trust`;
+ * a letter handed over outside the mail handshake does not open.
+ */
+export function receiveMail(alias, letter, senderCard, inbox, receipt, trust) {
   if (alias?.type !== "qv-alias@1") return fail("alias refused");
   if (alias.state !== "active" || !alias.boxSk) return fail("alias retired");
   if (inbox?.type !== "qv-inbox@1" || inbox.id !== alias.id || typeof inbox.inboxSk !== "string") return fail("inbox file missing");
   const verdict = verifyLetter(letter, senderCard);
   if (!verdict.ok) return verdict;
+  const delivered = verifyDeliveryReceipt(receipt, letter, trust);
+  if (!delivered.ok) return delivered;
   const deviceSk = devices.get(alias.id);
   if (!deviceSk) return fail("device key is not in this process");
   if (letter.to !== alias.id) return fail("letter refused");
@@ -324,7 +301,7 @@ export async function rehearsePost() {
   const card = publishAlias(bo.alias);
   const sender = publishAlias(ada.alias);
   const sent = card.ok ? sendMail(ada.alias, card.card, "quantum-note", "pad-body-qv") : fail("letter refused");
-  const hosted = card.ok ? hostDirectory([card.card]) : fail("alias refused");
+  const hosted = card.ok && sender.ok ? hostDirectory([card.card, sender.card]) : fail("alias refused");
   const directory = hosted.ok ? JSON.parse(JSON.stringify(hosted.directory)) : null;
   const skipped = directory ? deliverSmtp(["DATA", "."], directory, hosted.trust) : fail("smtp refused");
   const loose = sent.ok && card.ok
@@ -339,14 +316,27 @@ export async function rehearsePost() {
         ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"],
         directory,
         hosted.trust,
+        hosted.host,
       )
     : fail("smtp refused");
-  const opened = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox) : fail("letter refused");
-  const wiped = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox) : fail("device key is not in this process");
+  const handed = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox) : fail("delivery receipt required");
+  const otherHost = hostDirectory([card.card, sender.card]);
+  const foreignReceipt = sent.ok && directory ? deliverSmtp(
+    ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"],
+    otherHost.directory,
+    otherHost.trust,
+    otherHost.host,
+  ) : fail("smtp refused");
+  const foreignOpen = foreignReceipt.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox, foreignReceipt.receipt, hosted.trust) : fail("delivery keys are not pinned in your trust root");
+  const after550 = directory ? deliverSmtp(["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, "RCPT TO:<nobody@qvitrn.local>", "DATA", JSON.stringify(sent.letter), ".", "QUIT"], directory, hosted.trust, hosted.host) : fail("alias refused");
+  const strangerFrom = directory ? deliverSmtp(["EHLO qvitrn.local", "MAIL FROM:<ceo@bank.example>", `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"], directory, hosted.trust, hosted.host) : fail("sender is not a listed alias card");
+  const wrongFrom = directory ? deliverSmtp(["EHLO qvitrn.local", `MAIL FROM:<${bo.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"], directory, hosted.trust, hosted.host) : fail("MAIL FROM does not match the letter sender");
+  const opened = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox, dialogue.receipt, hosted.trust) : fail("letter refused");
+  const wiped = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox, dialogue.receipt, hosted.trust) : fail("device key is not in this process");
   const wrong = sent.ok ? receiveMail(ada.alias, sent.letter, sender.card, ada.inbox) : fail("letter refused");
   const away = sent.ok ? parkDevices() : () => {};
   const savedOpen = sent.ok ? receiveMail(saved, sent.letter, sender.card) : fail("letter refused");
-  const withInbox = sent.ok ? receiveMail(saved, sent.letter, sender.card, bo.inbox) : fail("letter refused");
+  const withInbox = sent.ok ? receiveMail(saved, sent.letter, sender.card, bo.inbox, dialogue.receipt, hosted.trust) : fail("letter refused");
   away();
   const retired = retireAlias(bo.alias);
   const retiredCard = retired.ok ? { ok: true, card: retired.card } : fail("alias refused");
@@ -386,7 +376,10 @@ export async function rehearsePost() {
     { id: "sender-card-required", ok: spoofOpen.ok === false && noCard.detail === "sender card required", detail: "A letter that claims another sender, or comes without a sender card, was refused." },
     { id: "organizer-bound", ok: organizerSpoof.detail === "organizer card refused", detail: "An event signed by a key that isn't the organizer's card was refused." },
     { id: "card-public", ok: card.ok === true && !JSON.stringify(card.card).includes(bo.alias.boxSk), detail: "Public card only." },
-    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. Mail handshake delivered. The device key was wiped." },
+    { id: "smtp-550-ends-session", ok: after550.ok === false && after550.ended === true && after550.replies.at(-2) === "550 alias refused" && !after550.replies.includes("354 end with .") && !after550.replies.includes("250 queued"), detail: "After a 550 the session ends. DATA is never read and nothing is queued." },
+    { id: "mail-from-bound", ok: strangerFrom.detail === "sender is not a listed alias card" && wrongFrom.detail === "MAIL FROM does not match the letter sender", detail: "MAIL FROM must name a listed, signed sender card, and that card must have signed the letter." },
+    { id: "delivery-receipt-required", ok: handed.detail === "delivery receipt required" && foreignOpen.detail === "delivery keys are not pinned in your trust root", detail: "A letter handed over outside the mail handshake, or with a receipt from a host your trust root doesn't pin, does not open." },
+    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. Mail handshake delivered with a signed receipt. The letter opens once: the device key was wiped." },
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },
     { id: "wrong-alias", ok: wrong.ok === false, detail: "Wrong alias refused." },
     { id: "alias-retired", ok: after.detail === "alias retired", detail: "Alias retired." },

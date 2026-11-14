@@ -4,16 +4,19 @@
  * A local SMTP dialogue: EHLO, MAIL FROM, RCPT TO, DATA, QUIT.
  * The receiver must load a qv-alias-directory@1 file. A loose card list is refused.
  * Runs on this device only; no public mail server or name server.
+ * qv-smtp@2: a 550 ends the session; MAIL FROM must name a listed, signed sender card that signed the letter;
+ * a delivered letter comes with a receipt signed by the local mail host, and a letter without one does not open.
  */
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { canonical } from "./envelope.mjs";
-import { b64, createSigner, pinnedDual, unb64 } from "../trust/trust.mjs";
-import { verifyCard } from "./aliascard.mjs";
+import { b64, createSigner, pinKeys, pinnedDual, unb64 } from "../trust/trust.mjs";
+import { verifyCard, verifyLetter } from "./aliascard.mjs";
 
 export const DIRECTORY_PURPOSE = "alias-directory";
+export const DELIVERY_PURPOSE = "mail-delivery";
 const te = new TextEncoder();
 
 function directoryBytes(cards) {
@@ -55,20 +58,89 @@ function fail(detail) {
   return { ok: false, detail };
 }
 
-export function deliverSmtp(lines, directory, trust) {
+/** A local mail host: directory keys and delivery-receipt keys, both pinned in one trust root. */
+export function createMailHost() {
+  const signer = createSigner(DIRECTORY_PURPOSE);
+  const delivery = { dsa: ml_dsa87.keygen(), slh: slh_dsa_sha2_256f.keygen() };
+  const root = pinKeys(signer.trust.root, signer.ownerSecret, [
+    { purpose: `${DELIVERY_PURPOSE}/ML-DSA-87`, algorithm: "ML-DSA-87", publicKey: delivery.dsa.publicKey },
+    { purpose: `${DELIVERY_PURPOSE}/SLH-DSA-SHA2-256f`, algorithm: "SLH-DSA-SHA2-256f", publicKey: delivery.slh.publicKey },
+  ]);
+  return { ...signer, delivery, trust: { root, ownerFingerprint: signer.trust.ownerFingerprint } };
+}
+
+function letterDigest(letter) {
+  return bytesToHex(sha384(te.encode(canonical(letter))));
+}
+
+function receiptBytes(body) {
+  return te.encode(`qv-delivery@1|${canonical(body)}`);
+}
+
+function signReceipt(host, letter) {
+  const body = { type: "qv-delivery@1", letterId: letter.id, from: letter.from, to: letter.to, letterDigest: letterDigest(letter) };
+  const bytes = receiptBytes(body);
+  return {
+    ...body,
+    signatures: {
+      mlDsa87: { algorithm: "ML-DSA-87", publicKey: b64(host.delivery.dsa.publicKey), value: b64(ml_dsa87.sign(bytes, host.delivery.dsa.secretKey)) },
+      slhDsa: { algorithm: "SLH-DSA-SHA2-256f", publicKey: b64(host.delivery.slh.publicKey), value: b64(slh_dsa_sha2_256f.sign(bytes, host.delivery.slh.secretKey)) },
+    },
+  };
+}
+
+/** A receipt must name this exact letter and be signed by delivery keys pinned in `trust`. */
+export function verifyDeliveryReceipt(receipt, letter, trust) {
+  if (!receipt) return fail("delivery receipt required");
+  if (receipt.type !== "qv-delivery@1" || !receipt.signatures) return fail("delivery receipt refused");
+  if (!pinnedDual(trust, DELIVERY_PURPOSE, receipt.signatures)) return fail("delivery keys are not pinned in your trust root");
+  const body = { type: receipt.type, letterId: receipt.letterId, from: receipt.from, to: receipt.to, letterDigest: receipt.letterDigest };
+  if (body.letterId !== letter?.id || body.from !== letter?.from || body.to !== letter?.to || body.letterDigest !== letterDigest(letter)) return fail("delivery receipt does not match this letter");
+  try {
+    const bytes = receiptBytes(body);
+    if (!ml_dsa87.verify(unb64(receipt.signatures.mlDsa87.value), bytes, unb64(receipt.signatures.mlDsa87.publicKey))) return fail("delivery receipt refused");
+    if (!slh_dsa_sha2_256f.verify(unb64(receipt.signatures.slhDsa.value), bytes, unb64(receipt.signatures.slhDsa.publicKey))) return fail("delivery receipt refused");
+  } catch {
+    return fail("delivery receipt refused");
+  }
+  return { ok: true };
+}
+
+function aliasOf(path) {
+  const inner = path.trim().replace(/^</, "").replace(/>$/, "");
+  const at = inner.lastIndexOf("@");
+  return at > 0 ? inner.slice(0, at) : "";
+}
+
+function listedCard(cards, id) {
+  const card = cards.find((item) => item?.id === id);
+  return card && card.state !== "retired" && verifyCard(card).ok ? card : null;
+}
+
+/**
+ * Run one SMTP dialogue against a signed directory. Replies are returned; a 5xx reply ends the session,
+ * so nothing after a 550 is read. `host` (from createMailHost) signs a delivery receipt for the letter.
+ */
+export function deliverSmtp(lines, directory, trust, host) {
   if (!Array.isArray(lines) || directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) return fail("directory file required");
   const signedDirectory = verifyDirectory(directory, trust);
   if (!signedDirectory.ok) return signedDirectory;
   const cards = directory.cards;
+  const replies = ["220 qvitrn.local ESMTP"];
+  const end = (code, detail) => {
+    replies.push(`${code} ${detail}`, "221 closing after refusal");
+    return { ok: false, detail, replies, ended: true };
+  };
   let state = "need-ehlo";
-  let from = "";
-  let to = "";
+  let fromCard = null;
+  let toCard = null;
   const data = [];
   for (const line of lines) {
-    if (typeof line !== "string") return fail("smtp refused");
+    if (typeof line !== "string") return end(500, "smtp refused");
     if (state === "data") {
       if (line === ".") {
         state = "need-quit";
+        replies.push("250 queued");
         continue;
       }
       data.push(line);
@@ -77,39 +149,46 @@ export function deliverSmtp(lines, directory, trust) {
     const upper = line.toUpperCase();
     if (state === "need-ehlo" && upper.startsWith("EHLO ")) {
       state = "need-mail";
+      replies.push("250 qvitrn.local");
       continue;
     }
     if (state === "need-mail" && upper.startsWith("MAIL FROM:")) {
-      from = line.slice(10).trim();
+      fromCard = listedCard(cards, aliasOf(line.slice(10)));
+      if (!fromCard) return end(550, "sender is not a listed alias card");
       state = "need-rcpt";
+      replies.push("250 ok");
       continue;
     }
     if (state === "need-rcpt" && upper.startsWith("RCPT TO:")) {
-      to = line.slice(8).trim();
+      toCard = listedCard(cards, aliasOf(line.slice(8)));
+      if (!toCard) return end(550, "alias refused");
       state = "need-data";
+      replies.push("250 ok");
       continue;
     }
     if (state === "need-data" && upper === "DATA") {
       state = "data";
+      replies.push("354 end with .");
       continue;
     }
     if (state === "need-quit" && upper === "QUIT") {
       state = "done";
+      replies.push("221 bye");
       continue;
     }
-    return fail("smtp refused");
+    return end(503, "smtp refused");
   }
-  if (state !== "done") return fail("smtp refused");
-  const id = to.replace(/^</, "").replace(/>$/, "").split("@")[0];
-  const card = cards.find((item) => item?.id === id && item.state !== "retired");
-  if (!card || !verifyCard(card).ok) return fail("alias refused");
-  if (!from.includes("@")) return fail("smtp refused");
+  if (state !== "done") return { ok: false, detail: "smtp refused", replies };
   let letter;
   try {
     letter = JSON.parse(data.join(""));
   } catch {
-    return fail("letter refused");
+    return { ok: false, detail: "letter refused", replies };
   }
-  if (letter?.to !== card.id) return fail("letter refused");
-  return { ok: true, letter, detail: "Mail handshake delivered the sealed letter on this device." };
+  if (letter?.to !== toCard.id) return { ok: false, detail: "letter refused", replies };
+  if (letter?.from !== fromCard.id) return { ok: false, detail: "MAIL FROM does not match the letter sender", replies };
+  const signed = verifyLetter(letter, fromCard);
+  if (!signed.ok) return { ok: false, detail: signed.detail, replies };
+  if (!host?.delivery) return { ok: false, detail: "no mail host to sign a delivery receipt", replies };
+  return { ok: true, letter, receipt: signReceipt(host, letter), replies, detail: "Mail handshake delivered the sealed letter on this device, with a signed delivery receipt." };
 }

@@ -40,3 +40,33 @@ export function verifyCard(card) {
   if (!signed) return { ok: false, detail: "alias card signature refused" };
   return { ok: true };
 }
+
+/** Check a sealed letter's ML-DSA-87 signature, and that the sender card names the same alias and key. */
+export function verifyLetter(letter, senderCard, requireCard = true) {
+  if (letter?.type !== "qv-letter@2" || typeof letter.sig !== "string" || typeof letter.signPk !== "string") return { ok: false, detail: "letter refused" };
+  if (requireCard || senderCard) {
+    if (!senderCard) return { ok: false, detail: "sender card required" };
+    if (!verifyCard(senderCard).ok || senderCard.state === "retired" || senderCard.id !== letter.from || senderCard.signPk !== letter.signPk) return { ok: false, detail: "sender card refused" };
+  }
+  const body = {
+    type: letter.type,
+    id: letter.id,
+    from: letter.from,
+    to: letter.to,
+    subjectHash: letter.subjectHash,
+    kem: letter.kem,
+    inboxKem: letter.inboxKem,
+    deviceKem: letter.deviceKem,
+    nonce: letter.nonce,
+    cipher: letter.cipher,
+    signPk: letter.signPk,
+  };
+  let signed = false;
+  try {
+    signed = ml_dsa87.verify(unb64(letter.sig), te.encode(canonical(body)), unb64(letter.signPk));
+  } catch {
+    signed = false;
+  }
+  if (!signed) return { ok: false, detail: "letter refused" };
+  return { ok: true, body };
+}

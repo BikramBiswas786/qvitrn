@@ -4,7 +4,8 @@
 // F5 calendar organizer not bound to its signing key.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAlias, mergeAliasCards, mergeCalendars, publishAlias, receiveMail, retireAlias, sendMail, signEvent, syncMailbox } from "./post.mjs";
+import { deliverSmtp } from "./smtp.mjs";
+import { hostDirectory, createAlias, mergeAliasCards, mergeCalendars, publishAlias, receiveMail, retireAlias, sendMail, signEvent, syncMailbox } from "./post.mjs";
 
 test("F2-F5: alias cards are signed and key-bound, senders and organizers are bound to cards", () => {
   const ada = createAlias("ada-desk");
@@ -46,6 +47,9 @@ test("F2-F5: alias cards are signed and key-bound, senders and organizers are bo
 
   // Honest letter with the real sender card opens.
   const honest = sendMail(ada.alias, boCard, "hello-qv", "body-qv");
-  const opened = receiveMail(bo.alias, honest.letter, adaCard, bo.inbox);
+  const hosted = hostDirectory([boCard, adaCard]);
+  const delivered = deliverSmtp(["EHLO qvitrn.local", `MAIL FROM:<${adaCard.id}@qvitrn.local>`, `RCPT TO:<${boCard.id}@qvitrn.local>`, "DATA", JSON.stringify(honest.letter), ".", "QUIT"], hosted.directory, hosted.trust, hosted.host);
+  assert.equal(delivered.ok, true, delivered.detail);
+  const opened = receiveMail(bo.alias, honest.letter, adaCard, bo.inbox, delivered.receipt, hosted.trust);
   assert.equal(opened.ok, true, opened.detail);
 });

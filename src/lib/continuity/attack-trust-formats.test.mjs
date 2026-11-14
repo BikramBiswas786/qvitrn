@@ -88,11 +88,15 @@ test("folio, desk, slip desk, credential issuer, and alias directory refuse atta
 
   // Alias directory: an attacker-hosted directory (or unsigned file) is refused.
   const bo = createAlias("bo-desk");
+  const ada = createAlias("ada-desk");
   const card = publishAlias(bo.alias);
-  const mineDir = hostDirectory([card.card]);
-  const theirsDir = hostDirectory([card.card]);
-  const lines = ["EHLO qvitrn.local", "MAIL FROM:<x@qvitrn.local>", `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify({ to: bo.alias.id }), ".", "QUIT"];
-  assert.equal(deliverSmtp(lines, theirsDir.directory, mineDir.trust).ok, false);
-  assert.equal(deliverSmtp(lines, { type: "qv-alias-directory@1", cards: [card.card] }, mineDir.trust).detail, "directory is not signed");
-  assert.equal(deliverSmtp(lines, mineDir.directory, mineDir.trust).ok, true);
+  const adaCard = publishAlias(ada.alias);
+  const mineDir = hostDirectory([card.card, adaCard.card]);
+  const theirsDir = hostDirectory([card.card, adaCard.card]);
+  const { sendMail } = await import("./post.mjs");
+  const letter = sendMail(ada.alias, card.card, "dir-check", "dir-body").letter;
+  const lines = ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(letter), ".", "QUIT"];
+  assert.equal(deliverSmtp(lines, theirsDir.directory, mineDir.trust, mineDir.host).ok, false);
+  assert.equal(deliverSmtp(lines, { type: "qv-alias-directory@1", cards: [card.card, adaCard.card] }, mineDir.trust, mineDir.host).detail, "directory is not signed");
+  assert.equal(deliverSmtp(lines, mineDir.directory, mineDir.trust, mineDir.host).ok, true);
 });
