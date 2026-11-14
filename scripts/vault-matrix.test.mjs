@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { appendDecision, freezeOutcome, ledgerAccepts } from "../src/lib/qvitrn/vault-ledger.mjs";
-import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_HTTP_BODY_MAX, VAULT_MAX_PLAIN } from "../src/lib/qvitrn/vault-core.mjs";
+import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_DESK_COPY_MAX, VAULT_HTTP_BODY_MAX, VAULT_MAX_PLAIN } from "../src/lib/qvitrn/vault-core.mjs";
 import { findVaultPayment } from "../src/lib/qvitrn/vault-pay.mjs";
 
 const PAYER = "0.0.11402020";
 const OPERATOR = "0.0.10015230";
 
 test("large file stays in the .qvault and is refused on the ledger", () => {
-  assert.equal(ledgerAccepts(HEDERA_FILE_MAX).ok, true);
+  assert.equal(ledgerAccepts(VAULT_DESK_COPY_MAX).ok, true);
+  assert.equal(ledgerAccepts(HEDERA_FILE_MAX).ok, false);
   const over = ledgerAccepts(HEDERA_FILE_MAX + 1);
   assert.equal(over.ok, false);
   assert.match(over.detail, /Keep the \.qvault/);

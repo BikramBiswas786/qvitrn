@@ -31,6 +31,8 @@ export const VAULT_CHUNK_BYTES = 4_096;
 /** @deprecated plaintext is no longer the ledger cap. Use HEDERA_FILE_MAX on the package. */
 export const VAULT_LEDGER_MAX = HEDERA_FILE_MAX;
 export const VAULT_PACKAGE_MAX = HEDERA_FILE_MAX;
+/** The desk pays about 6.5 HBAR per 4,096-byte append, so the 1 HBAR copy takes up to 12 pieces. */
+export const VAULT_DESK_COPY_MAX = 49_152;
 export const VAULT_STORE_TINYBARS = 100_000_000;
 /** One store request. A multi-megabyte package is uploaded in VAULT_CHUNK_BYTES pieces, not one body. */
 export const VAULT_HTTP_BODY_MAX = 200_000;

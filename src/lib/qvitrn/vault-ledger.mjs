@@ -5,7 +5,7 @@
  *
  * No TypeScript imports: the round-trip script loads this file directly.
  */
-import { packBytes, packSha384, HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_PACKAGE_MAX, VAULT_VERSION, verifyVaultPack } from "./vault-core.mjs";
+import { packBytes, packSha384, HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_DESK_COPY_MAX, VAULT_PACKAGE_MAX, VAULT_VERSION, verifyVaultPack } from "./vault-core.mjs";
 
 const TOPIC_ID = "0.0.11345042";
 const OPERATOR_ID = "0.0.10015230";
@@ -26,6 +26,9 @@ export function ledgerAccepts(byteLength) {
   if (!Number.isInteger(byteLength) || byteLength < 1) return { ok: false, detail: "Package is empty." };
   if (byteLength > HEDERA_FILE_MAX) {
     return { ok: false, detail: `Hedera files stop at ${HEDERA_FILE_MAX} bytes. This package is larger. Keep the .qvault.` };
+  }
+  if (byteLength > VAULT_DESK_COPY_MAX) {
+    return { ok: false, detail: `The desk-paid copy takes a package up to ${VAULT_DESK_COPY_MAX} bytes. This package is larger. Keep the .qvault.` };
   }
   return { ok: true };
 }
@@ -68,7 +71,7 @@ async function clientOf() {
   return { sdk, client };
 }
 
-export async function writeFrozenPackage(pack) {
+export async function writeFrozenPackage(pack, txMemo = "") {
   const checked = verifyVaultPack(pack);
   if (!checked.ok) return { ok: false, detail: checked.detail };
   const accepted = ledgerAccepts(packBytes(pack).length);
@@ -82,6 +85,7 @@ export async function writeFrozenPackage(pack) {
     const created = await new sdk.FileCreateTransaction()
       .setKeys([sdk.PrivateKey.fromStringECDSA(operatorKey()).publicKey])
       .setFileMemo(VAULT_VERSION)
+      .setTransactionMemo(String(txMemo).slice(0, 100))
       .setExpirationTime(new sdk.Timestamp(Math.floor(Date.now() / 1000) + 30 * 86400, 0))
       .setContents(Buffer.from(chunks[0]))
       .setMaxTransactionFee(new sdk.Hbar(20))
@@ -153,7 +157,26 @@ export async function readPackageFile(fileId) {
   }
 }
 
-export async function beginVaultFile(packSha) {
+/**
+ * Size of a begun file, so a repeated begin for the same payment resumes it.
+ * @param {string} fileId
+ * @param {string} packSha
+ */
+export async function vaultFileSize(fileId, packSha) {
+  if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded." };
+  const { sdk, client } = await clientOf();
+  try {
+    const info = await new sdk.FileInfoQuery().setFileId(fileId).execute(client);
+    if ((info.fileMemo || "") !== packSha) return { ok: false, detail: "This payment already opened a file for a different package. Do not pay again." };
+    return { ok: true, fileId: String(fileId), size: Number(info.size) };
+  } catch (err) {
+    return { ok: false, detail: redact(err) };
+  } finally {
+    client.close();
+  }
+}
+
+export async function beginVaultFile(packSha, txMemo = "") {
   if (!/^[0-9a-f]{96}$/.test(packSha)) return { ok: false, detail: "Package hash is not SHA-384." };
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded, so the file cannot be written." };
   const { sdk, client } = await clientOf();
@@ -161,6 +184,7 @@ export async function beginVaultFile(packSha) {
     const created = await new sdk.FileCreateTransaction()
       .setKeys([sdk.PrivateKey.fromStringECDSA(operatorKey()).publicKey])
       .setFileMemo(packSha)
+      .setTransactionMemo(String(txMemo).slice(0, 100))
       .setExpirationTime(new sdk.Timestamp(Math.floor(Date.now() / 1000) + 90 * 86400, 0))
       .setMaxTransactionFee(new sdk.Hbar(5))
       .execute(client);
@@ -184,7 +208,7 @@ export async function appendVaultChunk(fileId, packSha, offset, chunk) {
     const info = await new sdk.FileInfoQuery().setFileId(fileId).execute(client);
     if ((info.fileMemo || "") !== packSha) return { ok: false, detail: "This file is not the package that was paid for." };
     const size = Number(info.size);
-    const decision = appendDecision({ size, offset: Number(offset), chunkLength: chunk.length });
+    const decision = appendDecision({ size, offset: Number(offset), chunkLength: chunk.length, max: VAULT_DESK_COPY_MAX });
     if (!decision.ok) return { ok: false, retry: decision.retry, detail: decision.detail, fileId, size };
     let written = 0;
     for (let i = 0; i < chunk.length; i += FILE_CHUNK) {

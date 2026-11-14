@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { recoverPersonalSign } from "@/lib/qvitrn/payer";
-import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_HTTP_BODY_MAX, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, predicateCanonical, sha384Hex, verifyPredicate, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
+import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_DESK_COPY_MAX, VAULT_HTTP_BODY_MAX, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, predicateCanonical, sha384Hex, verifyPredicate, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
 import { findVaultPayment, scanVaultNotes } from "@/lib/qvitrn/vault-pay.mjs";
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
@@ -52,6 +52,11 @@ export const Route = createFileRoute("/api/vault")({
       GET: async ({ request }) => {
         const url = new URL(request.url);
         const file = url.searchParams.get("file") ?? "";
+        if (url.searchParams.has("copy")) {
+          const { vaultCopyGate } = await import("@/lib/qvitrn/vault-guard.server");
+          const gate = await vaultCopyGate(Number(url.searchParams.get("copy")) || 0);
+          return json({ ok: true, ...gate });
+        }
         if (!file) {
           return json({
             ok: true,
@@ -64,6 +69,7 @@ export const Route = createFileRoute("/api/vault")({
             chunkBytes: VAULT_CHUNK_BYTES,
             httpBodyMax: VAULT_HTTP_BODY_MAX,
             storeHbar: 1,
+            deskCopyMax: VAULT_DESK_COPY_MAX,
             operator: OPERATOR_ID,
             topic: TOPIC_ID,
             not: ["file storage of the plaintext", "homomorphic use of the sealed file", "a ZK decryption", "a replacement for the Hedera account key"],
@@ -107,8 +113,16 @@ export const Route = createFileRoute("/api/vault")({
           if (!paid.ok) return json(paid, "retry" in paid && paid.retry ? 202 : 402);
           const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
           if (op === "begin") {
+            const { claimVaultBegin, vaultBeginMemo } = await import("@/lib/qvitrn/vault-guard.server");
+            const claim = await claimVaultBegin(payHash, Number(body.bytes ?? VAULT_DESK_COPY_MAX));
+            if (!claim.ok) return json(claim, claim.retry ? 202 : 429);
+            if (claim.existing) {
+              const { vaultFileSize } = await import("@/lib/qvitrn/vault-ledger.mjs");
+              const resumed = await vaultFileSize(claim.existing, sha);
+              return json({ ...resumed, resumed: true }, resumed.ok ? 200 : 409);
+            }
             const { beginVaultFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
-            const started = await beginVaultFile(sha);
+            const started = await beginVaultFile(sha, vaultBeginMemo(payHash));
             return json(started, started.ok ? 200 : 400);
           }
           const fileId = String(body.fileId ?? "");
@@ -218,8 +232,21 @@ export const Route = createFileRoute("/api/vault")({
         const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
         if (!paid.ok) return json(paid, "retry" in paid && paid.retry ? 202 : 402);
         const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
-        const { writeFrozenPackage, anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
-        const written = await writeFrozenPackage(pack);
+        const { claimVaultBegin, vaultBeginMemo } = await import("@/lib/qvitrn/vault-guard.server");
+        const { writeFrozenPackage, anchorVaultNote, ledgerAccepts } = await import("@/lib/qvitrn/vault-ledger.mjs");
+        const { packBytes } = await import("@/lib/qvitrn/vault-core.mjs");
+        let putBytes = 0;
+        try {
+          putBytes = packBytes(pack).length;
+        } catch {
+          return json({ ok: false, detail: "Package does not encode." }, 400);
+        }
+        const fits = ledgerAccepts(putBytes);
+        if (!fits.ok) return json(fits, 413);
+        const claim = await claimVaultBegin(payHash, putBytes);
+        if (!claim.ok) return json(claim, claim.retry ? 202 : 429);
+        if (claim.existing) return json({ ok: false, file: claim.existing, detail: `This payment already opened file ${claim.existing}. Do not pay again.` }, 409);
+        const written = await writeFrozenPackage(pack, vaultBeginMemo(payHash));
         if (!written.ok) return json(written, 400);
         const note = {
           v: VAULT_VERSION,

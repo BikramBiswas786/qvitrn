@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { HEDERA_FILE_MAX, VAULT_MAX_PLAIN, generateVaultKeys, packBytes, sealVault, sha384Hex } from "@/lib/qvitrn/vault-core.mjs";
+import { VAULT_DESK_COPY_MAX, VAULT_MAX_PLAIN, generateVaultKeys, packBytes, sealVault, sha384Hex } from "@/lib/qvitrn/vault-core.mjs";
 
 const SLOT = "qvitrn.vault.browser.v1";
 
@@ -126,7 +126,7 @@ export function FileVault({ line }: { line: string }) {
       <h2 className="font-serif text-2xl">Seal the file, not only the hash</h2>
       <p className="font-mono text-xs tracking-widest text-muted uppercase">{line}</p>
       <p className="text-sm" data-testid="file-vault-price">
-        Local seal and open: 0. The public receipt on this page is still priced above. A chain copy of this ciphertext is 1 HBAR on the vault page, and only if the package is at most {HEDERA_FILE_MAX.toLocaleString()} bytes.
+        Local seal and open: 0. The public receipt on this page is still priced above. A chain copy of this ciphertext is 1 HBAR on the vault page, and only if the package is at most {VAULT_DESK_COPY_MAX.toLocaleString()} bytes.
       </p>
       <p className="text-sm text-muted">
         AES-256-GCM, wrapped with ML-KEM-768 and X25519, signed with ML-DSA-65 and SLH-DSA-SHA2-128s. The .qvault holds the ciphertext. Without vault-keys.json it does not open, including for us. The Hedera account, if you later pay 1 HBAR, is still a classical key. Cap {(VAULT_MAX_PLAIN / (1024 * 1024)).toFixed(0)} MB.{" "}
@@ -184,7 +184,7 @@ export function FileVault({ line }: { line: string }) {
             </tr>
             <tr>
               <td className="pr-4 font-mono text-xs">Chain copy</td>
-              <td>{packageBytes <= HEDERA_FILE_MAX ? "1 HBAR on the vault page, if you pay" : "does not fit in one Hedera file"}</td>
+              <td>{packageBytes <= VAULT_DESK_COPY_MAX ? "1 HBAR on the vault page, if you pay" : "over the desk copy cap; keep the .qvault"}</td>
             </tr>
           </tbody>
         </table>

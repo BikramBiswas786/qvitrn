@@ -5,6 +5,7 @@ import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { OPERATOR_EVM, signPayment, walletProvider } from "@/lib/qvitrn/wallet";
 import {
   HEDERA_FILE_MAX,
+  VAULT_DESK_COPY_MAX,
   VAULT_CHUNK_BYTES,
   VAULT_MAX_PLAIN,
   bytesToB64,
@@ -219,8 +220,8 @@ function VaultPage() {
   async function writePaid(pay: PendingPay, mode: "fresh" | "again") {
     if (!pack) return;
     const raw = packBytes(pack) as Uint8Array;
-    if (raw.length > HEDERA_FILE_MAX) {
-      setError(`This sealed package is ${raw.length.toLocaleString()} bytes. A Hedera file stops at ${HEDERA_FILE_MAX.toLocaleString()} bytes. The .qvault is the sealed file. Nothing was sent.`);
+    if (raw.length > VAULT_DESK_COPY_MAX) {
+      setError(`This sealed package is ${raw.length.toLocaleString()} bytes. The desk-paid Hedera copy takes up to ${VAULT_DESK_COPY_MAX.toLocaleString()} bytes. The .qvault is the sealed file. Nothing was sent.`);
       return;
     }
     const sha = packSha384(pack);
@@ -272,10 +273,11 @@ function VaultPage() {
         }
         throw new Error("The mirror did not list this payment. Do not pay again. Use Store without paying.");
       }
-      const started = await post({ op: "begin" });
+      const started = (await post({ op: "begin", bytes: raw.length })) as { fileId?: string; size?: number };
       fileId = started.fileId ?? "";
       if (!fileId) throw new Error("No file id came back.");
-      for (let offset = 0; offset < raw.length; offset += VAULT_CHUNK_BYTES) {
+      const resumeAt = Math.max(0, Math.min(raw.length, Number(started.size ?? 0) || 0));
+      for (let offset = resumeAt; offset < raw.length; offset += VAULT_CHUNK_BYTES) {
         const slice = raw.subarray(offset, Math.min(offset + VAULT_CHUNK_BYTES, raw.length));
         setNote(`Writing ciphertext ${offset.toLocaleString()} / ${raw.length.toLocaleString()} bytes to Hedera.`);
         await post({ op: "append", fileId, offset, chunkB64: bytesToB64(slice) });
@@ -296,13 +298,16 @@ function VaultPage() {
   async function storeOnLedger() {
     if (!pack || !w.status?.accountId) return;
     const raw = packBytes(pack) as Uint8Array;
-    if (raw.length > HEDERA_FILE_MAX) {
-      setError(`This sealed package is ${raw.length.toLocaleString()} bytes. A Hedera file stops at ${HEDERA_FILE_MAX.toLocaleString()} bytes, which is the network limit. The .qvault you downloaded is the sealed file. Nothing was sent.`);
+    if (raw.length > VAULT_DESK_COPY_MAX) {
+      setError(`This sealed package is ${raw.length.toLocaleString()} bytes. The desk pays about 6.5 HBAR of network fees per 4,096 bytes, so the 1 HBAR copy takes up to ${VAULT_DESK_COPY_MAX.toLocaleString()} bytes. The .qvault you downloaded is the sealed file. Nothing was sent.`);
       return;
     }
     setBusy(true);
     setError("");
     try {
+      const gateRes = await fetch(`/api/vault?copy=${raw.length}`, { cache: "no-store" });
+      const gate = (await gateRes.json().catch(() => ({}))) as { open?: boolean; detail?: string };
+      if (!gate.open) throw new Error(`${gate.detail || "The desk did not confirm it can pay for this copy."} Nothing was sent.`);
       const sha = packSha384(pack);
       const provider = await walletProvider();
       if (!provider?.request) throw new Error("Connect MetaMask or the browser wallet. This page will not take a private key.");
@@ -572,7 +577,7 @@ function VaultPage() {
               </tr>
               <tr>
                 <td className="pr-4 font-mono text-xs">Chain copy</td>
-                <td>{packBytes(pack).length <= HEDERA_FILE_MAX ? "1 HBAR, if you pay in step 3" : "does not fit in one Hedera file"}</td>
+                <td>{packBytes(pack).length <= VAULT_DESK_COPY_MAX ? "1 HBAR, if you pay in step 3" : `over the ${VAULT_DESK_COPY_MAX.toLocaleString()}-byte desk copy cap`}</td>
               </tr>
             </tbody>
           </table>
@@ -583,7 +588,7 @@ function VaultPage() {
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">3. Put the ciphertext on Hedera</h2>
         <p className="text-sm">
-          Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}, and the network fee is extra, so the account needs about 1.2 HBAR. The desk writes the sealed package in 4,096-byte pieces and clears the file key. The mirror lists this as an Ethereum transaction whose sender is the JSON-RPC relay. This page matches the 1 HBAR that left your account, then waits if the mirror is behind. It does not send a second HBAR while it waits. A package over {HEDERA_FILE_MAX.toLocaleString()} bytes is refused here; keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough for this copy. A paid example is file 0.0.11396236 and topic {TOPIC_ID} sequence 899. The public mirror route /api/v1/files/0.0.11396236 returns 404. That route does not serve file bytes. The file id is the entity on the FILECREATE transaction, and sequence 899 names the package hash. Reading the bytes is a FileContentsQuery.
+          Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}, and the network fee is extra, so the account needs about 1.2 HBAR. The desk writes the sealed package in 4,096-byte pieces and clears the file key. The mirror lists this as an Ethereum transaction whose sender is the JSON-RPC relay. This page matches the 1 HBAR that left your account, then waits if the mirror is behind. It does not send a second HBAR while it waits. Each 4,096-byte piece costs the desk about 6.5 HBAR in testnet fees, so a package over {VAULT_DESK_COPY_MAX.toLocaleString()} bytes is refused here, one payment opens one file, the desk opens a few paid copies a day, and the copy pauses while the operator is near its reserve. The page checks that before it asks for HBAR. Keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough for this copy. A paid example is file 0.0.11396236 and topic {TOPIC_ID} sequence 899. The public mirror route /api/v1/files/0.0.11396236 returns 404. That route does not serve file bytes. The file id is the entity on the FILECREATE transaction, and sequence 899 names the package hash. Reading the bytes is a FileContentsQuery.
         </p>
         <WalletBar w={w} />
         {(w.status?.hbar ?? 0) > 0 && w.status.hbar < 1.2 ? (
