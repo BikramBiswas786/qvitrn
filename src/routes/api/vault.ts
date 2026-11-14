@@ -165,7 +165,7 @@ export const Route = createFileRoute("/api/vault")({
           if (!paid.ok) return json(paid, paid.retry ? 202 : 402);
           const payTx = paid.payTx;
           if (op === "begin") {
-            const beginLimit = await rateLimit("vault-begin", ip, 6, HOUR);
+            const beginLimit = await rateLimit("vault-begin", ip, 20, HOUR);
             if (!beginLimit.ok) return limited(beginLimit);
             const { claimVaultBegin, rememberFileClaim } = await import("@/lib/qvitrn/vault-guard.server");
             const claim = await claimVaultBegin({ payTx, payHash, payAt: paid.at, packSha: sha, bytes: Number(body.bytes) });
@@ -300,7 +300,7 @@ export const Route = createFileRoute("/api/vault")({
         const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
         if (!paid.ok) return json(paid, paid.retry ? 202 : 402);
         const payTx = paid.payTx;
-        const putLimit = await rateLimit("vault-begin", ip, 6, HOUR);
+        const putLimit = await rateLimit("vault-begin", ip, 20, HOUR);
         if (!putLimit.ok) return limited(putLimit);
         const { claimVaultBegin } = await import("@/lib/qvitrn/vault-guard.server");
         const { writeFrozenPackage, anchorVaultNote, ledgerAccepts } = await import("@/lib/qvitrn/vault-ledger.mjs");
