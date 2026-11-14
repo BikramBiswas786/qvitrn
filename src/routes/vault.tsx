@@ -273,16 +273,18 @@ function VaultPage() {
         }
         throw new Error("The mirror did not list this payment. Do not pay again. Use Store without paying.");
       }
-      const started = (await post({ op: "begin", bytes: raw.length })) as { fileId?: string; size?: number };
+      const started = (await post({ op: "begin", bytes: raw.length })) as { fileId?: string; size?: number; payTx?: string };
       fileId = started.fileId ?? "";
       if (!fileId) throw new Error("No file id came back.");
+      // Later steps name the payment by the id the desk claimed, so a second payment from the same account is not picked up.
+      const claimed = started.payTx ? { payHash: started.payTx } : {};
       const resumeAt = Math.max(0, Math.min(raw.length, Number(started.size ?? 0) || 0));
       for (let offset = resumeAt; offset < raw.length; offset += VAULT_CHUNK_BYTES) {
         const slice = raw.subarray(offset, Math.min(offset + VAULT_CHUNK_BYTES, raw.length));
         setNote(`Writing ciphertext ${offset.toLocaleString()} / ${raw.length.toLocaleString()} bytes to Hedera.`);
-        await post({ op: "append", fileId, offset, chunkB64: bytesToB64(slice) });
+        await post({ op: "append", fileId, offset, chunkB64: bytesToB64(slice), ...claimed });
       }
-      const done = await post({ op: "finish", fileId });
+      const done = await post({ op: "finish", fileId, ...claimed });
       setStored({ ...done, payHash: pay.hash });
       writeSaved({ ...readSaved(), pay: undefined });
       setPending(null);

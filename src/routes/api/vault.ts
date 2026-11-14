@@ -3,6 +3,18 @@ import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { recoverPersonalSign } from "@/lib/qvitrn/payer";
 import { HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_DESK_COPY_MAX, VAULT_HTTP_BODY_MAX, VAULT_MAX_PLAIN, VAULT_VERSION, b64ToBytes, packSha384, predicateCanonical, sha384Hex, verifyPredicate, vaultStoreMessage } from "@/lib/qvitrn/vault-core.mjs";
 import { findVaultPayment, scanVaultNotes } from "@/lib/qvitrn/vault-pay.mjs";
+import { clientIp, rateLimit } from "@/lib/qvitrn/rate-limit.server";
+
+const HOUR = 3600_000;
+const DAY = 86_400_000;
+
+/** 429 with Retry-After, from a rateLimit refusal. */
+function limited(r: { retryAfterSec: number; detail: string }) {
+  return new Response(JSON.stringify({ ok: false, retry: false, detail: r.detail }), {
+    status: 429,
+    headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": String(r.retryAfterSec) },
+  });
+}
 
 const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
 
@@ -18,14 +30,32 @@ async function mirrorJson(path: string): Promise<Record<string, unknown> | null>
   return (await res.json()) as Record<string, unknown>;
 }
 
-const noteCache = new Map();
+const g = globalThis as typeof globalThis & { __qvVaultNotes__?: Map<string, unknown>; __qvVaultReads__?: Map<string, { at: number; body: Record<string, unknown> }> };
+const noteCache: Map<string, unknown> = (g.__qvVaultNotes__ ??= new Map());
+const readCache: Map<string, { at: number; body: Record<string, unknown> }> = (g.__qvVaultReads__ ??= new Map());
 
-async function paymentUsed(ids: string[]): Promise<string | null> {
+/** A finished note names this payment (stored), or a FILECREATE claim names it for another package (used). */
+async function paymentUsed(ids: string[], packSha: string): Promise<string | { file: string; detail: string } | null> {
   const file = await scanVaultNotes(mirrorJson, TOPIC_ID, ids, { cache: noteCache, pageLimit: 80 });
-  return file ? String(file) : null;
+  if (file) return String(file);
+  const { claimedElsewhere } = await import("@/lib/qvitrn/vault-guard.server");
+  return claimedElsewhere(ids, packSha);
 }
 
-async function checkPayment(payer: string, payHash: string, packSha: string, paySignature: string, allowFallback: boolean, windowSec: number, notBefore: number) {
+/** Only files this desk wrote as vault packages are read with the operator's query payment. */
+async function isVaultFile(fileId: string): Promise<boolean | null> {
+  try {
+    if (await scanVaultNotes(mirrorJson, TOPIC_ID, [`file:${fileId}`], { cache: noteCache, pageLimit: 80 })) return true;
+  } catch {
+    return null;
+  }
+  const { claimedFile } = await import("@/lib/qvitrn/vault-guard.server");
+  return claimedFile(fileId);
+}
+
+type Paid = { ok: true; payTx: string; at: number } | { ok: false; retry: boolean; detail: string; file?: string };
+
+async function checkPayment(payer: string, payHash: string, packSha: string, paySignature: string, allowFallback: boolean, windowSec: number, notBefore: number): Promise<Paid> {
   const recovered = recoverPersonalSign(vaultStoreMessage(packSha), paySignature);
   if (!recovered) return { ok: false as const, retry: false, detail: "The store signature did not recover. Sign the package hash in the wallet." };
   const account = (await mirrorJson(`/accounts/${payer}`)) as { evm_address?: string; __error?: number } | null;
@@ -41,9 +71,10 @@ async function checkPayment(payer: string, payHash: string, packSha: string, pay
     windowSec,
     notBefore,
     mirror: mirrorJson,
-    isUsed: paymentUsed,
+    isUsed: (ids: string[]) => paymentUsed(ids, packSha),
   });
-  return found;
+  if (!found.ok) return found as Paid;
+  return { ok: true, payTx: String(found.payTx ?? ""), at: Number(found.at ?? 0) };
 }
 
 export const Route = createFileRoute("/api/vault")({
@@ -52,7 +83,10 @@ export const Route = createFileRoute("/api/vault")({
       GET: async ({ request }) => {
         const url = new URL(request.url);
         const file = url.searchParams.get("file") ?? "";
+        const ip = clientIp(request);
         if (url.searchParams.has("copy")) {
+          const lim = await rateLimit("vault-copy", ip, 120, HOUR);
+          if (!lim.ok) return limited(lim);
           const { vaultCopyGate } = await import("@/lib/qvitrn/vault-guard.server");
           const gate = await vaultCopyGate(Number(url.searchParams.get("copy")) || 0);
           return json({ ok: true, ...gate });
@@ -75,10 +109,20 @@ export const Route = createFileRoute("/api/vault")({
             not: ["file storage of the plaintext", "homomorphic use of the sealed file", "a ZK decryption", "a replacement for the Hedera account key"],
           });
         }
+        if (!/^0\.0\.[1-9]\d*$/.test(file)) return json({ ok: false, detail: "File id must look like 0.0.123." }, 400);
+        const cached = readCache.get(file);
+        if (cached && Date.now() - cached.at < 6 * HOUR) return json(cached.body);
+        const lim = await rateLimit("vault-file", ip, 30, HOUR);
+        if (!lim.ok) return limited(lim);
+        const all = await rateLimit("vault-file-all", "all", 400, HOUR);
+        if (!all.ok) return limited(all);
+        const known = await isVaultFile(file);
+        if (known === null) return json({ ok: false, retry: true, detail: "The mirror did not answer. Try again in a few seconds." }, 503);
+        if (!known) return json({ ok: false, detail: "That file id is not a vault package this desk wrote. The desk pays for each file read, so it reads only its own vault files." }, 404);
         const { readPackageFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
         const read = await readPackageFile(file);
         if (!read.ok) return json(read, 400);
-        return json({
+        const body = {
           ok: true,
           file,
           pack: read.pack,
@@ -89,10 +133,18 @@ export const Route = createFileRoute("/api/vault")({
           mirrorFileRoute: 404,
           retrieval: "FileContentsQuery",
           mirrorNote: "The public mirror route /api/v1/files/{id} returns 404. Hedera does not serve file bytes there. These bytes are a FileContentsQuery.",
-        });
+        };
+        if (read.bytes <= 1_100_000) {
+          readCache.set(file, { at: Date.now(), body });
+          if (readCache.size > 40) readCache.delete(readCache.keys().next().value as string);
+        }
+        return json(body);
       },
       POST: async ({ request }) => {
         if (Number(request.headers.get("content-length") ?? 0) > VAULT_HTTP_BODY_MAX) return json({ ok: false, detail: "Body too large." }, 413);
+        const ip = clientIp(request);
+        const postLimit = await rateLimit("vault-post", ip, 240, HOUR);
+        if (!postLimit.ok) return limited(postLimit);
         let body: Record<string, unknown>;
         try {
           body = (await request.json()) as Record<string, unknown>;
@@ -110,22 +162,26 @@ export const Route = createFileRoute("/api/vault")({
           const windowSec = Math.min(72 * 3600, Math.max(0, Number(body.windowSec ?? 0) || 0));
           const notBefore = Math.min(4_000_000_000, Math.max(0, Number(body.notBefore ?? 0) || 0));
           const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
-          if (!paid.ok) return json(paid, "retry" in paid && paid.retry ? 202 : 402);
-          const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
+          if (!paid.ok) return json(paid, paid.retry ? 202 : 402);
+          const payTx = paid.payTx;
           if (op === "begin") {
-            const { claimVaultBegin, vaultBeginMemo } = await import("@/lib/qvitrn/vault-guard.server");
-            const claim = await claimVaultBegin(payHash, Number(body.bytes ?? VAULT_DESK_COPY_MAX));
-            if (!claim.ok) return json(claim, claim.retry ? 202 : 429);
+            const beginLimit = await rateLimit("vault-begin", ip, 6, HOUR);
+            if (!beginLimit.ok) return limited(beginLimit);
+            const { claimVaultBegin, rememberFileClaim } = await import("@/lib/qvitrn/vault-guard.server");
+            const claim = await claimVaultBegin({ payTx, payHash, payAt: paid.at, packSha: sha, bytes: Number(body.bytes) });
+            if (!claim.ok) return json(claim, claim.status);
             if (claim.existing) {
               const { vaultFileSize } = await import("@/lib/qvitrn/vault-ledger.mjs");
               const resumed = await vaultFileSize(claim.existing, sha);
-              return json({ ...resumed, resumed: true }, resumed.ok ? 200 : 409);
+              return json({ ...resumed, resumed: true, payTx }, resumed.ok ? 200 : 409);
             }
             const { beginVaultFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
-            const started = await beginVaultFile(sha, vaultBeginMemo(payHash));
-            return json(started, started.ok ? 200 : 400);
+            const started = await beginVaultFile(sha, claim.memo);
+            if (started.ok && started.fileId) await rememberFileClaim(started.fileId, claim.memo);
+            return json({ ...started, payTx }, started.ok ? 200 : 400);
           }
           const fileId = String(body.fileId ?? "");
+          if (!/^0\.0\.[1-9]\d*$/.test(fileId)) return json({ ok: false, detail: "File id must look like 0.0.123." }, 400);
           if (op === "append") {
             let chunk: Uint8Array;
             try {
@@ -134,10 +190,16 @@ export const Route = createFileRoute("/api/vault")({
               return json({ ok: false, detail: err instanceof Error ? err.message : "Bad chunk." }, 400);
             }
             if (chunk.length > VAULT_CHUNK_BYTES) return json({ ok: false, detail: `Chunk is over ${VAULT_CHUNK_BYTES} bytes.` }, 413);
+            const { vaultAppendGate } = await import("@/lib/qvitrn/vault-guard.server");
+            const gate = await vaultAppendGate({ fileId, payTx, payHash, size: Number(body.offset), chunkLength: chunk.length });
+            if (!gate.ok) return json(gate, gate.status);
             const { appendVaultChunk } = await import("@/lib/qvitrn/vault-ledger.mjs");
-            const appended = await appendVaultChunk(fileId, sha, Number(body.offset), chunk);
+            const appended = await appendVaultChunk(fileId, sha, Number(body.offset), chunk, gate.max);
             return json(appended, appended.ok ? 200 : 400);
           }
+          const { vaultAppendGate } = await import("@/lib/qvitrn/vault-guard.server");
+          const owns = await vaultAppendGate({ fileId, payTx, payHash, size: 0, chunkLength: 0, finishing: true });
+          if (!owns.ok) return json(owns, owns.status);
           const { finishVaultFile, anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
           const finished = (await finishVaultFile(fileId, sha)) as {
             ok?: boolean;
@@ -176,6 +238,8 @@ export const Route = createFileRoute("/api/vault")({
           });
         }
         if (op === "predicate") {
+          const ipCap = await rateLimit("vault-predicate", ip, 5, HOUR);
+          if (!ipCap.ok) return limited(ipCap);
           const label = String(body.label ?? "").slice(0, 80);
           const packSha = String(body.packSha384 ?? "");
           const plainSha = String(body.plainSha384 ?? "");
@@ -201,6 +265,10 @@ export const Route = createFileRoute("/api/vault")({
           if (!account?.evm_address || account.evm_address.toLowerCase() !== recovered.toLowerCase()) {
             return json({ ok: false, detail: "The wallet that signed is not this account." }, 400);
           }
+          const acctCap = await rateLimit("vault-predicate-acct", payer, 3, DAY);
+          if (!acctCap.ok) return limited(acctCap);
+          const globalCap = await rateLimit("vault-predicate-all", "all", 40, DAY);
+          if (!globalCap.ok) return limited(globalCap);
           const signedLabel = canonical.slice(canonical.lastIndexOf("\n") + 1);
           const { anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
           const note = {
@@ -230,9 +298,11 @@ export const Route = createFileRoute("/api/vault")({
         const windowSec = Math.min(72 * 3600, Math.max(0, Number(body.windowSec ?? 0) || 0));
         const notBefore = Math.min(4_000_000_000, Math.max(0, Number(body.notBefore ?? 0) || 0));
         const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
-        if (!paid.ok) return json(paid, "retry" in paid && paid.retry ? 202 : 402);
-        const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
-        const { claimVaultBegin, vaultBeginMemo } = await import("@/lib/qvitrn/vault-guard.server");
+        if (!paid.ok) return json(paid, paid.retry ? 202 : 402);
+        const payTx = paid.payTx;
+        const putLimit = await rateLimit("vault-begin", ip, 6, HOUR);
+        if (!putLimit.ok) return limited(putLimit);
+        const { claimVaultBegin } = await import("@/lib/qvitrn/vault-guard.server");
         const { writeFrozenPackage, anchorVaultNote, ledgerAccepts } = await import("@/lib/qvitrn/vault-ledger.mjs");
         const { packBytes } = await import("@/lib/qvitrn/vault-core.mjs");
         let putBytes = 0;
@@ -243,10 +313,10 @@ export const Route = createFileRoute("/api/vault")({
         }
         const fits = ledgerAccepts(putBytes);
         if (!fits.ok) return json(fits, 413);
-        const claim = await claimVaultBegin(payHash, putBytes);
-        if (!claim.ok) return json(claim, claim.retry ? 202 : 429);
-        if (claim.existing) return json({ ok: false, file: claim.existing, detail: `This payment already opened file ${claim.existing}. Do not pay again.` }, 409);
-        const written = await writeFrozenPackage(pack, vaultBeginMemo(payHash));
+        const claim = await claimVaultBegin({ payTx, payHash, payAt: paid.at, packSha: sha, bytes: putBytes });
+        if (!claim.ok) return json(claim, claim.status);
+        if (claim.existing) return json({ ok: false, claimedFile: claim.existing, detail: `This payment already opened file ${claim.existing}. Do not pay again.` }, 409);
+        const written = await writeFrozenPackage(pack, claim.memo);
         if (!written.ok) return json(written, 400);
         const note = {
           v: VAULT_VERSION,
@@ -260,7 +330,7 @@ export const Route = createFileRoute("/api/vault")({
           payTx,
         };
         const anchored = await anchorVaultNote(note);
-        return json({ ok: true, ...written, topic: anchored.ok ? anchored.topic : TOPIC_ID, sequence: anchored.ok ? anchored.sequence : "", tx: anchored.ok ? anchored.tx : "", anchorDetail: anchored.ok ? "" : anchored.detail });
+        return json({ ...written, topic: anchored.ok ? anchored.topic : TOPIC_ID, sequence: anchored.ok ? anchored.sequence : "", tx: anchored.ok ? anchored.tx : "", anchorDetail: anchored.ok ? "" : anchored.detail });
       },
     },
   },

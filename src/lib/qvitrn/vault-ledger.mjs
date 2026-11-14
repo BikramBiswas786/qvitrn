@@ -7,6 +7,11 @@
  */
 import { packBytes, packSha384, HEDERA_FILE_MAX, VAULT_CHUNK_BYTES, VAULT_DESK_COPY_MAX, VAULT_PACKAGE_MAX, VAULT_VERSION, verifyVaultPack } from "./vault-core.mjs";
 
+/**
+ * @typedef {{ ok: false, detail: string, retry?: boolean, fileId?: string, size?: number }} LedgerFail
+ * @typedef {Record<string, any>} VaultPack
+ */
+
 const TOPIC_ID = "0.0.11345042";
 const OPERATOR_ID = "0.0.10015230";
 const FILE_CHUNK = 4096;
@@ -15,6 +20,7 @@ function operatorKey() {
   return (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
 }
 
+/** @param {unknown} error */
 function redact(error) {
   const secret = operatorKey();
   let message = error instanceof Error ? error.message : String(error);
@@ -22,6 +28,10 @@ function redact(error) {
   return message.slice(0, 280);
 }
 
+/**
+ * @param {number} byteLength
+ * @returns {{ ok: true } | LedgerFail}
+ */
 export function ledgerAccepts(byteLength) {
   if (!Number.isInteger(byteLength) || byteLength < 1) return { ok: false, detail: "Package is empty." };
   if (byteLength > HEDERA_FILE_MAX) {
@@ -33,7 +43,11 @@ export function ledgerAccepts(byteLength) {
   return { ok: true };
 }
 
-/** Interrupted append and a refreshed tab both land here. The ledger size is the next offset. */
+/**
+ * Interrupted append and a refreshed tab both land here. The ledger size is the next offset.
+ * @param {{ size: number, offset: number, chunkLength: number, max?: number }} input
+ * @returns {{ ok: true, next: number } | { ok: false, retry: boolean, detail: string }}
+ */
 export function appendDecision({ size, offset, chunkLength, max = HEDERA_FILE_MAX }) {
   if (!Number.isInteger(size) || !Number.isInteger(offset) || offset < 0 || size < 0) {
     return { ok: false, retry: false, detail: "Offset is not a byte count." };
@@ -46,14 +60,19 @@ export function appendDecision({ size, offset, chunkLength, max = HEDERA_FILE_MA
   return { ok: true, next: size + chunkLength };
 }
 
-/** A failed key-clear still returns the file. frozen is false until status is SUCCESS. */
+/**
+ * A failed key-clear still returns the file. frozen is false until status is SUCCESS.
+ * @param {unknown} status
+ */
 export function freezeOutcome(status) {
   const text = String(status ?? "").slice(0, 280);
   if (text === "SUCCESS") return { frozen: true, freezeDetail: "SUCCESS" };
   return { frozen: false, freezeDetail: text || "key clear failed" };
 }
 
+/** @param {Uint8Array} bytes */
 function chunksOf(bytes) {
+  /** @type {Uint8Array[]} */
   const chunks = [];
   for (let offset = 0; offset < bytes.length; offset += FILE_CHUNK) chunks.push(bytes.subarray(offset, offset + FILE_CHUNK));
   return chunks;
@@ -71,6 +90,11 @@ async function clientOf() {
   return { sdk, client };
 }
 
+/**
+ * @param {VaultPack} pack
+ * @param {string} [txMemo]
+ * @returns {Promise<LedgerFail | { ok: true, fileId: string, frozen: boolean, freezeDetail: string, bytes: number, createTx: string, packSha384: string }>}
+ */
 export async function writeFrozenPackage(pack, txMemo = "") {
   const checked = verifyVaultPack(pack);
   if (!checked.ok) return { ok: false, detail: checked.detail };
@@ -134,6 +158,10 @@ export async function writeFrozenPackage(pack, txMemo = "") {
   }
 }
 
+/**
+ * @param {string} fileId
+ * @returns {Promise<LedgerFail | { ok: true, pack: VaultPack, bytes: number, packSha384: string, source: string }>}
+ */
 export async function readPackageFile(fileId) {
   if (!/^0\.0\.[1-9]\d*$/.test(fileId)) return { ok: false, detail: "File id must look like 0.0.123." };
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded, so the file query cannot be paid." };
@@ -161,6 +189,7 @@ export async function readPackageFile(fileId) {
  * Size of a begun file, so a repeated begin for the same payment resumes it.
  * @param {string} fileId
  * @param {string} packSha
+ * @returns {Promise<LedgerFail | { ok: true, fileId: string, size: number }>}
  */
 export async function vaultFileSize(fileId, packSha) {
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded." };
@@ -176,6 +205,11 @@ export async function vaultFileSize(fileId, packSha) {
   }
 }
 
+/**
+ * @param {string} packSha
+ * @param {string} [txMemo]
+ * @returns {Promise<LedgerFail | { ok: true, fileId: string, size: number }>}
+ */
 export async function beginVaultFile(packSha, txMemo = "") {
   if (!/^[0-9a-f]{96}$/.test(packSha)) return { ok: false, detail: "Package hash is not SHA-384." };
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded, so the file cannot be written." };
@@ -199,7 +233,15 @@ export async function beginVaultFile(packSha, txMemo = "") {
   }
 }
 
-export async function appendVaultChunk(fileId, packSha, offset, chunk) {
+/**
+ * @param {string} fileId
+ * @param {string} packSha
+ * @param {number} offset
+ * @param {Uint8Array} chunk
+ * @param {number} [max] the size declared when this payment opened the file
+ * @returns {Promise<LedgerFail | { ok: true, fileId: string, size: number }>}
+ */
+export async function appendVaultChunk(fileId, packSha, offset, chunk, max = VAULT_DESK_COPY_MAX) {
   if (!/^0\.0\.[1-9]\d*$/.test(String(fileId))) return { ok: false, detail: "File id must look like 0.0.123." };
   if (!(chunk instanceof Uint8Array) || chunk.length < 1 || chunk.length > VAULT_CHUNK_BYTES) return { ok: false, detail: `Chunk must be 1 to ${VAULT_CHUNK_BYTES} bytes.` };
   if (!operatorReady()) return { ok: false, detail: "Operator key is not loaded." };
@@ -208,7 +250,7 @@ export async function appendVaultChunk(fileId, packSha, offset, chunk) {
     const info = await new sdk.FileInfoQuery().setFileId(fileId).execute(client);
     if ((info.fileMemo || "") !== packSha) return { ok: false, detail: "This file is not the package that was paid for." };
     const size = Number(info.size);
-    const decision = appendDecision({ size, offset: Number(offset), chunkLength: chunk.length, max: VAULT_DESK_COPY_MAX });
+    const decision = appendDecision({ size, offset: Number(offset), chunkLength: chunk.length, max: Math.min(VAULT_DESK_COPY_MAX, Number(max) || 0) });
     if (!decision.ok) return { ok: false, retry: decision.retry, detail: decision.detail, fileId, size };
     let written = 0;
     for (let i = 0; i < chunk.length; i += FILE_CHUNK) {
@@ -232,6 +274,11 @@ export async function appendVaultChunk(fileId, packSha, offset, chunk) {
   }
 }
 
+/**
+ * @param {string} fileId
+ * @param {string} packSha
+ * @returns {Promise<LedgerFail | { ok: true, fileId: string, frozen: boolean, freezeDetail: string, bytes: number, packSha384: string, plainBytes: number, plainSha384: string, name: string }>}
+ */
 export async function finishVaultFile(fileId, packSha) {
   const read = await readPackageFile(fileId);
   if (!read.ok) return read;
@@ -257,6 +304,10 @@ export async function finishVaultFile(fileId, packSha) {
   }
 }
 
+/**
+ * @param {Record<string, unknown>} note
+ * @returns {Promise<LedgerFail | { ok: true, topic: string, sequence: string, tx: string }>}
+ */
 export async function anchorVaultNote(note) {
   const body = JSON.stringify(note);
   if (new TextEncoder().encode(body).length > 1024) return { ok: false, detail: "Topic note is over 1,024 bytes." };
