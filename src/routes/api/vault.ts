@@ -44,13 +44,8 @@ async function paymentUsed(ids: string[], packSha: string): Promise<string | { f
 
 /** Only files this desk wrote as vault packages are read with the operator's query payment. */
 async function isVaultFile(fileId: string): Promise<boolean | null> {
-  try {
-    if (await scanVaultNotes(mirrorJson, TOPIC_ID, [`file:${fileId}`], { cache: noteCache, pageLimit: 80 })) return true;
-  } catch {
-    return null;
-  }
-  const { claimedFile } = await import("@/lib/qvitrn/vault-guard.server");
-  return claimedFile(fileId);
+  const { operatorFile } = await import("@/lib/qvitrn/vault-guard.server");
+  return operatorFile(fileId);
 }
 
 type Paid = { ok: true; payTx: string; at: number } | { ok: false; retry: boolean; detail: string; file?: string };

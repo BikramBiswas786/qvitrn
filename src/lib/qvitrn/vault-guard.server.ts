@@ -2,6 +2,7 @@ import { OPERATOR_ID } from "./constants";
 import { VAULT_CHUNK_BYTES, VAULT_DESK_COPY_MAX } from "./vault-core.mjs";
 import { sharedGet, sharedSet } from "./rate-limit.server";
 import { claimDecision, parseClaimMemo, vaultClaimMemo, type Claim } from "./vault-claim.mjs";
+import { canonicalPayTx } from "./vault-pay.mjs";
 
 export { VAULT_MEMO_PREFIX } from "./vault-claim.mjs";
 
@@ -40,6 +41,23 @@ export function vaultCopyCostHbar(bytes: number): number {
 
 type Creates = { claims: Claim[]; ok: boolean };
 
+const legacyCanon: Map<string, string> = new Map();
+
+/** 1a43d1e wrote the raw 0x hash into the memo. Resolve it to the canonical tx id so every spelling matches. */
+async function resolveLegacy(claim: Claim): Promise<Claim> {
+  if (!claim.legacy || !/^0x[0-9a-f]{64}$/.test(claim.pay)) return claim;
+  let canon = legacyCanon.get(claim.pay) ?? "";
+  if (!canon) {
+    const row = (await fetch(`${MIRROR}/contracts/results/${claim.pay}`, { signal: AbortSignal.timeout(8_000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { timestamp?: string } | null;
+    if (row?.timestamp) {
+      const txs = (await fetch(`${MIRROR}/transactions?timestamp=${row.timestamp}`, { signal: AbortSignal.timeout(8_000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { transactions?: Array<{ transaction_id?: string }> } | null;
+      canon = canonicalPayTx(String(txs?.transactions?.[0]?.transaction_id ?? ""));
+      if (canon) legacyCanon.set(claim.pay, canon);
+    }
+  }
+  return canon ? { ...claim, raw: claim.pay, pay: canon } : claim;
+}
+
 async function recentClaims(windowSec = CLAIM_WINDOW_SEC): Promise<Creates> {
   const since = Math.floor(Date.now() / 1000) - windowSec;
   let url: string | null = `${MIRROR}/transactions?account.id=${OPERATOR_ID}&transactiontype=FILECREATE&result=success&timestamp=gt:${since}&order=desc&limit=100`;
@@ -55,7 +73,7 @@ async function recentClaims(windowSec = CLAIM_WINDOW_SEC): Promise<Creates> {
     }
     url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
   }
-  return { claims, ok: true };
+  return { claims: await Promise.all(claims.map(resolveLegacy)), ok: true };
 }
 
 async function operatorHbar(): Promise<number | null> {
@@ -209,7 +227,7 @@ export async function vaultAppendGate(input: { fileId: string; payTx: string; pa
   if (!claim) return { ok: false, retry: true, status: 202, detail: "The mirror does not list this file's claim yet. Wait a few seconds." };
   const payTx = input.payTx.toLowerCase();
   const raw = input.payHash.toLowerCase();
-  if (claim.pay !== payTx && (raw === "account" || claim.pay !== raw)) return { ok: false, retry: false, status: 403, detail: "This file was opened by a different payment." };
+  if (claim.pay !== payTx && (raw === "account" || (claim.pay !== raw && claim.raw !== raw))) return { ok: false, retry: false, status: 403, detail: "This file was opened by a different payment." };
   if (input.finishing) return { ok: true, max: claim.bytes };
   if (!Number.isInteger(input.size) || input.size + input.chunkLength > claim.bytes) {
     return { ok: false, retry: false, status: 413, detail: `This file was declared as ${claim.bytes} bytes. The append would pass it.` };
@@ -233,15 +251,33 @@ export async function claimedElsewhere(ids: string[], packSha: string): Promise<
     err.mirrorUnread = true;
     throw err;
   }
-  const hit = creates.claims.find((c) => want.has(c.pay));
+  const hit = creates.claims.find((c) => want.has(c.pay) || (c.raw !== undefined && want.has(c.raw)));
   if (!hit) return null;
   if (!hit.legacy && hit.sha16 === packSha.slice(0, 16)) return null;
   return { file: hit.fileId, detail: `That payment already opened file ${hit.fileId} for another package. One payment opens one file.` };
 }
 
-/** File ids the desk opened for paid vault copies (for the read allowlist). */
-export async function claimedFile(fileId: string): Promise<boolean | null> {
-  const claim = await claimForFile(fileId);
-  if (claim === "unread") return null;
-  return Boolean(claim);
+const g2 = globalThis as typeof globalThis & { __qvOpFiles__?: { ids: Set<string>; after: string; at: number } };
+const opFiles = (g2.__qvOpFiles__ ??= { ids: new Set<string>(), after: "0", at: 0 });
+
+/**
+ * File ids this operator created (vault packages, and a few older desk files). The list is short
+ * (87 on Nov 14 2026) and only grows, so it is read once and then only newer entries are fetched.
+ */
+export async function operatorFile(fileId: string): Promise<boolean | null> {
+  if (opFiles.ids.has(fileId)) return true;
+  if (Date.now() - opFiles.at < 15_000) return false;
+  let url: string | null = `${MIRROR}/transactions?account.id=${OPERATOR_ID}&transactiontype=FILECREATE&result=success&timestamp=gt:${opFiles.after}&order=asc&limit=100`;
+  for (let page = 0; url && page < 20; page += 1) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!res?.ok) return null;
+    const body = (await res.json()) as { transactions?: Array<{ entity_id?: string; consensus_timestamp?: string }>; links?: { next?: string | null } };
+    for (const t of body.transactions ?? []) {
+      if (t.entity_id) opFiles.ids.add(t.entity_id);
+      if (t.consensus_timestamp && t.consensus_timestamp > opFiles.after) opFiles.after = t.consensus_timestamp;
+    }
+    url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
+  }
+  opFiles.at = Date.now();
+  return opFiles.ids.has(fileId);
 }

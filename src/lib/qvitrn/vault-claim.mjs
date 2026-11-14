@@ -8,7 +8,8 @@ import { VAULT_DESK_COPY_MAX } from "./vault-core.mjs";
 export const VAULT_MEMO_PREFIX = "qv-vault ";
 
 /**
- * @typedef {{ pay: string, bytes: number, sha16: string, fileId: string, at: number, legacy: boolean }} Claim
+ * @typedef {{ pay: string, bytes: number, sha16: string, fileId: string, at: number, legacy: boolean, raw?: string }} Claim
+ * A legacy claim keeps its raw hash in `raw` once the server resolves `pay` to the canonical tx id.
  */
 
 /**
@@ -46,7 +47,8 @@ export function parseClaimMemo(memo, fileId, at) {
 export function claimDecision(claims, input) {
   const payTx = input.payTx.toLowerCase();
   const raw = input.payHash.toLowerCase();
-  const prior = claims.find((c) => c.pay === payTx || (raw !== "" && raw !== "account" && c.pay === raw));
+  const rawOk = raw !== "" && raw !== "account";
+  const prior = claims.find((c) => c.pay === payTx || (rawOk && (c.pay === raw || c.raw === raw)));
   if (!prior) return { kind: "new" };
   if (!prior.legacy && prior.sha16 === input.packSha.slice(0, 16) && prior.bytes === input.bytes) return { kind: "resume", fileId: prior.fileId };
   return { kind: "taken", fileId: prior.fileId, legacy: prior.legacy };

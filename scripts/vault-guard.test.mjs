@@ -72,3 +72,9 @@ test("M2: after a complete scan, later notes are still found", async () => {
   assert.equal(await scanVaultNotes(mirror, "0.0.1", ["p3"], { cache }), "0.0.3");
   assert.equal(await scanVaultNotes(mirror, "0.0.1", ["file:0.0.2"], { cache }), "0.0.2");
 });
+
+test("legacy claim resolved to its canonical id still blocks the raw hash and the tx id", () => {
+  const c = { ...parseClaimMemo("qv-vault 0xc9b4", "0.0.11453108", 1), pay: "0.0.7314364@1794643633.426972160", raw: "0xc9b4" };
+  assert.equal(claimDecision([c], { payTx: "0.0.7314364@1794643633.426972160", payHash: "account", packSha: SHA, bytes: 1000 }).kind, "taken");
+  assert.equal(claimDecision([c], { payTx: "", payHash: "0xC9B4", packSha: SHA, bytes: 1000 }).kind, "taken");
+});
