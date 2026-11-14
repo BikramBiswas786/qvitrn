@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { randomBytes } from "@noble/hashes/utils.js";
+import {
+  cutTicket,
+  openSealed,
+  openWithForeignKey,
+  sealBatch,
+  sealDispatch,
+  verifyLine,
+  verifyTicket,
+} from "./batchseal.mjs";
+import { checkFresh, dealFolio, elidedCard, freshAnswer, openSubject, revealField, verifyFolio } from "./folio.mjs";
+import { hybridKeygen, hybridSelfCheck } from "./hybrid3.mjs";
+import {
+  agentPermit,
+  answerHold,
+  checkHold,
+  mintAlias,
+  oneFrame,
+  openAlias,
+  openAsAgent,
+  readFrame,
+  retireAlias,
+  sealAlias,
+} from "./servicedesk.mjs";
+import { dealSlipDesk, formatStrip, openSlipDesk, parseStrip } from "./slipdesk.mjs";
+
+function b64(bytes) {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text);
+}
+
+function claimant() {
+  return b64(hybridKeygen().publicKey);
+}
+
+test("stress: strip codec rejects random damage", () => {
+  for (let i = 0; i < 40; i += 1) {
+    const key = randomBytes(32);
+    const text = formatStrip((i % 3) + 1, key);
+    const parsed = parseStrip(text);
+    assert.equal(parsed.ok, true, text);
+    assert.equal(parsed.index, (i % 3) + 1);
+    assert.equal(Buffer.compare(parsed.stripKey, key), 0);
+    const broken = `${text.slice(0, -1)}${text.endsWith("a") ? "b" : "a"}`;
+    assert.equal(parseStrip(broken).ok, false);
+  }
+  assert.equal(parseStrip("qv1-aaaa").ok, false);
+  assert.equal(parseStrip("not-a-strip").ok, false);
+});
+
+test("stress: hybrid halves stay independent", () => {
+  for (let i = 0; i < 4; i += 1) {
+    const hybrid = hybridSelfCheck();
+    assert.equal(hybrid.ok, true, JSON.stringify(hybrid));
+    assert.equal(hybrid.x25519HalfRejected, true);
+    assert.equal(hybrid.kemHalfRejected, true);
+  }
+});
+
+test("stress: public and sealed batches fail closed", () => {
+  const lines = ["alpha-line-one", "beta-line-two", "gamma-line-three"];
+  const started = Date.now();
+  const pub = sealBatch(lines);
+  assert.equal(pub.ok, true, pub.detail);
+  assert.ok(Date.now() - started < 8000, "public seal slow");
+  assert.equal(verifyLine(pub.pack, lines[0]).ok, true);
+  assert.equal(verifyLine(pub.pack, "missing-line-xx").ok, false);
+  const ticket = cutTicket(pub.pack, lines[1]);
+  assert.equal(ticket.ok, true);
+  assert.equal(verifyTicket(ticket.ticket, lines[1]).ok, true);
+  assert.equal(verifyTicket(ticket.ticket, lines[0]).ok, false);
+  assert.equal(JSON.stringify(ticket.ticket).includes(lines[0]), false);
+  assert.equal(JSON.stringify(ticket.ticket).includes(lines[2]), false);
+  const swapped = structuredClone(pub.pack);
+  swapped.leaves[0].proof = swapped.leaves[2].proof;
+  assert.equal(verifyLine(swapped, lines[0]).ok, false);
+  const downgraded = structuredClone(pub.pack);
+  downgraded.statement.merkle = "SHA-384-sorted-pair";
+  assert.equal(verifyLine(downgraded, lines[0]).ok, false);
+  assert.equal(sealBatch(["same-line-xx", "same-line-xx"]).ok, false);
+  assert.equal(sealBatch(["only-one"]).ok, false);
+
+  const sealedLines = ["sealed-line-aa", "sealed-line-bb", "sealed-line-cc"];
+  const sealed = sealDispatch(sealedLines);
+  assert.equal(sealed.ok, true, sealed.detail);
+  const body = JSON.stringify(sealed.pack);
+  for (const line of sealedLines) assert.equal(body.includes(line), false);
+  assert.equal(body.includes("secretKey"), false);
+  const opened = openSealed(sealed.pack, sealed.recipient.secretKey, 1);
+  assert.equal(opened.ok, true);
+  assert.equal(opened.plaintext, sealedLines[1]);
+  assert.equal(openWithForeignKey(sealed.pack).ok, false);
+  const flipped = structuredClone(sealed.pack);
+  const cipher = flipped.leaves[0].cipher;
+  flipped.leaves[0].cipher = `${cipher.slice(0, -1)}${cipher.endsWith("A") ? "B" : "A"}`;
+  assert.equal(openSealed(flipped, sealed.recipient.secretKey, 0).ok, false);
+});
+
+test("stress: slip desk refuses a swapped strip, one strip, and a second claimant", async () => {
+  const alpha = await dealSlipDesk("note-alpha-kappa-1");
+  const bravo = await dealSlipDesk("note-bravo-kappa-2");
+  assert.equal(alpha.ok, true, alpha.detail);
+  assert.equal(bravo.ok, true, bravo.detail);
+  assert.ok(alpha.ms < 8000 && bravo.ms < 8000);
+  for (const dealt of [alpha, bravo]) {
+    const body = JSON.stringify(dealt.pack);
+    assert.equal(body.includes("secretKey"), false);
+    assert.equal(body.includes(dealt === alpha ? "note-alpha-kappa-1" : "note-bravo-kappa-2"), false);
+  }
+  const key = claimant();
+  const opened = await openSlipDesk(alpha.pack, {
+    strips: [alpha.strips[0].text, alpha.strips[1].text],
+    claimantPublicKey: key,
+  });
+  assert.equal(opened.ok, true, opened.detail);
+  assert.equal(opened.note, "note-alpha-kappa-1");
+  const helpers = await openSlipDesk(bravo.pack, {
+    helperSecrets: [
+      { index: 2, secretKey: bravo.helpers[1].secretKey },
+      { index: 3, secretKey: bravo.helpers[2].secretKey },
+    ],
+    claimantPublicKey: key,
+  });
+  assert.equal(helpers.ok, true, helpers.detail);
+  assert.equal(helpers.note, "note-bravo-kappa-2");
+  const one = await openSlipDesk(alpha.pack, { strips: [alpha.strips[0].text], claimantPublicKey: key });
+  assert.equal(one.ok, false);
+  assert.equal(one.detail, "threshold is 2");
+  const swapped = await openSlipDesk(alpha.pack, {
+    strips: [alpha.strips[0].text, bravo.strips[1].text],
+    claimantPublicKey: key,
+  });
+  assert.equal(swapped.ok, false);
+  assert.equal(swapped.detail, "wrong key refused");
+  const other = claimant();
+  const second = await openSlipDesk(alpha.pack, {
+    strips: [alpha.strips[0].text, alpha.strips[2].text],
+    claimantPublicKey: other,
+    prior: opened.release,
+  });
+  assert.equal(second.ok, false);
+  assert.equal(second.detail, "a shown release already names another claimant");
+});
+
+test("stress: service desk hold, reshare, frame, alias length, and agent", async () => {
+  const note = "service-note-kappa-7";
+  const first = await dealSlipDesk(note);
+  assert.equal(first.ok, true);
+  const challenge = "ab".repeat(16);
+  const hold = answerHold(first.pack, 1, first.helpers[0].secretKey, challenge);
+  assert.equal(hold.ok, true, hold.detail);
+  assert.equal(checkHold(first.strips[0].text, challenge, hold.answer).ok, true);
+  assert.equal(checkHold(first.strips[1].text, challenge, hold.answer).ok, false);
+  assert.equal(checkHold(first.strips[0].text, "cd".repeat(16), hold.answer).ok, false);
+  assert.equal(answerHold(first.pack, 1, first.helpers[1].secretKey, challenge).ok, false);
+  const second = await dealSlipDesk(note);
+  const stale = await openSlipDesk(second.pack, {
+    strips: [first.strips[0].text, first.strips[1].text],
+    claimantPublicKey: claimant(),
+  });
+  assert.equal(stale.ok, false);
+  const frame = oneFrame(first.pack, first.strips[0].text);
+  assert.equal(frame.ok, true, frame.detail);
+  assert.ok(frame.frame.length <= 120, frame.frame.length);
+  assert.equal(readFrame(frame.frame, first.pack).ok, true);
+  const cut = frame.frame[10] === "0" ? "1" : "0";
+  assert.equal(readFrame(`${frame.frame.slice(0, 10)}${cut}${frame.frame.slice(11)}`, first.pack).ok, false);
+  const alias = mintAlias();
+  const short = sealAlias(alias, "m");
+  const long = sealAlias(alias, "x".repeat(200));
+  assert.equal(short.ok, true, short.detail);
+  assert.equal(long.ok, true, long.detail);
+  assert.equal(short.drop.cipher.length, long.drop.cipher.length);
+  assert.equal(openAlias(short.drop, alias.secretKey).message, "m");
+  assert.equal(openAlias(long.drop, alias.secretKey).message, "x".repeat(200));
+  assert.equal(JSON.stringify(short.drop).includes("secretKey"), false);
+  const dead = retireAlias(alias);
+  assert.equal(sealAlias(dead, "m").detail, "alias retired");
+  const agent = agentPermit(first.pack, hybridKeygen().publicKey);
+  assert.equal(agent.ok, true);
+  assert.equal(openAsAgent(agent.permit).detail, "agent cannot open");
+});
+
+test("stress: folio hides fields and refuses a dead window", async () => {
+  const contacts = [
+    { name: "Ada kappa", handle: "ada-handle-kappa" },
+    { name: "Bo kappa", handle: "bo-handle-kappa" },
+  ];
+  const subject = "sealed subject kappa-9";
+  const body = "file body kappa-3";
+  const dealt = await dealFolio(contacts, { when: "2026-11-20T09:00:00Z", subject }, { name: "exhibit-note", body });
+  assert.equal(dealt.ok, true, dealt.detail);
+  assert.ok(dealt.ms < 8000);
+  const pack = dealt.pack;
+  const text = JSON.stringify(pack);
+  assert.equal(text.includes(contacts[0].name), false);
+  assert.equal(text.includes(subject), false);
+  assert.equal(text.includes(body), false);
+  assert.equal(text.includes("secretKey"), false);
+  assert.equal(revealField(pack, 0, "name", contacts[0].name).ok, true);
+  assert.equal(revealField(pack, 0, "handle", contacts[0].name).ok, false);
+  assert.equal(elidedCard(pack, 1).ok, true);
+  const opened = openSubject(pack, dealt.recipientSecret);
+  assert.equal(opened.subject, subject);
+  assert.equal(openSubject(pack, b64(hybridKeygen().secretKey)).detail, "wrong key refused");
+  const challenge = "0123456789abcdef0123456789abcdef";
+  const fresh = freshAnswer(pack.statement.root, challenge, 5_000, 1_000);
+  assert.equal(checkFresh(pack.statement.root, challenge, 5_400, 1_000, fresh).ok, true);
+  assert.equal(checkFresh(pack.statement.root, challenge, 6_100, 1_000, fresh).detail, "stale window refused");
+  assert.equal(checkFresh(pack.statement.root, challenge, 5_000, 0, fresh).detail, "stale window refused");
+  assert.equal(checkFresh(pack.statement.root, challenge, -1, 1_000, fresh).detail, "stale window refused");
+  assert.equal(freshAnswer(pack.statement.root, "short", 5_000, 1_000).id, -1);
+  const tampered = structuredClone(pack);
+  tampered.statement.maySpend = true;
+  assert.equal(verifyFolio(tampered).detail, "spend flag is refused");
+  const hash = structuredClone(pack);
+  hash.statement.merkle = "SHA-384-sorted-pair";
+  assert.equal(verifyFolio(hash).detail, "hash was downgraded");
+});

@@ -36,6 +36,9 @@ function Home() {
             <Link className="border border-line px-4 py-2 font-mono text-sm" to="/seal">
               Integrity receipt
             </Link>
+            <Link className="border border-line px-4 py-2 font-mono text-sm" to="/recovery">
+              Category-5 desks
+            </Link>
           </div>
           <ol className="grid gap-2 sm:grid-cols-2">
             {steps.map(([n, title, body]) => (

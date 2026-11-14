@@ -57,6 +57,20 @@ const rows = [
     price: "1 QVUSD",
     note: "MCP record_job anchors the hash. Pay 1 QVUSD from a non-desk key via /api/job. Operator never signs.",
   },
+  {
+    name: "Category-5 list",
+    where: "Batch",
+    to: "/batch" as const,
+    price: "Not sold",
+    note: "One ML-DSA-87 and one SLH-DSA-SHA2-256f over a SHA-512 list. Local only. It does not replace the ML-DSA-65 topic stamp.",
+  },
+  {
+    name: "Slip, service, and folio desks",
+    where: "Recovery",
+    to: "/recovery" as const,
+    price: "Not sold",
+    note: "Paper is an unwrap key, not a share. A hold check is not the share. A contact field can be shown without the other field. Not a mailbox, calendar, hosted alias, or identity login.",
+  },
 ];
 
 function Services() {

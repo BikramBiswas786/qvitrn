@@ -116,7 +116,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <Link to="/recovery" className={itemClass("/recovery")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Recovery lab</span>
-            <span className="block font-mono text-[11px]">Synthetic file-key recovery. One process unless you move the public cards.</span>
+            <span className="block font-mono text-[11px]">Synthetic recovery, plus local category-5 desks. Not sold. Not an audit.</span>
           </Link>
           <Link to="/evidence" className={itemClass("/evidence")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Evidence and gates</span>

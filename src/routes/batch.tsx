@@ -10,6 +10,7 @@ import { sha384Text } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
 import { FileVault } from "@/components/qvitrn/file-vault";
+import { QuantumBatch } from "@/components/batch/quantum";
 import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
 import { QuickRun } from "@/components/qvitrn/quick-run";
@@ -106,6 +107,7 @@ function Batch() {
         same order. Gross is {royalty.ok ? `$${formatMicroUsd(royalty.grossMicroUsd)}` : "—"} in testnet QVUSD, token{" "}
         {TOKEN_ID}. Not a Nightstream proof.
       </p>
+      <QuantumBatch />
       <WalletBar onAccount={takeAccount} />
       <label className="flex flex-col gap-1">
         <span className="font-mono text-xs tracking-widest text-faint uppercase">One item per line, up to 32</span>

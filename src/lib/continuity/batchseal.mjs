@@ -1,0 +1,383 @@
+/**
+ * qv-batch-seal@2
+ * One ML-DSA-87 signature and one SLH-DSA-SHA2-256f signature over a SHA-512 Merkle root.
+ * A public ticket proves one line and does not carry the others.
+ * A sealed line is AES-256-GCM under ML-KEM-1024 + P-384 + X25519. The recipient
+ * fingerprint sits inside the signed statement, so a different key does not open it.
+ * SHA-512 is the binding because a quantum collision search on SHA-384 is the cheap
+ * target under a category-5 signature. This domain is not q-vitrn/merkle@1.
+ * Does not write the Hedera topic, does not use ML-DSA-65, and does not read vault@2.
+ * One process. Not two devices. Not an audit. Not a mailbox, UR share, or identity login.
+ */
+import { gcm } from "@noble/ciphers/aes.js";
+import { sha512 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
+import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
+import { canonical } from "./envelope.mjs";
+import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mjs";
+
+export const BATCH_TYPE = "qv-batch-seal@2";
+export const TICKET_TYPE = "qv-batch-ticket@2";
+export const DSA_ID = "ML-DSA-87";
+export const SLH_ID = "SLH-DSA-SHA2-256f";
+export const HASH_ID = "SHA-512-sorted-pair";
+const MAX_LEAVES = 32;
+const te = new TextEncoder();
+const verified = new Map();
+
+function b64(bytes) {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text);
+}
+
+function unb64(text) {
+  const raw = atob(text);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function hexHash(text) {
+  return bytesToHex(sha512(te.encode(text)));
+}
+
+function fingerprint(publicKey) {
+  return `sha512:${bytesToHex(sha512(publicKey))}`;
+}
+
+export function leafHash(text) {
+  return hexHash(`qv-batch-seal@2\nleaf\n${text}`);
+}
+
+function sealedLeaf(kem, nonce, cipher) {
+  return hexHash(`qv-batch-seal@2\nsealed\n${bytesToHex(kem)}\n${bytesToHex(nonce)}\n${bytesToHex(cipher)}`);
+}
+
+function pairHash(left, right) {
+  const [a, b] = left < right ? [left, right] : [right, left];
+  return hexHash(`qv-batch-seal@2\npair\n${a}\n${b}`);
+}
+
+function buildTree(leaves) {
+  const proofs = leaves.map(() => []);
+  let layer = leaves.map((leaf, index) => ({ hash: leaf, cover: [index] }));
+  while (layer.length > 1) {
+    const next = [];
+    for (let i = 0; i < layer.length; i += 2) {
+      const left = layer[i];
+      const right = layer[i + 1];
+      if (!right) {
+        next.push(left);
+        continue;
+      }
+      for (const index of left.cover) proofs[index].push(right.hash);
+      for (const index of right.cover) proofs[index].push(left.hash);
+      next.push({ hash: pairHash(left.hash, right.hash), cover: [...left.cover, ...right.cover] });
+    }
+    layer = next;
+  }
+  return { root: layer[0].hash, proofs };
+}
+
+function walk(leaf, proof, root) {
+  if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
+  let acc = leaf;
+  for (const sibling of proof) {
+    if (!/^[0-9a-f]{128}$/.test(sibling)) return false;
+    acc = pairHash(acc, sibling);
+  }
+  return acc === root;
+}
+
+function signedBytes(statement) {
+  return te.encode(`qv-batch-seal@2|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
+}
+
+function limits() {
+  return [
+    "one ML-DSA-87 and one SLH-DSA-SHA2-256f cover the root, not each line",
+    "SHA-512 sorted-pair binding; a SHA-384 label is refused",
+    "a public ticket shows one line and not the others",
+    "a sealed line is AES-256-GCM under ML-KEM-1024, P-384, and X25519",
+    "the recipient fingerprint is inside the signature",
+    "not a mailbox, not UR shares, not an identity token, not OIDC",
+    "not the paid Hedera stamp and not ML-DSA-65",
+    "one process, not two devices, not an audit",
+    "does not open vault@2",
+  ];
+}
+
+function signStatement(statement, signing) {
+  const bytes = signedBytes(statement);
+  return {
+    label: "SIMULATED_DUAL_SIGNATURE",
+    message: "One process. Not two devices. Both are NIST category 5. They cover the Merkle root, not each line separately.",
+    mlDsa87: { algorithm: DSA_ID, publicKey: b64(signing.dsaPk), value: b64(ml_dsa87.sign(bytes, signing.dsaSk)) },
+    slhDsa: { algorithm: SLH_ID, publicKey: b64(signing.slhPk), value: b64(slh_dsa_sha2_256f.sign(bytes, signing.slhSk)) },
+  };
+}
+
+function fail(detail) {
+  return { ok: false, detail };
+}
+
+function verifyStatement(statement, signatures) {
+  if (statement?.type !== BATCH_TYPE) return fail("not a qv-batch-seal@2 statement");
+  if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
+  if (statement.mode !== "public" && statement.mode !== "sealed") return fail("unknown mode");
+  if (statement.mode === "public" && statement.recipient !== null) return fail("public batch has no recipient");
+  if (statement.mode === "sealed" && (typeof statement.recipient !== "string" || !statement.recipient.startsWith("sha512:"))) {
+    return fail("sealed batch has no recipient");
+  }
+  if (statement.liveTopic !== false) return fail("this object does not write the topic");
+  if (!signatures?.mlDsa87 || !signatures?.slhDsa) return fail("both category-5 signatures are required");
+  if (signatures.mlDsa87.algorithm !== DSA_ID || signatures.slhDsa.algorithm !== SLH_ID) {
+    return fail("unknown or downgraded signature algorithm");
+  }
+  if (statement.signatures?.[0] !== DSA_ID || statement.signatures?.[1] !== SLH_ID) return fail("statement is not category 5");
+  let stamp = "";
+  try {
+    stamp = bytesToHex(sha512(te.encode(canonical(statement))));
+  } catch (error) {
+    return fail(error.message);
+  }
+  const key = `${stamp}|${signatures.mlDsa87.algorithm}|${signatures.mlDsa87.value}|${signatures.slhDsa.algorithm}|${signatures.slhDsa.value}`;
+  const cached = verified.get(key);
+  if (cached) return cached;
+  let bytes;
+  try {
+    bytes = signedBytes(statement);
+  } catch (error) {
+    return fail(error.message);
+  }
+  if (!ml_dsa87.verify(unb64(signatures.mlDsa87.value), bytes, unb64(signatures.mlDsa87.publicKey))) {
+    return fail("ML-DSA-87 did not verify");
+  }
+  if (!slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), bytes, unb64(signatures.slhDsa.publicKey))) {
+    return fail("SLH-DSA-SHA2-256f did not verify");
+  }
+  const result = { ok: true, detail: "" };
+  if (verified.size > 24) verified.clear();
+  verified.set(key, result);
+  return result;
+}
+
+function checkLines(lines) {
+  if (!Array.isArray(lines) || lines.length < 2 || lines.length > MAX_LEAVES) return "a batch needs 2 to 32 lines";
+  if (lines.some((line) => typeof line !== "string" || line.length < 1 || line.length > 4000)) return "each line must be 1 to 4000 characters";
+  return "";
+}
+
+function finish(statement, leaves, extras, started) {
+  const dsa = ml_dsa87.keygen();
+  const slh = slh_dsa_sha2_256f.keygen();
+  const signatures = signStatement(statement, { dsaPk: dsa.publicKey, dsaSk: dsa.secretKey, slhPk: slh.publicKey, slhSk: slh.secretKey });
+  const pack = { type: BATCH_TYPE, statement, signatures, leaves, ...extras };
+  if (JSON.stringify(pack).includes("secretKey")) return fail("secret leaked into the pack");
+  return {
+    ok: true,
+    pack,
+    ms: Date.now() - started,
+    detail: `One category-5 pair covers ${leaves.length} lines. The topic stamp was not used.`,
+  };
+}
+
+export function sealBatch(lines) {
+  const started = Date.now();
+  const problem = checkLines(lines);
+  if (problem) return fail(problem);
+  const leaves = lines.map((line) => leafHash(line));
+  if (new Set(leaves).size !== leaves.length) return fail("duplicate lines are refused");
+  const tree = buildTree(leaves);
+  const statement = {
+    type: BATCH_TYPE,
+    environment: "synthetic",
+    mode: "public",
+    merkle: HASH_ID,
+    root: tree.root,
+    count: lines.length,
+    recipient: null,
+    signatures: [DSA_ID, SLH_ID],
+    liveTopic: false,
+    limits: limits(),
+  };
+  const packed = leaves.map((leaf, index) => ({ index, leaf, proof: tree.proofs[index] }));
+  return finish(statement, packed, {}, started);
+}
+
+export function sealDispatch(lines) {
+  const started = Date.now();
+  const problem = checkLines(lines);
+  if (problem) return fail(problem);
+  const recipientKeys = hybridKeygen();
+  const wrapped = lines.map((line) => {
+    const enc = hybridEncapsulate(recipientKeys.publicKey);
+    const nonce = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = gcm(enc.sharedSecret, nonce).encrypt(te.encode(line));
+    return { kem: enc.cipherText, nonce, cipher, leaf: sealedLeaf(enc.cipherText, nonce, cipher) };
+  });
+  if (new Set(wrapped.map((item) => item.leaf)).size !== wrapped.length) return fail("duplicate lines are refused");
+  const tree = buildTree(wrapped.map((item) => item.leaf));
+  const statement = {
+    type: BATCH_TYPE,
+    environment: "synthetic",
+    mode: "sealed",
+    merkle: HASH_ID,
+    root: tree.root,
+    count: lines.length,
+    recipient: fingerprint(recipientKeys.publicKey),
+    signatures: [DSA_ID, SLH_ID],
+    liveTopic: false,
+    limits: limits(),
+  };
+  const packed = wrapped.map((item, index) => ({
+    index,
+    leaf: item.leaf,
+    proof: tree.proofs[index],
+    kem: b64(item.kem),
+    nonce: b64(item.nonce),
+    cipher: b64(item.cipher),
+  }));
+  const sealed = finish(
+    statement,
+    packed,
+    { recipientPublicKey: b64(recipientKeys.publicKey) },
+    started,
+  );
+  if (!sealed.ok) return sealed;
+  const body = JSON.stringify(sealed.pack);
+  if (lines.some((line) => line.length >= 8 && body.includes(line))) return fail("plaintext leaked into the pack");
+  return {
+    ok: true,
+    pack: sealed.pack,
+    recipient: { publicKey: b64(recipientKeys.publicKey), secretKey: b64(recipientKeys.secretKey) },
+    ms: sealed.ms,
+    detail: sealed.detail,
+  };
+}
+
+export function verifyLine(pack, text) {
+  if (!pack || pack.type !== BATCH_TYPE) return fail("not a qv-batch-seal@2 pack");
+  if (pack.statement?.mode === "sealed") return fail("sealed batch has no plaintext line to show");
+  const checked = verifyStatement(pack.statement, pack.signatures);
+  if (!checked.ok) return checked;
+  if (typeof text !== "string" || text.length < 1) return fail("line missing");
+  const leaf = leafHash(text);
+  const record = pack.leaves?.find((item) => item.leaf === leaf);
+  if (!record) return fail("that line is not in this batch");
+  if (record.cipher || record.kem) return fail("public batch must not carry a ciphertext");
+  if (!walk(record.leaf, record.proof ?? [], pack.statement.root)) return fail("inclusion proof did not reach the signed root");
+  return { ok: true, detail: `Line ${record.index + 1} of ${pack.statement.count} is under the signed root.` };
+}
+
+export function cutTicket(pack, text) {
+  if (pack?.statement?.mode !== "public") return fail("sealed lines use a sealed ticket");
+  const checked = verifyLine(pack, text);
+  if (!checked.ok) return checked;
+  const leaf = leafHash(text);
+  const record = pack.leaves.find((item) => item.leaf === leaf);
+  return {
+    ok: true,
+    ticket: {
+      type: TICKET_TYPE,
+      statement: pack.statement,
+      signatures: pack.signatures,
+      index: record.index,
+      leaf: record.leaf,
+      proof: record.proof,
+    },
+    detail: "ticket carries one line, not the rest of the list",
+  };
+}
+
+export function verifyTicket(ticket, text) {
+  if (ticket?.type !== TICKET_TYPE) return fail("not a qv-batch-ticket@2");
+  if (ticket.statement?.mode !== "public") return fail("not a public ticket");
+  const checked = verifyStatement(ticket.statement, ticket.signatures);
+  if (!checked.ok) return checked;
+  if (typeof text !== "string" || leafHash(text) !== ticket.leaf) return fail("that line is not this ticket");
+  if (!walk(ticket.leaf, ticket.proof ?? [], ticket.statement.root)) return fail("inclusion proof did not reach the signed root");
+  return { ok: true, detail: `Line ${ticket.index + 1} of ${ticket.statement.count} is under the signed root.` };
+}
+
+function openRecord(statement, signatures, recipientPublicKey, record, secretKeyB64) {
+  const checked = verifyStatement(statement, signatures);
+  if (!checked.ok) return checked;
+  if (fingerprint(unb64(recipientPublicKey)) !== statement.recipient) return fail("recipient key does not match the signature");
+  if (!record?.kem || !record.nonce || !record.cipher) return fail("sealed line missing");
+  let kem;
+  let nonce;
+  let cipher;
+  try {
+    kem = unb64(record.kem);
+    nonce = unb64(record.nonce);
+    cipher = unb64(record.cipher);
+  } catch {
+    return fail("sealed line is not readable");
+  }
+  const leaf = sealedLeaf(kem, nonce, cipher);
+  if (leaf !== record.leaf || !walk(leaf, record.proof ?? [], statement.root)) return fail("inclusion proof did not reach the signed root");
+  try {
+    const dek = hybridDecapsulate(kem, unb64(secretKeyB64));
+    const plaintext = new TextDecoder().decode(gcm(dek, nonce).decrypt(cipher));
+    return { ok: true, plaintext, detail: `Line ${record.index + 1} opened with the recipient key.` };
+  } catch {
+    return fail("wrong key refused");
+  }
+}
+
+export function openSealed(pack, secretKeyB64, index) {
+  if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
+  const record = pack.leaves?.find((item) => item.index === index);
+  return openRecord(pack.statement, pack.signatures, pack.recipientPublicKey, record, secretKeyB64);
+}
+
+export function cutSealedTicket(pack, index) {
+  if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
+  const checked = verifyStatement(pack.statement, pack.signatures);
+  if (!checked.ok) return checked;
+  const record = pack.leaves?.find((item) => item.index === index);
+  if (!record) return fail("line missing");
+  return {
+    ok: true,
+    ticket: {
+      type: TICKET_TYPE,
+      statement: pack.statement,
+      signatures: pack.signatures,
+      recipientPublicKey: pack.recipientPublicKey,
+      index: record.index,
+      leaf: record.leaf,
+      proof: record.proof,
+      kem: record.kem,
+      nonce: record.nonce,
+      cipher: record.cipher,
+    },
+    detail: "sealed ticket carries one ciphertext, not the other lines",
+  };
+}
+
+export function openSealedTicket(ticket, secretKeyB64) {
+  if (ticket?.type !== TICKET_TYPE || ticket.statement?.mode !== "sealed") return fail("not a sealed ticket");
+  return openRecord(ticket.statement, ticket.signatures, ticket.recipientPublicKey, ticket, secretKeyB64);
+}
+
+export function openWithForeignKey(pack) {
+  const other = hybridKeygen();
+  const result = openSealed(pack, b64(other.secretKey), 0);
+  return { ok: result.ok, detail: result.detail };
+}
+
+export function batchCost(pack) {
+  const count = pack?.statement?.count ?? 0;
+  const signatureChars = JSON.stringify(pack?.signatures ?? {}).length;
+  const ticketChars = JSON.stringify(pack?.leaves?.[0] ?? {}).length;
+  return {
+    count,
+    signatureChars,
+    ticketChars,
+    perLineChars: count ? Math.round(signatureChars / count + ticketChars) : 0,
+    separateSlhChars: count ? signatureChars * count : 0,
+  };
+}
