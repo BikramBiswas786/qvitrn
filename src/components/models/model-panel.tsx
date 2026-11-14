@@ -4,6 +4,7 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { classicRef, createCat5Signer, makeCat5, makeHybrid, verifyCat5, verifyClassic, verifyHybrid } from "@/lib/models/models.mjs";
 import { classicFromSequence, mirrorClassicCheck } from "@/lib/models/mirror-check.mjs";
 import { ledgerTrust } from "@/lib/trust/anchor.mjs";
+import { verifySealHybrid } from "@/lib/models/seal-hybrid.mjs";
 import { ModelSelector } from "./model-selector";
 import { useModel } from "./use-model";
 
@@ -122,6 +123,10 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
     run("check-hybrid", async () => {
       const receipt = parse(pairText);
       if (!receipt) return "Paste a qv-hybrid receipt first.";
+      if (receipt.type === "qv-hybrid@2") {
+        const sealed = await verifySealHybrid(receipt);
+        return `${sealed.ok ? "PASS" : "FAIL"} (${sealed.assurance}) · classic: ${sealed.classic.ok ? "pass" : "fail"} (${sealed.classic.detail}) · category-5: ${sealed.cat5.ok ? "pass" : "fail"} (${sealed.cat5.detail})`;
+      }
       const verdict = await verifyHybrid(receipt, { trust: await resolveTrust(trustText, fingerprint, anchor), checkClassic: mirrorClassicCheck() });
       return `${verdict.ok ? "PASS" : "FAIL"} · classic: ${verdict.classic.ok ? "pass" : "fail"} (${verdict.classic.detail}) · category-5: ${verdict.cat5.ok ? "pass" : "fail"} (${verdict.cat5.detail})`;
     });
@@ -138,6 +143,19 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
       setFingerprint("");
       if (model === "hybrid" || model === "both") setSeq(String(sample.hybrid.classic.ledger.sequence));
       return `Loaded the published sample. Its trust root is announced at ${sample.anchor.topic}#${sample.anchor.sequence}; press Check to verify it against the ledger.`;
+    });
+
+  const loadSealedSample = () =>
+    run("sealed-sample", async () => {
+      const res = await fetch("/tools/samples/hybrid-seal-sample.json", { cache: "no-store" });
+      if (!res.ok) return `Sample not found (HTTP ${res.status}).`;
+      const sample = await res.json();
+      setPairText(JSON.stringify(sample.receipt));
+      setTrustText("");
+      setAnchor("");
+      setFingerprint("");
+      setSeq(String(sample.receipt.seal.sequence));
+      return `Loaded the seal-time sample (qv-hybrid@2, seal #${sample.receipt.seal.sequence}). Press Check hybrid receipt.`;
     });
 
   const label = (id: string, idle: string) => (busy === id ? "Working…" : idle);
@@ -190,7 +208,7 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
           )}
           {model === "hybrid" && (
             <>
-              <p className="text-sm">Hybrid: one receipt that binds a ledger-pinned ML-DSA-65 seal to a category-5 pair. It passes only when the mirror confirms the seal and both category-5 signatures verify.</p>
+              <p className="text-sm">Hybrid: one receipt that binds a ledger-pinned ML-DSA-65 seal to a category-5 pair. It passes only when the mirror confirms the seal and both category-5 signatures verify. On /seal the pair is signed before the seal and sealed with your files (qv-hybrid@2), so it existed at seal time. Here, a receipt binds a new pair to a seal that already exists (qv-hybrid@1).</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" className={btn} disabled={!!busy} onClick={makeHybridReceipt}>{label("hybrid", "Make hybrid receipt")}</button>
                 <button type="button" className={btn} disabled={!!busy} onClick={checkHybridReceipt}>{label("check-hybrid", "Check hybrid receipt")}</button>
@@ -206,6 +224,7 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
           {pairInputs}
           <div className="mt-2">
             <button type="button" className={btn} disabled={!!busy} onClick={loadSample}>{label("sample", "Load the published sample")}</button>
+            {model === "hybrid" && <button type="button" className={`${btn} ml-2`} disabled={!!busy} onClick={loadSealedSample}>{label("sealed-sample", "Load the seal-time sample")}</button>}
           </div>
           {note && (
             <p className="mt-2 break-words text-sm" data-testid={`model-note-${where}`}>

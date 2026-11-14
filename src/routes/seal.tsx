@@ -9,6 +9,8 @@ import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { FileVault } from "@/components/qvitrn/file-vault";
 import { MATERIAL_TOPIC_ID, LEGACY_MATERIAL_TOPIC_ID } from "@/lib/qvitrn/constants";
 import { ModelPanel } from "@/components/models/model-panel";
+import { useModel } from "@/components/models/use-model";
+import { hybridSealReceipt, prepareSealHybrid } from "@/lib/models/seal-hybrid.mjs";
 
 export const Route = createFileRoute("/seal")({ component: SealPage });
 
@@ -32,6 +34,8 @@ function SealPage() {
   const [error, setError] = useState("");
   const [refund, setRefund] = useState<{ ok: boolean; detail: string; refundSequence?: string; refundCreditTx?: string } | null>(null);
   const [result, setResult] = useState<SealResult | null>(null);
+  const [model] = useModel();
+  const [hybridNote, setHybridNote] = useState("");
 
   async function pick(list: FileList | null) {
     if (!list) return;
@@ -58,8 +62,24 @@ function SealPage() {
     setError("");
     setRefund(null);
     setResult(null);
+    setHybridNote("");
     try {
-      const r = await sealFiles({ evm: w.evm, payer: w.status.accountId, files, onStep: setStep });
+      // Hybrid at seal time: a category-5 pair signs these files' leaves first; the pair and its trust root
+      // join the batch as two more leaves, so the ML-DSA-65 seal and the ledger timestamp cover them.
+      let prepared: ReturnType<typeof prepareSealHybrid> | null = null;
+      let batch = files;
+      if (model === "hybrid") {
+        if (files.length + 2 > SEAL_MAX_FILES) throw new Error(`Hybrid adds 2 leaves; pick at most ${SEAL_MAX_FILES - 2} files.`);
+        setStep("Signing the file leaves with ML-DSA-87 and SLH-DSA-SHA2-256f in this browser");
+        await new Promise((r) => setTimeout(r, 0));
+        prepared = prepareSealHybrid(files);
+        batch = [...files, ...prepared.extra];
+      }
+      const r = await sealFiles({ evm: w.evm, payer: w.status.accountId, files: batch, onStep: setStep });
+      if (r.ok && prepared) {
+        download("qv-hybrid-seal-receipt.json", hybridSealReceipt({ sequence: r.result.sequence, root: r.result.root, keyId: r.result.keyId }, prepared));
+        setHybridNote(`Hybrid receipt saved (qv-hybrid@2). The category-5 pair and its trust root are leaves ${files.length} and ${files.length + 1} of this seal. Check it on /verify with Hybrid selected.`);
+      }
       if (r.ok) setResult(r.result);
       else {
         setError(r.error);
@@ -149,6 +169,12 @@ function SealPage() {
         >
           {busy ? "Sealing…" : `Seal ${files.length || ""} file${files.length === 1 ? "" : "s"} (${SEAL_PRICE_QVUSD} QVUSD)`}
         </button>
+        {model === "hybrid" ? (
+          <p className="text-sm" data-testid="seal-hybrid-line">
+            Hybrid is on: before the seal, a category-5 pair (ML-DSA-87 + SLH-DSA-SHA2-256f) signs these files' leaves in this browser. The pair and its trust root are sealed as 2 more leaves, so they carry the same ledger timestamp. Same price.
+          </p>
+        ) : null}
+        {hybridNote ? <p className="font-mono text-xs" data-testid="seal-hybrid-note">{hybridNote}</p> : null}
         {!w.ready ? <p className="font-mono text-xs text-muted">Connect and set up the wallet first.</p> : null}
         {step ? <p className="font-mono text-xs">… {step}</p> : null}
         {error ? (

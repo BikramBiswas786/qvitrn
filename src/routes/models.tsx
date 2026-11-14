@@ -30,10 +30,10 @@ const ROWS: { name: string; makes: string; checks: string; trusts: string; costs
   },
   {
     name: "Hybrid",
-    makes: "One receipt: a category-5 pair that signs the ledger reference of a classic seal.",
+    makes: "One receipt. On /seal, a category-5 pair signs your files' leaves before the seal, and the pair plus its trust root are sealed with them, so the pair carries the seal's ledger timestamp. On other pages, a pair signs the ledger reference of a seal that already exists.",
     checks: "The mirror must confirm the ML-DSA-65 seal AND both category-5 signatures must verify over that exact reference.",
     trusts: "Both. If either half fails, the receipt fails, and the page says which half.",
-    costs: "The classic seal must already exist on the ledger. Binding it is free.",
+    costs: "On /seal, the same seal price (2 more leaves in the batch). Binding an existing seal elsewhere is free.",
     gives: "A public ledger anchor and category-5 signatures that can't be peeled apart or moved to another seal.",
   },
 ];
