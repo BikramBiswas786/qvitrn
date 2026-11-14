@@ -129,6 +129,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         id="site-drawer"
         className={`fixed inset-y-0 left-0 z-40 w-[86vw] max-w-80 flex-col border-r border-line-dark bg-[#0d1513] lg:flex lg:w-72 ${open ? "flex" : "hidden"}`}
         data-testid="site-drawer"
+        onClick={(e) => {
+          // Any link in the drawer closes it, including a link to the page you are already on.
+          if ((e.target as HTMLElement).closest("a")) setOpen(false);
+        }}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-line-dark px-4 py-4">
           <Mark />
