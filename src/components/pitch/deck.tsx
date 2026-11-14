@@ -107,7 +107,7 @@ const uses = [
   { name: "Work escrow", group: "Desk", does: "Holds testnet value until both keys sign a release. A one-key release was refused." },
   { name: "PQC identity", group: "Desk", does: "Binds an asset id to a 1,952-byte ML-DSA public key. A secret key is rejected at that bind." },
   { name: "Beacon bind", group: "Desk", does: "Rebuilds a hash from a public drand round and anchors it. The round is an external clock, not a private random source." },
-  { name: "QPU notary", group: "Desk", does: "Anchors the hash of published shot counts from one completed IBM job. The hash is of the counts, not a proof the chip ran." },
+  { name: "QPU notary", group: "Desk", does: "Anchors the hash of published shot counts from one completed cloud quantum job. The hash is of the counts, not a proof the chip ran." },
   { name: "Action Guard deny", group: "Agent", does: "secrets/deploy.pem is permanently denied. No agent and no maintainer can approve that path." },
   { name: "Action Guard hold", group: "Agent", does: "A workflow file stays held until the named maintainer approves that exact digest." },
   { name: "Grant kill", group: "Agent", does: "After approval, flipping one byte kills the grant. Stage only runs when the checks still match." },

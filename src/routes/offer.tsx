@@ -16,7 +16,7 @@ const free = ["Check a seal", "Account timeline", "Key card", "Readiness", "The 
 const notSold = [
   "A dollar. QVUSD is a testnet token on " + TOKEN_ID + ".",
   "A mainnet account, a subscription, or a service-level agreement.",
-  "A quantum processor, a Starstream proof, or a Nightstream fold.",
+  "A quantum processor or a folded zero-knowledge proof.",
   "Ingesting a file the server never receives.",
 ];
 

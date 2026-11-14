@@ -102,10 +102,10 @@ function Batch() {
       <h1 className="font-serif text-4xl">Batch seal</h1>
       <QuickRun ids={["batch"]} />
       <p className="text-base leading-relaxed text-muted">
-        Starstream folds many proofs into one. This page does the only version Hedera can hold: many lines, one
-        SHA-384, one message on topic {TOPIC_ID}. The lines stay here. A later check pastes the same lines in the
+        Pay once, cover the whole list: many lines, one SHA-384, one message on topic {TOPIC_ID}. The lines stay
+        here. A later check pastes the same lines in the
         same order. Gross is {royalty.ok ? `$${formatMicroUsd(royalty.grossMicroUsd)}` : "—"} in testnet QVUSD, token{" "}
-        {TOKEN_ID}. Not a Nightstream proof.
+        {TOKEN_ID}. A hash commitment, not a zero-knowledge proof.
       </p>
       <QuantumBatch />
       <WalletBar onAccount={takeAccount} />

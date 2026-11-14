@@ -428,7 +428,7 @@ export function Desk({ initial }: { initial: DeskData }) {
           </Link>
           .{" "}
           <Link to="/starstream" className="underline decoration-line underline-offset-4">
-            Starstream
+            Ideas we borrowed
           </Link>
           .{" "}
           <Link to="/batch" className="underline decoration-line underline-offset-4">

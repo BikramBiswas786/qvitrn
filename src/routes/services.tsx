@@ -69,7 +69,7 @@ const rows = [
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "SMTP dialogue on this device, not a public MX. A saved head cannot read the claim. Saved alias and inbox files cannot open a letter. Pad and beacon cannot open without the witness. Not UR, not DNS, not OIDC, not an audit. The paid topic stamp stays ML-DSA-65.",
+    note: "Mail delivered by an on-device handshake, with no public mail server. Saved alias and inbox files can't open a letter, and a saved login head can't read the claim. Recovery needs pad, beacon, and witness together. Free to try. Not audited yet. The paid topic stamp stays ML-DSA-65.",
   },
   {
     name: "Claimant binding and lattice note",
@@ -109,9 +109,9 @@ function Services() {
       </ul>
       <h2 className="font-serif text-2xl">Not for service</h2>
       <ul className="flex flex-col gap-2 text-sm leading-relaxed text-muted">
-        <li>A quantum processor, a blind computation, or a Starstream proof.</li>
+        <li>A quantum processor, a blind computation, or a folded zero-knowledge proof.</li>
         <li>Ingesting a genome, an order book, or any file the server never receives.</li>
-        <li>A dollar stablecoin, a mainnet settlement, or $4.32 million a day.</li>
+        <li>A dollar stablecoin or a mainnet settlement.</li>
         <li>An ML-DSA account key. Hedera accounts here are still ECDSA. The lattice check happens before the operator submits.</li>
       </ul>
     </main>
