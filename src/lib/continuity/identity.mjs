@@ -153,11 +153,27 @@ export function createIssuer() {
   return createSigner(ISSUER_PURPOSE);
 }
 
-export function issueCredential(claims, issuer = createIssuer()) {
+/** The holder makes its own key on its own device. Only the public half goes to the issuer. */
+export function createHolder() {
+  const keys = ml_dsa87.keygen();
+  return { publicKey: b64(keys.publicKey), secretKey: b64(keys.secretKey) };
+}
+
+function disclosureOf(salt, key, value) {
+  return b64urlText(JSON.stringify([salt, key, value]));
+}
+
+export function issueCredential(claims, holderPublicKey, issuer = createIssuer()) {
+  if (typeof holderPublicKey !== "string" || holderPublicKey.length < 100) return fail("holder key required");
+  let holderKey;
+  try {
+    holderKey = unb64(holderPublicKey);
+  } catch {
+    return fail("holder key required");
+  }
   const entries = Object.entries(claims || {}).filter(([key, value]) => typeof key === "string" && typeof value === "string" && key.length > 0 && key.length < 40 && value.length > 0 && value.length < 80);
   if (entries.length < 2 || entries.length > 8) return fail("credential refused");
   entries.sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const holder = ml_dsa87.keygen();
   const salts = entries.map(() => bytesToHex(randomBytes(16)));
   const leaves = entries.map(([key, value], index) => leafHash(key, value, salts[index]));
   const tree = buildTree(leaves);
@@ -166,7 +182,7 @@ export function issueCredential(claims, issuer = createIssuer()) {
     environment: "synthetic",
     root: tree.root,
     claimCount: entries.length,
-    holder: fingerprint(holder.publicKey),
+    holder: fingerprint(holderKey),
     merkle: "SHA-512-sorted-pair",
     maySpend: false,
     curve: "none",
@@ -175,15 +191,22 @@ export function issueCredential(claims, issuer = createIssuer()) {
   };
   const { dsa, slh } = issuer;
   const bytes = signedBytes(statement);
+  // The issuer signs the selective-disclosure token once, over every claim digest. The holder later
+  // reveals a subset of disclosures and cannot mint a new token: no issuer key ever leaves the issuer.
+  const disclosures = entries.map(([key, value], index) => disclosureOf(salts[index], key, value));
+  const digests = disclosures.map((item) => b64urlBytes(sha256(te.encode(item)))).sort();
+  const header = b64urlText(JSON.stringify({ alg: "ML-DSA-87", typ: "qv-sdjwt@1" }));
+  const payload = b64urlText(canonical({ _sd: digests, _sd_alg: "sha-256", root: tree.root, cnf: statement.holder }));
+  const input = `${header}.${payload}`;
+  const sdJwt = `${input}.${b64urlBytes(ml_dsa87.sign(te.encode(input), dsa.secretKey))}`;
   const credential = {
     type: "qv-id@1",
     statement,
     claims: Object.fromEntries(entries),
     salts,
     proofs: tree.proofs,
-    holderPublic: b64(holder.publicKey),
-    holderSecret: b64(holder.secretKey),
-    issuerSecret: b64(dsa.secretKey),
+    holderPublic: holderPublicKey,
+    sdJwt,
     signatures: {
       mlDsa87: { algorithm: "ML-DSA-87", publicKey: b64(dsa.publicKey), value: b64(ml_dsa87.sign(bytes, dsa.secretKey)) },
       slhDsa: { algorithm: "SLH-DSA-SHA2-256f", publicKey: b64(slh.publicKey), value: b64(slh_dsa_sha2_256f.sign(bytes, slh.secretKey)) },
@@ -230,16 +253,11 @@ function unb64url(value) {
 }
 
 function sdCompact(credential, disclosed) {
-  const disclosures = disclosed.map((item) => b64urlText(JSON.stringify([item.salt, item.key, item.value])));
-  const digests = disclosures.map((item) => b64urlBytes(sha256(te.encode(item)))).sort();
-  const header = b64urlText(JSON.stringify({ alg: "ML-DSA-87", typ: "qv-sdjwt@1" }));
-  const payload = b64urlText(canonical({ _sd: digests, _sd_alg: "sha-256", root: credential.statement.root }));
-  const input = `${header}.${payload}`;
-  const sig = b64urlBytes(ml_dsa87.sign(te.encode(input), unb64(credential.issuerSecret)));
-  return `${input}.${sig}~${disclosures.join("~")}`;
+  const disclosures = disclosed.map((item) => disclosureOf(item.salt, item.key, item.value));
+  return `${credential.sdJwt}~${disclosures.join("~")}`;
 }
 
-function readSd(compact, publicKey) {
+function readSd(compact, publicKey, root, holder) {
   if (typeof compact !== "string" || !compact.includes("~")) return null;
   const parts = compact.split("~");
   const pieces = parts[0].split(".");
@@ -257,7 +275,7 @@ function readSd(compact, publicKey) {
   } catch {
     return null;
   }
-  if (!Array.isArray(body?._sd) || body._sd_alg !== "sha-256") return null;
+  if (!Array.isArray(body?._sd) || body._sd_alg !== "sha-256" || body.root !== root || body.cnf !== holder) return null;
   const disclosed = [];
   for (const disc of parts.slice(1)) {
     if (!disc) return null;
@@ -299,7 +317,12 @@ export function redeemAuthCode(code, verifier) {
   return { ok: true, challenge: row.challenge, detail: "Code redeemed once." };
 }
 
-export function present(credential, fields, challenge, verifierId, iat, ticketPk, trust) {
+/**
+ * @param {{ credential: any, holderSecret: string }} wallet the holder's credential plus the key it made itself
+ */
+export function present(wallet, fields, challenge, verifierId, iat, ticketPk, trust) {
+  const credential = wallet?.credential;
+  if (typeof wallet?.holderSecret !== "string" || typeof credential?.sdJwt !== "string") return fail("presentation refused");
   const verdict = verifyCredential(credential, trust);
   if (!verdict.ok) return verdict;
   if (!Array.isArray(fields) || fields.length < 1 || typeof challenge !== "string" || typeof verifierId !== "string" || !Number.isInteger(iat) || typeof ticketPk !== "string") return fail("presentation refused");
@@ -337,10 +360,10 @@ export function present(credential, fields, challenge, verifierId, iat, ticketPk
     cipher,
     holder: credential.holderPublic,
   };
-  const presentation = { ...body, credential: publicCredential(credential), value: b64(ml_dsa87.sign(te.encode(canonical(body)), unb64(credential.holderSecret))) };
+  const presentation = { ...body, credential: publicCredential(credential), value: b64(ml_dsa87.sign(te.encode(canonical(body)), unb64(wallet.holderSecret))) };
   const text = JSON.stringify(presentation);
   const leaked = Object.values(credential.claims).some((value) => text.includes(value));
-  if (leaked || text.includes(credential.holderSecret) || text.includes(credential.issuerSecret)) return fail("presentation leaked a claim");
+  if (leaked || text.includes(wallet.holderSecret)) return fail("presentation leaked a claim");
   return { ok: true, presentation, detail: "Disclosed claims are sealed to the ticket key. The head file does not hold that key." };
 }
 
@@ -387,7 +410,7 @@ export function acceptPresentation(verifier, presentation, now, head, trust) {
     const shared = hybridDecapsulate(unb64(presentation.kem), ticket);
     const aad = te.encode(`qv-present@1|${presentation.challenge}|${presentation.verifierId}`);
     const sealed = JSON.parse(new TextDecoder().decode(gcm(shared, unb64(presentation.sealNonce), aad).decrypt(unb64(presentation.cipher))));
-    const opened = readSd(sealed.compact, unb64(credential.signatures.mlDsa87.publicKey));
+    const opened = readSd(sealed.compact, unb64(credential.signatures.mlDsa87.publicKey), presentation.root, credential.statement.holder);
     if (!opened || !Array.isArray(sealed.proofs) || sealed.proofs.length !== opened.length) return fail("login refused");
     disclosed = opened.map((item, index) => ({ ...item, proof: sealed.proofs[index] }));
   } catch {
@@ -415,13 +438,15 @@ export function acceptPresentation(verifier, presentation, now, head, trust) {
 
 export async function rehearseIdentity(now = 1_700_000_000_000) {
   const started = Date.now();
-  const issued = issueCredential({ handle: "hidden-handle", desk: "recovery-desk" });
+  const holder = createHolder();
+  const issued = issueCredential({ handle: "hidden-handle", desk: "recovery-desk" }, holder.publicKey);
+  const wallet = issued.ok ? { credential: issued.credential, holderSecret: holder.secretKey } : null;
   const madeA = createVerifier("verifier-a");
   const madeB = createVerifier("verifier-b");
   if (!issued.ok || !madeA.ok || !madeB.ok) return { ok: false, steps: [{ id: "issue", ok: false, detail: "credential refused" }], ms: 0, status: "Identity failed." };
   const challenged = issueChallenge(madeA.verifier);
   const other = issueChallenge(madeB.verifier);
-  const shown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk, issued.trust) : fail("presentation refused");
+  const shown = challenged.ok ? present(wallet, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk, issued.trust) : fail("presentation refused");
   const priorHead = challenged.ok ? JSON.parse(JSON.stringify(challenged.head)) : null;
   const away = shown.ok ? parkTickets() : () => {};
   const remote = shown.ok ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, priorHead, issued.trust) : fail("ticket is not in this process");
@@ -444,10 +469,11 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   const codeAgain = codeOnce.ok ? redeemAuthCode(coded.code, madeA.verifier) : fail("code refused");
   const text = JSON.stringify(shown.ok ? shown.presentation : {});
   const headText = JSON.stringify(priorHead || {});
-  const foreignShown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk, foreignTrust()) : fail("presentation refused");
+  const foreignShown = challenged.ok ? present(wallet, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk, foreignTrust()) : fail("presentation refused");
   const steps = [
     { id: "unpinned-issuer-refused", ok: foreignShown.ok === false, detail: "An issuer not pinned in your trust root was refused." },
-    { id: "hidden-claim", ok: shown.ok === true && !text.includes("hidden-handle") && !text.includes("recovery-desk") && !text.includes(issued.credential.holderSecret), detail: "Neither claim is in the presentation." },
+    { id: "hidden-claim", ok: shown.ok === true && !text.includes("hidden-handle") && !text.includes("recovery-desk") && !text.includes(holder.secretKey), detail: "Neither claim is in the presentation." },
+    { id: "no-secret-in-credential", ok: !JSON.stringify(issued.credential).includes(holder.secretKey) && !/secret/i.test(Object.keys(issued.credential).join(",")), detail: "The holder made its own key. The credential carries no secret key, and no issuer key." },
     { id: "login-ok", ok: accepted.ok === true && accepted.claims.desk === "recovery-desk" && accepted.claims.handle == null, detail: "Login accepted." },
     { id: "wrong-verifier", ok: wrong.detail === "wrong verifier", detail: "Wrong verifier." },
     { id: "login-replay", ok: replay.detail === "login replay refused", detail: "Login replay refused." },

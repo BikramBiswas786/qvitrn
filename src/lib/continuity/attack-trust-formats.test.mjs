@@ -49,7 +49,7 @@ test("folio, desk, slip desk, credential issuer, and alias directory refuse atta
   const { dealFolio, verifyFolio } = await import("./folio.mjs");
   const { dealDesk4, openMail } = await import("./desk4.mjs");
   const { dealSlipDesk, cutSlipTicket, verifySlipTicket } = await import("./slipdesk.mjs");
-  const { issueCredential, createVerifier, issueChallenge, present, acceptPresentation } = await import("./identity.mjs");
+  const { issueCredential, createHolder, createVerifier, issueChallenge, present, acceptPresentation } = await import("./identity.mjs");
   const { createAlias, publishAlias, hostDirectory } = await import("./post.mjs");
   const { deliverSmtp } = await import("./smtp.mjs");
 
@@ -75,11 +75,12 @@ test("folio, desk, slip desk, credential issuer, and alias directory refuse atta
   assert.equal(verifySlipTicket(ticket.ticket, mineS.trust).ok, false);
 
   // F6: a self-issued credential (holder mints their own issuer) is refused by a verifier pinned to the real issuer.
-  const real = issueCredential({ desk: "recovery-desk", handle: "h-kappa" });
-  const forged = issueCredential({ desk: "admin-desk", handle: "h-kappa" });
+  const holder = createHolder();
+  const real = issueCredential({ desk: "recovery-desk", handle: "h-kappa" }, holder.publicKey);
+  const forged = issueCredential({ desk: "admin-desk", handle: "h-kappa" }, holder.publicKey);
   const made = createVerifier("verifier-trust");
   const challenged = issueChallenge(made.verifier);
-  const shown = present(forged.credential, ["desk"], challenged.challenge, made.verifier.id, now, challenged.ticketPk, forged.trust);
+  const shown = present({ credential: forged.credential, holderSecret: holder.secretKey }, ["desk"], challenged.challenge, made.verifier.id, now, challenged.ticketPk, forged.trust);
   assert.equal(shown.ok, true);
   const refused = acceptPresentation(challenged.verifier, shown.presentation, now + 1000, challenged.head, real.trust);
   assert.equal(refused.ok, false);
