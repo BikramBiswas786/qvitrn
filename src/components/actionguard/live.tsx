@@ -92,8 +92,8 @@ export function LiveRepository() {
   const [base, setBase] = useState("");
   const [head, setHead] = useState("");
   const [pullNumber, setPullNumber] = useState("");
-  const [publicOwner, setPublicOwner] = useState("");
-  const [publicRepo, setPublicRepo] = useState("");
+  const [publicOwner, setPublicOwner] = useState("BikramBiswas786");
+  const [publicRepo, setPublicRepo] = useState("qvitrn-action-guard-demo");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [busy, setBusy] = useState("");
 
@@ -220,9 +220,12 @@ export function LiveRepository() {
 
   async function anchor() {
     await run("anchor", async () => {
-      const body = await post({ op: "anchor-evidence", ...target(), previous: null });
+      const connected = Boolean(status?.connected && selected);
+      const body = await post(connected
+        ? { op: "anchor-evidence", ...target(), previous: null }
+        : { op: "anchor-public", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
       setEvidence(body.evidence as Evidence);
-      setNote("Evidence anchored on Hedera. The transaction ID is the public proof record; no source or secret contents were written.");
+      setNote("Classic-style commitment written to Hedera. New stays local. No source or secret text was written.");
     });
   }
 
@@ -323,7 +326,7 @@ export function LiveRepository() {
         </label>
       )}
       <div className="mt-4 grid gap-2 border border-line p-3">
-        <p className="font-mono text-xs text-muted">Or inspect a public repository with no token</p>
+        <p className="font-mono text-xs text-muted">Public demo, no token: BikramBiswas786/qvitrn-action-guard-demo. Heads: agent/fix-receipt, agent/ci-tweak, agent/keys. Base: main.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="font-mono text-xs">Owner<input className={field} value={publicOwner} onChange={(event) => setPublicOwner(event.target.value)} /></label>
           <label className="font-mono text-xs">Repository<input className={field} value={publicRepo} onChange={(event) => setPublicRepo(event.target.value)} /></label>
@@ -341,7 +344,7 @@ export function LiveRepository() {
         <button type="button" className={btn} disabled={!!busy || !evidence || !selected || evidence.providerState === "GITHUB_CHECKED" || !status?.connected} onClick={publish} data-testid="action-guard-publish">
           Publish GitHub check
         </button>
-        <button type="button" className={btn} disabled={!!busy || !selected || !base || !head || !status?.connected || !!evidence?.chainAnchor} onClick={anchor} data-testid="action-guard-anchor">
+        <button type="button" className={btn} disabled={!!busy || !base || !head || !!evidence?.chainAnchor || !(selected && status?.connected) && !(publicOwner && publicRepo)} onClick={anchor} data-testid="action-guard-anchor">
           {busy === "anchor" ? "Anchoring on Hedera…" : "Anchor evidence on Hedera"}
         </button>
         <button type="button" className={btn} disabled={!evidence} onClick={download}>

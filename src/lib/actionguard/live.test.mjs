@@ -14,7 +14,7 @@ import {
   staleReasons,
 } from "./live.mjs";
 import { createGitHubProvider } from "./github.mjs";
-import { handleActionGuard } from "./http.mjs";
+import { handleActionGuard, anchorNote } from "./http.mjs";
 import { openPayload, sealPayload, verifyGithubSignature } from "./session.mjs";
 
 const base = {
@@ -266,4 +266,47 @@ test("the GitHub App manifest does not request workflows", async () => {
     checks: "write",
   });
   assert.equal(body.permissions.some((line) => /workflow/i.test(line) && /write|read/.test(line) && line.startsWith("Workflows")), false);
+});
+
+test("anchor note is a classic commitment and carries no patch text", () => {
+  const note = anchorNote({
+    owner: "ada",
+    repository: "ledger",
+    pullRequestNumber: 3,
+    baseCommitSha: "a".repeat(40),
+    headCommitSha: "b".repeat(40),
+    patchDigest: "sha384:" + "ab".repeat(48),
+    decision: "DENIED",
+    reasonCodes: ["SECRET_PATH_PROHIBITED"],
+    policyId: "private-policy",
+    policyVersion: "private-policy-v1",
+    createdAt: "2026-11-15T00:00:00.000Z",
+    files: [{ path: "secrets/deploy.pem", patch: "-----BEGIN PRIVATE KEY-----\nsecret" }],
+  });
+  const text = JSON.stringify(note);
+  assert.equal(note.model, "classic");
+  assert.equal(note.v, "qv-action-guard-anchor@1");
+  assert.equal(text.includes("BEGIN"), false);
+  assert.equal(text.includes("secret"), false);
+  assert.equal(note.changedFileCount, 1);
+});
+
+test("public anchor refuses a missing origin and a private repository before any chain write", async () => {
+  const missing = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ op: "anchor-public", owner: "ada", repo: "ledger", base: "main", head: "agent/keys" }),
+  }));
+  assert.equal(missing.status, 403);
+  const refused = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
+    method: "POST",
+    headers: { origin: "https://qvitrn.vercel.app", "content-type": "application/json" },
+    body: JSON.stringify({ op: "anchor-public", owner: "ada", repo: "ledger", base: "main", head: "agent/keys" }),
+  }), {
+    fetch: async (url) => {
+      if (String(url).endsWith("/repos/ada/ledger")) return { ok: false, status: 404, text: async () => JSON.stringify({ message: "Not Found" }) };
+      throw new Error(`unexpected ${url}`);
+    },
+  });
+  assert.equal(refused.status, 404);
 });

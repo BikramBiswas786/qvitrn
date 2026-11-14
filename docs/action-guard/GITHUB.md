@@ -13,7 +13,7 @@ This is the first useful GitHub path. It is not an audit, and it does not protec
 7. **Publish GitHub check** creates a check named `Q-VITRN Action Guard` on that head commit. It does not merge and does not deploy.
 8. **Download evidence JSON** saves the decision, digest, and file list. Full source is not stored on this server.
 
-A public repository can also be read with **Read public repository** and no token. A private repository returns a not-public error until you connect.
+A public repository can also be read with **Read public repository** and no token. **Anchor evidence on Hedera** on a public compare writes only the Classic-style commitment (digest, decision, commits) to topic `0.0.11345042`. It does not write source or secret text. New, the category-5 half, stays local. A private repository returns a not-public error until you connect.
 
 ## Decisions
 

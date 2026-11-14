@@ -15,6 +15,7 @@ const TOKEN_COOKIE = "ag_gh";
 const COOKIE_PATH = "/api/action-guard";
 const ACTION_GUARD_TOPIC_ID = process.env.ACTION_GUARD_TOPIC_ID || "0.0.11345042";
 const seenDeliveries = new Set();
+const anchorHits = new Map();
 
 function json(body, status, cookies = []) {
   const headers = new Headers({
@@ -234,7 +235,7 @@ async function handleOp(request, body, fetchImpl) {
       action: `https://github.com/settings/apps/new?state=${encodeURIComponent(state)}`,
       manifest: manifestFor(origin, state),
       permissions: [
-        "Contents: read — includes workflow-file inspection",
+        "Contents: read (including workflow files)",
         "Pull requests: read",
         "Checks: write — only when you publish a result",
         "Metadata: read",
@@ -249,6 +250,7 @@ async function handleOp(request, body, fetchImpl) {
     return json({ ok: true, connected: false, detail: "Disconnected in this browser. GitHub may still list the app until you delete it." }, 200, cookies);
   }
   if (body.op === "evaluate-public") return json({ ok: true, evidence: await evaluatePublic(body, fetchImpl) });
+  if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl)) });
   const session = sessionOf(request);
   if (!session) return json({ ok: false, detail: "Connect GitHub first. No token was sent from the page." }, 401);
   const provider = createGitHubProvider(session.token, fetchImpl);
@@ -325,12 +327,16 @@ async function publish(provider, body) {
 }
 
 async function anchorEvidence(provider, body) {
-  const { anchorTopic } = await import("../qvitrn/onboard.server");
   const evidence = await evaluateConnected(provider, body);
+  return writeAnchor(evidence);
+}
+
+/** Classic-style commitment only. New stays local. Source and secret text are not in the note. */
+export function anchorNote(evidence) {
   const paths = evidence.files.map((file) => file.path);
-  const pathsDigest = patchDigestOf(paths);
-  const note = {
+  return {
     v: "qv-action-guard-anchor@1",
+    model: "classic",
     evidenceDigest: evidenceDigestOf(evidence),
     repository: `${evidence.owner}/${evidence.repository}`,
     pullRequest: evidence.pullRequestNumber,
@@ -341,11 +347,16 @@ async function anchorEvidence(provider, body) {
     reasons: evidence.reasonCodes,
     policy: `${evidence.policyId}@${evidence.policyVersion}`,
     changedFileCount: paths.length,
-    changedPathsDigest: pathsDigest,
+    changedPathsDigest: patchDigestOf(paths),
     createdAt: evidence.createdAt,
     chain: "hedera-testnet",
     topic: ACTION_GUARD_TOPIC_ID,
   };
+}
+
+async function writeAnchor(evidence) {
+  const { anchorTopic } = await import("../qvitrn/onboard.server");
+  const note = anchorNote(evidence);
   const encoded = JSON.stringify(note);
   if (Buffer.byteLength(encoded, "utf8") > 1024) throw new Error("Action Guard anchor record exceeds the Hedera topic message limit.");
   const anchored = await anchorTopic(ACTION_GUARD_TOPIC_ID, note);
@@ -355,6 +366,7 @@ async function anchorEvidence(provider, body) {
       externalWrites: "hedera-hcs-anchor",
       chainAnchor: {
         schema: note.v,
+        model: "classic",
         topicId: ACTION_GUARD_TOPIC_ID,
         sequence: anchored.sequence,
         transactionId: anchored.tx,
@@ -370,4 +382,20 @@ async function anchorEvidence(provider, body) {
     },
     anchor: { topicId: ACTION_GUARD_TOPIC_ID, sequence: anchored.sequence, transactionId: anchored.tx },
   };
+}
+
+async function anchorPublic(request, body, fetchImpl) {
+  if (!allowPublicAnchor(request)) throw Object.assign(new Error("Public Hedera anchors are limited to 6 per hour from this address."), { status: 429 });
+  const evidence = await evaluatePublic(body, fetchImpl);
+  return writeAnchor(evidence);
+}
+
+function allowPublicAnchor(request) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const now = Date.now();
+  const hits = (anchorHits.get(ip) ?? []).filter((at) => now - at < 60 * 60 * 1000);
+  if (hits.length >= 6) return false;
+  hits.push(now);
+  anchorHits.set(ip, hits);
+  return true;
 }
