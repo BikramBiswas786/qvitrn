@@ -185,7 +185,7 @@ try {
       const pe = pageErrors.length, ce = consoleErrors.length, br = badRequests.length;
       const s = await go(h).catch(() => 0);
       await page.waitForTimeout(800);
-      const h1 = await page.locator("main h1").first().innerText().catch(() => "");
+      const h1 = await page.locator("h1:not(aside h1)").first().innerText().catch(() => "");
       rail.push({ path: h, status: s, h1: h1.slice(0, 60), pageErrors: pageErrors.length - pe, consoleErrors: consoleErrors.length - ce, badRequests: badRequests.length - br });
     }
     writeFileSync(`${OUT}/rail.json`, JSON.stringify(rail, null, 1));
