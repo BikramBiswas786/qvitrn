@@ -230,7 +230,7 @@ export function LiveRepository() {
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Permissions requested: metadata read, contents read, pull requests read, checks write, workflows read. Secrets: none. Administration: none.
+        Permissions requested: metadata read, contents read (including workflow files), pull requests read, checks write. Secrets: none. Administration: none.
       </p>
       {!!repos.length && (
         <label className="mt-3 block font-mono text-xs">

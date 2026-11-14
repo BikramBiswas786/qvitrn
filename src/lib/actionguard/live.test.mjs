@@ -203,6 +203,25 @@ test("webhook signature, replay, and browser origin are enforced", { concurrency
   else process.env.ACTION_GUARD_WEBHOOK_SECRET = previous;
 });
 
+test("GitHub App manifest uses only valid least-privilege permissions", async () => {
+  const response = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
+    method: "POST",
+    headers: { origin: "https://qvitrn.vercel.app", "content-type": "application/json" },
+    body: JSON.stringify({ op: "connect-start" }),
+  }));
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.deepEqual(payload.manifest.default_permissions, {
+    metadata: "read",
+    contents: "read",
+    pull_requests: "read",
+    checks: "write",
+  });
+  assert.equal("workflows" in payload.manifest.default_permissions, false);
+  assert.equal(payload.permissions.some((permission) => permission.startsWith("Workflows:")), false);
+  assert.equal(payload.permissions.includes("Contents: read (including workflow files)"), true);
+});
+
 test("public evaluation refuses a bad name and a private 404 without calling a token", async () => {
   const bad = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
     method: "POST",

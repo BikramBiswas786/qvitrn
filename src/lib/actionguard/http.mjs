@@ -86,7 +86,6 @@ function manifestFor(origin, state) {
       contents: "read",
       pull_requests: "read",
       checks: "write",
-      workflows: "read",
     },
     default_events: [],
     request_oauth_on_install: false,
@@ -216,7 +215,7 @@ async function handleOp(request, body, fetchImpl) {
       account: session?.login ?? "",
       tokenStorage: tokenStorageMode(),
       encryptedCookie: tokenStorageMode() === "aes-256-gcm",
-      permissions: ["metadata:read", "contents:read", "pull_requests:read", "checks:write", "workflows:read"],
+      permissions: ["metadata:read", "contents:read", "pull_requests:read", "checks:write"],
       secrets: "not requested",
       externalWrites: "check-run-only",
       automaticMerge: false,
@@ -233,7 +232,7 @@ async function handleOp(request, body, fetchImpl) {
       ok: true,
       action: `https://github.com/settings/apps/new?state=${encodeURIComponent(state)}`,
       manifest: manifestFor(origin, state),
-      permissions: ["Contents: read", "Pull requests: read", "Checks: write", "Workflows: read", "Secrets: none", "Administration: none"],
+      permissions: ["Contents: read (including workflow files)", "Pull requests: read", "Checks: write", "Secrets: none", "Administration: none"],
     }, 200, [cookie]);
   }
   if (body.op === "disconnect") {

@@ -7,7 +7,7 @@ This is the first useful GitHub path. It is not an audit, and it does not protec
 1. Open `/action-guard`.
 2. Leave the synthetic demo where it is. `MOCK_STAGED` only happens there, on repository `demo/ledger`.
 3. Press **Connect GitHub**. GitHub asks you to create an app named `QV Action Guard` plus four letters, then install it on the repositories you choose.
-4. Permissions requested: metadata read, contents read, pull requests read, checks write, workflows read. Secrets are not requested. Administration is not requested. Deployments are not requested.
+4. Permissions requested: metadata read, contents read (including workflow files), pull requests read, checks write. Secrets are not requested. Administration is not requested. Deployments are not requested. The App does not request the separate workflow-write permission.
 5. Pick a public or private repository, a base branch, a head branch, or an open pull request.
 6. **Run read-only evaluation.** The server fetches the compare from GitHub, classifies paths, and builds a SHA-384 digest. The page shows `DENIED`, `HELD`, `PROPOSED`, or `FAILED`.
 7. **Publish GitHub check** creates a check named `Q-VITRN Action Guard` on that head commit. It does not merge and does not deploy.
