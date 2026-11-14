@@ -2,12 +2,12 @@ import { useState } from "react";
 import { rehearseServiceDesk } from "@/lib/continuity/servicedesk.mjs";
 
 const compared = [
-  ["DeRec verify", "A daily network ping that the helper still stores the share.", "A challenge answer. The share is not returned. A reused challenge fails. Not their messages."],
-  ["DeRec reshare", "Replace helpers when one goes quiet.", "A new pack keeps the note. The old strip no longer opens."],
-  ["SeedTool QR", "Animated codes for a UR share.", "One frame, at most 120 characters. Not a UR and not an animation."],
-  ["Aionda alias", "Hosted disposable addresses, mailbox, calendar, drive.", "A padded drop under a fresh hybrid wrap. Retiring it refuses the next drop. Not a mailbox."],
-  ["FAME agent", "An agent can move a payment only with the member.", "The permit cannot read and cannot spend. This is not a payment."],
-  ["H33 attest", "A soulbound login and a document token.", "A ticket names one helper and hides the note. Not a token and not a login."],
+  ["Hold check", "Typical approach: a daily network ping asking whether the helper still has the share.", "A challenge answer proves it without returning the share, and a reused challenge fails."],
+  ["Reshare", "Typical approach: swap out a helper who goes quiet.", "A new pack keeps the note, and the old strip stops opening."],
+  ["Air-gap transfer", "Typical approach: a stream of animated codes.", "One compact frame of 120 characters or less. Easy to scan, easy to type."],
+  ["Disposable drop", "Typical approach: a hosted throwaway address.", "A padded drop under a fresh hybrid wrap. Retire it and the next drop is refused."],
+  ["Agent permit", "Typical approach: an agent that can move money with approval.", "The permit can neither read nor spend. Your note stays yours."],
+  ["Helper ticket", "Typical approach: a login token or an on-chain badge.", "A ticket names exactly one helper and keeps the note hidden."],
 ] as const;
 
 type Report = {
@@ -39,7 +39,7 @@ export function ServiceDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="service-desk">
       <h2 className="font-serif text-2xl">Service desk</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        Four services those products sell separately, run in this browser. A hold check, a reshare, one air-gap frame, and a disposable sealed drop. The agent permit cannot open the note. None of this is their mailbox, their calendar, their hosted alias, or their identity login.
+        Four services that usually come as four separate subscriptions, here in one click and in your browser: a hold check, a reshare, one air-gap frame, and a disposable sealed drop. The agent permit cannot open the note.
       </p>
       <ul className="mt-3 grid gap-2">
         {compared.map(([name, ahead, here]) => (

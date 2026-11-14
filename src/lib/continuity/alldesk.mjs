@@ -1,7 +1,7 @@
 // @ts-nocheck
 /**
- * One run of the local technical desk: fountain, two-level capsule, mailbox, calendar, alias book, and verifier-bound login.
- * Not an audit. Not a public MX. Not UR. Not three witnessed devices.
+ * One run of the local technical desk: drip frames, two-level capsule, mailbox, calendar, alias book, and verifier-bound login.
+ * Not an audit. Not three witnessed devices.
  */
 import { rehearseCapsule } from "./capsule.mjs";
 import { stressFountain } from "./fountain.mjs";
@@ -15,7 +15,7 @@ export async function rehearseAll() {
   const post = await rehearsePost();
   const identity = await rehearseIdentity();
   const steps = [
-    { id: "fountain", ok: fountain.ok === true, detail: fountain.detail || "fountain failed" },
+    { id: "drip-frames", ok: fountain.ok === true, detail: fountain.detail || "drip frames failed" },
     { id: "capsule", ok: capsule.ok === true, detail: capsule.status || "capsule failed" },
     { id: "post", ok: post.ok === true, detail: post.status || "post failed" },
     { id: "identity", ok: identity.ok === true, detail: identity.status || "identity failed" },
@@ -27,7 +27,7 @@ export async function rehearseAll() {
     steps,
     ms,
     status: ok
-      ? `Fountain, capsule, mailbox, calendar, alias book, and login passed in ${ms} ms. A saved pad and beacon do not open without the witness. Not UR. Not a public MX. Not an audit.`
+      ? `Drip frames, capsule, mailbox, calendar, alias book, and login all passed in ${ms} ms. A saved pad and beacon stay shut without the witness. Local run, not an audit.`
       : `Desk failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

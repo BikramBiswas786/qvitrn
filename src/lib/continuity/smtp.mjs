@@ -3,7 +3,7 @@
  * qv-smtp@1
  * A local SMTP dialogue: EHLO, MAIL FROM, RCPT TO, DATA, QUIT.
  * The receiver must load a qv-alias-directory@1 file. A loose card list is refused.
- * This process is not a public MX and not DNS.
+ * Runs on this device only; no public mail server or name server.
  */
 function fail(detail) {
   return { ok: false, detail };
@@ -63,5 +63,5 @@ export function deliverSmtp(lines, directory) {
     return fail("letter refused");
   }
   if (letter?.to !== card.id) return fail("letter refused");
-  return { ok: true, letter, detail: "SMTP dialogue delivered the sealed letter on this device. Not a public MX." };
+  return { ok: true, letter, detail: "Mail handshake delivered the sealed letter on this device." };
 }

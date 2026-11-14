@@ -1,11 +1,11 @@
-# Q-VITRN: seal every byte, prove it forever
+# Q-VITRN: seal every byte, prove it from the public ledger
 
-**Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can verify it from the public Hedera mirror, even if our site disappears.**
+**Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can check it against the public Hedera mirror, even with this site offline.** (Hedera testnet today.)
 
 - **4,096 files, one signature:** a 4,096-file batch sealed in 26.8 s; 5 files go from Seal to receipt in about 4.3 s (recorded testnet runs).
 - **No trust in us required:** `verify.mjs` checks a seal from the mirror alone, and passed with this website blocked.
 - **Low cost:** about $0.009 per seal at Hedera's published fees (our arithmetic, an estimate).
-- **Private:** files never leave the browser; only SHA-384 fingerprints are sent.
+- **Private:** the integrity receipt sends only SHA-384 fingerprints. The vault encrypts in your browser, and its optional on-chain copy is ciphertext only. Your plaintext is never uploaded.
 
 **Built for** archives and records teams, legal and evidence work, and AI-agent safety (Action Guard holds risky agent changes until a named human approves the exact digest).
 

@@ -154,7 +154,7 @@ export function listenLocal(directory) {
             smtpPort,
             dnsPort,
             httpPort,
-            detail: "SMTP, DNS, and the token endpoint are on 127.0.0.1. Not the public internet.",
+            detail: "Mail, name lookup, and sign-in endpoints are on 127.0.0.1. Not the public internet.",
             close() {
               smtp.close();
               dns.close();

@@ -349,7 +349,7 @@ function bodyFor(input) {
       "the share hash under the dual signature is the post-quantum binding of the share bytes",
       "settlement does not recall a kept copy of the previous pack",
       "vault@2 and hybridAesKey are not read or written",
-      "no UR encoding and no reviewed Shamir C implementation",
+      "own share encoding; no independent review of this app yet",
       "not a mailbox, a seed tool, or an identity product",
     ],
   };

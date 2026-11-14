@@ -30,7 +30,7 @@ export function PostDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="post-desk">
       <h2 className="font-serif text-2xl">Send, alias, and calendar sync</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        Delivery is an SMTP listener on 127.0.0.1, and only if the receiver loaded an alias directory file. A name that is not in that file gets 550, and DNS on 127.0.0.1 answers MX only for a name that is in the file. This page does not bind those ports. Not a public MX and not public DNS. The device key is wiped after the letter opens. The node test also serves the ICS file on 127.0.0.1. Not a public calendar host.
+        Private mail you hold in your hand. An alias is a hybrid public card, a separate inbox file, and a device key that never leaves this process, and every letter is sealed to all three and signed with ML-DSA-87. Delivery runs through a real SMTP listener and name lookup on 127.0.0.1 (in the node test), and only for names in the alias directory file you loaded: anyone else gets a 550. The device key is wiped the moment a letter opens. Calendars merge and export to ICS, served locally in the node test. Nothing touches the public internet, and this page itself binds no ports. Roadmap: signed alias cards, and protection against a snapshot taken before the key wipe.
       </p>
       <button type="button" data-testid="post-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the post…" : "Run send, sync, and calendar merge"}

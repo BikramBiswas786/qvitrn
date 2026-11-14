@@ -2,14 +2,14 @@ import { useState } from "react";
 import { rehearseFolio } from "@/lib/continuity/folio.mjs";
 
 const compared = [
-  ["Aionda contacts", "A hosted address book.", "Each field is a hash. Showing the name does not show the handle."],
-  ["Aionda calendar", "Invitations, recurrences, and a server.", "The time is public. The subject is sealed and padded. Not a calendar server."],
-  ["Aionda drive", "Hosted encrypted files.", "The folio keeps a SHA-512 digest. The bytes stay here."],
-  ["Aionda archive", "A compliant store on their servers.", "Two ordered labels sit under the same category-5 pair. Rewriting one fails."],
-  ["Envelope elision", "Gordian elision in dCBOR.", "An elided card still proves inclusion. This is not their document format."],
-  ["H33 attest", "An on-chain document token.", "The digest is under ML-DSA-87 and SLH-DSA-SHA2-256f. There is no chain."],
-  ["DeRec daily check", "A ping to each helper's device.", "A local window. A stale answer fails. There is no network call."],
-  ["SeedTool mark", "LifeHash of a seed.", "An 8 by 8 mark from the SHA-512 root. Not their algorithm."],
+  ["Contacts", "Typical approach: a hosted address book.", "Each field is a hash. Showing the name does not show the handle."],
+  ["Calendar", "Typical approach: invitations and recurrences on a server.", "Only the time is public. The subject is sealed and padded, all in a file you hold."],
+  ["Drive", "Typical approach: encrypted files hosted by a provider.", "The folio keeps a SHA-512 digest while the bytes stay with you."],
+  ["Archive", "Typical approach: a compliance store on a vendor's servers.", "Two ordered labels sit under the same category-5 pair, so rewriting either one breaks the check."],
+  ["Hide a field", "Typical approach: share the whole record or nothing.", "Hide any card and it still proves it belongs. Our own redaction format."],
+  ["Attest a document", "Typical approach: mint a token on a chain.", "The digest sits under ML-DSA-87 and SLH-DSA-SHA2-256f. No token and no chain needed."],
+  ["Helper check-in", "Typical approach: ping every helper's device daily.", "A local freshness window. A stale answer fails, with zero network calls."],
+  ["Visual mark", "Typical approach: a picture hash of a seed.", "An 8×8 glyph drawn from the SHA-512 root, our own design."],
 ] as const;
 
 type Report = {
@@ -42,7 +42,7 @@ export function FolioDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="folio-desk">
       <h2 className="font-serif text-2xl">Folio</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        Their groupware jobs in one object. Contacts, a sealed time slot, a file digest, and an archive, under one ML-DSA-87 and one SLH-DSA-SHA2-256f. A freshness window replaces the daily ping. The mailbox, calendar, alias, and login are the next desk.
+        A whole groupware suite folded into one object: contacts, a sealed time slot, a file digest, and an archive, all under one ML-DSA-87 and one SLH-DSA-SHA2-256f pair. A freshness window replaces the daily ping. Want mailbox, calendar, alias, and login? They're two desks down.
       </p>
       <ul className="mt-3 grid gap-2">
         {compared.map(([name, ahead, here]) => (

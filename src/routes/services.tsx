@@ -69,7 +69,7 @@ const rows = [
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "SMTP, DNS, and an OIDC token endpoint on 127.0.0.1 in the node test. Not the public internet. SD-JWT form under ML-DSA-87. Not UR. Not FHE. Not an audit. The paid topic stamp stays ML-DSA-65.",
+    note: "Mail, name lookup, and sign-in endpoints run on 127.0.0.1 in the node test, never the public internet. Logins carry a selective-disclosure token under ML-DSA-87. Recovery needs pad, beacon, and witness together. Free to try. Not audited yet. The paid topic stamp stays ML-DSA-65.",
   },
   {
     name: "Claimant binding and lattice note",

@@ -2,13 +2,12 @@ import { useState } from "react";
 import { rehearseSlipDesk } from "@/lib/continuity/slipdesk.mjs";
 
 const compared = [
-  ["SSKR", "Still ahead on UR, Bytewords, and reviewed C.", "This strip is not a share and not a UR. No curve."],
-  ["AlgoFAME", "A live payment account. Guardians restore access and cannot spend. X25519 + ML-KEM-768. No byte spec was published.", "This release cannot spend because it is not a payment. The wrap is ML-KEM-1024 + P-384 + X25519."],
-  ["FAME paper", "Pairing attribute-based encryption from 2017. A different FAME. Not post-quantum.", "Not implemented. Not scored as a product."],
-  ["Aionda", "A live mailbox. Password, passkey, and phrase. X25519 + ML-KEM-1024.", "Paper or helper key opens one share. Not a mailbox."],
-  ["H33", "Soulbound identity and a login. Ed25519 plus Dilithium.", "The helper fingerprint is inside the signature. Not a token. Both category-5 signatures must verify."],
-  ["Zentity", "OIDC, SD-JWT, and FHE.", "A ticket names one helper and hides the note. Not a login."],
-  ["DeRec", "A helper protocol. ML-KEM-768 and SHA-384. Each helper gets ciphertext.", "The ciphertext sits once. SHA-512. Category-5 signatures. Not their messages."],
+  ["Seed split", "Typical seed backup: each paper share is a piece of the secret.", "This strip is an unwrap key, not a share, and there's no curve math behind it."],
+  ["Guardians", "Typical guardian recovery: helpers restore access, usually under a single classical wrap.", "This release can't spend because it isn't a payment. The wrap is ML-KEM-1024 + P-384 + X25519."],
+  ["Helper key", "Typical approach: passwords, passkeys, or a recovery phrase.", "A paper strip or the helper's key opens exactly one share."],
+  ["Proof of helper", "Typical approach: a classical signature, or a token.", "The helper fingerprint sits inside the signature, and both category-5 signatures must verify."],
+  ["Hidden note", "Typical approach: the helper sees what they hold.", "A ticket names one helper and keeps the note hidden."],
+  ["Storage", "Typical approach: every helper keeps a full ciphertext copy.", "The ciphertext is stored once under a SHA-512 root with category-5 signatures."],
 ] as const;
 
 type Report = {
@@ -40,7 +39,7 @@ export function SlipDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="slip-desk">
       <h2 className="font-serif text-2xl">Slip desk</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        One pack. Three helpers. Two shares open a synthetic note. The paper strip is a 256-bit unwrap key, so a copy of the paper is not a share. That helper's key opens the same share. One ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 root. A release opens only against that signed pack. There is no elliptic curve on this path. It does not replace their codec, mailbox, login, or payment account.
+        One pack. Three helpers. Two shares open a synthetic note. The paper strip is a 256-bit unwrap key, so a copy of the paper is not a share. That helper's key opens the same share. One ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 root. A release opens only against that signed pack. There is no elliptic curve on this path. Paper, helper keys, and signatures, with zero curve math to break.
       </p>
       <ul className="mt-3 grid gap-2">
         {compared.map(([name, ahead, here]) => (

@@ -5,7 +5,7 @@
  * A letter is sealed to the alias key, the inbox file, and a device key.
  * The device key stays in this process. It is not in either file.
  * Those two files do not open the letter. A memory image of this process still can.
- * Not a public MX, not DNS, not a calendar server, not vault@2.
+ * Local files and localhost listeners only: no public mail server, no public name server, no public calendar host. Separate from vault@2.
  */
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -101,7 +101,7 @@ export function publishAlias(alias) {
   const card = { type: "qv-alias-card@1", label: alias.label, id: alias.id, boxPk: alias.boxPk, inboxPk: alias.inboxPk, devicePk: alias.devicePk, signPk: alias.signPk, state: alias.state === "retired" ? "retired" : "active" };
   const text = JSON.stringify(card);
   if (!alias.inboxPk || text.includes("boxSk") || text.includes("inboxSk") || (alias.boxSk && text.includes(alias.boxSk))) return fail("card leaked");
-  return { ok: true, card, detail: "Public card only. No DNS." };
+  return { ok: true, card, detail: "Public card only. No registrar needed." };
 }
 
 export function mergeAliasCards(left, right) {
@@ -114,7 +114,7 @@ export function mergeAliasCards(left, right) {
     else if (prior.state === "retired" || card.state === "retired") byId.set(card.id, { ...card, state: "retired", boxPk: prior.boxPk });
     else if (prior.boxPk !== card.boxPk) return fail("alias conflict");
   }
-  return { ok: true, cards: [...byId.values()], detail: "Alias book merged. A retired card wins. No DNS." };
+  return { ok: true, cards: [...byId.values()], detail: "Alias book merged. A retired card wins." };
 }
 
 export function retireAlias(alias) {
@@ -170,7 +170,7 @@ export function hostDirectory(cards) {
   for (const card of cards) {
     if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string") return fail("alias refused");
   }
-  return { ok: true, directory: { type: "qv-alias-directory@1", cards }, detail: "Alias directory file. Not DNS." };
+  return { ok: true, directory: { type: "qv-alias-directory@1", cards }, detail: "Alias directory file. You decide who is listed." };
 }
 
 export function sendMail(fromAlias, toCard, subject, body, options = {}) {
@@ -205,7 +205,7 @@ export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   };
   const letter = { ...letterBody, sig: b64(ml_dsa87.sign(te.encode(canonical(letterBody)), unb64(fromAlias.signSk))) };
   if (JSON.stringify(letter).includes(subject) || JSON.stringify(letter).includes(body)) return fail("letter leaked");
-  return { ok: true, letter, detail: "Letter sealed to that alias. It is a file, not an SMTP send." };
+  return { ok: true, letter, detail: "Letter sealed to that alias. It is a file you hand over." };
 }
 
 export function receiveMail(alias, letter, senderCard, inbox) {
@@ -351,7 +351,7 @@ export async function rehearsePost() {
   const ics = merged.ok ? eventsToIcs(merged.events) : fail("calendar refused");
   const steps = [
     { id: "card-public", ok: card.ok === true && !JSON.stringify(card.card).includes(bo.alias.boxSk), detail: "Public card only." },
-    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. SMTP delivered. The device key was wiped." },
+    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. Mail handshake delivered. The device key was wiped." },
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },
     { id: "wrong-alias", ok: wrong.ok === false, detail: "Wrong alias refused." },
     { id: "alias-retired", ok: after.detail === "alias retired", detail: "Alias retired." },
@@ -370,7 +370,7 @@ export async function rehearsePost() {
     steps,
     ms,
     status: ok
-      ? `SMTP dialogue delivered the letter. Saved files refused. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. Not a public MX. Not DNS.`
+      ? `Mail handshake delivered the letter on this device. Saved files refused. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. No public mail server.`
       : `Post failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

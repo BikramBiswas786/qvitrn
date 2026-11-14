@@ -2,10 +2,10 @@ import { useState } from "react";
 import { rehearseDesk4 } from "@/lib/continuity/desk4.mjs";
 
 const compared = [
-  ["Aionda mailbox", "A hosted inbox.", "The subject is sealed to one hybrid key. A copied pack does not contain it. There is no relay."],
-  ["Aionda calendar", "Invitations on their server.", "The time is public. Overlapping answers conflict here. The subject stays sealed."],
-  ["Aionda alias", "A hosted disposable address.", "The alias is a hash. A retired alias refuses the next drop. No DNS."],
-  ["H33 and Zentity login", "An identity stack, or OIDC.", "One ML-DSA-87 answer to a fresh challenge. No password leaves this page."],
+  ["Mailbox", "Typical hosted inbox: your mail lives on someone else's server.", "The subject is sealed to one hybrid key. A copied pack doesn't contain it, and there's no relay in the middle."],
+  ["Calendar", "Typical hosted calendar: invitations sit on a server.", "Only the time is public. Overlapping answers are caught here, and the subject stays sealed."],
+  ["Alias", "Typical disposable address: issued and run by a host.", "The alias is a hash you control. Retire it and the next drop is refused, with no registrar involved."],
+  ["Login", "Typical centralized login: a password or a third-party sign-in.", "One ML-DSA-87 answer to a fresh challenge. No password ever leaves this page."],
 ] as const;
 
 type Report = {
@@ -37,7 +37,7 @@ export function LocalDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="local-desk">
       <h2 className="font-serif text-2xl">Mailbox, calendar, alias, login</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        These four run in this browser under one ML-DSA-87 and one SLH-DSA-SHA2-256f. A letter is one sealed file. The send desk above seals to an alias card and syncs two mailbox files. This one does not. The login head moves with the verifier. Merging the head file makes the old proof fail on that copy. A copy that never receives the new head can still accept it until you merge. Not SMTP, not a calendar server, not DNS, and not OIDC.
+        Four everyday tools under one ML-DSA-87 and one SLH-DSA-SHA2-256f key pair, running entirely in your browser. A letter is one sealed file. (The send desk above adds alias cards and mailbox sync; this one keeps it minimal.) The login head travels with the verifier, so merging the new head kills a spent proof on that copy. Roadmap: push head updates to every copy automatically, because a copy that never sees the new head keeps accepting until you merge. Everything here is local files, with no mail server, calendar server, or sign-in provider behind it.
       </p>
       <ul className="mt-3 grid gap-2">
         {compared.map(([name, ahead, here]) => (

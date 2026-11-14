@@ -164,7 +164,7 @@ export function issueCredential(claims) {
     maySpend: false,
     curve: "none",
     liveTopic: false,
-    limits: ["local authorization code", "SD-JWT tilde form signed with ML-DSA-87", "not a public issuer", "not FHE", "a saved head file does not hold the ticket key"],
+    limits: ["local authorization code", "selective-disclosure token signed with ML-DSA-87", "not a public issuer", "no encrypted computation", "a saved head file does not hold the ticket key"],
   };
   const dsa = ml_dsa87.keygen();
   const slh = slh_dsa_sha2_256f.keygen();
@@ -334,7 +334,7 @@ export function present(credential, fields, challenge, verifierId, iat, ticketPk
   const text = JSON.stringify(presentation);
   const leaked = Object.values(credential.claims).some((value) => text.includes(value));
   if (leaked || text.includes(credential.holderSecret) || text.includes(credential.issuerSecret)) return fail("presentation leaked a claim");
-  return { ok: true, presentation, detail: "SD-JWT claims are sealed to the ticket key. The head file does not hold that key." };
+  return { ok: true, presentation, detail: "Disclosed claims are sealed to the ticket key. The head file does not hold that key." };
 }
 
 function publicCredential(credential) {
@@ -455,6 +455,6 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     ok,
     steps,
     ms,
-    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Saved head refused. Code redeemed once. Verifier files merged. ${ms} ms. SD-JWT form. Not a public issuer. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
+    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Saved head refused. Code redeemed once. Verifier files merged. ${ms} ms. Selective-disclosure token. Not a public issuer.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

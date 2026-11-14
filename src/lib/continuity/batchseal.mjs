@@ -7,7 +7,7 @@
  * SHA-512 is the binding because a quantum collision search on SHA-384 is the cheap
  * target under a category-5 signature. This domain is not q-vitrn/merkle@1.
  * Does not write the Hedera topic, does not use ML-DSA-65, and does not read vault@2.
- * One process. Not two devices. Not an audit. Not a mailbox, UR share, or identity login.
+ * One process. Not two devices. Not an audit.
  */
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -103,7 +103,7 @@ function limits() {
     "a public ticket shows one line and not the others",
     "a sealed line is AES-256-GCM under ML-KEM-1024, P-384, and X25519",
     "the recipient fingerprint is inside the signature",
-    "not a mailbox, not UR shares, not an identity token, not OIDC",
+    "a sealing batch only: no mailbox, share codec, or login",
     "not the paid Hedera stamp and not ML-DSA-65",
     "one process, not two devices, not an audit",
     "does not open vault@2",

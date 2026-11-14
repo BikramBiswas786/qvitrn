@@ -3,7 +3,7 @@
  * One category-5 pair over a contact book, a sealed time slot, a file digest, and an ordered archive.
  * A revealed field does not reveal the other field. An elided card still proves inclusion.
  * The slot time is public. The subject is padded AES-256-GCM under ML-KEM-1024 + P-384 + X25519.
- * A freshness window dies without a network call. The glyph is 64 bits of the SHA-512 root, not a LifeHash.
+ * A freshness window dies without a network call. The glyph is 64 bits of the SHA-512 root.
  * Not a mailbox, calendar server, hosted drive, identity login, or payment. Not vault@2.
  */
 import { gcm } from "@noble/ciphers/aes.js";
@@ -402,7 +402,7 @@ export async function rehearseFolio() {
   spend.statement.maySpend = true;
   push("spend-refused", verifyFolio(spend).detail === "spend flag is refused", "spend flag is refused");
   const glyph = folioGlyph(pack.statement.root);
-  push("glyph", glyph.length === 8 && glyph.every((row) => row.length === 8) && glyph.join("").includes("0") && glyph.join("").includes("1"), "8 by 8 mark from the root. Not a LifeHash.");
+  push("glyph", glyph.length === 8 && glyph.every((row) => row.length === 8) && glyph.join("").includes("0") && glyph.join("").includes("1"), "8 by 8 mark drawn from the root.");
   push("one-signature", dealt.signatureChars * pack.statement.count > dealt.signatureChars && dealt.separateChars > dealt.signatureChars, `Shared signature ${dealt.signatureChars} characters. Signing each leaf alone would be about ${dealt.separateChars} characters.`);
   const ok = steps.every((step) => step.ok);
   const status = `Folio. ${dealt.detail} Subject absent. Stale window refused. Elided card verifies. Not a calendar. ${Date.now() - started} ms.`;
