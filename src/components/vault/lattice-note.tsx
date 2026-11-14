@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { openNote, recoverNote, sealNote } from "@/lib/continuity/lattice.mjs";
+import { openGroups, sealGroups } from "@/lib/continuity/groupstore.mjs";
+import { forgetGroupRecord, hasGroupStore, loadGroupRecord, saveGroupRecord } from "@/lib/qvitrn/group-idb";
 
 type Sealed = {
   vault: { type: string; hybridAesKey: boolean; note: string; pack: unknown };
-  holder: { type: string; secretKeyB64: string; publicKeyB64: string; warning: string };
+  holder: { type: string; secretKeyB64: string; publicKeyB64: string; warning: string } | null;
   members: { groupId: string; groupIndex: number; memberIndex: number; publicKeyB64: string; secretKeyB64: string; type: string }[];
   trust: unknown;
 };
@@ -35,6 +37,76 @@ export function LatticeNote() {
   const [note, setNote] = useState("This seals a qv-vault@4 file. It does not read or rewrite a .qvault.");
   const [sealed, setSealed] = useState<Sealed | null>(null);
   const [opened, setOpened] = useState("");
+  const [pass, setPass] = useState("");
+  const [stored, setStored] = useState(false);
+  const [keepNote, setKeepNote] = useState("Recovery groups live in this tab until you keep them.");
+
+  useEffect(() => {
+    if (!hasGroupStore()) return;
+    loadGroupRecord()
+      .then((record) => {
+        if (record) {
+          setStored(true);
+          setKeepNote("A sealed recovery-group record is on this device. Enter its passphrase to unlock the groups.");
+        }
+      })
+      .catch(() => setKeepNote("This browser has no IndexedDB here, so groups stay in this tab."));
+  }, []);
+
+  async function keepGroups() {
+    if (!sealed) return;
+    setBusy(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    try {
+      const made = sealGroups({ vault: sealed.vault, members: sealed.members, trust: sealed.trust }, pass);
+      if (!made.ok) {
+        setKeepNote(made.detail);
+        return;
+      }
+      await saveGroupRecord(made.record);
+      setStored(true);
+      setKeepNote("Kept on this device, sealed under your passphrase. The record holds no member secret, no holder key, and no note text.");
+    } catch (cause) {
+      setKeepNote(cause instanceof Error ? cause.message : "could not keep the groups");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlockGroups() {
+    setBusy(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    try {
+      const record = await loadGroupRecord();
+      if (!record) {
+        setStored(false);
+        setKeepNote("No sealed record on this device.");
+        return;
+      }
+      const back = openGroups(record, pass);
+      if (!back.ok) {
+        setKeepNote(`Unlock refused. ${back.detail}`);
+        return;
+      }
+      setSealed({ vault: back.groups.vault, members: back.groups.members, trust: back.groups.trust, holder: null });
+      setOpened("");
+      setKeepNote("Recovery groups unlocked from this device. The holder key was never stored, so open with the groups below.");
+    } catch (cause) {
+      setKeepNote(cause instanceof Error ? cause.message : "unlock failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function forgetGroups() {
+    try {
+      await forgetGroupRecord();
+      setStored(false);
+      setKeepNote("Sealed record removed from this device.");
+    } catch (cause) {
+      setKeepNote(cause instanceof Error ? cause.message : "could not remove the record");
+    }
+  }
 
   async function seal() {
     setBusy(true);
@@ -95,13 +167,33 @@ export function LatticeNote() {
         <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!sealed} onClick={() => sealed && downloadJson("note.qvault.json", sealed.vault)}>
           Download lattice file
         </button>
-        <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!sealed} onClick={() => sealed && downloadJson("holder-key.json", sealed.holder)}>
+        <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!sealed?.holder} onClick={() => sealed?.holder && downloadJson("holder-key.json", sealed.holder)}>
           Download holder key
         </button>
       </div>
       <p className="border border-line bg-surface px-3 py-2 text-sm" role="status" data-testid="vault-status">
         {note}
       </p>
+      <div className="flex flex-col gap-2 border border-line p-3" data-testid="group-keep">
+        <label className="font-mono text-xs text-muted" htmlFor="group-pass">
+          Passphrase for keeping recovery groups on this device (10+ characters, not stored)
+        </label>
+        <input id="group-pass" data-testid="group-pass" type="password" autoComplete="new-password" className="min-h-11 border border-line bg-paper px-2 text-sm" value={pass} onChange={(event) => setPass(event.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" data-testid="group-keep-run" className="min-h-11 border border-ink px-3 font-mono text-xs disabled:opacity-40" disabled={busy || !sealed || pass.length < 10} onClick={keepGroups}>
+            Keep groups on this device (sealed)
+          </button>
+          <button type="button" data-testid="group-unlock" className="min-h-11 border border-line px-3 font-mono text-xs disabled:opacity-40" disabled={busy || !stored || pass.length < 10} onClick={unlockGroups}>
+            Unlock kept groups
+          </button>
+          <button type="button" data-testid="group-forget" className="min-h-11 border border-line px-3 font-mono text-xs disabled:opacity-40" disabled={busy || !stored} onClick={forgetGroups}>
+            Remove kept groups
+          </button>
+        </div>
+        <p className="text-sm" role="status" data-testid="group-keep-status">
+          {keepNote}
+        </p>
+      </div>
       {opened ? (
         <p className="font-mono text-xs" data-testid="vault-opened">
           Opened: {opened}
@@ -120,7 +212,7 @@ export function LatticeNote() {
       <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
         <li>Both package signatures are ML-DSA-87 and SLH-DSA-SHA2-256f, category 5, one process.</li>
         <li>Not distributed key generation. Not an audit. Not a mailbox or a seed phrase. hybridAesKey is false.</li>
-        <li>Member secrets on this tab can open the note without the holder key. Leaving the page drops them.</li>
+        <li>Member secrets on this tab can open the note without the holder key. Leaving the page drops them unless you keep them: the kept record is sealed with scrypt and AES-256-GCM under your passphrase in this browser's IndexedDB, and holds no member secret, holder key, or note text in the clear.</li>
       </ul>
     </section>
   );
