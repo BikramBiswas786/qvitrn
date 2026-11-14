@@ -4,6 +4,40 @@ Live desk: https://qvitrn.vercel.app. Main topic `0.0.11345042`, side topic (set
 
 Every user below is a brand-new wallet with no HBAR and no tokens, driven by Playwright with a MetaMask-style EIP-1193 provider (`scripts/e2e/user-all.mjs`). Test-wallet keys stay out of the repo. `provesHardware=false`, `qrng=false`, ML-DSA-65 is the default.
 
+## 14 Nov 2026 round (12:31–13:55 IST, builds a90986f → 1a43d1e)
+
+Gate: PQSpendGate2 `0.0.11384074` is the live gate. The old PQSpendGate v1 `0.0.11380194` is retired: v1 `totalCredit` 0 and v1 QVUSD 0, so `credit()` reverts on `backing` and every withdraw/spend reverts on `credit`. Write-up and tx ids: `docs/qvitrn/gate-v2/V1-RETIRED.md`. Proofs: v1 withdraw from migrated wallet 0x065f…2894 `0.0.11383775@1794640297.149229652` CONTRACT_REVERT_EXECUTED (`credit`); desk v1 credit `0.0.10015230@1794640298.705543720` reverted (`backing`); same wallet v2 bindKey `0.0.11383775@1794640297.592442592`; live v2 spend `0.0.10015230@1794640308.456535909` (credit 49→48, side topic #196).
+
+| Run (live, fresh wallets) | Build | Result | Evidence (box) |
+| --- | --- | --- | --- |
+| New-user journey: faucet, HBAR→QVUSD swap, vault seal/open, paid Hedera copy + open from file, Action Guard, Recovery, Pitch, 43 rail pages | 1a43d1e | 12/12, 0 page / console / request errors (file `0.0.11453126`, topic #1153) | `/workspace/e2e/nov14/final2/journey` |
+| Same journey | 6e7a6b3 | 12/12, rail 43/43 (file `0.0.11452990`, topic #1130) | `/workspace/e2e/nov14/final/journey` |
+| Paid-copy guard probe (one payment, 4 parallel + 1 later begin) | 1a43d1e | 7/7: one FILECREATE (`0.0.11453108`), parallel 202, repeat resumes, over-cap refused before pay | `/workspace/e2e/nov14/vault-guard/probe.json` |
+| Paid copy while operator is at its reserve | 1a43d1e | refused before payment, wallet balance unchanged (137,920,912 tinybar) | `/workspace/e2e/nov14/final2/vault-paused` |
+| vault-desk, vault-repeat | 1a43d1e | PASS, 8/8 | `/workspace/e2e/nov14/final2/vault-*.log` |
+| desk-walk | 6e7a6b3 | 45/45 | `/workspace/e2e/nov14/final/desk-walk.log` |
+| /start, 24 services | 6e7a6b3 | 24/24 | `/workspace/e2e/nov14/final/user-start.json` |
+| /seal → /verify → `tools/verify.mjs` (mirror only) | 6e7a6b3 | PASS #1123 | `/workspace/e2e/nov14/final/seal-user.log` |
+| Sidebar pages, fresh user | bbf44eb | 30/30 | `/workspace/e2e/nov14/user-pages.json` |
+| Seal stress: 23 parallel onboardings, 20 parallel seals, replays, refund-once (5 parallel → 1 refund), 3 parallel payments one wallet, 4,096-file and 1,200-file batches, 25 verify.mjs | 1d6e4fe | 14/14 | `/workspace/e2e/nov14/seal-stress*` |
+| Faucet stress N=10 (10/10 claims, 0 re-sends, 10/10 repeat claims revert, 5 parallel one wallet → 1 claim) | 1d6e4fe | PASS | `/workspace/e2e/nov14/stress-faucet.json` |
+| 4 parallel start/swap/vault journeys with paid copies | f312b20 | 4/4 (files `0.0.11452879`, `…880`, `…881`, `…945`) | `/workspace/e2e/nov14/par` |
+| `tools/verify.mjs` served copy | live | SHA-384 equals `tools/verify.sha384`; refuses qvitrn.vercel.app, evil.example.com, testnet.mirrornode.hedera.com.evil.com (NON_MIRROR_HOST) | `/workspace/e2e/nov14/verify-mjs-hosts.txt` |
+
+### Fixed this round (finding → fix → commit)
+
+- v1 gate still held credit after the v2 migration → retired v1 (182 desk-held wallets withdrew and returned 8,577 QVUSD to PQFaucet2, 8 outside wallets desk-spent 303 through v1, 7,250 unbacked QVUSD returned) → `a90986f`; `/api/onboard` gate status reports `legacyRetired`.
+- CSP blocked Google Fonts on every page (console error) → fonts self-hosted with @fontsource → `1d6e4fe`.
+- Vault mirror wait answered 402 (resource error in console) → 202 while waiting → `1d6e4fe`.
+- Two h1 per page (rail brand first) → rail brand is a `<p>` → `f312b20`.
+- Deploy skew: a page opened across a deploy asked for a removed chunk and showed "Something went wrong" → one guarded reload per path → `6e7a6b3`.
+- Paid vault copy drained the operator: testnet charges about 6.5 HBAR per 4,096-byte append (same at 30 and 90 days of expiry, `/workspace/e2e/nov14/file-fee-probe.json`), so a 1 HBAR copy cost the desk about 51 HBAR, and a payment stayed reusable for `begin` until the final note, so one payment could open many files or a 1 MB file (about 1,600 HBAR). Now copies stop at 49,152 bytes, one payment opens one file (FILECREATE memo read back from the mirror; a repeat begin resumes), the desk opens `VAULT_STORE_DAILY` (4) copies per 24 h, copies pause while the operator is within `VAULT_RESERVE_HBAR` (60) of the copy cost, and the page asks `GET /api/vault?copy=<bytes>` before it requests HBAR → `1a43d1e`.
+
+### Open (owner)
+
+- Operator `0.0.10015230` holds about 79 HBAR, so the paid vault copy is paused by its reserve until a refill. Most of the drop was FILEAPPEND fees from paid copies (305 HBAR across 48 appends in this round's E2E).
+- The paid copy is still subsidised about 50:1 on testnet. Pricing it by size, or shrinking the package, is an owner decision.
+
 ## Result in one table
 
 | Run | Before fixes | Final (9 Nov, 20:00–20:35 IST, build cc516ba–ee9dc0a) |
