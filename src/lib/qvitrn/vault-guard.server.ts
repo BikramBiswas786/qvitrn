@@ -267,17 +267,95 @@ const opFiles = (g2.__qvOpFiles__ ??= { ids: new Set<string>(), after: "0", at: 
 export async function operatorFile(fileId: string): Promise<boolean | null> {
   if (opFiles.ids.has(fileId)) return true;
   if (Date.now() - opFiles.at < 15_000) return false;
-  let url: string | null = `${MIRROR}/transactions?account.id=${OPERATOR_ID}&transactiontype=FILECREATE&result=success&timestamp=gt:${opFiles.after}&order=asc&limit=100`;
+  // Newest first: the mirror pages an ascending query in 60-day windows from the epoch.
+  const bound = opFiles.after === "0" ? "" : `&timestamp=gt:${opFiles.after}`;
+  let url: string | null = `${MIRROR}/transactions?account.id=${OPERATOR_ID}&transactiontype=FILECREATE&result=success&order=desc&limit=100${bound}`;
+  let newest = opFiles.after;
   for (let page = 0; url && page < 20; page += 1) {
     const res = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
     if (!res?.ok) return null;
     const body = (await res.json()) as { transactions?: Array<{ entity_id?: string; consensus_timestamp?: string }>; links?: { next?: string | null } };
     for (const t of body.transactions ?? []) {
       if (t.entity_id) opFiles.ids.add(t.entity_id);
-      if (t.consensus_timestamp && t.consensus_timestamp > opFiles.after) opFiles.after = t.consensus_timestamp;
+      if (t.consensus_timestamp && t.consensus_timestamp > newest) newest = t.consensus_timestamp;
     }
     url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
   }
+  if (url) return null;
+  opFiles.after = newest;
   opFiles.at = Date.now();
   return opFiles.ids.has(fileId);
+}
+
+/**
+ * Every file read is a FileContentsQuery the operator pays the node for (about 0.57 HBAR for a 32 KB
+ * package, measured Nov 14 2026). Those payments are CRYPTOTRANSFERs from the operator to a node
+ * account, so the mirror gives a durable count shared by every instance.
+ */
+export const VAULT_READS_HOURLY = Math.max(0, Number(process.env.VAULT_READS_HOURLY ?? 6) || 0);
+export const VAULT_READS_DAILY = Math.max(0, Number(process.env.VAULT_READS_DAILY ?? 30) || 0);
+// File reads of a vault package cost 0.2 HBAR or more; the desk's other queries (about 0.06 HBAR) are not counted.
+const QUERY_MIN_TINYBAR = 20_000_000;
+const g3 = globalThis as typeof globalThis & { __qvReadCount__?: { at: number; hour: number; day: number } };
+
+async function deskQueryPayments(): Promise<{ hour: number; day: number } | null> {
+  const memo = g3.__qvReadCount__;
+  if (memo && Date.now() - memo.at < 10_000) return memo;
+  const now = Math.floor(Date.now() / 1000);
+  let url: string | null = `${MIRROR}/transactions?account.id=${OPERATOR_ID}&transactiontype=CRYPTOTRANSFER&result=success&timestamp=gt:${now - 86400}&order=desc&limit=100`;
+  let hour = 0;
+  let day = 0;
+  for (let page = 0; url && page < 15; page += 1) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!res?.ok) return null;
+    const body = (await res.json()) as { transactions?: Array<{ transaction_id?: string; consensus_timestamp?: string; transfers?: Array<{ account?: string; amount?: number }> }>; links?: { next?: string | null } };
+    for (const t of body.transactions ?? []) {
+      if (!String(t.transaction_id ?? "").startsWith(`${OPERATOR_ID}-`)) continue;
+      const toNode = (t.transfers ?? []).some((x) => /^0\.0\.([3-9]|[1-3]\d)$/.test(String(x.account)) && Number(x.amount) >= QUERY_MIN_TINYBAR);
+      if (!toNode) continue;
+      day += 1;
+      if (Number(String(t.consensus_timestamp ?? "0").split(".")[0]) > now - 3600) hour += 1;
+    }
+    url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
+  }
+  if (url) return null;
+  const out = { at: Date.now(), hour, day };
+  g3.__qvReadCount__ = out;
+  return out;
+}
+
+export async function vaultReadGate(): Promise<{ ok: true } | { ok: false; status: number; detail: string }> {
+  const n = await deskQueryPayments();
+  if (!n) return { ok: false, status: 503, detail: "The mirror did not answer, so the desk will not pay for a file read now. Try again in a minute." };
+  if (n.hour >= VAULT_READS_HOURLY || n.day >= VAULT_READS_DAILY) {
+    return { ok: false, status: 429, detail: `The desk has paid for ${n.hour} Hedera file reads in the last hour and ${n.day} in 24 hours (caps ${VAULT_READS_HOURLY} and ${VAULT_READS_DAILY}). Each read costs the desk HBAR. Open the .qvault you downloaded, or try later.` };
+  }
+  return { ok: true };
+}
+
+/** Predicate notes are main-topic writes at operator cost. Counted on the mirror over the last hour. */
+export const VAULT_PREDICATES_HOURLY = Math.max(0, Number(process.env.VAULT_PREDICATES_HOURLY ?? 10) || 0);
+export const VAULT_PREDICATES_PER_ACCOUNT_HOURLY = 2;
+
+export async function vaultPredicateGate(topicId: string, payer: string): Promise<{ ok: true } | { ok: false; status: number; detail: string }> {
+  const since = Math.floor(Date.now() / 1000) - 3600;
+  let url: string | null = `${MIRROR}/topics/${topicId}/messages?timestamp=gte:${since}&order=desc&limit=100`;
+  let all = 0;
+  let mine = 0;
+  for (let page = 0; url && page < 10; page += 1) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!res?.ok) return { ok: false, status: 503, detail: "The mirror did not answer. Nothing was written." };
+    const body = (await res.json()) as { messages?: Array<{ message?: string }>; links?: { next?: string | null } };
+    for (const m of body.messages ?? []) {
+      const text = Buffer.from(m.message ?? "", "base64").toString("utf8");
+      if (!text.startsWith('{"v":"q-vitrn/vault-predicate@1"')) continue;
+      all += 1;
+      if (text.includes(`"account":"${payer}"`)) mine += 1;
+    }
+    url = body.links?.next ? `https://testnet.mirrornode.hedera.com${body.links.next}` : null;
+  }
+  if (url) return { ok: false, status: 503, detail: "The mirror is behind. Nothing was written." };
+  if (all >= VAULT_PREDICATES_HOURLY) return { ok: false, status: 429, detail: `The desk has written ${all} predicate notes in the last hour, which is its cap. Nothing was written. Try later.` };
+  if (mine >= VAULT_PREDICATES_PER_ACCOUNT_HOURLY) return { ok: false, status: 429, detail: `This account wrote ${mine} predicate notes in the last hour. Nothing was written. Try later.` };
+  return { ok: true };
 }

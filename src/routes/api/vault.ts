@@ -114,6 +114,9 @@ export const Route = createFileRoute("/api/vault")({
         const known = await isVaultFile(file);
         if (known === null) return json({ ok: false, retry: true, detail: "The mirror did not answer. Try again in a few seconds." }, 503);
         if (!known) return json({ ok: false, detail: "That file id is not a vault package this desk wrote. The desk pays for each file read, so it reads only its own vault files." }, 404);
+        const { vaultReadGate } = await import("@/lib/qvitrn/vault-guard.server");
+        const readGate = await vaultReadGate();
+        if (!readGate.ok) return json({ ok: false, retry: false, detail: readGate.detail }, readGate.status);
         const { readPackageFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
         const read = await readPackageFile(file);
         if (!read.ok) return json(read, 400);
@@ -264,6 +267,9 @@ export const Route = createFileRoute("/api/vault")({
           if (!acctCap.ok) return limited(acctCap);
           const globalCap = await rateLimit("vault-predicate-all", "all", 40, DAY);
           if (!globalCap.ok) return limited(globalCap);
+          const { vaultPredicateGate } = await import("@/lib/qvitrn/vault-guard.server");
+          const durable = await vaultPredicateGate(TOPIC_ID, payer);
+          if (!durable.ok) return json({ ok: false, retry: false, detail: durable.detail }, durable.status);
           const signedLabel = canonical.slice(canonical.lastIndexOf("\n") + 1);
           const { anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
           const note = {
