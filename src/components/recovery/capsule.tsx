@@ -31,7 +31,7 @@ export function CapsuleDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="capsule-desk">
       <h2 className="font-serif text-2xl">Two-level share capsule</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        2 of 3 groups, and 2 of 3 shares inside a group. Each share is a 4-letter line with a checksum. The line can also travel as GF(256) fountain droplets, so the droplets do not have to arrive in order. The alphabet is not UR and not Bytewords. One ML-DSA-87 and one SLH-DSA-SHA2-256f cover the share hashes. The split uses the Shamir package already in this app. That package publishes Cure53 and Zellic audits. This app did not commission them, and this is not the reviewed C in SSKR.
+        2 of 3 groups, and 2 of 3 shares inside a group. Each share is a 4-letter line with a checksum. The line also travels as frames. Dropping the first frames still recovers it when the rest have full rank. The alphabet is not UR and not Bytewords. One ML-DSA-87 and one SLH-DSA-SHA2-256f cover the share hashes. The split uses the Shamir package already in this app. That package publishes Cure53 and Zellic audits. This app did not commission them, and this is not the reviewed C in SSKR.
       </p>
       <button type="button" data-testid="capsule-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the capsule…" : "Run the two-level capsule"}

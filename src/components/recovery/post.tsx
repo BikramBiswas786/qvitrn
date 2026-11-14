@@ -30,7 +30,7 @@ export function PostDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="post-desk">
       <h2 className="font-serif text-2xl">Send, alias, and calendar sync</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        One alias is a hybrid public card. A letter is sealed to that card and signed with ML-DSA-87. A second mailbox file merges by letter id. Two calendars merge by event id, then export as ICS without the subject. Retiring the alias deletes the key in that object. A copy of the key saved earlier still opens. Not SMTP, not DNS, and not a calendar server.
+        One alias is a hybrid public card plus a separate inbox file. A letter is sealed to both keys and signed with ML-DSA-87. The alias key alone does not open it. A second mailbox file merges by letter id. Two calendars merge by event id, then export as ICS without the subject. Retiring the alias deletes the key in that object. A saved alias key and a saved inbox file together still open a letter sealed before retirement. Not SMTP, not DNS, and not a calendar server.
       </p>
       <button type="button" data-testid="post-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the post…" : "Run send, sync, and calendar merge"}

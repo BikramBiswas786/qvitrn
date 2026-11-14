@@ -60,6 +60,7 @@ function unpad(bytes) {
 export function createAlias(label) {
   if (typeof label !== "string" || label.length < 2 || label.length > 32) return fail("alias refused");
   const box = hybridKeygen();
+  const inbox = hybridKeygen();
   const sign = ml_dsa87.keygen();
   const alias = {
     type: "qv-alias@1",
@@ -67,17 +68,25 @@ export function createAlias(label) {
     id: fingerprint(box.publicKey),
     boxPk: b64(box.publicKey),
     boxSk: b64(box.secretKey),
+    inboxPk: b64(inbox.publicKey),
     signPk: b64(sign.publicKey),
     signSk: b64(sign.secretKey),
     state: "active",
   };
-  return { ok: true, alias, detail: "Alias created on this device. Publishing the card does not publish the key." };
+  const inboxFile = {
+    type: "qv-inbox@1",
+    id: alias.id,
+    inboxSk: b64(inbox.secretKey),
+    note: "Not on the alias card. The alias key alone does not open a letter.",
+  };
+  return { ok: true, alias, inbox: inboxFile, detail: "Alias created on this device. The inbox file is separate. Publishing the card does not publish either key." };
 }
 
 export function publishAlias(alias) {
   if (alias?.type !== "qv-alias@1" || typeof alias.id !== "string" || typeof alias.boxPk !== "string") return fail("alias refused");
-  const card = { type: "qv-alias-card@1", label: alias.label, id: alias.id, boxPk: alias.boxPk, signPk: alias.signPk, state: alias.state === "retired" ? "retired" : "active" };
-  if (JSON.stringify(card).includes("boxSk") || (alias.boxSk && JSON.stringify(card).includes(alias.boxSk))) return fail("card leaked");
+  const card = { type: "qv-alias-card@1", label: alias.label, id: alias.id, boxPk: alias.boxPk, inboxPk: alias.inboxPk, signPk: alias.signPk, state: alias.state === "retired" ? "retired" : "active" };
+  const text = JSON.stringify(card);
+  if (!alias.inboxPk || text.includes("boxSk") || text.includes("inboxSk") || (alias.boxSk && text.includes(alias.boxSk))) return fail("card leaked");
   return { ok: true, card, detail: "Public card only. No DNS." };
 }
 
@@ -99,8 +108,15 @@ export function retireAlias(alias) {
   return {
     ok: true,
     alias: { ...alias, state: "retired", boxSk: "", signSk: "" },
-    detail: "Alias retired in this object. A copy of the key saved earlier still opens.",
+    detail: "Alias retired in this object. A saved alias key does not open a letter without the inbox file.",
   };
+}
+
+function mixSecrets(left, right) {
+  if (!(left instanceof Uint8Array) || !(right instanceof Uint8Array) || left.length !== right.length || left.length < 16) return null;
+  const out = new Uint8Array(left.length);
+  for (let i = 0; i < left.length; i += 1) out[i] = left[i] ^ right[i];
+  return out;
 }
 
 function verifyLetter(letter, senderCard) {
@@ -113,6 +129,7 @@ function verifyLetter(letter, senderCard) {
     to: letter.to,
     subjectHash: letter.subjectHash,
     kem: letter.kem,
+    inboxKem: letter.inboxKem,
     nonce: letter.nonce,
     cipher: letter.cipher,
     signPk: letter.signPk,
@@ -129,7 +146,7 @@ function verifyLetter(letter, senderCard) {
 
 export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   if (fromAlias?.type !== "qv-alias@1" || fromAlias.state !== "active" || !fromAlias.signSk || !fromAlias.boxSk) return fail("alias retired");
-  if (toCard?.type !== "qv-alias-card@1" || toCard.state === "retired" || typeof toCard.boxPk !== "string") return fail("alias refused");
+  if (toCard?.type !== "qv-alias-card@1" || toCard.state === "retired" || typeof toCard.boxPk !== "string" || typeof toCard.inboxPk !== "string") return fail("alias refused");
   if (typeof subject !== "string" || subject.length < 1 || subject.length > 80) return fail("letter refused");
   if (typeof body !== "string" || body.length < 1 || body.length > 400) return fail("letter refused");
   const packed = JSON.stringify({ subject, body });
@@ -137,7 +154,10 @@ export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   if (!padded) return fail("letter refused");
   const id = typeof options.id === "string" && /^[0-9a-f]{32}$/.test(options.id) ? options.id : bytesToHex(randomBytes(16));
   const subjectHash = bytesToHex(sha512(te.encode(subject)));
-  const enc = hybridEncapsulate(unb64(toCard.boxPk));
+  const boxEnc = hybridEncapsulate(unb64(toCard.boxPk));
+  const inboxEnc = hybridEncapsulate(unb64(toCard.inboxPk));
+  const shared = mixSecrets(boxEnc.sharedSecret, inboxEnc.sharedSecret);
+  if (!shared) return fail("letter refused");
   const nonce = randomBytes(12);
   const aad = te.encode(`qv-post@1|${id}|${fromAlias.id}|${toCard.id}|${subjectHash}`);
   const letterBody = {
@@ -146,9 +166,10 @@ export function sendMail(fromAlias, toCard, subject, body, options = {}) {
     from: fromAlias.id,
     to: toCard.id,
     subjectHash,
-    kem: b64(enc.cipherText),
+    kem: b64(boxEnc.cipherText),
+    inboxKem: b64(inboxEnc.cipherText),
     nonce: b64(nonce),
-    cipher: b64(gcm(enc.sharedSecret, nonce, aad).encrypt(padded)),
+    cipher: b64(gcm(shared, nonce, aad).encrypt(padded)),
     signPk: fromAlias.signPk,
   };
   const letter = { ...letterBody, sig: b64(ml_dsa87.sign(te.encode(canonical(letterBody)), unb64(fromAlias.signSk))) };
@@ -156,15 +177,17 @@ export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   return { ok: true, letter, detail: "Letter sealed to that alias. It is a file, not an SMTP send." };
 }
 
-export function receiveMail(alias, letter, senderCard) {
+export function receiveMail(alias, letter, senderCard, inbox) {
   if (alias?.type !== "qv-alias@1") return fail("alias refused");
   if (alias.state !== "active" || !alias.boxSk) return fail("alias retired");
+  if (inbox?.type !== "qv-inbox@1" || inbox.id !== alias.id || typeof inbox.inboxSk !== "string") return fail("inbox file missing");
   const verdict = verifyLetter(letter, senderCard);
   if (!verdict.ok) return verdict;
   if (letter.to !== alias.id) return fail("letter refused");
   try {
     const aad = te.encode(`qv-post@1|${letter.id}|${letter.from}|${letter.to}|${letter.subjectHash}`);
-    const shared = hybridDecapsulate(unb64(letter.kem), unb64(alias.boxSk));
+    const shared = mixSecrets(hybridDecapsulate(unb64(letter.kem), unb64(alias.boxSk)), hybridDecapsulate(unb64(letter.inboxKem), unb64(inbox.inboxSk)));
+    if (!shared) return fail("letter refused");
     const opened = unpad(gcm(shared, unb64(letter.nonce), aad).decrypt(unb64(letter.cipher)));
     if (!opened) return fail("letter refused");
     const parsed = JSON.parse(opened);
@@ -249,14 +272,15 @@ export async function rehearsePost() {
   const card = publishAlias(bo.alias);
   const sender = publishAlias(ada.alias);
   const sent = card.ok ? sendMail(ada.alias, card.card, "quantum-note", "pad-body-qv") : fail("letter refused");
-  const opened = sent.ok ? receiveMail(bo.alias, sent.letter, sender.card) : fail("letter refused");
-  const wrong = sent.ok ? receiveMail(ada.alias, sent.letter, sender.card) : fail("letter refused");
+  const opened = sent.ok ? receiveMail(bo.alias, sent.letter, sender.card, bo.inbox) : fail("letter refused");
+  const wrong = sent.ok ? receiveMail(ada.alias, sent.letter, sender.card, ada.inbox) : fail("letter refused");
   const retired = retireAlias(bo.alias);
   const retiredCard = retired.ok ? publishAlias(retired.alias) : fail("alias refused");
   const book = card.ok && retiredCard.ok ? mergeAliasCards([card.card], [retiredCard.card]) : fail("alias refused");
   const nextSend = book.ok ? sendMail(ada.alias, book.cards.find((item) => item.id === bo.alias.id), "after-retire", "should-fail") : fail("alias refused");
   const after = sent.ok && retired.ok ? receiveMail(retired.alias, sent.letter, sender.card) : fail("alias retired");
   const savedOpen = sent.ok ? receiveMail(saved, sent.letter, sender.card) : fail("letter refused");
+  const withInbox = sent.ok ? receiveMail(saved, sent.letter, sender.card, bo.inbox) : fail("letter refused");
   const second = card.ok ? sendMail(ada.alias, card.card, "second-note", "sync-body-qv") : fail("letter refused");
   const synced = sent.ok && second.ok ? syncMailbox([sent.letter], [second.letter]) : fail("mailbox refused");
   const again = synced.ok ? syncMailbox(synced.letters, [sent.letter]) : fail("mailbox refused");
@@ -279,7 +303,7 @@ export async function rehearsePost() {
     { id: "wrong-alias", ok: wrong.ok === false, detail: "Wrong alias refused." },
     { id: "alias-retired", ok: after.detail === "alias retired", detail: "Alias retired." },
     { id: "alias-book", ok: book.ok === true && nextSend.detail === "alias refused", detail: "Retired card wins in the merged book." },
-    { id: "saved-key-still-opens", ok: savedOpen.ok === true, detail: "A saved copy of the alias key still opens." },
+    { id: "saved-key-refused", ok: savedOpen.detail === "inbox file missing" && withInbox.ok === true && withInbox.body === "pad-body-qv", detail: "The alias key alone did not open. The alias key plus the inbox file did." },
     { id: "mailbox-sync", ok: synced.ok === true && synced.letters.length === 2 && again.ok === true && again.letters.length === 2, detail: "Mailbox synced." },
     { id: "mailbox-conflict", ok: clash.detail === "mailbox conflict", detail: "Mailbox conflict refused." },
     { id: "calendar-merge", ok: merged.ok === true && merged.events.length === 2, detail: "Calendar merged." },
@@ -293,7 +317,7 @@ export async function rehearsePost() {
     steps,
     ms,
     status: ok
-      ? `Letter opened. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. Not SMTP. Not DNS.`
+      ? `Letter opened. Alias key alone refused. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. Not SMTP. Not DNS.`
       : `Post failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

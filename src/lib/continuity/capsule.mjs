@@ -12,7 +12,7 @@ import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { combine, split } from "shamir-secret-sharing";
 import { canonical } from "./envelope.mjs";
-import { collect, spray } from "./fountain.mjs";
+import { collect, fromFrames, spray, toFrames } from "./fountain.mjs";
 
 export const CAPSULE_TYPE = "qv-capsule@1";
 const C1 = "bcdfghjklmnprstv";
@@ -242,6 +242,10 @@ export async function rehearseCapsule() {
   const sprayed = spray(te.encode(dealt.lines[0]));
   const fromParity = sprayed.ok ? collect(sprayed.droplets.slice(sprayed.k)) : { ok: false, bytes: new Uint8Array() };
   const lineBack = fromParity.ok ? new TextDecoder().decode(fromParity.bytes) : "";
+  const framed = sprayed.ok ? toFrames(sprayed.droplets) : fail("fountain refused");
+  const frameDroplets = framed.ok ? fromFrames(framed.frames.slice(2)) : fail("fountain refused");
+  const fromFramesOnly = frameDroplets.ok ? collect(frameDroplets.droplets) : { ok: false, bytes: new Uint8Array() };
+  const frameLine = fromFramesOnly.ok ? new TextDecoder().decode(fromFramesOnly.bytes) : "";
   const steps = [
     { id: "word-roundtrip", ok: words === true, detail: "256 words round-trip." },
     { id: "checksum-without-secret", ok: checked.ok === true && checked.group === 1 && checked.member === 1, detail: "Checksum held. The secret was not required." },
@@ -250,6 +254,7 @@ export async function rehearseCapsule() {
     { id: "one-group-refused", ok: oneGroup.detail === "one group is not enough", detail: "One group refused." },
     { id: "flipped-word-refused", ok: flipped.ok === false, detail: "A flipped word refused." },
     { id: "fountain-without-order", ok: lineBack === dealt.lines[0], detail: "The share line came back from the parity droplets. Not UR." },
+    { id: "frames", ok: framed.ok === true && frameLine === dealt.lines[0] && framed.frames.length > 2, detail: "Frames recovered after the first two were dropped. Not an animated UR." },
     { id: "secret-absent", ok: !dealt.lines.join("\n").includes(b64(secret)), detail: "The lines do not contain the secret." },
   ];
   const ok = steps.every((step) => step.ok);

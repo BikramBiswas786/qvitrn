@@ -100,6 +100,26 @@ export function spray(bytes, extra) {
   return { ok: true, droplets, k, detail: `${droplets.length} droplets. Any full-rank set of ${k} recovers the bytes.` };
 }
 
+export function toFrames(droplets) {
+  if (!Array.isArray(droplets) || droplets.length < 1) return fail("fountain refused");
+  const frames = droplets.map((drop, index) => {
+    if (drop?.type !== "qv-fountain@1") return null;
+    return { type: "qv-frame@1", n: index + 1, of: droplets.length, k: drop.k, coeff: drop.coeff, data: drop.data, check: drop.check };
+  });
+  if (frames.some((frame) => !frame)) return fail("fountain refused");
+  return { ok: true, frames, detail: `${frames.length} frames. Not an animated UR. Any full-rank subset recovers.` };
+}
+
+export function fromFrames(frames) {
+  if (!Array.isArray(frames) || frames.length < 1) return fail("fountain refused");
+  const droplets = [];
+  for (const frame of frames) {
+    if (frame?.type !== "qv-frame@1" || !Number.isInteger(frame.k)) return fail("fountain refused");
+    droplets.push({ type: "qv-fountain@1", k: frame.k, coeff: frame.coeff, data: frame.data, check: frame.check });
+  }
+  return { ok: true, droplets };
+}
+
 function rowsOf(droplets) {
   if (!Array.isArray(droplets) || droplets.length < 1) return null;
   const k = droplets[0]?.k;

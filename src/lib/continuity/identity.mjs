@@ -3,8 +3,9 @@
  * qv-id@1
  * Selective disclosure under ML-DSA-87 and SLH-DSA-SHA2-256f.
  * A presentation names one verifier and one challenge that verifier issued.
- * A different verifier refuses it. A same-id copy in this process refuses it as soon as the first copy spends the nonce.
- * A verifier that never hears that spend can still accept the proof until it is 60 seconds old.
+ * A different verifier refuses it. Accept also needs the login head file.
+ * A verifier object copied without that file refuses, even inside 60 seconds.
+ * A head file saved before the spend can still accept until it is replaced or the proof is 60 seconds old.
  * Not OIDC, not SD-JWT, not FHE, not an audit.
  */
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -99,12 +100,18 @@ export function createVerifier(id = bytesToHex(randomBytes(8))) {
   return { ok: true, verifier: { type: "qv-verifier@1", id, issued: [], spent: [] } };
 }
 
+function headOf(id) {
+  const book = slot(id);
+  return { type: "qv-login-head@1", id, seq: book.seq || 0, issued: [...book.issued], spent: [...book.spent] };
+}
+
 export function issueChallenge(verifier) {
   if (verifier?.type !== "qv-verifier@1" || !Array.isArray(verifier.issued) || !Array.isArray(verifier.spent)) return fail("verifier refused");
   const challenge = bytesToHex(randomBytes(16));
   const book = slot(verifier.id);
   book.issued.add(challenge);
-  return { ok: true, challenge, verifier: { ...verifier, issued: [...book.issued] } };
+  const head = headOf(verifier.id);
+  return { ok: true, challenge, verifier: { ...verifier, issued: [...book.issued] }, head };
 }
 
 export function mergeVerifiers(left, right) {
@@ -140,7 +147,7 @@ export function issueCredential(claims) {
     maySpend: false,
     curve: "none",
     liveTopic: false,
-    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "a same-id copy in this process refuses a spent nonce immediately"],
+    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "the verifier object is not enough; the head file is required"],
   };
   const dsa = ml_dsa87.keygen();
   const slh = slh_dsa_sha2_256f.keygen();
@@ -211,14 +218,14 @@ function publicCredential(credential) {
   return { type: credential.type, statement: credential.statement, holderPublic: credential.holderPublic, signatures: credential.signatures };
 }
 
-export function acceptPresentation(verifier, presentation, now) {
+export function acceptPresentation(verifier, presentation, now, head) {
   if (verifier?.type !== "qv-verifier@1" || !presentation || presentation.type !== "qv-present@1") return fail("login refused");
   if (presentation.verifierId !== verifier.id) return fail("wrong verifier");
   if (!Number.isInteger(presentation.iat) || !Number.isInteger(presentation.exp) || !Number.isInteger(now)) return fail("stale login");
   if (presentation.exp - presentation.iat !== MAX_LIFE || now < presentation.iat || now > presentation.exp) return fail("stale login");
-  const book = slot(verifier.id);
-  if (!verifier.issued.includes(presentation.challenge) && !book.issued.has(presentation.challenge)) return fail("challenge was not issued here");
-  if (verifier.spent.includes(presentation.nonce) || book.spent.has(presentation.nonce)) return fail("login replay refused");
+  if (head?.type !== "qv-login-head@1" || head.id !== verifier.id || !Array.isArray(head.issued) || !Array.isArray(head.spent)) return fail("head file required");
+  if (!head.issued.includes(presentation.challenge)) return fail("challenge was not issued here");
+  if (head.spent.includes(presentation.nonce)) return fail("login replay refused");
   const credential = presentation.credential;
   const signed = verifyCredential(credential);
   if (!signed.ok) return signed;
@@ -246,11 +253,15 @@ export function acceptPresentation(verifier, presentation, now) {
     if (!item || typeof item.key !== "string" || typeof item.value !== "string" || typeof item.salt !== "string") return fail("login refused");
     if (!walk(leafHash(item.key, item.value, item.salt), item.proof, presentation.root)) return fail("login refused");
   }
+  const book = slot(verifier.id);
   book.spent.add(presentation.nonce);
+  book.seq = (head.seq || 0) + 1;
+  const nextHead = headOf(verifier.id);
   return {
     ok: true,
     claims: Object.fromEntries(presentation.disclosed.map((item) => [item.key, item.value])),
-    verifier: { ...verifier, spent: [...new Set([...verifier.spent, presentation.nonce])] },
+    verifier: { ...verifier, spent: [...new Set([...verifier.spent, ...nextHead.spent])] },
+    head: nextHead,
     detail: "Login accepted.",
   };
 }
@@ -264,21 +275,26 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   const challenged = issueChallenge(madeA.verifier);
   const other = issueChallenge(madeB.verifier);
   const shown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now) : fail("presentation refused");
-  const accepted = shown.ok && other.ok ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000) : fail("login refused");
-  const wrong = shown.ok ? acceptPresentation(other.verifier, shown.presentation, now + 1000) : fail("wrong verifier");
-  const replay = accepted.ok ? acceptPresentation(accepted.verifier, shown.presentation, now + 1000) : fail("login replay refused");
+  const priorHead = challenged.ok ? JSON.parse(JSON.stringify(challenged.head)) : null;
+  const accepted = shown.ok && other.ok ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, challenged.head) : fail("login refused");
+  const wrong = shown.ok ? acceptPresentation(other.verifier, shown.presentation, now + 1000, other.head) : fail("wrong verifier");
+  const replay = accepted.ok ? acceptPresentation(accepted.verifier, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
   const staleCopy = challenged.ok ? JSON.parse(JSON.stringify(challenged.verifier)) : null;
   const clone = shown.ok && staleCopy ? acceptPresentation(staleCopy, shown.presentation, now + 1000) : fail("login refused");
-  const expired = shown.ok && staleCopy ? acceptPresentation(JSON.parse(JSON.stringify(staleCopy)), shown.presentation, now + MAX_LIFE + 1) : fail("stale login");
+  const loaded = shown.ok && staleCopy && accepted.ok ? acceptPresentation(staleCopy, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
+  const oldHead = shown.ok && staleCopy && priorHead ? acceptPresentation(staleCopy, shown.presentation, now + 1000, priorHead) : fail("login refused");
+  const expired = shown.ok && staleCopy ? acceptPresentation(JSON.parse(JSON.stringify(staleCopy)), shown.presentation, now + MAX_LIFE + 1, priorHead) : fail("stale login");
   const merged = accepted.ok ? mergeVerifiers(staleCopy, accepted.verifier) : fail("verifier refused");
-  const afterMerge = merged.ok && shown.ok ? acceptPresentation(merged.verifier, shown.presentation, now + 1000) : fail("login replay refused");
+  const afterMerge = merged.ok && shown.ok ? acceptPresentation(merged.verifier, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
   const text = JSON.stringify(shown.ok ? shown.presentation : {});
   const steps = [
     { id: "hidden-claim", ok: shown.ok === true && !text.includes("hidden-handle") && text.includes("recovery-desk") && !text.includes(issued.credential.holderSecret), detail: "Hidden claim stayed hidden." },
     { id: "login-ok", ok: accepted.ok === true && accepted.claims.desk === "recovery-desk" && accepted.claims.handle == null, detail: "Login accepted." },
     { id: "wrong-verifier", ok: wrong.detail === "wrong verifier", detail: "Wrong verifier." },
     { id: "login-replay", ok: replay.detail === "login replay refused", detail: "Login replay refused." },
-    { id: "stale-copy-inside-window", ok: clone.detail === "login replay refused", detail: "A same-id copy was refused as soon as the nonce was spent." },
+    { id: "stale-copy-inside-window", ok: clone.detail === "head file required", detail: "A verifier copy without the head file was refused." },
+    { id: "loaded-head-refused", ok: loaded.detail === "login replay refused", detail: "The same copy refused the proof once it loaded the updated head." },
+    { id: "prespend-head", ok: oldHead.ok === true, detail: "A head file saved before the spend still accepts inside 60 seconds." },
     { id: "stale-copy-after-window", ok: expired.detail === "stale login", detail: "That copy refuses the proof after 60 seconds." },
     { id: "merged-verifier", ok: merged.ok === true && afterMerge.detail === "login replay refused", detail: "Verifier files merged." },
   ];
@@ -288,6 +304,6 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     ok,
     steps,
     ms,
-    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Verifier files merged. ${ms} ms. Not OIDC. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
+    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Head file required. Updated head refused the copy. Verifier files merged. ${ms} ms. Not OIDC. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }
