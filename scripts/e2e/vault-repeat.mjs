@@ -55,12 +55,10 @@ async function switchTo(address) {
 }
 
 async function ensureKey() {
-  const missing = await page.getByText("No key in this tab").count();
+  const missing = await page.getByText(/No key in this (tab|browser)/).count();
   if (!missing) return;
-  const download = page.waitForEvent("download");
   await page.getByTestId("vault-keygen").click();
-  await download;
-  await page.getByText(/Recipient /).waitFor();
+  await page.getByTestId("vault-fingerprint").waitFor();
 }
 
 async function vaultOnce(tag) {

@@ -79,7 +79,7 @@ try {
     const rpc = new JsonRpcProvider("https://testnet.hashio.io/api", 296, { staticNetwork: true });
     const fw = new Wallet(funder.privateKey, rpc);
     const ftx = await fw.sendTransaction({ to: evm, value: parseEther(process.env.FUND_HBAR ?? "3") });
-    const frc = await ftx.wait();
+    const frc = await ftx.wait(1, 180_000);
     check("swap: wallet receives testnet HBAR (portal stand-in)", frc?.status === 1, ftx.hash);
     let before = await acct();
     for (let i = 0; i < 10 && (!before || before.hbar < 2); i++) { await sleep(3000); before = await acct(); }

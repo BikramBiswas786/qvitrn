@@ -88,7 +88,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <aside className={`fixed inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-[#9a3412] bg-[#e85d04] text-[#1a0d09] ${open ? "flex" : "hidden"} lg:flex`}>
         <div className="shrink-0 border-b border-[#9a3412] px-4 py-4">
           <p className="font-mono text-[10px] tracking-[0.22em] uppercase">Q-Vault</p>
-          <h1 className="mt-1 font-serif text-3xl leading-none">Legal desk</h1>
+          <p className="mt-1 font-serif text-3xl leading-none">Legal desk</p>
           <p className="mt-2 font-serif text-sm leading-snug">Seal a copy. Open the same bytes later.</p>
           <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
             <span className="font-serif text-lg">Download this app</span>
