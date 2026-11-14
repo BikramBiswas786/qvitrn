@@ -1,0 +1,48 @@
+{
+ "at": "2026-11-14T07:11:41.364Z",
+ "v1TotalCredit": 0,
+ "sim": {
+  "v1WithdrawMigratedHeld": {
+   "revert": "credit"
+  },
+  "v1WithdrawOutside": {
+   "revert": "credit"
+  },
+  "v1SpendOutsideByDesk": {
+   "revert": "nonce"
+  },
+  "v1CreditByDesk": {
+   "revert": "backing"
+  },
+  "v1SpendOutsideByDeskCorrectNonce": {
+   "wallet": "0x0d1ab75fa774970368b7fbee92c3b89f703078ef",
+   "nonce": 12,
+   "revert": "credit"
+  }
+ },
+ "realV1WithdrawFromMigratedWallet": {
+  "wallet": "0x065febe978988623dad7df79257542e01ed52894",
+  "tx": "0.0.11383775@1794640297.149229652",
+  "status": "CONTRACT_REVERT_EXECUTED"
+ },
+ "realV1CreditByDesk": {
+  "tx": "0.0.10015230@1794640298.705543720",
+  "status": "CONTRACT_REVERT_EXECUTED"
+ },
+ "v2Before": {
+  "credit": 49,
+  "nonce": 1
+ },
+ "v2Bind": {
+  "tx": "0.0.11383775@1794640297.592442592",
+  "status": "SUCCESS"
+ },
+ "v2SpendLive": {
+  "ok": true,
+  "spendTx": "0.0.10015230@1794640308.456535909",
+  "spendDesk": "operator",
+  "creditLeft": 48,
+  "sequence": "196",
+  "detail": "Paid 1 QVUSD for seal. The desk checked your ML-DSA-65 signature; the gate checked the key hash, the number and the caps."
+ }
+}

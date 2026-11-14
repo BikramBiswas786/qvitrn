@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { SERVICE_PRICE_QVUSD as SERVICE_PRICE } from "@/lib/qvitrn/wallet";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
-import { FAUCET_ID, GATE_ID, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
+import { FAUCET_ID, GATE_ID, GATE_V1_ID, LEGACY_ONBOARD_TOPICS, ONBOARD_CREDIT, ONBOARD_HBAR, ONBOARD_QVUSD, ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
 import { FaucetPanel, useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
 import { runRecipe } from "@/lib/qvitrn/recipe-runner";
 import { EvidenceLinks } from "@/components/qvitrn/evidence";
@@ -59,6 +59,13 @@ function StartPage() {
           signature, the contract enforces the bound key hash, a fresh number per payment, caps and your credit, and every payment is
           receipted on topic {ONBOARD_TOPIC_ID}. You can withdraw unspent credit to your wallet at any time. Hedera itself still uses
           classical keys.
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-muted">
+          The gate is PQSpendGate2 {GATE_ID}: two registered desks (the operator and a backup desk) can send its calls, 2 of 3 guardians
+          control the desk list, and payment income stays in the gate or goes to the faucet, not to the operator. The first gate,
+          PQSpendGate {GATE_V1_ID}, is deprecated and kept readable; credit and payment numbers there were copied into the new gate once
+          (receipts from before the switch stay on topic {LEGACY_ONBOARD_TOPICS.join(", ")}). After the copy the old gate was retired: it
+          owes no credit and holds no QVUSD, so old credit cannot be withdrawn there as well.
         </p>
         <FaucetPanel />
         <ol className="mt-4 flex gap-2 font-mono text-xs">

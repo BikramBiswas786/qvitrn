@@ -1,0 +1,17 @@
+{
+ "at": "2026-11-14T07:11:20.796Z",
+ "surplusBefore": 7250,
+ "drainCredit": {
+  "tx": "0.0.10015230@1794640278.802729584",
+  "status": "SUCCESS"
+ },
+ "drainWithdraw": {
+  "tx": "0.0.11383570@1794640281.865436356",
+  "status": "SUCCESS"
+ },
+ "drainReturn": {
+  "tx": "0.0.11383570@1794640283.054215260",
+  "status": "SUCCESS"
+ },
+ "v1BalanceAfter": 0
+}

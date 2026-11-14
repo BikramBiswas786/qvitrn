@@ -1,0 +1,14 @@
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync } from "node:fs";
+const require = createRequire("/workspace/qvitrn/package.json");
+const { JsonRpcProvider, Contract, id } = require("ethers");
+const p = new JsonRpcProvider("https://testnet.hashio.io/api", 296, { staticNetwork: true });
+const abi = ["function creditOf(address) view returns (uint256)","function nonceOf(address) view returns (uint64)","function totalCredit() view returns (uint256)","function treasury() view returns (address)","function desk() view returns (address)"];
+const v1 = new Contract("0x2fe108246ebff690629837415473e39294914e61", abi, p);
+const v2 = new Contract("0x276c25d2a7aa3c6c95c8d86027da8f1d854f28da", abi, p);
+const snap = JSON.parse(readFileSync("/workspace/qvitrn/docs/qvitrn/gate-v2/snapshot.json","utf8"));
+const rows=[]; let i=0;
+await Promise.all([...Array(6)].map(async()=>{ while(i<snap.rows.length){ const r=snap.rows[i++]; for(let t=0;t<5;t++){ try{ const [a,b,n2]=await Promise.all([v1.creditOf(r.user),v2.creditOf(r.user),v2.nonceOf(r.user)]); rows.push({user:r.user.toLowerCase(),snap:r.credit,v1:Number(a),v2:Number(b),v2nonce:Number(n2)}); break;}catch{await new Promise(r=>setTimeout(r,1000))} } }}));
+const out={at:new Date().toISOString(), v1total:Number(await v1.totalCredit()), v1treasury:await v1.treasury(), v1desk:await v1.desk(), sumV1:rows.reduce((a,r)=>a+r.v1,0), sumV2:rows.reduce((a,r)=>a+r.v2,0), decreased:rows.filter(r=>r.v1<r.snap), rows};
+writeFileSync(process.argv[2]||"state-before.json", JSON.stringify(out,null,1));
+console.log(JSON.stringify({...out, rows:rows.length}));

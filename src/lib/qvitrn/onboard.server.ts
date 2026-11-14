@@ -217,8 +217,15 @@ async function gateStatus() {
     const r = await ethCall("0x" + sel).catch(() => null);
     return r?.ok && r.result.length > 2 ? Number(BigInt(r.result)) : null;
   };
-  const [spare, totalCredit, open] = await Promise.all([word(SELECTORS.spare), word(SELECTORS.totalCredit), word(SELECTORS.migrationOpen)]);
-  return { contractId: GATE_ID, contractEvm: GATE_EVM, spare, totalCredit, migrationOpen: open === null ? null : open === 1, legacy: GATE_V1_EVM };
+  // The deprecated v1 gate is retired (docs/qvitrn/gate-v2/V1-RETIRED.md): it owes no credit and holds no QVUSD,
+  // so its credit() always reverts "backing" and nothing there can be spent or withdrawn twice. Shown for audit.
+  const legacyWord = async () => {
+    if (!GATE_V1_EVM) return null;
+    const r = await ethCall("0x" + SELECTORS.totalCredit, GATE_V1_EVM).catch(() => null);
+    return r?.ok && r.result.length > 2 ? Number(BigInt(r.result)) : null;
+  };
+  const [spare, totalCredit, open, legacyTotalCredit] = await Promise.all([word(SELECTORS.spare), word(SELECTORS.totalCredit), word(SELECTORS.migrationOpen), legacyWord()]);
+  return { contractId: GATE_ID, contractEvm: GATE_EVM, spare, totalCredit, migrationOpen: open === null ? null : open === 1, legacy: GATE_V1_EVM, legacyTotalCredit, legacyRetired: legacyTotalCredit === 0 };
 }
 
 /** Lets a desk-run stress test skip the per-IP window (never the global caps). */
@@ -1130,7 +1137,7 @@ export async function refund(
 }
 
 export const GATE_HONESTY =
-  "PQSpendGate holds the QVUSD behind every credit (it refuses credit it cannot back) and enforces the bound key hash, a strictly increasing payment number, one use per authorization, a 5 QVUSD per-payment cap and a 60 QVUSD per-day cap. You can withdraw unspent credit at any time. The EVM cannot verify ML-DSA-65: the desk verifies the lattice signature off-chain before it calls the gate, and the signature hash is in the Spent event and the side-topic receipt. Hedera still moves the token with classical keys.";
+  "PQSpendGate2 holds the QVUSD behind every credit (it refuses credit it cannot back), credits each starter grant or refund once (on-chain ref) and enforces the bound key hash, a strictly increasing payment number, one use per authorization, a 5 QVUSD per-payment cap and a 60 QVUSD per-day cap. You can withdraw unspent credit at any time. The EVM cannot verify ML-DSA-65: the desk (the operator, or the backup desk if the operator is down) verifies the lattice signature off-chain before it calls the gate, and the signature hash is in the Spent event and the side-topic receipt. Hedera still moves the token with classical keys.";
 
 // ---------------------------------------------------------------------------------------------
 // Helpers for two-wallet modes (bridge-fraud, royalty-gate). Additive; nothing above changed.
