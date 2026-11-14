@@ -11,6 +11,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { attach, makeSigner } from "./provider.mjs";
+import { deskHeader } from "./onboard-client.mjs";
 const require = createRequire(new URL("../../package.json", import.meta.url));
 const { chromium } = require("playwright");
 const { Wallet, JsonRpcProvider, parseEther } = require("ethers");
@@ -42,6 +43,12 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 const signer = makeSigner(fresh.privateKey);
 await attach(context, signer);
+// QV_DESK=1: repeat runs from one machine send the desk stress header (same-origin /api only), as user-all does,
+// so the per-IP faucet cap meant for real users does not stop the test. The key itself is never sent.
+if (process.env.QV_DESK === "1") {
+  const h = deskHeader();
+  await context.route(`${BASE}/api/**`, (route) => route.continue({ headers: { ...route.request().headers(), ...h } }));
+}
 const pageErrors = [], consoleErrors = [], badRequests = [];
 const page = await context.newPage();
 page.setDefaultTimeout(120_000);
