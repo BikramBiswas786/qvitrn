@@ -19,20 +19,31 @@ export const SLH_ID = "SLH-DSA-SHA2-128f";
 export const DSA_ID = "ML-DSA-65";
 const ALLOWED_SIGNATURES = [DSA_ID, SLH_ID];
 
+/** @typedef {any} Obj Synthetic session, pack, release, kit or card object: an untyped JSON shape checked at runtime. */
+
 const te = new TextEncoder();
 
+/**
+ * @param {number} n
+ */
 function random(n) {
   const out = new Uint8Array(n);
   crypto.getRandomValues(out);
   return out;
 }
 
+/**
+ * @param {Uint8Array} bytes
+ */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/**
+ * @param {string} text
+ */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -40,24 +51,37 @@ function unb64(text) {
   return out;
 }
 
+/**
+ * @param {string} value
+ */
 function utf8(value) {
   return te.encode(value);
 }
 
+/**
+ * @param {Uint8Array} bytes
+ */
 function hex(bytes) {
   return bytesToHex(bytes);
 }
 
+/**
+ * @param {string | Uint8Array} value
+ */
 function digestBytes(value) {
   const bytes = typeof value === "string" ? utf8(value) : value;
   return `sha384:${hex(sha384(bytes))}`;
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function canonical(value) {
   if (value === null) return "null";
   if (typeof value === "string") {
     for (const char of value) {
-      const code = char.codePointAt(0);
+      const code = /** @type {number} */ (char.codePointAt(0));
       if (code >= 0xd800 && code <= 0xdfff) throw new Error("invalid unicode");
     }
     return JSON.stringify(value);
@@ -72,13 +96,17 @@ export function canonical(value) {
     const keys = Object.keys(value);
     if (new Set(keys).size !== keys.length) throw new Error("duplicate key");
     keys.sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(/** @type {Record<string, unknown>} */ (value)[key])}`).join(",")}}`;
   }
   throw new Error("unsupported value");
 }
 
+/**
+ * @param {string} text
+ */
 export function assertNoDuplicateKeys(text) {
   let i = 0;
+  /** @type {(Set<string> | null)[]} */
   const stack = [];
   while (i < text.length) {
     const ch = text[i];
@@ -93,7 +121,7 @@ export function assertNoDuplicateKeys(text) {
       i += 1;
       while (text[i] === " " || text[i] === "\n") i += 1;
       if (text[i] === ":" && stack.at(-1) instanceof Set) {
-        const keys = stack.at(-1);
+        const keys = /** @type {Set<string>} */ (stack.at(-1));
         if (keys.has(token)) throw new Error("duplicate key");
         keys.add(token);
       }
@@ -107,34 +135,65 @@ export function assertNoDuplicateKeys(text) {
   return true;
 }
 
+/**
+ * @param {Uint8Array} publicKey
+ */
 function fingerprint(publicKey) {
   return `sha384:${hex(sha384(publicKey)).slice(0, 32)}`;
 }
 
+/**
+ * @param {string[]} parts
+ */
 function infoFor(parts) {
   return utf8(["qv-key-continuity@1", ...parts].join("|"));
 }
 
+/**
+ * @param {Uint8Array} kek
+ * @param {Uint8Array} plaintext
+ */
 function wrapKey(kek, plaintext) {
   return aeskw(kek).encrypt(plaintext);
 }
 
+/**
+ * @param {Uint8Array} kek
+ * @param {Uint8Array} ciphertext
+ */
 function unwrapKey(kek, ciphertext) {
   return aeskw(kek).decrypt(ciphertext);
 }
 
+/**
+ * @param {Uint8Array} kek
+ * @param {Uint8Array} share
+ */
 function wrapShare(kek, share) {
   return aeskwp(kek).encrypt(share);
 }
 
+/**
+ * @param {Uint8Array} kek
+ * @param {Uint8Array} ciphertext
+ */
 function unwrapShare(kek, ciphertext) {
   return aeskwp(kek).decrypt(ciphertext);
 }
 
+/**
+ * @param {Uint8Array} ikm
+ * @param {Uint8Array} salt
+ * @param {string[]} parts
+ */
 function derive(ikm, salt, parts) {
   return hkdf(sha384, ikm, salt, infoFor(parts), 32);
 }
 
+/**
+ * @param {Uint8Array} dek
+ * @param {string} plaintext
+ */
 function sealFile(dek, plaintext) {
   const nonce = random(12);
   const ciphertext = gcm(dek, nonce).encrypt(utf8(plaintext));
@@ -142,15 +201,27 @@ function sealFile(dek, plaintext) {
   return { nonce, ciphertext, packageDigest };
 }
 
+/**
+ * @param {Uint8Array} dek
+ * @param {Uint8Array} nonce
+ * @param {Uint8Array} ciphertext
+ */
 function openFile(dek, nonce, ciphertext) {
   const plain = gcm(dek, nonce).decrypt(ciphertext);
   return new TextDecoder().decode(plain);
 }
 
+/**
+ * @param {string} plaintext
+ */
 function commitmentOf(plaintext) {
   return digestBytes(utf8(plaintext));
 }
 
+/**
+ * @param {Obj} body
+ * @param {Obj} signing
+ */
 function signBody(body, signing) {
   const bytes = utf8(canonical(body));
   return {
@@ -161,6 +232,11 @@ function signBody(body, signing) {
   };
 }
 
+/**
+ * @param {Obj} body
+ * @param {Obj} signatures
+ * @param {Obj[]} registry
+ */
 function verifySignatures(body, signatures, registry) {
   if (!signatures?.mlDsa65 || !signatures?.slhDsa) return { ok: false, detail: "both signatures are required" };
   if (!ALLOWED_SIGNATURES.includes(signatures.mlDsa65.algorithm) || signatures.mlDsa65.algorithm !== DSA_ID) {
@@ -175,7 +251,7 @@ function verifySignatures(body, signatures, registry) {
   try {
     bytes = utf8(canonical(body));
   } catch (error) {
-    return { ok: false, detail: error.message };
+    return { ok: false, detail: /** @type {Error} */ (error).message };
   }
   const dsaOk = ml_dsa65.verify(unb64(signatures.mlDsa65.value), bytes, unb64(dsaKey.publicKey));
   const slhOk = slh_dsa_sha2_128f.verify(unb64(signatures.slhDsa.value), bytes, unb64(slhKey.publicKey));
@@ -183,10 +259,23 @@ function verifySignatures(body, signatures, registry) {
   return { ok: true };
 }
 
+/**
+ * @param {string} keyId
+ * @param {string} algorithm
+ * @param {Uint8Array} publicKey
+ * @param {string} state
+ */
 function registryEntry(keyId, algorithm, publicKey, state) {
   return { keyId, algorithm, publicKey: b64(publicKey), state, fingerprint: fingerprint(publicKey) };
 }
 
+/**
+ * @param {Uint8Array} dek
+ * @param {string} vaultId
+ * @param {number} epoch
+ * @param {string} packageDigest
+ * @param {Obj[]} guardians
+ */
 async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   const root = random(32);
   const shares = await split(root, 3, 2);
@@ -210,6 +299,13 @@ async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   return { root, recoverySalt, wrappedDek, wrappedShares };
 }
 
+/**
+ * @param {Uint8Array} dek
+ * @param {string} vaultId
+ * @param {number} epoch
+ * @param {string} packageDigest
+ * @param {Obj} recipient
+ */
 function primaryWrap(dek, vaultId, epoch, packageDigest, recipient) {
   const salt = random(32);
   const { cipherText, sharedSecret } = ml_kem768.encapsulate(recipient.publicKey);
@@ -224,6 +320,9 @@ function primaryWrap(dek, vaultId, epoch, packageDigest, recipient) {
   };
 }
 
+/**
+ * @param {Obj} input
+ */
 function publicBody(input) {
   return {
     type: ENVELOPE_TYPE,
@@ -270,6 +369,10 @@ function publicBody(input) {
   };
 }
 
+/**
+ * @param {Obj} body
+ * @param {Obj} signing
+ */
 function finishEnvelope(body, signing) {
   const digest = digestBytes(utf8(canonical(body)));
   const signed = { ...body, anchor: { ...body.anchor, digest } };
@@ -277,6 +380,10 @@ function finishEnvelope(body, signing) {
   return { ...signed, signatures, envelopeDigest: digestBytes(utf8(canonical(signed))) };
 }
 
+/**
+ * @param {string} [plaintext]
+ * @returns {Promise<Obj>}
+ */
 export async function createSession(plaintext = "synthetic-canary-qvitrn") {
   const dek = random(32);
   const sealed = sealFile(dek, plaintext);
@@ -335,10 +442,18 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
   };
 }
 
+/**
+ * @param {Obj} session
+ * @returns {Obj}
+ */
 export function currentEnvelope(session) {
   return session.envelopes[session.envelopes.length - 1];
 }
 
+/**
+ * @param {Obj} session
+ * @returns {Obj}
+ */
 export function openWithPrimary(session) {
   if (session.primaryDisabled) return { ok: false, detail: "primary test key is disabled" };
   try {
@@ -355,14 +470,24 @@ export function openWithPrimary(session) {
   }
 }
 
+/**
+ * @param {Obj} session
+ * @param {number} index
+ */
 function guardianByIndex(session, index) {
-  return session.guardians.find((item) => item.index === index);
+  return session.guardians.find((/** @type {Obj} */ item) => item.index === index);
 }
 
+/**
+ * @param {Obj} session
+ * @param {number} index
+ * @param {Uint8Array} claimantPublicKey
+ * @returns {Obj}
+ */
 export function releaseShare(session, index, claimantPublicKey) {
   const envelope = currentEnvelope(session);
   const guardian = guardianByIndex(session, index);
-  const record = envelope.shares.find((item) => item.index === index);
+  const record = envelope.shares.find((/** @type {Obj} */ item) => item.index === index);
   if (!guardian || !record) return { ok: false, detail: "guardian missing" };
   if (guardian.state !== "ACTIVE" || record.state !== "ACTIVE") return { ok: false, detail: "guardian is not active" };
   const shared = ml_kem768.decapsulate(unb64(record.kemCiphertext), guardian.secretKey);
@@ -388,6 +513,12 @@ export function releaseShare(session, index, claimantPublicKey) {
   };
 }
 
+/**
+ * @param {Obj} session
+ * @param {Obj[]} releases
+ * @param {Uint8Array} claimantSecretKey
+ * @returns {Promise<Obj>}
+ */
 export async function recoverWithReleases(session, releases, claimantSecretKey) {
   if (!Array.isArray(releases) || new Set(releases.map((item) => item?.index)).size < 2) {
     return { ok: false, detail: "two distinct guardian releases are required" };
@@ -424,6 +555,10 @@ export async function recoverWithReleases(session, releases, claimantSecretKey) 
   }
 }
 
+/**
+ * @param {Obj} session
+ * @returns {Promise<Obj>}
+ */
 export async function rotateRecipient(session) {
   const before = session.ciphertext.slice();
   const beforeDigest = session.packageDigest;
@@ -432,7 +567,7 @@ export async function rotateRecipient(session) {
   const epoch = session.epoch + 1;
   session.epoch = epoch;
   const recipient = { id: `owner-${epoch}`, publicKey: nextKeys.publicKey, fingerprint: fingerprint(nextKeys.publicKey) };
-  const registry = session.registry.map((item) => (item.keyId === "owner-1" || item.keyId.startsWith("owner-") ? { ...item, state: item.state === "ACTIVE" ? "RETIRED" : item.state } : item));
+  const registry = session.registry.map((/** @type {Obj} */ item) => (item.keyId === "owner-1" || item.keyId.startsWith("owner-") ? { ...item, state: item.state === "ACTIVE" ? "RETIRED" : item.state } : item));
   registry.push(registryEntry(recipient.id, "ML-KEM-768", nextKeys.publicKey, "ACTIVE"));
   const recovery = await recoveryMaterial(session.dek, session.vaultId, epoch, session.packageDigest, session.guardians);
   const envelope = finishEnvelope(
@@ -459,6 +594,10 @@ export async function rotateRecipient(session) {
   return { ok: unchanged && envelope.anchor.digest !== beforeAnchor, ciphertextUnchanged: unchanged, previousAnchor: beforeAnchor, detail: "rotation changed the sidecar only" };
 }
 
+/**
+ * @param {Obj} session
+ * @returns {Promise<Obj>}
+ */
 export async function compromise(session) {
   const oldDek = session.dek.slice();
   const oldNonce = session.nonce.slice();
@@ -503,6 +642,10 @@ export async function compromise(session) {
   };
 }
 
+/**
+ * @param {Obj} session
+ * @returns {Obj}
+ */
 export function toPublicBundle(session) {
   const envelope = currentEnvelope(session);
   return {
@@ -517,6 +660,10 @@ export function toPublicBundle(session) {
   };
 }
 
+/**
+ * @param {Obj} bundle
+ * @returns {Obj}
+ */
 export function verifyBundle(bundle) {
   const envelope = bundle?.envelope ?? bundle;
   if (!envelope || envelope.type !== ENVELOPE_TYPE) return { ok: false, checks: { package_integrity: false }, detail: "not a continuity envelope" };
@@ -526,7 +673,7 @@ export function verifyBundle(bundle) {
     canonicalBody = canonical(body);
     assertNoDuplicateKeys(canonicalBody);
   } catch (error) {
-    return { ok: false, checks: { package_integrity: false }, detail: error.message };
+    return { ok: false, checks: { package_integrity: false }, detail: /** @type {Error} */ (error).message };
   }
   const pre = { ...body, anchor: { ...body.anchor, digest: null } };
   const signature = verifySignatures(body, signatures, body.registry ?? []);
@@ -546,6 +693,10 @@ export function verifyBundle(bundle) {
   };
 }
 
+/**
+ * @param {Obj} session
+ * @returns {Obj}
+ */
 export function exportProfileKits(session) {
   const envelope = currentEnvelope(session);
   const publicPack = {
@@ -559,7 +710,7 @@ export function exportProfileKits(session) {
     envelope,
     note: "This pack has no DEK, no ML-KEM private key, and no guardian secret. Move each guardian kit to its own browser profile. An automated run that creates the keys in one process is not a three-device ceremony.",
   };
-  const kits = session.guardians.map((guardian) => ({
+  const kits = session.guardians.map((/** @type {Obj} */ guardian) => ({
     type: "qv-guardian-kit@1",
     role: "guardian",
     id: guardian.id,
@@ -573,6 +724,11 @@ export function exportProfileKits(session) {
   return { publicPack, kits };
 }
 
+/**
+ * @param {Obj} kit
+ * @param {Uint8Array} claimantPublicKey
+ * @returns {Obj}
+ */
 export function guardianReleaseFromKit(kit, claimantPublicKey) {
   if (!kit || kit.type !== "qv-guardian-kit@1") return { ok: false, detail: "not a guardian kit" };
   const standIn = {
@@ -588,6 +744,12 @@ export function guardianReleaseFromKit(kit, claimantPublicKey) {
   return releaseShare(standIn, kit.index, claimantPublicKey);
 }
 
+/**
+ * @param {Obj} publicPack
+ * @param {Obj[]} releases
+ * @param {Uint8Array} claimantSecretKey
+ * @returns {Promise<Obj>}
+ */
 export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey) {
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
   const opened = await recoverWithReleases(
@@ -606,6 +768,10 @@ export async function claimantOpenFromPack(publicPack, releases, claimantSecretK
   return { ...opened, ok: true };
 }
 
+/**
+ * @param {string} [plaintext]
+ * @returns {Promise<Obj>}
+ */
 export async function rehearseProfiles(plaintext = "synthetic-canary-qvitrn") {
   const session = await createSession(plaintext);
   const { publicPack, kits } = exportProfileKits(session);
@@ -636,6 +802,10 @@ export async function rehearseProfiles(plaintext = "synthetic-canary-qvitrn") {
 export const REHEARSAL_LABEL = "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER";
 export const REHEARSAL_TENANT = "rehearsal-testnet-local";
 
+/**
+ * @param {number} index
+ * @returns {Obj}
+ */
 export function createGuardianIdentity(index) {
   const n = Number(index);
   if (![1, 2, 3].includes(n)) return { ok: false, detail: "guardian index must be 1, 2, or 3" };
@@ -664,6 +834,9 @@ export function createGuardianIdentity(index) {
   };
 }
 
+/**
+ * @param {Obj} card
+ */
 function cardToGuardian(card) {
   if (!card || card.type !== "qv-guardian-public@1") throw new Error("not a guardian public card");
   if (card.secretKeyB64 || card.secretKey) throw new Error("public card carried a secret");
@@ -672,13 +845,18 @@ function cardToGuardian(card) {
   return { id: card.id, index: card.index, publicKey, fingerprint: card.fingerprint, state: card.state || "ACTIVE" };
 }
 
+/**
+ * @param {string} plaintext
+ * @param {Obj[]} cards
+ * @returns {Promise<Obj>}
+ */
 export async function createOwnerPack(plaintext, cards) {
   if (!Array.isArray(cards) || cards.length !== 3) return { ok: false, detail: "three public cards are required" };
   let guardians;
   try {
     guardians = cards.map(cardToGuardian).sort((a, b) => a.index - b.index);
   } catch (error) {
-    return { ok: false, detail: error.message };
+    return { ok: false, detail: /** @type {Error} */ (error).message };
   }
   if (guardians.map((item) => item.index).join(",") !== "1,2,3") return { ok: false, detail: "cards must be guardians 1, 2, and 3" };
   const dek = random(32);
@@ -736,6 +914,11 @@ export async function createOwnerPack(plaintext, cards) {
   };
 }
 
+/**
+ * @param {Obj} publicPack
+ * @param {Obj} ownerKey
+ * @returns {Obj}
+ */
 export function openPackWithOwnerKey(publicPack, ownerKey) {
   if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
   const opened = openWithPrimary({
@@ -753,6 +936,12 @@ export function openPackWithOwnerKey(publicPack, ownerKey) {
   return { ...opened, ok: true };
 }
 
+/**
+ * @param {Obj} identity
+ * @param {Obj} publicPack
+ * @param {Uint8Array} claimantPublicKey
+ * @returns {Obj}
+ */
 export function releaseFromIdentity(identity, publicPack, claimantPublicKey) {
   if (!identity || identity.type !== "qv-guardian-identity@1") return { ok: false, detail: "not a guardian identity" };
   if (!publicPack?.envelope) return { ok: false, detail: "public pack missing" };
@@ -770,6 +959,7 @@ export function releaseFromIdentity(identity, publicPack, claimantPublicKey) {
   );
 }
 
+/** @returns {Obj} */
 export function createClaimant() {
   const keys = ml_kem768.keygen();
   return {
@@ -778,6 +968,10 @@ export function createClaimant() {
   };
 }
 
+/**
+ * @param {string} [plaintext]
+ * @returns {Promise<Obj>}
+ */
 export async function rehearseSeparated(plaintext = "synthetic-separated-canary") {
   const made = [1, 2, 3].map((index) => createGuardianIdentity(index));
   if (made.some((item) => item.ok !== true)) {
@@ -832,7 +1026,12 @@ export async function rehearseSeparated(plaintext = "synthetic-separated-canary"
   };
 }
 
+/**
+ * @param {string} [plaintext]
+ * @returns {Promise<Obj>}
+ */
 export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
+  /** @type {Record<number, Obj>} */
   const devices = {
     1: createGuardianIdentity(1),
     2: createGuardianIdentity(2),
@@ -842,12 +1041,13 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
     return fileExchangeFail("identity failed");
   }
   let wireCards;
+  /** @type {Obj} */
   let wirePack;
   let wireClaimant;
   try {
     wireCards = [1, 2, 3].map((index) => publicHandoff(devices[index].publicCard));
   } catch (error) {
-    return fileExchangeFail(error.message);
+    return fileExchangeFail(/** @type {Error} */ (error).message);
   }
   const owner = await createOwnerPack(plaintext, wireCards);
   if (!owner.ok) return fileExchangeFail(owner.detail);
@@ -895,16 +1095,22 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
       ],
     };
   } catch (error) {
-    return fileExchangeFail(error.message);
+    return fileExchangeFail(/** @type {Error} */ (error).message);
   }
 }
 
+/**
+ * @param {unknown} value
+ */
 function publicHandoff(value) {
   const text = JSON.stringify(value);
   if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey/.test(text)) throw new Error("a secret crossed the handoff");
   return JSON.parse(text);
 }
 
+/**
+ * @param {string} detail
+ */
 function fileExchangeFail(detail) {
   return {
     steps: [{ id: "file-exchange-handoff", expected: "pass", actual: detail, ok: false, network: false }],
@@ -927,6 +1133,10 @@ export function legacyLostKey() {
   };
 }
 
+/**
+ * @param {string} [plaintext]
+ * @returns {Promise<Obj>}
+ */
 export async function rehearse(plaintext = "synthetic-canary-qvitrn") {
   const session = await createSession(plaintext);
   const steps = [];
@@ -969,6 +1179,10 @@ export async function rehearse(plaintext = "synthetic-canary-qvitrn") {
   return { session, steps, gates, bundle, verified, liveProvider: false, network: false };
 }
 
+/**
+ * @param {Obj} release
+ * @returns {Obj}
+ */
 export function corruptShare(release) {
   const bytes = unb64(release.wrappedShare);
   bytes[0] ^= 0xff;

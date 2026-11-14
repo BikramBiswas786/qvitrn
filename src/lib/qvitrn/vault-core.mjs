@@ -16,6 +16,14 @@ import { x25519 } from "@noble/curves/ed25519.js";
 import { sha256, sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 
+/**
+ * @typedef {Record<string, any>} VaultPack A parsed .qvault package (JSON).
+ * @typedef {{ v: string, name: string, mime: string, plainBytes: number, plainSha384: string, ctSha384: string,
+ *   kemCtSha384: string, recipientPkSha384: string, xEphemeralSha384?: string, xRecipientPkSha384?: string,
+ *   slhPkSha384?: string }} VaultFields
+ * @typedef {{ ok: false, detail: string }} VaultFail
+ */
+
 export const VAULT_V1 = "q-vitrn/vault@1";
 export const VAULT_V2 = "q-vitrn/vault@2";
 export const VAULT_VERSION = VAULT_V2;
@@ -44,11 +52,12 @@ export const SLH_DSA_128S = {
   publicKeyBytes: slh_dsa_sha2_128s.lengths.publicKey,
   secretKeyBytes: slh_dsa_sha2_128s.lengths.secretKey,
   signatureBytes: slh_dsa_sha2_128s.lengths.signature,
-  seedBytes: slh_dsa_sha2_128s.lengths.seed,
+  seedBytes: /** @type {number} */ (slh_dsa_sha2_128s.lengths.seed),
 };
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+/** @param {Uint8Array} bytes */
 export function bytesToB64(bytes) {
   let out = "";
   for (let i = 0; i < bytes.length; i += 3) {
@@ -63,9 +72,11 @@ export function bytesToB64(bytes) {
   return out;
 }
 
+/** @param {string} value */
 export function b64ToBytes(value) {
   const clean = String(value).replace(/\s/g, "");
   if (clean.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(clean)) throw new Error("Ciphertext is not base64.");
+  /** @type {number[]} */
   const out = [];
   for (let i = 0; i < clean.length; i += 4) {
     const a = B64.indexOf(clean[i]);
@@ -81,6 +92,7 @@ export function b64ToBytes(value) {
   return new Uint8Array(out);
 }
 
+/** @param {Uint8Array} bytes */
 export function sha384Hex(bytes) {
   return bytesToHex(sha384(bytes));
 }
@@ -88,6 +100,7 @@ export function sha384Hex(bytes) {
 /** Public statement. The topic can hold the hashes. It cannot hold the signatures: ML-DSA-65 is 3,309 bytes and SLH-DSA is 7,856, and a topic message stops at 1,024. */
 export const PREDICATE_V = "q-vitrn/vault-predicate@1";
 
+/** @param {{ packSha384: string, plainSha384: string, label: string }} input */
 export function predicateCanonical({ packSha384, plainSha384, label }) {
   const text = cleanLabel(label, "");
   if (!text) throw new Error("The public statement is empty.");
@@ -97,6 +110,11 @@ export function predicateCanonical({ packSha384, plainSha384, label }) {
   return `${PREDICATE_V}\n${packSha384}\n${plainSha384}\n${text}`;
 }
 
+/**
+ * @param {string} canonical
+ * @param {string | Uint8Array} dsaSecretKey
+ * @param {string | Uint8Array} slhSecretKey
+ */
 export function signPredicate(canonical, dsaSecretKey, slhSecretKey) {
   const msg = utf8(canonical);
   const signature = ml_dsa65.sign(msg, asBytes(dsaSecretKey, "Signer key"), { extraEntropy: false });
@@ -107,6 +125,13 @@ export function signPredicate(canonical, dsaSecretKey, slhSecretKey) {
   return { signature: bytesToHex(signature), slhSignature: bytesToHex(slhSignature) };
 }
 
+/**
+ * @param {string} canonical
+ * @param {string} signerPk
+ * @param {string} signature
+ * @param {string} slhPk
+ * @param {string} slhSignature
+ */
 export function verifyPredicate(canonical, signerPk, signature, slhPk, slhSignature) {
   try {
     const msg = utf8(canonical);
@@ -126,6 +151,7 @@ export function verifyPredicate(canonical, signerPk, signature, slhPk, slhSignat
  */
 export const PREDICATE_FILE_V = "q-vitrn/vault-predicate-file@1";
 
+/** @param {{ label: string, signature: string, slhSignature: string, topic?: unknown, sequence?: unknown, tx?: unknown }} input */
 export function predicateFile({ label, signature, slhSignature, topic, sequence, tx }) {
   const text = cleanLabel(label, "");
   if (!text) throw new Error("The public statement is empty.");
@@ -144,6 +170,11 @@ export function predicateFile({ label, signature, slhSignature, topic, sequence,
 }
 
 /** Topic note plus the .qvault public keys plus the predicate file. No website. */
+/**
+ * @param {Record<string, any> | null | undefined} note
+ * @param {VaultPack | null | undefined} pack
+ * @param {Record<string, any> | null | undefined} sidecar
+ */
 export function checkPredicateAgainstNote(note, pack, sidecar) {
   if (!note || note.v !== PREDICATE_V) return { ok: false, detail: "Topic note is not a vault predicate." };
   if (!pack || typeof pack.signerPk !== "string" || typeof pack.slhPk !== "string") {
@@ -187,10 +218,12 @@ export function checkPredicateAgainstNote(note, pack, sidecar) {
   return { ok: true, canonical, packSha384: packSha, label };
 }
 
+/** @param {string} value */
 function utf8(value) {
   return new TextEncoder().encode(value);
 }
 
+/** @param {...Uint8Array} parts */
 function concatBytes(...parts) {
   const n = parts.reduce((sum, part) => sum + part.length, 0);
   const out = new Uint8Array(n);
@@ -203,10 +236,19 @@ function concatBytes(...parts) {
 }
 
 /** Both shared secrets are required. Breaking only ML-KEM or only X25519 does not yield this key. */
+/**
+ * @param {Uint8Array} mlkemShared
+ * @param {Uint8Array} xShared
+ */
 export function hybridAesKey(mlkemShared, xShared) {
   return sha256(concatBytes(utf8("q-vitrn/vault@2\n"), mlkemShared, xShared));
 }
 
+/**
+ * @param {unknown} value
+ * @param {string} fallback
+ * @returns {string}
+ */
 export function cleanLabel(value, fallback) {
   const text = String(value ?? "")
     .replace(/[\r\n\u0000]/g, " ")
@@ -216,6 +258,7 @@ export function cleanLabel(value, fallback) {
   return text || fallback;
 }
 
+/** @param {VaultFields} fields */
 export function vaultCanonical(fields) {
   const lines = [
     fields.v || VAULT_V1,
@@ -228,17 +271,22 @@ export function vaultCanonical(fields) {
     fields.recipientPkSha384,
   ];
   if (fields.v === VAULT_V2) {
-    lines.push(fields.xEphemeralSha384, fields.xRecipientPkSha384, fields.slhPkSha384);
+    lines.push(String(fields.xEphemeralSha384), String(fields.xRecipientPkSha384), String(fields.slhPkSha384));
   }
   return lines.join("\n");
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function stableStringify(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
-  return `{${Object.keys(value)
+  const record = /** @type {Record<string, unknown>} */ (value);
+  return `{${Object.keys(record)
     .sort()
-    .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
     .join(",")}}`;
 }
 
@@ -263,24 +311,43 @@ export function generateVaultKeys() {
   };
 }
 
+/**
+ * @param {Uint8Array} keyBytes
+ * @param {Uint8Array} plaintext
+ */
 async function aesEncrypt(keyBytes, plaintext) {
-  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["encrypt"]);
+  const key = await crypto.subtle.importKey("raw", /** @type {Uint8Array<ArrayBuffer>} */ (keyBytes), { name: "AES-GCM" }, false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, /** @type {Uint8Array<ArrayBuffer>} */ (plaintext)));
   return { iv, ciphertext };
 }
 
+/**
+ * @param {Uint8Array} keyBytes
+ * @param {Uint8Array} iv
+ * @param {Uint8Array} ciphertext
+ */
 async function aesDecrypt(keyBytes, iv, ciphertext) {
-  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
-  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext));
+  const key = await crypto.subtle.importKey("raw", /** @type {Uint8Array<ArrayBuffer>} */ (keyBytes), { name: "AES-GCM" }, false, ["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: /** @type {Uint8Array<ArrayBuffer>} */ (iv) }, key, /** @type {Uint8Array<ArrayBuffer>} */ (ciphertext)));
 }
 
+/**
+ * @param {unknown} value
+ * @param {string} label
+ * @returns {Uint8Array}
+ */
 function asBytes(value, label) {
   if (value instanceof Uint8Array) return value;
   if (typeof value !== "string" || !value) throw new Error(`${label} is missing.`);
   return hexToBytes(value.replace(/^0x/, ""));
 }
 
+/**
+ * @param {{ name?: string, mime?: string, bytes: Uint8Array, recipientPublicKey: string | Uint8Array,
+ *   signerSecretKey: string | Uint8Array, signerPublicKey: string | Uint8Array, xPublicKey?: string | Uint8Array,
+ *   slhPublicKey?: string | Uint8Array, slhSecretKey?: string | Uint8Array }} input
+ */
 export async function sealVault({
   name,
   mime,
@@ -327,6 +394,7 @@ export async function sealVault({
     aesKey = hybridAesKey(sharedSecret, xShared);
   }
   const { iv, ciphertext } = await aesEncrypt(aesKey, bytes);
+  /** @type {VaultFields} */
   const fields = {
     v: hybrid ? VAULT_V2 : VAULT_V1,
     name: cleanLabel(name, "untitled"),
@@ -338,9 +406,9 @@ export async function sealVault({
     recipientPkSha384: sha384Hex(recipient),
   };
   if (hybrid) {
-    fields.xEphemeralSha384 = sha384Hex(xEphemeral);
-    fields.xRecipientPkSha384 = sha384Hex(xRecipient);
-    fields.slhPkSha384 = sha384Hex(slhPk);
+    fields.xEphemeralSha384 = sha384Hex(/** @type {Uint8Array} */ (xEphemeral));
+    fields.xRecipientPkSha384 = sha384Hex(/** @type {Uint8Array} */ (xRecipient));
+    fields.slhPkSha384 = sha384Hex(/** @type {Uint8Array} */ (slhPk));
   }
   const canon = utf8(vaultCanonical(fields));
   const signature = ml_dsa65.sign(canon, signerSk, { extraEntropy: false });
@@ -354,7 +422,7 @@ export async function sealVault({
     kem: hybrid ? "ML-KEM-768+X25519" : "ML-KEM-768",
     cipher: "AES-256-GCM",
     sig: hybrid ? "ML-DSA-65+SLH-DSA-SHA2-128s" : "ML-DSA-65",
-    ...fields,
+    .../** @type {Partial<VaultFields>} */ (fields),
     recipientPk: bytesToHex(recipient),
     signerPk: bytesToHex(signerPk),
     kemCiphertext: bytesToHex(cipherText),
@@ -363,15 +431,19 @@ export async function sealVault({
     signature: bytesToHex(signature),
     ...(hybrid
       ? {
-          xEphemeralPk: bytesToHex(xEphemeral),
-          xRecipientPk: bytesToHex(xRecipient),
-          slhPk: bytesToHex(slhPk),
-          slhSignature: bytesToHex(slhSig),
+          xEphemeralPk: bytesToHex(/** @type {Uint8Array} */ (xEphemeral)),
+          xRecipientPk: bytesToHex(/** @type {Uint8Array} */ (xRecipient)),
+          slhPk: bytesToHex(/** @type {Uint8Array} */ (slhPk)),
+          slhSignature: bytesToHex(/** @type {Uint8Array} */ (slhSig)),
         }
       : {}),
   };
 }
 
+/**
+ * @param {VaultPack} pack
+ * @returns {{ ok: true, ciphertext: Uint8Array<ArrayBuffer>, fields: VaultFields } | VaultFail}
+ */
 function checkCommon(pack) {
   if (!Number.isInteger(pack.plainBytes) || pack.plainBytes < 1 || pack.plainBytes > VAULT_MAX_PLAIN) {
     return { ok: false, detail: "plainBytes is missing or over the cap." };
@@ -390,6 +462,7 @@ function checkCommon(pack) {
   if (sha384Hex(ciphertext) !== pack.ctSha384) return { ok: false, detail: "Ciphertext does not match ctSha384. The package was altered." };
   if (sha384Hex(kemCt) !== pack.kemCtSha384) return { ok: false, detail: "KEM ciphertext does not match its hash." };
   if (sha384Hex(recipient) !== pack.recipientPkSha384) return { ok: false, detail: "Recipient key does not match its hash." };
+  /** @type {VaultFields} */
   const fields = {
     v: pack.v,
     name: pack.name,
@@ -410,6 +483,10 @@ function checkCommon(pack) {
   return { ok: true, ciphertext, fields };
 }
 
+/**
+ * @param {VaultPack | null | undefined} pack
+ * @returns {{ ok: true, ciphertext: Uint8Array<ArrayBuffer>, fields?: VaultFields } | VaultFail}
+ */
 export function verifyVaultPack(pack) {
   try {
     if (!pack || (pack.v !== VAULT_V1 && pack.v !== VAULT_V2)) {
@@ -444,12 +521,19 @@ export function verifyVaultPack(pack) {
   }
 }
 
+/** @param {unknown} secret */
 function kemSecretOf(secret) {
   if (typeof secret === "string") return secret;
-  if (secret && typeof secret.kemSecretKey === "string") return secret.kemSecretKey;
+  const keys = /** @type {{ kemSecretKey?: unknown } | null} */ (secret && typeof secret === "object" ? secret : null);
+  if (keys && typeof keys.kemSecretKey === "string") return keys.kemSecretKey;
   return "";
 }
 
+/**
+ * @param {VaultPack} pack
+ * @param {string | Record<string, unknown>} secret
+ * @returns {Promise<{ ok: true, bytes: Uint8Array<ArrayBuffer>, name: string, mime: string, plainSha384: string } | VaultFail>}
+ */
 export async function openVault(pack, secret) {
   const checked = verifyVaultPack(pack);
   if (!checked.ok) return checked;
@@ -481,14 +565,17 @@ export async function openVault(pack, secret) {
   }
 }
 
+/** @param {unknown} pack */
 export function packBytes(pack) {
   return utf8(stableStringify(pack));
 }
 
+/** @param {unknown} pack */
 export function packSha384(pack) {
   return sha384Hex(packBytes(pack));
 }
 
+/** @param {string} packSha */
 export function vaultStoreMessage(packSha) {
   return `q-vitrn/vault-store@1\n${packSha}`;
 }

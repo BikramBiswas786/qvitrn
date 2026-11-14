@@ -593,7 +593,7 @@ function VaultPage() {
           Optional public copy of the ciphertext, not of the file. Your account sends 1 HBAR to {OPERATOR_ID}, and the network fee is extra, so the account needs about 1.2 HBAR. The desk writes the sealed package in 4,096-byte pieces and clears the file key. The mirror lists this as an Ethereum transaction whose sender is the JSON-RPC relay. This page matches the 1 HBAR that left your account, then waits if the mirror is behind. It does not send a second HBAR while it waits. Each 4,096-byte piece costs the desk about 6.5 HBAR in testnet fees, so a package over {VAULT_DESK_COPY_MAX.toLocaleString()} bytes is refused here, one payment opens one file, the desk opens a few paid copies a day, and the copy pauses while the operator is near its reserve. The page checks that before it asks for HBAR. Keep the .qvault. Set up on Start sends 0.5 HBAR, which is not enough for this copy. A paid example is file 0.0.11396236 and topic {TOPIC_ID} sequence 899. The public mirror route /api/v1/files/0.0.11396236 returns 404. That route does not serve file bytes. The file id is the entity on the FILECREATE transaction, and sequence 899 names the package hash. Reading the bytes is a FileContentsQuery.
         </p>
         <WalletBar w={w} />
-        {(w.status?.hbar ?? 0) > 0 && w.status.hbar < 1.2 ? (
+        {w.status && w.status.hbar > 0 && w.status.hbar < 1.2 ? (
           <p className="text-sm" data-testid="vault-short">
             This account has {w.status.hbar.toFixed(2)} HBAR. Pay 1 HBAR and store needs about 1.2 HBAR so the fee can clear. Nothing will be sent. The .qvault above is already the sealed file. Set up sends 0.5 HBAR. That amount is on the faucet contract and was not raised: two of three guardians must call setAmounts, and the contract ceiling is 2 HBAR. Add testnet HBAR to this account yourself if you want the copy. This page will not pay it for you.
           </p>
@@ -801,7 +801,7 @@ function VaultPage() {
             <button
               type="button"
               className="self-start border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper"
-              onClick={() => downloadBlob(opened.name, new Blob([opened.bytes], { type: opened.mime }))}
+              onClick={() => downloadBlob(opened.name, new Blob([opened.bytes as Uint8Array<ArrayBuffer>], { type: opened.mime }))}
             >
               Download the original file
             </button>

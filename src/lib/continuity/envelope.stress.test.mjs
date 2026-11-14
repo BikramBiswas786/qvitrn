@@ -16,6 +16,7 @@ import {
 
 const SECRET = "canary-secret-do-not-publish-9f3a";
 
+/** @param {string} value */
 function unb64(value) {
   const raw = atob(value);
   const out = new Uint8Array(raw.length);
