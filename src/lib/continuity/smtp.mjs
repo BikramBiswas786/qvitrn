@@ -11,6 +11,7 @@ import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { canonical } from "./envelope.mjs";
 import { b64, createSigner, pinnedDual, unb64 } from "../trust/trust.mjs";
+import { verifyCard } from "./aliascard.mjs";
 
 export const DIRECTORY_PURPOSE = "alias-directory";
 const te = new TextEncoder();
@@ -101,7 +102,7 @@ export function deliverSmtp(lines, directory, trust) {
   if (state !== "done") return fail("smtp refused");
   const id = to.replace(/^</, "").replace(/>$/, "").split("@")[0];
   const card = cards.find((item) => item?.id === id && item.state !== "retired");
-  if (!card) return fail("alias refused");
+  if (!card || !verifyCard(card).ok) return fail("alias refused");
   if (!from.includes("@")) return fail("smtp refused");
   let letter;
   try {

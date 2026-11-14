@@ -15,6 +15,7 @@ import { canonical } from "./envelope.mjs";
 import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mjs";
 import { deliverSmtp, signDirectory } from "./smtp.mjs";
 import { foreignTrust } from "../trust/trust.mjs";
+import { aliasIdOf, signCard, verifyCard } from "./aliascard.mjs";
 
 const BUCKET = 512;
 const te = new TextEncoder();
@@ -75,10 +76,11 @@ export function createAlias(label) {
   const inbox = hybridKeygen();
   const device = hybridKeygen();
   const sign = ml_dsa87.keygen();
+  const publicKeys = { boxPk: b64(box.publicKey), inboxPk: b64(inbox.publicKey), devicePk: b64(device.publicKey), signPk: b64(sign.publicKey) };
   const alias = {
     type: "qv-alias@1",
     label,
-    id: fingerprint(box.publicKey),
+    id: aliasIdOf(publicKeys),
     boxPk: b64(box.publicKey),
     boxSk: b64(box.secretKey),
     inboxPk: b64(inbox.publicKey),
@@ -99,30 +101,35 @@ export function createAlias(label) {
 
 export function publishAlias(alias) {
   if (alias?.type !== "qv-alias@1" || typeof alias.id !== "string" || typeof alias.boxPk !== "string") return fail("alias refused");
-  const card = { type: "qv-alias-card@1", label: alias.label, id: alias.id, boxPk: alias.boxPk, inboxPk: alias.inboxPk, devicePk: alias.devicePk, signPk: alias.signPk, state: alias.state === "retired" ? "retired" : "active" };
+  if (alias.state !== "active" || !alias.signSk) return fail("alias retired");
+  const card = signCard(alias, "active");
   const text = JSON.stringify(card);
   if (!alias.inboxPk || text.includes("boxSk") || text.includes("inboxSk") || (alias.boxSk && text.includes(alias.boxSk))) return fail("card leaked");
-  return { ok: true, card, detail: "Public card only. No registrar needed." };
+  if (!verifyCard(card).ok) return fail("alias refused");
+  return { ok: true, card, detail: "Signed public card. The id is a hash of its keys. No registrar needed." };
 }
 
 export function mergeAliasCards(left, right) {
   if (!Array.isArray(left) || !Array.isArray(right)) return fail("alias refused");
   const byId = new Map();
   for (const card of [...left, ...right]) {
-    if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string" || typeof card.boxPk !== "string") return fail("alias refused");
+    const checked = verifyCard(card);
+    if (!checked.ok) return fail(checked.detail);
     const prior = byId.get(card.id);
     if (!prior) byId.set(card.id, card);
-    else if (prior.state === "retired" || card.state === "retired") byId.set(card.id, { ...card, state: "retired", boxPk: prior.boxPk });
+    else if (card.state === "retired") byId.set(card.id, card);
     else if (prior.boxPk !== card.boxPk) return fail("alias conflict");
   }
   return { ok: true, cards: [...byId.values()], detail: "Alias book merged. A retired card wins." };
 }
 
 export function retireAlias(alias) {
-  if (alias?.type !== "qv-alias@1") return fail("alias refused");
+  if (alias?.type !== "qv-alias@1" || alias.state !== "active" || !alias.signSk) return fail("alias refused");
+  const card = signCard(alias, "retired");
   devices.delete(alias.id);
   return {
     ok: true,
+    card,
     alias: { ...alias, state: "retired", boxSk: "", signSk: "" },
     detail: "Alias retired in this object. The device key is dropped in this process.",
   };
@@ -140,9 +147,12 @@ function mixSecrets(...parts) {
   return out;
 }
 
-function verifyLetter(letter, senderCard) {
+function verifyLetter(letter, senderCard, requireCard = true) {
   if (letter?.type !== "qv-letter@2" || typeof letter.sig !== "string" || typeof letter.signPk !== "string") return fail("letter refused");
-  if (senderCard && (senderCard.type !== "qv-alias-card@1" || senderCard.id !== letter.from || senderCard.signPk !== letter.signPk)) return fail("sender card refused");
+  if (requireCard || senderCard) {
+    if (!senderCard) return fail("sender card required");
+    if (!verifyCard(senderCard).ok || senderCard.id !== letter.from || senderCard.signPk !== letter.signPk) return fail("sender card refused");
+  }
   const body = {
     type: letter.type,
     id: letter.id,
@@ -177,6 +187,7 @@ export function hostDirectory(cards, signer) {
 
 export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   if (fromAlias?.type !== "qv-alias@1" || fromAlias.state !== "active" || !fromAlias.signSk || !fromAlias.boxSk) return fail("alias retired");
+  if (!verifyCard(toCard).ok) return fail("alias refused");
   if (toCard?.type !== "qv-alias-card@1" || toCard.state === "retired" || typeof toCard.boxPk !== "string" || typeof toCard.inboxPk !== "string" || typeof toCard.devicePk !== "string") return fail("alias refused");
   if (typeof subject !== "string" || subject.length < 1 || subject.length > 80) return fail("letter refused");
   if (typeof body !== "string" || body.length < 1 || body.length > 400) return fail("letter refused");
@@ -214,10 +225,10 @@ export function receiveMail(alias, letter, senderCard, inbox) {
   if (alias?.type !== "qv-alias@1") return fail("alias refused");
   if (alias.state !== "active" || !alias.boxSk) return fail("alias retired");
   if (inbox?.type !== "qv-inbox@1" || inbox.id !== alias.id || typeof inbox.inboxSk !== "string") return fail("inbox file missing");
-  const deviceSk = devices.get(alias.id);
-  if (!deviceSk) return fail("device key is not in this process");
   const verdict = verifyLetter(letter, senderCard);
   if (!verdict.ok) return verdict;
+  const deviceSk = devices.get(alias.id);
+  if (!deviceSk) return fail("device key is not in this process");
   if (letter.to !== alias.id) return fail("letter refused");
   try {
     const aad = te.encode(`qv-post@1|${letter.id}|${letter.from}|${letter.to}|${letter.subjectHash}`);
@@ -240,7 +251,7 @@ export function syncMailbox(local, remote) {
   if (!Array.isArray(local) || !Array.isArray(remote)) return fail("mailbox refused");
   const byId = new Map();
   for (const letter of [...local, ...remote]) {
-    const verdict = verifyLetter(letter);
+    const verdict = verifyLetter(letter, null, false);
     if (!verdict.ok) return verdict;
     const prior = byId.get(letter.id);
     if (prior && prior.cipher !== letter.cipher) return fail("mailbox conflict");
@@ -261,8 +272,11 @@ export function signEvent(alias, when, minutes, options = {}) {
   }
 }
 
-function verifyEvent(event) {
+function verifyEvent(event, cards) {
   if (event?.type !== "qv-cal-event@1" || typeof event.sig !== "string") return fail("calendar refused");
+  // The organizer must be a signed alias card whose signing key made this event.
+  const card = Array.isArray(cards) ? cards.find((item) => item?.id === event.organizer) : null;
+  if (!card || !verifyCard(card).ok || card.signPk !== event.signPk) return fail("organizer card refused");
   const body = { type: event.type, id: event.id, when: event.when, minutes: event.minutes, organizer: event.organizer, signPk: event.signPk };
   let signed = false;
   try {
@@ -274,11 +288,11 @@ function verifyEvent(event) {
   return { ok: true };
 }
 
-export function mergeCalendars(left, right) {
+export function mergeCalendars(left, right, cards) {
   if (!Array.isArray(left) || !Array.isArray(right)) return fail("calendar refused");
   const byId = new Map();
   for (const event of [...left, ...right]) {
-    const verdict = verifyEvent(event);
+    const verdict = verifyEvent(event, cards);
     if (!verdict.ok) return verdict;
     const prior = byId.get(event.id);
     if (prior && (prior.when !== event.when || prior.minutes !== event.minutes)) return fail("calendar conflict");
@@ -287,11 +301,11 @@ export function mergeCalendars(left, right) {
   return { ok: true, events: [...byId.values()], detail: "Calendar merged. No server." };
 }
 
-export function eventsToIcs(events) {
+export function eventsToIcs(events, cards) {
   if (!Array.isArray(events) || events.length < 1) return fail("calendar refused");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Q-VITRN//post//EN"];
   for (const event of events) {
-    if (!verifyEvent(event).ok) return fail("calendar refused");
+    if (!verifyEvent(event, cards).ok) return fail("calendar refused");
     const stamp = event.when.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     lines.push("BEGIN:VEVENT", `UID:${event.id}`, `DTSTART:${stamp}`, `DURATION:PT${event.minutes}M`, "SUMMARY:sealed", "END:VEVENT");
   }
@@ -334,7 +348,7 @@ export async function rehearsePost() {
   const withInbox = sent.ok ? receiveMail(saved, sent.letter, sender.card, bo.inbox) : fail("letter refused");
   away();
   const retired = retireAlias(bo.alias);
-  const retiredCard = retired.ok ? publishAlias(retired.alias) : fail("alias refused");
+  const retiredCard = retired.ok ? { ok: true, card: retired.card } : fail("alias refused");
   const book = card.ok && retiredCard.ok ? mergeAliasCards([card.card], [retiredCard.card]) : fail("alias refused");
   const nextSend = book.ok ? sendMail(ada.alias, book.cards.find((item) => item.id === bo.alias.id), "after-retire", "should-fail") : fail("alias refused");
   const after = sent.ok && retired.ok ? receiveMail(retired.alias, sent.letter, sender.card) : fail("alias retired");
@@ -350,12 +364,26 @@ export async function rehearsePost() {
   const sameId = "ab".repeat(8);
   const eventC = signEvent(ada.alias, "2026-11-16T09:00:00.000Z", 90, { id: sameId });
   const eventD = signEvent(ada.alias, "2026-11-16T09:00:00.000Z", 15, { id: sameId });
-  const merged = eventA.ok && eventB.ok ? mergeCalendars([eventA.event], [eventB.event]) : fail("calendar refused");
-  const conflict = eventC.ok && eventD.ok ? mergeCalendars([eventC.event], [eventD.event]) : fail("calendar refused");
-  const ics = merged.ok ? eventsToIcs(merged.events) : fail("calendar refused");
+  const merged = eventA.ok && eventB.ok ? mergeCalendars([eventA.event], [eventB.event], [sender.card]) : fail("calendar refused");
+  const conflict = eventC.ok && eventD.ok ? mergeCalendars([eventC.event], [eventD.event], [sender.card]) : fail("calendar refused");
+  const ics = merged.ok ? eventsToIcs(merged.events, [sender.card]) : fail("calendar refused");
+  const eve = createAlias("eve-desk");
+  const eveCard = eve.ok ? publishAlias(eve.alias) : fail("alias refused");
+  const fakeRetire = card.ok ? { ...card.card, state: "retired" } : null;
+  const forgedRetire = fakeRetire ? mergeAliasCards([card.card], [fakeRetire]) : fail("alias refused");
+  const mitmCard = eveCard.ok && card.ok ? { ...eveCard.card, id: card.card.id, label: card.card.label } : null;
+  const mitmSend = mitmCard ? sendMail(ada.alias, mitmCard, "for-bo-only", "mitm-body-qv") : fail("alias refused");
+  const spoof = eve.ok && sender.ok ? sendMail({ ...eve.alias, id: sender.card.id }, card.card, "from-ada-really", "spoof-body-qv") : fail("letter refused");
+  const spoofOpen = spoof.ok ? receiveMail(bo.alias, spoof.letter, sender.card, bo.inbox) : fail("sender card refused");
+  const noCard = spoof.ok ? receiveMail(bo.alias, spoof.letter, undefined, bo.inbox) : fail("sender card required");
+  const fakeEvent = eve.ok && sender.ok ? signEvent({ ...eve.alias, id: sender.card.id }, "2026-11-20T09:00:00.000Z", 30) : fail("calendar refused");
+  const organizerSpoof = fakeEvent.ok ? mergeCalendars([fakeEvent.event], [], [sender.card, eveCard.card]) : fail("organizer card refused");
   const foreignDirectory = directory ? deliverSmtp(["EHLO qvitrn.local"], directory, foreignTrust()) : fail("smtp refused");
   const steps = [
     { id: "directory-pinned", ok: foreignDirectory.detail === "directory keys are not pinned in your trust root", detail: "A directory signed by keys not pinned in your trust root was refused." },
+    { id: "signed-cards", ok: forgedRetire.ok === false && mitmSend.ok === false, detail: "An unsigned retire card and a card whose id doesn't match its keys were refused." },
+    { id: "sender-card-required", ok: spoofOpen.ok === false && noCard.detail === "sender card required", detail: "A letter that claims another sender, or comes without a sender card, was refused." },
+    { id: "organizer-bound", ok: organizerSpoof.detail === "organizer card refused", detail: "An event signed by a key that isn't the organizer's card was refused." },
     { id: "card-public", ok: card.ok === true && !JSON.stringify(card.card).includes(bo.alias.boxSk), detail: "Public card only." },
     { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. Mail handshake delivered. The device key was wiped." },
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },

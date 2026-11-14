@@ -1,0 +1,42 @@
+// @ts-nocheck
+/**
+ * qv-alias-card@2 helpers.
+ * The alias id is a hash over all four public keys, so a card that swaps any key gets a different id.
+ * Every card, including a retire card, is signed with the alias's own ML-DSA-87 key.
+ */
+import { sha512 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
+import { canonical } from "./envelope.mjs";
+import { b64, unb64 } from "../trust/trust.mjs";
+
+const te = new TextEncoder();
+
+export function aliasIdOf(keys) {
+  const bound = canonical({ type: "qv-alias-id@2", boxPk: keys.boxPk, inboxPk: keys.inboxPk, devicePk: keys.devicePk, signPk: keys.signPk });
+  return `sha512:${bytesToHex(sha512(te.encode(bound)))}`;
+}
+
+export function cardBody(card) {
+  return { type: "qv-alias-card@1", label: card.label, id: card.id, boxPk: card.boxPk, inboxPk: card.inboxPk, devicePk: card.devicePk, signPk: card.signPk, state: card.state === "retired" ? "retired" : "active" };
+}
+
+export function signCard(alias, state) {
+  const body = cardBody({ ...alias, state });
+  return { ...body, sig: b64(ml_dsa87.sign(te.encode(canonical(body)), unb64(alias.signSk))) };
+}
+
+export function verifyCard(card) {
+  if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string" || typeof card.sig !== "string") return { ok: false, detail: "alias card is not signed" };
+  for (const key of ["boxPk", "inboxPk", "devicePk", "signPk"]) if (typeof card[key] !== "string") return { ok: false, detail: "alias refused" };
+  if (card.state !== "active" && card.state !== "retired") return { ok: false, detail: "alias refused" };
+  if (aliasIdOf(card) !== card.id) return { ok: false, detail: "alias id does not match its keys" };
+  let signed = false;
+  try {
+    signed = ml_dsa87.verify(unb64(card.sig), te.encode(canonical(cardBody(card))), unb64(card.signPk));
+  } catch {
+    signed = false;
+  }
+  if (!signed) return { ok: false, detail: "alias card signature refused" };
+  return { ok: true };
+}
