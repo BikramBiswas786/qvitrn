@@ -30,7 +30,7 @@ export function IdentityDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="identity-desk">
       <h2 className="font-serif text-2xl">Selective disclosure login</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        Show exactly what's needed and nothing more. The issuer signs a selective-disclosure token (SD-JWT format) with ML-DSA-87, and your disclosed claim is sealed to a one-time ticket key that never lands in the head file, so a saved head can't read it. In the node test, a standard sign-in discovery document and token endpoint run on 127.0.0.1, and each authorization code is redeemed exactly once. No password, no public issuer, and this page binds no ports. Roadmap: pinned issuer keys.
+        Show exactly what's needed and nothing more. The issuer signs a standards-based selective-disclosure token with ML-DSA-87, and your disclosed claim is sealed to a one-time ticket key that never lands in the head file, so a saved head can't read it. In the node test, a standard sign-in discovery document and token endpoint run on 127.0.0.1, and each authorization code is redeemed exactly once. No password, no public issuer, and this page binds no ports. Roadmap: pinned issuer keys.
       </p>
       <button type="button" data-testid="identity-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the login…" : "Run selective disclosure"}
