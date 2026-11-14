@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/vault")({
           const windowSec = Math.min(72 * 3600, Math.max(0, Number(body.windowSec ?? 0) || 0));
           const notBefore = Math.min(4_000_000_000, Math.max(0, Number(body.notBefore ?? 0) || 0));
           const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
-          if (!paid.ok) return json(paid, 402);
+          if (!paid.ok) return json(paid, "retry" in paid && paid.retry ? 202 : 402);
           const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
           if (op === "begin") {
             const { beginVaultFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
@@ -216,7 +216,7 @@ export const Route = createFileRoute("/api/vault")({
         const windowSec = Math.min(72 * 3600, Math.max(0, Number(body.windowSec ?? 0) || 0));
         const notBefore = Math.min(4_000_000_000, Math.max(0, Number(body.notBefore ?? 0) || 0));
         const paid = await checkPayment(payer, payHash, sha, paySignature, allowFallback, windowSec, notBefore);
-        if (!paid.ok) return json(paid, 402);
+        if (!paid.ok) return json(paid, "retry" in paid && paid.retry ? 202 : 402);
         const payTx = "payTx" in paid ? String(paid.payTx ?? "") : "";
         const { writeFrozenPackage, anchorVaultNote } = await import("@/lib/qvitrn/vault-ledger.mjs");
         const written = await writeFrozenPackage(pack);

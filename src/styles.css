@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* Self-hosted fonts: the site CSP (style-src/font-src 'self') blocked the Google Fonts stylesheet. */
+@import "@fontsource-variable/newsreader/opsz.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
 @theme {
   --color-ink: #e7f3ec;
@@ -9,7 +13,7 @@
   --color-muted: #8eaba0;
   --color-faint: #6d857c;
   --color-surface: #15211d;
-  --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --font-serif: "Newsreader Variable", "Newsreader", "Iowan Old Style", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --color-night: #0b1210;
   --color-panel: #121c19;
