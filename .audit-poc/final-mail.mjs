@@ -1,0 +1,18 @@
+import { createAlias, publishAlias, sendMail, receiveMail, hostDirectory } from "../src/lib/continuity/post.mjs";
+import { deliverSmtp } from "../src/lib/continuity/smtp.mjs";
+const o = {};
+const fresh = () => { const a = createAlias("ada-desk"), b = createAlias("bo-desk"); return { a, b, ac: publishAlias(a.alias).card, bc: publishAlias(b.alias).card }; };
+let { a, b, ac, bc } = fresh();
+const dir = hostDirectory([bc]).directory;
+const s = sendMail(a.alias, bc, "quantum-note", "body-one");
+const full = ["EHLO x", `MAIL FROM:<${a.alias.id}@q>`, `RCPT TO:<${b.alias.id}@q>`, "DATA", JSON.stringify(s.letter), ".", "QUIT"];
+o.S_full = deliverSmtp(full, dir).ok;
+o.S_skip_ehlo = deliverSmtp(full.slice(1), dir).detail;
+o.S_skip_quit = deliverSmtp(full.slice(0, -1), dir).detail;
+o.S_from_unauthenticated = deliverSmtp(["EHLO x", "MAIL FROM:<ceo@bank.example>", ...full.slice(2)], dir).ok;
+o.S_receive_without_delivery = receiveMail(b.alias, s.letter, ac, b.inbox).ok;
+o.D_second_open_after_wipe = receiveMail(b.alias, s.letter, ac, b.inbox).detail;
+({ a, b, ac, bc } = fresh()); const eve = createAlias("eve-desk");
+const spoof = sendMail({ ...eve.alias, id: ac.id }, bc, "from-ada-really", "trust me");
+o.F4_spoofed_sender_no_card = receiveMail(b.alias, spoof.letter, undefined, b.inbox).ok;
+console.log(JSON.stringify(o, null, 1));

@@ -1,9 +1,11 @@
 /**
- * qv-dkg@1
- * Three guardians each deal a 2-of-3 share of their own random 32 bytes.
- * A guardian's joint share is the byte-wise XOR of the three shares at that index.
- * Any two joint shares reconstruct the XOR of the three secrets. No contribution contains it.
- * Feldman (secp256k1) checks a separate scalar. The file key is not that scalar, so g^check does not reveal the file.
+ * qv-dkg@2
+ * Three guardians each deal a 2-of-3 Pedersen-verifiable sharing of their own random scalar.
+ * A guardian's joint share is the sum of the three shares at its index, with the matching sum of blinding shares.
+ * Every share that is later combined is checked against the summed Pedersen commitments first, so a cheating
+ * contributor is refused before combine. Pedersen commitments are hiding without any assumption: even an attacker
+ * who can take discrete logs learns nothing about the file key from them. Binding rests on secp256k1.
+ * The file key is SHA-384 of the joint scalar. No contribution contains it.
  * ML-DSA-65 is signed by contribution 1. SLH-DSA-SHA2-128f is signed by contribution 2.
  * One rehearsal can call both. The secret keys are not in the pack.
  * Not an audit. Not three witnessed devices. Not a mailbox.
@@ -16,7 +18,7 @@ import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { slh_dsa_sha2_128f } from "@noble/post-quantum/slh-dsa.js";
 import { Fn, Point } from "../secp-compat.mjs";
 
-export const DKG_TYPE = "qv-dkg@1";
+export const DKG_TYPE = "qv-dkg@2";
 const te = new TextEncoder();
 const td = new TextDecoder();
 
@@ -46,74 +48,6 @@ function canonical(value) {
     .join(",")}}`;
 }
 
-function xtime(value) {
-  const shifted = value << 1;
-  return (shifted & 0x100 ? shifted ^ 0x11b : shifted) & 0xff;
-}
-
-function mul(left, right) {
-  let result = 0;
-  let a = left;
-  let b = right;
-  for (let i = 0; i < 8; i += 1) {
-    if (b & 1) result ^= a;
-    a = xtime(a);
-    b >>= 1;
-  }
-  return result;
-}
-
-function inv(value) {
-  if (value === 0) throw new Error("no inverse");
-  let result = 1;
-  let base = value;
-  let exp = 254;
-  while (exp > 0) {
-    if (exp & 1) result = mul(result, base);
-    base = mul(base, base);
-    exp >>= 1;
-  }
-  return result;
-}
-
-function splitFixed(secret) {
-  const shares = [1, 2, 3].map((x) => ({ x, y: new Uint8Array(secret.length) }));
-  for (let i = 0; i < secret.length; i += 1) {
-    const coeff = randomBytes(1)[0];
-    for (const share of shares) {
-      share.y[i] = secret[i] ^ mul(coeff, share.x);
-    }
-  }
-  return shares;
-}
-
-function combineFixed(shares) {
-  if (shares.length < 2) throw new Error("threshold is 2");
-  const secret = new Uint8Array(shares[0].y.length);
-  for (let pos = 0; pos < secret.length; pos += 1) {
-    let acc = 0;
-    for (let i = 0; i < shares.length; i += 1) {
-      let lam = 1;
-      for (let j = 0; j < shares.length; j += 1) {
-        if (i === j) continue;
-        lam = mul(lam, mul(shares[j].x, inv(shares[i].x ^ shares[j].x)));
-      }
-      acc ^= mul(shares[i].y[pos], lam);
-    }
-    secret[pos] = acc;
-  }
-  return secret;
-}
-
-function xor(parts) {
-  const out = new Uint8Array(parts[0].length);
-  for (const part of parts) {
-    if (part.length !== out.length) throw new Error("share length");
-    for (let i = 0; i < out.length; i += 1) out[i] ^= part[i];
-  }
-  return out;
-}
-
 function randomScalar() {
   const order = Fn.ORDER;
   for (;;) {
@@ -124,26 +58,72 @@ function randomScalar() {
   }
 }
 
-function feldmanDeal() {
-  const secret = randomScalar();
-  const coeff = randomScalar();
-  const shares = [1, 2, 3].map((index) => ({ index, value: Fn.add(secret, Fn.mul(coeff, Fn.create(BigInt(index)))) }));
+let pedersenH = null;
+/** A second generator with no known discrete log relative to G: hash-and-increment to a curve point. */
+function generatorH() {
+  if (pedersenH) return pedersenH;
+  for (let ctr = 0; ctr < 1000; ctr += 1) {
+    const x = sha384(te.encode(`qv-dkg@2|pedersen-H|${ctr}`)).slice(0, 32);
+    const bytes = new Uint8Array(33);
+    bytes[0] = 2;
+    bytes.set(x, 1);
+    try {
+      pedersenH = Point.fromBytes(bytes);
+      return pedersenH;
+    } catch {
+      // not on the curve, try the next counter
+    }
+  }
+  throw new Error("no H point");
+}
+
+function mulPoint(point, scalar) {
+  return Fn.is0(scalar) ? Point.ZERO : point.multiply(scalar);
+}
+
+function pedersenDeal() {
+  const a = [randomScalar(), randomScalar()];
+  const b = [randomScalar(), randomScalar()];
+  const H = generatorH();
+  const at = (coeffs, index) => Fn.add(coeffs[0], Fn.mul(coeffs[1], Fn.create(BigInt(index))));
   return {
-    shares,
-    commitments: [Point.BASE.multiply(secret).toBytes(true), Point.BASE.multiply(coeff).toBytes(true)],
+    secret: a[0],
+    shares: [1, 2, 3].map((index) => ({ index, value: at(a, index), blind: at(b, index) })),
+    commitments: [0, 1].map((j) => Point.BASE.multiply(a[j]).add(H.multiply(b[j])).toBytes(true)),
   };
 }
 
-function verifyFeldman(index, value, commitments) {
+/** s*G + t*H must equal C0 + i*C1. */
+function verifyPedersen(index, value, blind, commitments) {
   let rhs = Point.ZERO;
   let power = Fn.ONE;
   const x = Fn.create(BigInt(index));
   for (const bytes of commitments) {
-    if (!Fn.is0(power)) rhs = rhs.add(Point.fromBytes(bytes).multiply(power));
+    rhs = rhs.add(mulPoint(Point.fromBytes(bytes), power));
     power = Fn.mul(power, x);
   }
-  if (Fn.is0(value)) return rhs.equals(Point.ZERO);
-  return Point.BASE.multiply(value).equals(rhs);
+  return mulPoint(Point.BASE, value).add(mulPoint(generatorH(), blind)).equals(rhs);
+}
+
+function lagrangeAtZero(points) {
+  let acc = Fn.ZERO;
+  for (let i = 0; i < points.length; i += 1) {
+    let num = Fn.ONE;
+    let den = Fn.ONE;
+    const xi = Fn.create(BigInt(points[i].x));
+    for (let j = 0; j < points.length; j += 1) {
+      if (i === j) continue;
+      const xj = Fn.create(BigInt(points[j].x));
+      num = Fn.mul(num, xj);
+      den = Fn.mul(den, Fn.sub(xj, xi));
+    }
+    acc = Fn.add(acc, Fn.mul(points[i].y, Fn.div(num, den)));
+  }
+  return acc;
+}
+
+function fileKey(scalar) {
+  return sha384(new Uint8Array([...te.encode("qv-dkg@2|file-key|"), ...Fn.toBytes(scalar)])).slice(0, 32);
 }
 
 function addCommitments(lists) {
@@ -173,15 +153,12 @@ export function dkgContribute(index, cards) {
     return fail(error.message);
   }
   const mine = sorted.find((card) => card.index === index);
-  const secret = randomBytes(32);
-  const shares = splitFixed(secret);
-  const check = feldmanDeal();
+  const deal = pedersenDeal();
   const boxes = sorted.map((card) => {
-    const y = shares[card.index - 1].y;
-    const scalar = Fn.toBytes(check.shares[card.index - 1].value);
+    const share = deal.shares[card.index - 1];
     const body = new Uint8Array(64);
-    body.set(y, 0);
-    body.set(scalar, 32);
+    body.set(Fn.toBytes(share.value), 0);
+    body.set(Fn.toBytes(share.blind), 32);
     const digest = sha384(body);
     const wrapped = new Uint8Array(64 + digest.length);
     wrapped.set(body, 0);
@@ -196,7 +173,7 @@ export function dkgContribute(index, cards) {
       shareHash: bytesToHex(digest),
     };
   });
-  const local = { index, jointParts: shares.map((share) => share.y), check: check.shares.map((share) => share.value) };
+  const local = { index, ownShares: deal.shares.map((share) => ({ x: share.index, y: share.value, blind: share.blind })) };
   if (index === 1) {
     const dsa = ml_dsa65.keygen();
     local.dsaPk = dsa.publicKey;
@@ -210,12 +187,12 @@ export function dkgContribute(index, cards) {
   const contribution = {
     type: "qv-dkg-contrib@1",
     index,
-    commitments: check.commitments.map((item) => b64(item)),
+    commitments: deal.commitments.map((item) => b64(item)),
     boxes,
     dsaPk: local.dsaPk ? b64(local.dsaPk) : null,
     slhPk: local.slhPk ? b64(local.slhPk) : null,
   };
-  if (JSON.stringify(contribution).includes(b64(secret))) return fail("contribution published the secret");
+  if (JSON.stringify(contribution).includes(b64(Fn.toBytes(deal.secret)))) return fail("contribution published the secret");
   return { ok: true, contribution, local, self: mine.publicKey };
 }
 
@@ -238,16 +215,24 @@ export function dkgJoint(local, contributions, secretKey) {
     const digest = sha384(body);
     if (bytesToHex(digest) !== box.shareHash || !equal(digest, wrapped.subarray(64))) return fail("contribution hash refused");
     const commitments = contribution.commitments.map((item) => unb64(item));
-    const scalar = Fn.fromBytes(body.subarray(32));
-    if (!verifyFeldman(local.index, scalar, commitments)) return fail("Feldman check refused this share");
-    parts.push(body.subarray(0, 32));
-    checks.push(scalar);
+    let value;
+    let blind;
+    try {
+      value = Fn.fromBytes(body.subarray(0, 32));
+      blind = Fn.fromBytes(body.subarray(32));
+    } catch {
+      return fail("Pedersen check refused this share");
+    }
+    if (!verifyPedersen(local.index, value, blind, commitments)) return fail("Pedersen check refused this share");
+    parts.push(value);
+    checks.push(blind);
   }
-  const jointShare = xor(parts);
-  const jointFeldman = checks.reduce((sum, value) => Fn.add(sum, value), Fn.ZERO);
+  const jointValue = parts.reduce((sum, value) => Fn.add(sum, value), Fn.ZERO);
+  const jointBlind = checks.reduce((sum, value) => Fn.add(sum, value), Fn.ZERO);
   const commitments = addCommitments(contributions.map((item) => item.commitments.map((value) => unb64(value))));
-  if (!verifyFeldman(local.index, jointFeldman, commitments)) return fail("joint Feldman check failed");
-  return { ok: true, index: local.index, jointShare, jointFeldman, shareHash: bytesToHex(sha384(jointShare)) };
+  if (!verifyPedersen(local.index, jointValue, jointBlind, commitments)) return fail("joint Pedersen check failed");
+  const jointShare = Fn.toBytes(jointValue);
+  return { ok: true, index: local.index, jointShare, jointBlind, shareHash: bytesToHex(sha384(jointShare)) };
 }
 
 function equal(left, right) {
@@ -257,14 +242,35 @@ function equal(left, right) {
   return diff === 0;
 }
 
-export async function dkgBody(plaintext, joints, contributions) {
+/** Check each joint share against the summed commitments, then combine exactly those shares. */
+function combineVerified(joints, commitments) {
+  const used = [];
+  for (const joint of joints) {
+    if (!(joint?.jointShare instanceof Uint8Array) || joint.jointShare.length !== 32 || joint.jointBlind == null) return fail("joint share refused");
+    let value;
+    try {
+      value = Fn.fromBytes(joint.jointShare);
+    } catch {
+      return fail("joint share refused");
+    }
+    if (!verifyPedersen(joint.index, value, joint.jointBlind, commitments)) return fail("Pedersen check refused this share");
+    used.push({ x: joint.index, y: value });
+  }
+  if (new Set(used.map((item) => item.x)).size < 2) return fail("threshold is 2");
+  return { ok: true, dek: fileKey(lagrangeAtZero(used)) };
+}
+
+export async function dkgBody(plaintext, joints, contributions, shareHashes) {
   if (typeof plaintext !== "string" || plaintext.length < 8 || plaintext.length > 2000) return fail("plaintext must be 8 to 2000 characters");
-  if (!Array.isArray(joints) || joints.length !== 3 || !Array.isArray(contributions) || contributions.length !== 3) return fail("three joints are required to publish hashes");
-  const pair = joints.slice(0, 2).map((joint) => ({ x: joint.index, y: joint.jointShare }));
-  const dek = combineFixed(pair);
+  // The sealer gets two joint shares (the threshold) plus the public share hashes of all three; it never needs a third share.
+  if (!Array.isArray(joints) || joints.length !== 2 || !Array.isArray(contributions) || contributions.length !== 3) return fail("two joint shares and three contributions are required");
+  if (!Array.isArray(shareHashes) || shareHashes.length !== 3) return fail("three public share hashes are required");
+  const commitments = addCommitments(contributions.map((item) => item.commitments.map((value) => unb64(value))));
+  const combined = combineVerified(joints, commitments);
+  if (!combined.ok) return combined;
+  const dek = combined.dek;
   const nonce = randomBytes(12);
   const cipher = gcm(dek, nonce).encrypt(te.encode(plaintext));
-  const commitments = addCommitments(contributions.map((item) => item.commitments.map((value) => unb64(value))));
   const dsa = contributions.find((item) => item.index === 1);
   const slh = contributions.find((item) => item.index === 2);
   if (!dsa?.dsaPk || !slh?.slhPk) return fail("signer public keys missing");
@@ -275,20 +281,20 @@ export async function dkgBody(plaintext, joints, contributions) {
       type: DKG_TYPE,
       environment: "synthetic",
       deal: "THREE_CONTRIBUTION_DKG",
-      feldman: "secp256k1-check-share",
-      feldmanNote: "The Feldman secret is not the file key. The public commitment does not open the file.",
+      commitment: "pedersen-secp256k1",
+      commitmentNote: "Pedersen commitments hide the file key without any assumption. Every combined share is checked against them first. Binding rests on secp256k1.",
       threshold: { t: 2, n: 3 },
       nonce: b64(nonce),
       cipher: b64(cipher),
       noteDigest: bytesToHex(sha384(te.encode(plaintext))),
       commitments: commitments.map((item) => b64(item)),
-      shareHashes: joints
+      shareHashes: shareHashes
         .slice()
         .sort((a, b) => a.index - b.index)
-        .map((joint) => ({ index: joint.index, shareHash: joint.shareHash })),
+        .map((item) => ({ index: item.index, shareHash: item.shareHash })),
       dsaPk: dsa.dsaPk,
       slhPk: slh.slhPk,
-      limits: ["not an audit", "not three witnessed devices", "not a mailbox"],
+      limits: ["not an audit", "not three witnessed devices", "not a mailbox", "the sealing step holds two joint shares and the file key briefly, in one process"],
     },
   };
 }
@@ -333,19 +339,16 @@ export async function dkgOpen(pack, joints) {
   const verdict = verifyDkg(pack);
   if (!verdict.ok) return verdict;
   if (!Array.isArray(joints) || joints.length < 2) return fail("threshold is 2");
-  const used = [];
   for (const joint of joints.slice(0, 2)) {
     if (!joint?.jointShare || joint.jointShare.length !== 32) return fail("joint share refused");
     const listed = pack.body.shareHashes.find((item) => item.index === joint.index);
     if (!listed || listed.shareHash !== bytesToHex(sha384(joint.jointShare))) return fail("joint share hash refused");
-    const commitments = pack.body.commitments.map((item) => unb64(item));
-    if (!joint.jointFeldman || !verifyFeldman(joint.index, joint.jointFeldman, commitments)) return fail("Feldman check refused this share");
-    used.push({ x: joint.index, y: joint.jointShare });
   }
-  if (new Set(used.map((item) => item.x)).size < 2) return fail("threshold is 2");
+  const combined = combineVerified(joints.slice(0, 2), pack.body.commitments.map((item) => unb64(item)));
+  if (!combined.ok) return combined;
   let plain = "";
   try {
-    const dek = combineFixed(used);
+    const dek = combined.dek;
     plain = td.decode(gcm(dek, unb64(pack.body.nonce)).decrypt(unb64(pack.body.cipher)));
     dek.fill(0);
   } catch {
@@ -353,6 +356,23 @@ export async function dkgOpen(pack, joints) {
   }
   if (bytesToHex(sha384(te.encode(plain))) !== pack.body.noteDigest) return fail("file digest moved");
   return { ok: true, plaintext: plain, detail: "Opened from two joint shares. Neither contribution was the file key." };
+}
+
+/** Test helper: a contribution whose box for guardian 1 carries a random value share and the honest blinding share. */
+export function cheatingContribution(contribution, guardianOnePublicKey) {
+  const evil = structuredClone(contribution);
+  const box = evil.boxes.find((item) => item.to === 1);
+  const forged = new Uint8Array(64);
+  forged.set(Fn.toBytes(randomScalar()), 0);
+  forged.set(Fn.toBytes(randomScalar()), 32);
+  const digest = sha384(forged);
+  const wrapped = new Uint8Array(112);
+  wrapped.set(forged, 0);
+  wrapped.set(digest, 64);
+  const enc = ml_kem768.encapsulate(guardianOnePublicKey);
+  const nonce = randomBytes(12);
+  Object.assign(box, { kem: b64(enc.cipherText), nonce: b64(nonce), cipher: b64(gcm(enc.sharedSecret, nonce).encrypt(wrapped)), shareHash: bytesToHex(digest) });
+  return evil;
 }
 
 export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
@@ -366,11 +386,11 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   const cards = holders.map((item) => ({ index: item.index, publicKey: item.publicKey }));
   const made = holders.map((item) => dkgContribute(item.index, cards));
   push("three-contributions", made.every((item) => item.ok), "Each index dealt its own secret. The pack is not dealt yet.");
-  const jointKey = xor(made.map((item) => combineFixed(item.local.jointParts.map((y, index) => ({ x: index + 1, y })))));
-  const own = combineFixed(made[0].local.jointParts.map((y, index) => ({ x: index + 1, y })));
-  push("one-contribution-is-not-the-file", own.length === 32 && !equal(own, jointKey), "One contribution reconstructs only its own random, not the joint file key.");
   const joints = made.map((item, index) => dkgJoint(item.local, made.map((entry) => entry.contribution), holders[index].secretKey));
-  push("feldman-before-combine", joints.every((item) => item.ok), joints.find((item) => !item.ok)?.detail || "Each guardian checked Feldman before the shares were added.");
+  push("feldman-before-combine", joints.every((item) => item.ok), joints.find((item) => !item.ok)?.detail || "Each guardian checked every share against the Pedersen commitments before adding them.");
+  const cheat = cheatingContribution(made[1].contribution, holders[0].publicKey);
+  const cheated = dkgJoint(made[0].local, [made[0].contribution, cheat, made[2].contribution], holders[0].secretKey);
+  push("cheating-contributor-refused", !cheated.ok && cheated.detail === "Pedersen check refused this share", cheated.detail || "a cheating contributor was accepted");
   const wire = JSON.parse(JSON.stringify(made.map((item) => item.contribution)));
   const wired = made.map((item, index) => dkgJoint(item.local, wire, holders[index].secretKey));
   push("file-separated-contributions", wired.every((item) => item.ok) && wire.every((item) => !JSON.stringify(item).includes("dsaSk")), "Contributions were serialized as files and still checked. Not three witnessed devices.");
@@ -379,7 +399,8 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   const broken = { ...tampered[1], boxes: tampered[1].boxes.map((box) => (box.to === 1 ? { ...box, shareHash: "00" } : box)) };
   const refused = dkgJoint(badLocal, [tampered[0], broken, tampered[2]], holders[0].secretKey);
   push("bad-box-refused", !refused.ok, refused.detail || "tampered box was accepted");
-  const drafted = await dkgBody(plaintext, joints, made.map((item) => item.contribution));
+  const hashes = joints.map((item) => ({ index: item.index, shareHash: item.shareHash }));
+  const drafted = await dkgBody(plaintext, [joints[0], joints[1]], made.map((item) => item.contribution), hashes);
   const ml = drafted.ok ? signDkgMl(drafted.body, made[0].local) : fail("no body");
   const slh = drafted.ok ? signDkgSlh(drafted.body, made[1].local) : fail("no body");
   const wrongSigner = drafted.ok ? signDkgMl(drafted.body, made[1].local) : fail("no body");
@@ -387,6 +408,10 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   const packed = drafted.ok ? finishDkg(drafted.body, ml, slh) : drafted;
   const opened = packed.ok ? await dkgOpen(packed.pack, [joints[0], joints[2]]) : packed;
   push("two-shares-open", opened.ok && opened.plaintext === plaintext, opened.detail || "open failed");
+  const ownOnly = packed.ok
+    ? await dkgOpen(packed.pack, made[0].local.ownShares.slice(0, 2).map((share) => ({ index: share.x, jointShare: Fn.toBytes(share.y), jointBlind: share.blind })))
+    : fail("no pack");
+  push("one-contribution-is-not-the-file", !ownOnly.ok, ownOnly.detail || "One contribution opened the file.");
   const one = packed.ok ? await dkgOpen(packed.pack, [joints[1]]) : fail("no pack");
   push("one-share-refused", !one.ok && one.detail === "threshold is 2", one.detail || "one share opened");
   const flipped = new Uint8Array(joints[0].jointShare);
@@ -401,7 +426,7 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
     steps,
     ms: Date.now() - started,
     status: ok
-      ? "DKG: 3 contributions, Feldman check shares, file opened from two joint shares. Not an audit. Not three devices."
+      ? "DKG: 3 contributions, every combined share checked against Pedersen commitments, a cheating contributor refused, file opened from two joint shares. Not an audit. Not three devices."
       : "DKG rehearsal failed closed.",
   };
 }
