@@ -2,12 +2,12 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 
 const product = [
-  { to: "/products", label: "Products", note: "Four lines. Vault, receipt, custody, job receipts" },
-  { to: "/start", label: "Start", note: "Public onboarding. One faucet, then a service" },
-  { to: "/vault", label: "Vault", note: "The file is inside. Open it with the lattice key" },
-  { to: "/swap", label: "Get QVUSD", note: "Swap testnet HBAR, fixed rate" },
+  { to: "/vault", label: "Vault", note: "The file for a legal or forensics desk" },
   { to: "/seal", label: "Integrity receipt", note: "Hash only. The file stays on your computer" },
   { to: "/verify", label: "Verify", note: "Mirror only, no Q-VITRN API" },
+  { to: "/start", label: "Start", note: "Public onboarding. One faucet, then a service" },
+  { to: "/products", label: "Products", note: "The other lines, under the vault" },
+  { to: "/swap", label: "Get QVUSD", note: "Test credit. Not a dollar" },
 ] as const;
 
 const papers = [
@@ -87,9 +87,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen lg:pl-60">
       <aside className={`fixed inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-[#9a3412] bg-[#e85d04] text-[#1a0d09] ${open ? "flex" : "hidden"} lg:flex`}>
         <div className="shrink-0 border-b border-[#9a3412] px-4 py-4">
-          <p className="font-mono text-[10px] tracking-[0.22em] uppercase">Q-VITRN</p>
-          <h1 className="mt-1 font-serif text-3xl leading-none">Lattice desk</h1>
-          <p className="mt-2 font-serif text-sm leading-snug">Seal a file in the browser. Open it later with the key.</p>
+          <p className="font-mono text-[10px] tracking-[0.22em] uppercase">Q-Vault</p>
+          <h1 className="mt-1 font-serif text-3xl leading-none">Legal desk</h1>
+          <p className="mt-2 font-serif text-sm leading-snug">Seal a copy. Open the same bytes later.</p>
           <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
             <span className="font-serif text-lg">Download this app</span>
             <span className="block font-mono text-[11px]">qvitrn-app.zip · offline opener</span>
@@ -155,9 +155,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </button>
       <div className="min-h-screen">
         <p className="border-b border-[#9a3412] bg-[#e85d04] py-2 pr-4 pl-24 text-center font-mono text-xs text-[#1a0d09] lg:pl-4" data-testid="onboard-bar">
+          Testnet. No audit. No named user.{" "}
           <a className="font-serif text-sm text-[#1a0d09] underline" href="/qvitrn-app.zip" download="qvitrn-app.zip">Download this app</a>
-          {" · "}
-          <Link className="text-[#1a0d09] underline" to="/start">Public onboarding</Link>
           {" · "}
           <Link className="text-[#1a0d09] underline" to="/vault">Vault</Link>
           {" · "}
