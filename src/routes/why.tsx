@@ -16,7 +16,7 @@ const today = [
   },
   {
     name: "PDF and e-sign",
-    how: "DocuSign, Adobe, a notary. RSA or ECDSA over the file.",
+    how: "An e-signature service or a notary. RSA or ECDSA over the file.",
     limit: "The same classical keys. The signature is not a consensus message anyone can re-read.",
   },
   {
