@@ -6,7 +6,7 @@
  * The same share also opens with that helper's ML-KEM-1024 + P-384 + X25519 key.
  * One ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 Merkle root.
  * No elliptic curve. Not vault@2. Not a mailbox, UR share, identity login, or payment.
- * One process. A shown release blocks a second claimant. A hidden release still opens.
+ * One process. A pack sealed to a claimant refuses every other key. An unbound pack still needs the shown release.
  */
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -254,7 +254,7 @@ function packDigest(statement) {
   return bytesToHex(sha512(te.encode(canonical(statement))));
 }
 
-export async function dealSlipDesk(note) {
+export async function dealSlipDesk(note, claimantPublicKey) {
   const started = Date.now();
   if (typeof note !== "string" || note.length < 8 || note.length > 2000) return fail("note must be 8 to 2000 characters");
   const helpers = [1, 2, 3].map((index) => ({ index, id: `helper-${index}`, ...hybridKeygen() }));
@@ -284,6 +284,17 @@ export async function dealSlipDesk(note) {
   });
   const leaves = slots.map((slot) => leafHash(slot.record));
   const tree = buildTree(leaves);
+  let claimantFp = null;
+  if (claimantPublicKey) {
+    let key;
+    try {
+      key = unb64(claimantPublicKey);
+    } catch {
+      return fail("claimant key refused");
+    }
+    if (key.length !== PUBLIC_KEY_BYTES) return fail("claimant key refused");
+    claimantFp = fingerprint(key);
+  }
   const statement = {
     type: DESK_TYPE,
     environment: "synthetic",
@@ -298,6 +309,7 @@ export async function dealSlipDesk(note) {
     noteNonce: b64(noteNonce),
     noteCipher: b64(noteCipher),
     leafHashes: leaves,
+    claimant: claimantFp,
     helpers: slots.map((slot) => ({ index: slot.record.index, id: slot.record.id, fingerprint: slot.record.fingerprint })),
     signatures: [DSA_ID, SLH_ID],
     liveTopic: false,
@@ -400,6 +412,7 @@ export async function openSlipDesk(pack, input) {
   }
   if (claimant.length !== PUBLIC_KEY_BYTES) return fail("claimant key refused");
   const claimantFp = fingerprint(claimant);
+  if (pack.statement.claimant && pack.statement.claimant !== claimantFp) return fail("this pack was sealed to a different claimant");
   if (input?.prior) {
     if (input.prior.type !== RELEASE_TYPE || input.prior.maySpend !== false) return fail("prior release is not a slip release");
     if (input.prior.packDigest !== packDigest(pack.statement)) return fail("prior release is for another pack");
@@ -537,7 +550,10 @@ function clone(value) {
 export async function rehearseSlipDesk() {
   const started = Date.now();
   const note = "Synthetic slip note kappa-9. Not a seed. Not a spend.";
-  const dealt = await dealSlipDesk(note);
+  const claimant = hybridKeygen();
+  const other = hybridKeygen();
+  const claimantKey = b64(claimant.publicKey);
+  const dealt = await dealSlipDesk(note, claimantKey);
   const steps = [];
   const push = (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
   if (!dealt.ok) {
@@ -551,9 +567,6 @@ export async function rehearseSlipDesk() {
     dealt.carriage.stripChars < 96 && dealt.carriage.stripChars * 8 < dealt.carriage.helperBlobChars,
     `Strip ${dealt.carriage.stripChars} characters. One helper blob is ${dealt.carriage.helperBlobChars} characters and stays in the pack.`,
   );
-  const claimant = hybridKeygen();
-  const other = hybridKeygen();
-  const claimantKey = b64(claimant.publicKey);
   const one = await openSlipDesk(dealt.pack, { strips: [dealt.strips[0].text], claimantPublicKey: claimantKey });
   push("one-share-refused", !one.ok && one.detail === "threshold is 2", one.detail);
   const cold = await openSlipDesk(dealt.pack, { strips: [dealt.strips[0].text, dealt.strips[1].text], claimantPublicKey: claimantKey });
@@ -592,9 +605,9 @@ export async function rehearseSlipDesk() {
   const second = cold.ok
     ? await openSlipDesk(dealt.pack, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: b64(other.publicKey), prior: cold.release })
     : fail("no release");
-  push("second-claimant", !second.ok && second.detail === "a shown release already names another claimant", second.detail);
+  push("second-claimant", !second.ok && second.detail === "this pack was sealed to a different claimant", second.detail);
   const hidden = await openSlipDesk(dealt.pack, { strips: dealt.strips.slice(1).map((item) => item.text), claimantPublicKey: b64(other.publicKey) });
-  push("unshown-prior", hidden.ok && hidden.note === note, "A hidden earlier release still opens. This is not a network.");
+  push("unshown-prior", !hidden.ok && hidden.detail === "this pack was sealed to a different claimant", "A different claimant is refused even when the first release is not shown.");
   const spent = clone(dealt.pack);
   spent.statement.maySpend = true;
   const spend = await openSlipDesk(spent, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey });

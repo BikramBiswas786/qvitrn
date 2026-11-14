@@ -671,7 +671,21 @@ export function guardianReleaseFromKit(kit, claimantPublicKey, auth) {
   return releaseShare(standIn, kit.index, claimantPublicKey, auth);
 }
 
-export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey) {
+function superseded(envelope, successor) {
+  const next = successor?.envelope ?? successor;
+  if (!next) return null;
+  if (next.type !== ENVELOPE_TYPE) return { ok: false, detail: "successor is not an envelope" };
+  const verdict = verifyBundle({ envelope: next });
+  if (!verdict.ok) return { ok: false, detail: "successor signatures did not verify" };
+  if (next.previousEnvelopeDigest === envelope?.envelopeDigest && next.vaultId === envelope?.vaultId && next.epoch > envelope.epoch) {
+    return { ok: false, detail: "this envelope was superseded. The successor is the current pack." };
+  }
+  return null;
+}
+
+export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor) {
+  const blocked = superseded(publicPack?.envelope, successor);
+  if (blocked) return blocked;
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
   const opened = await recoverWithReleases(
     {
@@ -821,8 +835,10 @@ export async function createOwnerPack(plaintext, cards) {
   };
 }
 
-export function openPackWithOwnerKey(publicPack, ownerKey) {
+export function openPackWithOwnerKey(publicPack, ownerKey, successor) {
   if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
+  const blocked = superseded(publicPack.envelope, successor);
+  if (blocked) return blocked;
   const verdict = verifyBundle({ envelope: publicPack.envelope });
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
   const opened = openWithPrimary({

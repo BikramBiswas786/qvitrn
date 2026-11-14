@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rehearseDkg } from "@/lib/continuity/dkg.mjs";
 import { rehearseLattice } from "@/lib/continuity/lattice.mjs";
 import { FolioDesk } from "@/components/recovery/folio";
 import { ServiceDesk } from "@/components/recovery/servicedesk";
@@ -10,6 +11,7 @@ export function CategoryDesks() {
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [note, setNote] = useState("Not run. One process. Not an audit. Not sold.");
+  const [dkgNote, setDkgNote] = useState("Not run. Three contributions. Not three devices. Not an audit.");
 
   async function run() {
     setBusy(true);
@@ -25,6 +27,19 @@ export function CategoryDesks() {
     }
   }
 
+  async function runDkg() {
+    setBusy(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    try {
+      const report = (await rehearseDkg()) as { ok: boolean; ms: number; status: string };
+      setDkgNote(report.ok ? `${report.status} ${report.ms} ms.` : "DKG rehearsal failed closed.");
+    } catch (cause) {
+      setDkgNote(cause instanceof Error ? cause.message : "DKG rehearsal failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="mt-8 border border-line bg-paper p-4" data-testid="category5-desks">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Local category-5 desks · not sold</p>
@@ -33,7 +48,7 @@ export function CategoryDesks() {
         These run in this browser. They do not open an existing vault file, write the Hedera topic, or replace a mailbox, a calendar, a hosted alias, or an identity login. ML-DSA-87 and SLH-DSA-SHA2-256f are both required. The paid stamp on this site stays ML-DSA-65.
       </p>
       <p className="mt-3 text-sm leading-relaxed" data-testid="still-open">
-        Still not true, and not papered over: no distributed key generation, no three separate devices, no independent audit. Feldman on the lattice path is classical secp256k1 and owner-dealt. The older 2-of-3 envelope below is not Feldman. Dual signatures are still one process. A hidden earlier slip release can still open, because there is no shared spent log across machines. A kept copy of the previous recovery envelope still opens. This is not their mailbox, calendar, hosted alias, or identity login.
+        Distributed key generation is the button below: three contributions, and one contribution is not the file key. Feldman checks a separate secp256k1 share, so the public commitment is not the file key. A slip pack sealed to one claimant refuses every other key even when the first release is hidden. A kept recovery envelope is refused when its signed successor is present. Still not true: no three witnessed devices, no independent audit, and a lone copy of an old envelope still decrypts if the successor is not shown. This is not a mailbox, calendar, hosted alias, or identity login.
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
@@ -52,7 +67,7 @@ export function CategoryDesks() {
             <tr><td className="py-2 pr-3">Hybrid wrap</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">X25519 + ML-KEM-1024</td><td className="py-2 pr-3">Claimed</td><td className="py-2 pr-3">FIPS 203 named</td><td className="py-2 pr-3">ML-KEM-1024 + P-384 + X25519. HKDF-SHA-384. Not vault@2.</td></tr>
             <tr><td className="py-2 pr-3">Share check before combine</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Shamir after central keygen</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">Feldman, plus SHA-384 of the share under the category-5 signatures. Feldman is classical.</td></tr>
             <tr><td className="py-2 pr-3">Signatures</td><td className="py-2 pr-3">No PQ</td><td className="py-2 pr-3">Not this object</td><td className="py-2 pr-3">Ed25519 + Dilithium</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">ML-DSA-87 + SLH-DSA-SHA2-256f. Both category 5. One process.</td></tr>
-            <tr><td className="py-2 pr-3">Claimant-bound release</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Different object</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. A kept copy of the old pack still opens.</td></tr>
+            <tr><td className="py-2 pr-3">Claimant-bound release</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Different object</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. Another claimant is refused. A lone old envelope still opens if its successor is absent.</td></tr>
             <tr><td className="py-2 pr-3">What a buyer gets</td><td className="py-2 pr-3">Seed tool</td><td className="py-2 pr-3">Mailbox</td><td className="py-2 pr-3">Identity, as claimed</td><td className="py-2 pr-3">OIDC beta</td><td className="py-2 pr-3">Synthetic file. Not sold.</td></tr>
           </tbody>
         </table>
@@ -64,6 +79,10 @@ export function CategoryDesks() {
         {busy ? "Running lattice…" : "Run the lattice rehearsal"}
       </button>
       <p className="mt-2 text-sm" data-testid="lattice-status" role="status">{note}</p>
+      <button type="button" className="mt-3 min-h-11 border border-ink px-3 font-mono text-xs" data-testid="dkg-run" disabled={busy} onClick={runDkg}>
+        {busy ? "Running DKG…" : "Run the 3-contribution DKG"}
+      </button>
+      <p className="mt-2 text-sm" data-testid="dkg-status" role="status">{dkgNote}</p>
       {steps ? (
         <ul className="mt-2 flex flex-col gap-1" data-testid="lattice-steps">
           {steps.map((step) => (

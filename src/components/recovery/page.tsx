@@ -145,7 +145,7 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64));
+      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack));
       setProfileNote(opened.ok ? `Opened: ${opened.plaintext}.` : opened.detail);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "pasted pack or releases were not usable");
@@ -240,7 +240,7 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64));
+      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack));
       setProfileNote(opened.ok ? `Opened: ${opened.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : opened.detail);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "release JSON was not usable");
@@ -272,12 +272,13 @@ export function RecoveryPage() {
       }
       setPack({ ok: true, publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
       writeRole("owner", { publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
+      writeRole("successor", settled.publicPack);
       downloadJson("settled-public-pack.json", settled.publicPack);
       downloadJson("new-holder-key.json", settled.ownerKey);
       downloadJson("recovery-receipt.json", settled.receipt);
       const logged = spentLogFromReleases(releases);
       if (logged.ok) downloadJson("spent-log.json", logged.log);
-      setProfileNote(`${settled.detail} The new holder key is a separate download. The old envelope, if someone kept it, still opens.`);
+      setProfileNote(`${settled.detail} This profile will refuse the previous envelope while the settled pack is stored. A copy opened where that successor is absent still decrypts.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "settlement input was not usable");
     }
@@ -554,6 +555,12 @@ export function RecoveryPage() {
 type Role = "guardian-1" | "guardian-2" | "guardian-3" | "owner" | "claimant";
 const ROLES: Role[] = ["guardian-1", "guardian-2", "guardian-3", "owner", "claimant"];
 
+function successorFor(imported: { envelope?: { envelopeDigest?: string } } | null) {
+  const current = readRole("successor") as { envelope?: { previousEnvelopeDigest?: string } } | null;
+  if (!current?.envelope?.previousEnvelopeDigest || !imported?.envelope?.envelopeDigest) return undefined;
+  return current.envelope.previousEnvelopeDigest === imported.envelope.envelopeDigest ? current : undefined;
+}
+
 function readRole(role: string) {
   try {
     const raw = localStorage.getItem(`qv-rehearsal:v1:${role}`);
@@ -573,7 +580,7 @@ function writeRole(role: string, value: unknown) {
 
 function clearRoles() {
   try {
-    for (const role of ROLES) localStorage.removeItem(`qv-rehearsal:v1:${role}`);
+    for (const role of [...ROLES, "successor"]) localStorage.removeItem(`qv-rehearsal:v1:${role}`);
   } catch {
     /* nothing stored */
   }

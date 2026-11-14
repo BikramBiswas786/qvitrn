@@ -208,6 +208,9 @@ test("settlement receipt keeps the digest, kills old releases on the new epoch, 
   const still = await claimantOpenFromPack(owner.publicPack, [left, right], sk);
   assert.equal(still.ok, true);
   assert.equal(still.plaintext, "settle-canary");
+  const refused = await claimantOpenFromPack(owner.publicPack, [left, right], sk, settled.publicPack);
+  assert.equal(refused.ok, false);
+  assert.equal(refused.detail, "this envelope was superseded. The successor is the current pack.");
   const checked = verifyRecoveryReceipt(settled.receipt, settled.publicPack);
   assert.equal(checked.ok, true, checked.detail);
   const swapped = verifyRecoveryReceipt({ ...settled.receipt, spentNonce: "other" }, settled.publicPack);
