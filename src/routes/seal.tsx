@@ -8,6 +8,7 @@ import { ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { FileVault } from "@/components/qvitrn/file-vault";
 import { MATERIAL_TOPIC_ID, LEGACY_MATERIAL_TOPIC_ID } from "@/lib/qvitrn/constants";
+import { ModelPanel } from "@/components/models/model-panel";
 
 export const Route = createFileRoute("/seal")({ component: SealPage });
 
@@ -113,6 +114,7 @@ function SealPage() {
           messages still signs with ECDSA, because Hedera has no post-quantum account key type yet.
         </p>
       </header>
+      <ModelPanel where="seal" seal={result ? { sequence: result.sequence, root: result.root, keyId: result.keyId } : null} />
 
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">1. Wallet</h2>

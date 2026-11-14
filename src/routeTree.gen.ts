@@ -35,6 +35,7 @@ import { Route as JobbatchRouteImport } from './routes/jobbatch'
 import { Route as LadderRouteImport } from './routes/ladder'
 import { Route as MethodRouteImport } from './routes/method'
 import { Route as MigrateRouteImport } from './routes/migrate'
+import { Route as ModelsRouteImport } from './routes/models'
 import { Route as OfferRouteImport } from './routes/offer'
 import { Route as PapersRouteImport } from './routes/papers'
 import { Route as PathRouteImport } from './routes/path'
@@ -218,6 +219,11 @@ const MethodRoute = MethodRouteImport.update({
 const MigrateRoute = MigrateRouteImport.update({
   id: '/migrate',
   path: '/migrate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ModelsRoute = ModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OfferRoute = OfferRouteImport.update({
@@ -518,6 +524,7 @@ export interface FileRoutesByFullPath {
   '/ladder': typeof LadderRoute
   '/method': typeof MethodRoute
   '/migrate': typeof MigrateRoute
+  '/models': typeof ModelsRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
@@ -600,6 +607,7 @@ export interface FileRoutesByTo {
   '/ladder': typeof LadderRoute
   '/method': typeof MethodRoute
   '/migrate': typeof MigrateRoute
+  '/models': typeof ModelsRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
@@ -683,6 +691,7 @@ export interface FileRoutesById {
   '/ladder': typeof LadderRoute
   '/method': typeof MethodRoute
   '/migrate': typeof MigrateRoute
+  '/models': typeof ModelsRoute
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
@@ -767,6 +776,7 @@ export interface FileRouteTypes {
     | '/ladder'
     | '/method'
     | '/migrate'
+    | '/models'
     | '/offer'
     | '/papers'
     | '/path'
@@ -849,6 +859,7 @@ export interface FileRouteTypes {
     | '/ladder'
     | '/method'
     | '/migrate'
+    | '/models'
     | '/offer'
     | '/papers'
     | '/path'
@@ -931,6 +942,7 @@ export interface FileRouteTypes {
     | '/ladder'
     | '/method'
     | '/migrate'
+    | '/models'
     | '/offer'
     | '/papers'
     | '/path'
@@ -1014,6 +1026,7 @@ export interface RootRouteChildren {
   LadderRoute: typeof LadderRoute
   MethodRoute: typeof MethodRoute
   MigrateRoute: typeof MigrateRoute
+  ModelsRoute: typeof ModelsRoute
   OfferRoute: typeof OfferRoute
   PapersRoute: typeof PapersRoute
   PathRoute: typeof PathRoute
@@ -1252,6 +1265,13 @@ declare module '@tanstack/react-router' {
       path: '/migrate'
       fullPath: '/migrate'
       preLoaderRoute: typeof MigrateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/models': {
+      id: '/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof ModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/offer': {
@@ -1662,6 +1682,7 @@ const rootRouteChildren: RootRouteChildren = {
   LadderRoute: LadderRoute,
   MethodRoute: MethodRoute,
   MigrateRoute: MigrateRoute,
+  ModelsRoute: ModelsRoute,
   OfferRoute: OfferRoute,
   PapersRoute: PapersRoute,
   PathRoute: PathRoute,

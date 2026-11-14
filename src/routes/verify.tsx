@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { entry, fromHex, leafHasher, MAIN_TOPIC, MIRROR_ALLOWLIST, toHex, verifyInclusion, verifySeal, type SealProof, type SealReport } from "@/lib/qvitrn/seal-batch.mjs";
+import { ModelPanel } from "@/components/models/model-panel";
 
 export const Route = createFileRoute("/verify")({
   validateSearch: (s: Record<string, unknown>): { seq?: string } => ({ seq: typeof s.seq === "string" || typeof s.seq === "number" ? String(s.seq) : undefined }),
@@ -107,6 +108,7 @@ function VerifyPage() {
           <Link className="underline" to="/seal">Seal files</Link>
         </p>
       </header>
+      <ModelPanel where="verify" seal={report?.ok ? { sequence: report.seq, root: report.commitment.root, keyId: report.commitment.key } : null} />
       <section className="flex flex-col gap-3 border border-ink p-4">
         <label className="flex flex-col gap-1 text-sm">
           Mirror node

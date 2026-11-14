@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CategoryDesks } from "@/components/recovery/desks";
 import { applySpentLog, authorizeFromOwner, createClaimant, createGuardianIdentity, createOwnerPack, legacyLostKey, openPackWithOwnerKey, releaseFromIdentity, revokeGuardianAndReshare, settleRecovery, spentLogFromReleases } from "@/lib/continuity/envelope.mjs";
 import { snapshot } from "@/lib/readiness/snapshot.mjs";
+import { ModelPanel } from "@/components/models/model-panel";
 
 type Report = Awaited<ReturnType<typeof snapshot>>;
 type Identity = ReturnType<typeof createGuardianIdentity>;
@@ -399,6 +400,7 @@ export function RecoveryPage() {
       <p className="mt-2 max-w-2xl text-lg leading-snug">
         Run a full guardian recovery end to end and walk away with a report. All crypto runs in this browser: the server never receives the file, the DEK, or a guardian share.
       </p>
+      <ModelPanel where="recovery" />
       <p className="mt-2 max-w-2xl font-mono text-xs">SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER.</p>
       <p className="mt-3 font-mono text-xs">
         Rehearsal tenant: rehearsal-testnet-local. Live provider: none. Paid pilot: no.{" "}

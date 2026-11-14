@@ -27,6 +27,7 @@ import { QuickRun } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { QuantumBatch } from "@/components/batch/quantum";
 import { FileVault } from "@/components/qvitrn/file-vault";
+import { ModelPanel } from "@/components/models/model-panel";
 
 export const Route = createFileRoute("/stamp")({ component: Stamp });
 
@@ -261,6 +262,7 @@ function Stamp() {
         Back to the desk
       </Link>
       <h1 className="font-serif text-4xl">Document stamp</h1>
+      <ModelPanel where="stamp" />
       <ProductStrip
         line="Integrity receipt · stamp"
         price={royalty.ok ? `$${formatMicroUsd(royalty.grossMicroUsd)} test QVUSD per stamp. Check is free.` : "Price unavailable."}

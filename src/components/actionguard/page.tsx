@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { dispatch, packageForAction, seedDesk, verifyPackage, type Command, type Desk } from "@/lib/actionguard/core.mjs";
+import { ModelPanel } from "@/components/models/model-panel";
 
 const TABS = ["Inbox", "Detail", "Policy", "Registry", "Timeline", "Evidence", "Recovery", "Limits"] as const;
 type Tab = (typeof TABS)[number];
@@ -95,6 +96,7 @@ export function ActionGuardPage() {
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
         Stop an agent from shipping a secret or rewriting your CI. Deterministic policy, approval bound to one exact patch digest, and a one-byte change voids the grant. Mock-stage also needs a 2-of-3 FROST signature and ML-DSA-87 plus SLH-DSA-SHA2-256f over that same digest; FROST alone does not stage. Try it live on a simulated repository: no production writes.
       </p>
+      <ModelPanel where="action-guard" />
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" onClick={executeTestRun}>
           Run the safe synthetic walkthrough

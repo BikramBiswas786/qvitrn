@@ -7,6 +7,7 @@ import { consumeCanonical, sha384Text } from "@/lib/qvitrn/hash";
 import { formatMicroUsd } from "@/lib/qvitrn/royalty";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 import { QuantumBatch } from "@/components/batch/quantum";
+import { ModelPanel } from "@/components/models/model-panel";
 
 export const Route = createFileRoute("/check")({ component: Check });
 
@@ -59,6 +60,7 @@ function Check() {
         Back to the desk
       </Link>
       <h1 className="font-serif text-4xl">Check a seal</h1>
+      <ModelPanel where="check" />
       <QuickRun ids={["check"]} />
       <p className="text-base leading-relaxed text-muted">
         Checking is free. Paste the document, or the SHA-384 you were given. This page asks the mirror for topic{" "}
