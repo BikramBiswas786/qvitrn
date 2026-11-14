@@ -1,10 +1,19 @@
-# Q-VITRN
+# Q-VITRN: seal every byte, prove it forever
 
-**Q-VITRN** is a public test desk. It helps a person **seal** a document, a batch of lines, or a small job, then lets anyone else **check** that seal later **without trusting** the person who made it.
+**Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can verify it from the public Hedera mirror, even if our site disappears.**
+
+- **4,096 files, one signature:** a 4,096-file batch sealed in 26.8 s; 5 files go from Seal to receipt in about 4.3 s (recorded testnet runs).
+- **No trust in us required:** `verify.mjs` checks a seal from the mirror alone, and passed with this website blocked.
+- **Low cost:** about $0.009 per seal at Hedera's published fees (our arithmetic, an estimate).
+- **Private:** files never leave the browser; only SHA-384 fingerprints are sent.
+
+**Built for** archives and records teams, legal and evidence work, and AI-agent safety (Action Guard holds risky agent changes until a named human approves the exact digest).
+
+**Status, plainly:** live on Hedera testnet, open for pilot partners. No independent audit yet, no named users yet, no mainnet topic. QVUSD is test credit, not a dollar.
 
 The live desk is [qvitrn.vercel.app](https://qvitrn.vercel.app). The same build is also at [qvitrn-desk.vercel.app](https://qvitrn-desk.vercel.app). Source is available on request. The long manuals are under **Papers** in the left sidebar: the **Guidebook** (how to use every page) and the **Whitepaper** (the scientific explanation).
 
-A new person should open **Start** (`/start`), not the long sidebar. Connect the testnet account, sign a lattice claim in the browser, take 10,000 QVUSD from the no-withdraw contract, then open one of the 24 services. The contract does not make Hedera post-quantum. The page says so.
+**Try it free:** open **Start** (`/start`), not the long sidebar. Connect the testnet account, sign a lattice claim in the browser, take 10,000 QVUSD from the no-withdraw contract, then open one of the 24 services. The contract does not make Hedera post-quantum. The page says so.
 
 This README is written for a non-technical reader first. Developer setup is at the end.
 
