@@ -324,11 +324,14 @@ async function deskQueryPayments(): Promise<{ hour: number; day: number } | null
   return out;
 }
 
-export async function vaultReadGate(): Promise<{ ok: true } | { ok: false; status: number; detail: string }> {
+/** `unseen` = reads this instance paid for in the last 90 s that the mirror may not list yet (counted twice at worst: stricter). */
+export async function vaultReadGate(unseen = 0): Promise<{ ok: true } | { ok: false; status: number; detail: string }> {
   const n = await deskQueryPayments();
   if (!n) return { ok: false, status: 503, detail: "The mirror did not answer, so the desk will not pay for a file read now. Try again in a minute." };
-  if (n.hour >= VAULT_READS_HOURLY || n.day >= VAULT_READS_DAILY) {
-    return { ok: false, status: 429, detail: `The desk has paid for ${n.hour} Hedera file reads in the last hour and ${n.day} in 24 hours (caps ${VAULT_READS_HOURLY} and ${VAULT_READS_DAILY}). Each read costs the desk HBAR. Open the .qvault you downloaded, or try later.` };
+  const hour = n.hour + unseen;
+  const day = n.day + unseen;
+  if (hour >= VAULT_READS_HOURLY || day >= VAULT_READS_DAILY) {
+    return { ok: false, status: 429, detail: `The desk has paid for ${hour} Hedera file reads in the last hour and ${day} in 24 hours (caps ${VAULT_READS_HOURLY} and ${VAULT_READS_DAILY}). Each read costs the desk HBAR. Open the .qvault you downloaded, or try later.` };
   }
   return { ok: true };
 }
