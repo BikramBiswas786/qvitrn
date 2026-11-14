@@ -1,21 +1,26 @@
 // @ts-nocheck
 /**
- * qv-capsule@1
+ * qv-capsule@2
  * Two-level secret split: 2 of 3 groups, and 2 of 3 members inside a group.
  * Each member is a checksummed 4-letter line. The alphabet is our own.
+ * Every word carries a 2-bit check over all 8 bits of its byte. Every line ends in a 4-byte SHA-384 check over
+ * the group label, member label, and share bytes (including the x-coordinate). The signed share list binds the
+ * same labels, and a salted secret check value refuses a combine that does not give back the dealt secret.
  * The split is shamir-secret-sharing, the package already in this app. That package publishes its own audits; this app has not been audited.
  * One ML-DSA-87 and one SLH-DSA-SHA2-256f cover the share hashes. Not vault@2. Not an audit.
  */
 import { createSigner, foreignTrust, pinnedDual } from "../trust/trust.mjs";
 import { sha384 } from "@noble/hashes/sha2.js";
-import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, hexToBytes, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { combine, split } from "shamir-secret-sharing";
 import { canonical } from "./envelope.mjs";
 import { collect, fromFrames, spray, toFrames } from "./fountain.mjs";
 
-export const CAPSULE_TYPE = "qv-capsule@1";
+export const CAPSULE_TYPE = "qv-capsule@2";
+const LINE = "qvcap2";
+const LINE_CHECK = 4;
 const C1 = "bcdfghjklmnprstv";
 const VOW = "aeio";
 const C2 = "wxyz";
@@ -45,11 +50,15 @@ function equal(left, right) {
   return diff === 0;
 }
 
+function wordCheck(byte) {
+  return (byte ^ (byte >> 2) ^ (byte >> 4) ^ (byte >> 6)) & 3;
+}
+
 export function encodeByte(byte) {
   const c1 = C1[byte >> 4];
   const v1 = VOW[(byte >> 2) & 3];
   const c2 = C2[byte & 3];
-  const parity = VOW[((byte >> 4) ^ (byte & 3) ^ ((byte >> 2) & 3)) & 3];
+  const parity = VOW[wordCheck(byte)];
   return `${c1}${v1}${c2}${parity}`;
 }
 
@@ -60,13 +69,22 @@ export function decodeByte(word) {
   const i3 = C2.indexOf(word[2]);
   const ip = VOW.indexOf(word[3]);
   if (i1 < 0 || i2 < 0 || i3 < 0 || ip < 0) return null;
-  if (ip !== ((i1 ^ i3 ^ i2) & 3)) return null;
-  return (i1 << 4) | (i2 << 2) | i3;
+  const byte = (i1 << 4) | (i2 << 2) | i3;
+  if (ip !== wordCheck(byte)) return null;
+  return byte;
 }
 
-function encodeShare(bytes) {
-  const words = [...bytes].map((byte) => encodeByte(byte));
-  words.push(encodeByte(sha384(bytes)[0]));
+function lineCheck(group, member, bytes) {
+  const head = te.encode(`${LINE}|g${group}|m${member}|x${bytes[bytes.length - 1]}|`);
+  return sha384(new Uint8Array([...head, ...bytes])).slice(0, LINE_CHECK);
+}
+
+function secretCheckOf(salt, secret) {
+  return bytesToHex(sha384(new Uint8Array([...te.encode(`${CAPSULE_TYPE}|secret-check|`), ...salt, ...secret])));
+}
+
+function encodeShare(group, member, bytes) {
+  const words = [...bytes, ...lineCheck(group, member, bytes)].map((byte) => encodeByte(byte));
   return words.join(" ");
 }
 
@@ -75,17 +93,29 @@ function parseLine(line) {
   const parts = line.trim().split(/\s+/);
   const group = /^g([123])$/.exec(parts[1] || "");
   const member = /^m([123])$/.exec(parts[2] || "");
-  if (parts[0] !== "qvcap1" || !group || !member || parts.length < 6) return null;
+  if (parts[0] !== LINE || !group || !member || parts.length < 3 + 2 + LINE_CHECK) return null;
   const bytes = [];
   for (const word of parts.slice(3)) {
     const byte = decodeByte(word);
     if (byte == null) return null;
     bytes.push(byte);
   }
-  const check = bytes.pop();
-  const payload = new Uint8Array(bytes);
-  if (sha384(payload)[0] !== check) return null;
-  return { group: Number(group[1]), member: Number(member[1]), bytes: payload };
+  const payload = new Uint8Array(bytes.slice(0, -LINE_CHECK));
+  const check = bytes.slice(-LINE_CHECK);
+  const g = Number(group[1]);
+  const m = Number(member[1]);
+  const want = lineCheck(g, m, payload);
+  if (!check.every((byte, index) => byte === want[index])) {
+    // Name a relabeled line: its words check out under another group/member label.
+    for (let og = 1; og <= 3; og += 1) {
+      for (let om = 1; om <= 3; om += 1) {
+        const other = lineCheck(og, om, payload);
+        if (check.every((byte, index) => byte === other[index])) return { relabeled: true };
+      }
+    }
+    return null;
+  }
+  return { group: g, member: m, bytes: payload };
 }
 
 function shareHash(share) {
@@ -93,7 +123,7 @@ function shareHash(share) {
 }
 
 function lineOf(share) {
-  return `qvcap1 g${share.group} m${share.member} ${encodeShare(share.bytes)}`;
+  return `${LINE} g${share.group} m${share.member} ${encodeShare(share.group, share.member, share.bytes)}`;
 }
 
 function signedBytes(statement) {
@@ -101,7 +131,7 @@ function signedBytes(statement) {
 }
 
 function verifyCapsule(pack, trust) {
-  if (pack?.statement?.type !== CAPSULE_TYPE) return fail("not a qv-capsule@1");
+  if (pack?.statement?.type !== CAPSULE_TYPE) return fail("not a qv-capsule@2");
   if (pack.statement.groups?.t !== 2 || pack.statement.members?.t !== 2) return fail("threshold was downgraded");
   if (!pack.signatures?.mlDsa87 || !pack.signatures?.slhDsa) return fail("both category-5 signatures are required");
   const bytes = signedBytes(pack.statement);
@@ -131,19 +161,25 @@ export async function dealCapsule(secret = randomBytes(32), signer = createSigne
     }
   }
   const shareHashes = shares.map((share) => shareHash(share)).sort();
+  const checkSalt = randomBytes(16);
   const statement = {
     type: CAPSULE_TYPE,
     environment: "synthetic",
     groups: { t: 2, n: 3 },
     members: { t: 2, n: 3 },
     shareHashes,
-    encoding: "qv-4letter-v1",
+    shareHashBinds: "group, member, share bytes (the last byte is the x-coordinate)",
+    checkSalt: bytesToHex(checkSalt),
+    secretCheck: secretCheckOf(checkSalt, secret),
+    encoding: "qv-4letter-v2",
     liveTopic: false,
     maySpend: false,
     limits: [
       "two groups, and two members inside each group",
       "a flipped word fails the checksum",
       "a swapped group or member label does not open",
+      "each word checks all 8 bits; each line ends in a 4-byte SHA-384 check over labels, x-coordinate, and bytes",
+      "a combine that does not give back the dealt secret is refused by the signed secret check value",
       "own 4-letter alphabet and own frame codec",
       "a share line can be recovered from any full-rank set of drip frames",
       "this app has not had an independent review",
@@ -169,6 +205,7 @@ export async function dealCapsule(secret = randomBytes(32), signer = createSigne
 
 export function checkShareLine(line) {
   const share = parseLine(line);
+  if (share?.relabeled) return fail("label does not match this line");
   if (!share) return fail("share line refused");
   return { ok: true, group: share.group, member: share.member, detail: "Checksum held. The secret was not required." };
 }
@@ -178,7 +215,7 @@ export function inspectLines(lines) {
   const found = [];
   for (const line of lines) {
     const share = parseLine(line);
-    if (!share) return fail("share line refused");
+    if (!share || share.relabeled) return fail("share line refused");
     found.push(share);
   }
   const missing = [];
@@ -204,6 +241,7 @@ export async function openCapsule(lines, pack, trust) {
   const parsed = [];
   for (const line of lines || []) {
     const share = parseLine(line);
+    if (share?.relabeled) return fail("share is not in this capsule");
     if (!share) return fail("share line refused");
     const hash = shareHash(share);
     if (!allowed.has(hash)) return fail("share is not in this capsule");
@@ -223,6 +261,8 @@ export async function openCapsule(lines, pack, trust) {
       groupShares.push(await combine(list.slice(0, 2).map((item) => item.bytes)));
     }
     const secret = await combine(groupShares);
+    const salt = hexToBytes(pack.statement.checkSalt);
+    if (secretCheckOf(salt, secret) !== pack.statement.secretCheck) return fail("secret check value refused");
     return { ok: true, secret, detail: "Opened from two groups." };
   } catch {
     return fail("shares did not open");

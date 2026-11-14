@@ -247,11 +247,12 @@ export function receiveMail(alias, letter, senderCard, inbox) {
   }
 }
 
-export function syncMailbox(local, remote) {
+export function syncMailbox(local, remote, cards) {
   if (!Array.isArray(local) || !Array.isArray(remote)) return fail("mailbox refused");
   const byId = new Map();
   for (const letter of [...local, ...remote]) {
-    const verdict = verifyLetter(letter, null, false);
+    const card = Array.isArray(cards) ? cards.find((item) => item?.id === letter?.from) : null;
+    const verdict = verifyLetter(letter, card);
     if (!verdict.ok) return verdict;
     const prior = byId.get(letter.id);
     if (prior && prior.cipher !== letter.cipher) return fail("mailbox conflict");
@@ -353,12 +354,12 @@ export async function rehearsePost() {
   const nextSend = book.ok ? sendMail(ada.alias, book.cards.find((item) => item.id === bo.alias.id), "after-retire", "should-fail") : fail("alias refused");
   const after = sent.ok && retired.ok ? receiveMail(retired.alias, sent.letter, sender.card) : fail("alias retired");
   const second = card.ok ? sendMail(ada.alias, card.card, "second-note", "sync-body-qv") : fail("letter refused");
-  const synced = sent.ok && second.ok ? syncMailbox([sent.letter], [second.letter]) : fail("mailbox refused");
-  const again = synced.ok ? syncMailbox(synced.letters, [sent.letter]) : fail("mailbox refused");
+  const synced = sent.ok && second.ok ? syncMailbox([sent.letter], [second.letter], [sender.card]) : fail("mailbox refused");
+  const again = synced.ok ? syncMailbox(synced.letters, [sent.letter], [sender.card]) : fail("mailbox refused");
   const letterId = "cd".repeat(16);
   const clashA = card.ok ? sendMail(ada.alias, card.card, "clash-one", "clash-body-a", { id: letterId }) : fail("letter refused");
   const clashB = card.ok ? sendMail(ada.alias, card.card, "clash-two", "clash-body-b", { id: letterId }) : fail("letter refused");
-  const clash = clashA.ok && clashB.ok ? syncMailbox([clashA.letter], [clashB.letter]) : fail("mailbox refused");
+  const clash = clashA.ok && clashB.ok ? syncMailbox([clashA.letter], [clashB.letter], [sender.card]) : fail("mailbox refused");
   const eventA = signEvent(ada.alias, "2026-11-16T09:00:00.000Z", 30);
   const eventB = signEvent(ada.alias, "2026-11-16T11:00:00.000Z", 45);
   const sameId = "ab".repeat(8);

@@ -5,7 +5,7 @@
  * Drip frames: the alphabet and the coefficients are our own.
  */
 import { sha384 } from "@noble/hashes/sha2.js";
-import { randomBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 
 const BLOCK = 32;
 
@@ -51,11 +51,24 @@ function unb64(text) {
   return out;
 }
 
+const DIGEST = 8;
+const te = new TextEncoder();
+
+function payloadDigest(bytes) {
+  return sha384(new Uint8Array([...te.encode("qv-fountain@1|payload|"), ...bytes])).slice(0, DIGEST);
+}
+
+function dropletCheck(k, coeff, data) {
+  const head = te.encode(`qv-fountain@1|droplet|${k}|`);
+  return bytesToHex(sha384(new Uint8Array([...head, ...coeff, ...data])).slice(0, DIGEST));
+}
+
 function frame(bytes) {
-  const body = new Uint8Array(2 + bytes.length);
+  const body = new Uint8Array(2 + DIGEST + bytes.length);
   body[0] = bytes.length >> 8;
   body[1] = bytes.length & 255;
-  body.set(bytes, 2);
+  body.set(payloadDigest(bytes), 2);
+  body.set(bytes, 2 + DIGEST);
   const k = Math.ceil(body.length / BLOCK);
   const out = new Uint8Array(k * BLOCK);
   out.set(body);
@@ -63,14 +76,18 @@ function frame(bytes) {
 }
 
 function unframe(bytes) {
-  if (bytes.length < 2) return null;
+  if (bytes.length < 2 + DIGEST) return null;
   const length = (bytes[0] << 8) | bytes[1];
-  if (length < 1 || length > bytes.length - 2) return null;
-  return bytes.slice(2, 2 + length);
+  if (length < 1 || length > bytes.length - 2 - DIGEST) return null;
+  const out = bytes.slice(2 + DIGEST, 2 + DIGEST + length);
+  const want = payloadDigest(out);
+  let diff = 0;
+  for (let i = 0; i < DIGEST; i += 1) diff |= want[i] ^ bytes[2 + i];
+  return diff === 0 ? out : null;
 }
 
 function droplet(k, coeff, data) {
-  const check = sha384(new Uint8Array([...coeff, ...data]))[0];
+  const check = dropletCheck(k, coeff, data);
   return { type: "qv-fountain@1", k, coeff: b64(coeff), data: b64(data), check };
 }
 
@@ -136,7 +153,7 @@ function rowsOf(droplets) {
       return null;
     }
     if (coeff.length !== k || data.length !== BLOCK) return null;
-    if (sha384(new Uint8Array([...coeff, ...data]))[0] !== item.check) return null;
+    if (typeof item.check !== "string" || dropletCheck(k, coeff, data) !== item.check) return null;
     rows.push({ c: coeff, d: data });
   }
   return { k, rows };

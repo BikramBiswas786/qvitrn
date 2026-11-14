@@ -4,7 +4,7 @@
 // F5 calendar organizer not bound to its signing key.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAlias, mergeAliasCards, mergeCalendars, publishAlias, receiveMail, retireAlias, sendMail, signEvent } from "./post.mjs";
+import { createAlias, mergeAliasCards, mergeCalendars, publishAlias, receiveMail, retireAlias, sendMail, signEvent, syncMailbox } from "./post.mjs";
 
 test("F2-F5: alias cards are signed and key-bound, senders and organizers are bound to cards", () => {
   const ada = createAlias("ada-desk");
@@ -34,6 +34,8 @@ test("F2-F5: alias cards are signed and key-bound, senders and organizers are bo
   assert.equal(receiveMail(bo.alias, spoof.letter, undefined, bo.inbox).detail, "sender card required");
   assert.equal(receiveMail(bo.alias, spoof.letter, adaCard, bo.inbox).ok, false);
   assert.equal(receiveMail(bo.alias, spoof.letter, eveCard, bo.inbox).ok, false, "Eve's own card does not match the claimed sender id");
+  assert.equal(syncMailbox([spoof.letter], [], [adaCard, eveCard]).ok, false, "sync refuses a spoofed sender too");
+  assert.equal(syncMailbox([spoof.letter], []).ok, false, "sync without a card book refuses");
 
   // F5: an event signed by Eve but naming Ada as organizer is refused.
   const ev = signEvent({ ...eve.alias, id: adaCard.id }, "2026-11-20T09:00:00.000Z", 30);
