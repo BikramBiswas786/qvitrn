@@ -23,6 +23,19 @@ type Evidence = {
   trustRootFingerprint: string | null;
   postcondition: { url?: string; id?: number } | null;
   providerState?: string;
+  chainAnchor?: {
+    topicId: string;
+    sequence: string;
+    transactionId: string;
+    transactionUrl: string;
+    mirrorUrl: string;
+    evidenceDigest: string;
+    patchDigest: string;
+    baseCommit: string;
+    headCommit: string;
+    decision: string;
+    createdAt: string;
+  };
   previous?: { decision: string; reasonCodes: string[]; patchDigest: string; headCommitSha: string };
   limits: string[];
 };
@@ -182,6 +195,14 @@ export function LiveRepository() {
     });
   }
 
+  async function anchor() {
+    await run("anchor", async () => {
+      const body = await post({ op: "anchor-evidence", ...target(), previous: null });
+      setEvidence(body.evidence as Evidence);
+      setNote("Evidence anchored on Hedera. The transaction ID is the public proof record; no source or secret contents were written.");
+    });
+  }
+
   function download() {
     if (!evidence) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2)], { type: "application/json" }));
@@ -296,6 +317,9 @@ export function LiveRepository() {
         <button type="button" className={btn} disabled={!!busy || !evidence || !selected || evidence.providerState === "GITHUB_CHECKED" || !status?.connected} onClick={publish} data-testid="action-guard-publish">
           Publish GitHub check
         </button>
+        <button type="button" className={btn} disabled={!!busy || !selected || !base || !head || !status?.connected || !!evidence?.chainAnchor} onClick={anchor} data-testid="action-guard-anchor">
+          {busy === "anchor" ? "Anchoring on Hedera…" : "Anchor evidence on Hedera"}
+        </button>
         <button type="button" className={btn} disabled={!evidence} onClick={download}>
           Download evidence JSON
         </button>
@@ -323,6 +347,12 @@ export function LiveRepository() {
             <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus}</dd>
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
+            <dt className="font-mono text-xs text-muted">Hedera proof</dt>
+            <dd>{evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : "not anchored"}</dd>
+            {evidence.chainAnchor && <>
+              <dt className="font-mono text-xs text-muted">HCS record</dt><dd>{evidence.chainAnchor.topicId} #{evidence.chainAnchor.sequence} · <a className="underline" href={evidence.chainAnchor.mirrorUrl}>mirror record</a></dd>
+              <dt className="font-mono text-xs text-muted">Evidence digest</dt><dd className="break-all font-mono text-xs">{evidence.chainAnchor.evidenceDigest}</dd>
+            </>}
           </dl>
           <ul className="mt-3 divide-y divide-line border border-line">
             {evidence.files.map((file) => (

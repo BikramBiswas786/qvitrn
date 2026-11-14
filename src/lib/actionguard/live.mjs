@@ -91,6 +91,11 @@ export function patchDigestOf(value) {
   return `sha384:${bytesToHex(sha384(new TextEncoder().encode(canonical(value))))}`;
 }
 
+/** Digest the complete evidence object before any chain anchoring. */
+export function evidenceDigestOf(value) {
+  return `sha384:${bytesToHex(sha384(new TextEncoder().encode(canonical(value))))}`;
+}
+
 /** @param {ReturnType<typeof redactFiles>} files */
 export function decidePolicy(files) {
   const rows = redactFiles(files);

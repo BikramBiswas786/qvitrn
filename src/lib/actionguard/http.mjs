@@ -5,7 +5,7 @@
  */
 import { createPrivateKey } from "node:crypto";
 import { SignJWT } from "jose";
-import { buildEvidence, checkRunPayload, staleReasons } from "./live.mjs";
+import { buildEvidence, checkRunPayload, evidenceDigestOf, patchDigestOf, staleReasons } from "./live.mjs";
 import { createGitHubProvider, safeName, safeRef } from "./github.mjs";
 import { cookieHeader, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
 
@@ -13,6 +13,7 @@ const APP_COOKIE = "ag_app";
 const STATE_COOKIE = "ag_state";
 const TOKEN_COOKIE = "ag_gh";
 const COOKIE_PATH = "/api/action-guard";
+const ACTION_GUARD_TOPIC_ID = process.env.ACTION_GUARD_TOPIC_ID || "0.0.11345042";
 const seenDeliveries = new Set();
 
 function json(body, status, cookies = []) {
@@ -248,6 +249,7 @@ async function handleOp(request, body, fetchImpl) {
   if (body.op === "pulls") return json({ ok: true, pulls: await provider.getPullRequests(body.owner, body.repo) });
   if (body.op === "evaluate") return json({ ok: true, evidence: await evaluateConnected(provider, body) });
   if (body.op === "publish-check") return json({ ok: true, ...(await publish(provider, body)) });
+  if (body.op === "anchor-evidence") return json({ ok: true, ...(await anchorEvidence(provider, body)) });
   return json({ ok: false, detail: "Unknown operation." }, 400);
 }
 
@@ -311,5 +313,53 @@ async function publish(provider, body) {
       providerState: "GITHUB_CHECKED",
     },
     check,
+  };
+}
+
+async function anchorEvidence(provider, body) {
+  const { anchorTopic } = await import("../qvitrn/onboard.server");
+  const evidence = await evaluateConnected(provider, body);
+  const paths = evidence.files.map((file) => file.path);
+  const pathsDigest = patchDigestOf(paths);
+  const note = {
+    v: "qv-action-guard-anchor@1",
+    evidenceDigest: evidenceDigestOf(evidence),
+    repository: `${evidence.owner}/${evidence.repository}`,
+    pullRequest: evidence.pullRequestNumber,
+    baseCommit: evidence.baseCommitSha,
+    headCommit: evidence.headCommitSha,
+    patchDigest: evidence.patchDigest,
+    decision: evidence.decision,
+    reasons: evidence.reasonCodes,
+    policy: `${evidence.policyId}@${evidence.policyVersion}`,
+    changedFileCount: paths.length,
+    changedPathsDigest: pathsDigest,
+    createdAt: evidence.createdAt,
+    chain: "hedera-testnet",
+    topic: ACTION_GUARD_TOPIC_ID,
+  };
+  const encoded = JSON.stringify(note);
+  if (Buffer.byteLength(encoded, "utf8") > 1024) throw new Error("Action Guard anchor record exceeds the Hedera topic message limit.");
+  const anchored = await anchorTopic(ACTION_GUARD_TOPIC_ID, note);
+  return {
+    evidence: {
+      ...evidence,
+      externalWrites: "hedera-hcs-anchor",
+      chainAnchor: {
+        schema: note.v,
+        topicId: ACTION_GUARD_TOPIC_ID,
+        sequence: anchored.sequence,
+        transactionId: anchored.tx,
+        transactionUrl: `https://hashscan.io/testnet/transaction/${encodeURIComponent(anchored.tx)}`,
+        mirrorUrl: `https://testnet.mirrornode.hedera.com/api/v1/topics/${ACTION_GUARD_TOPIC_ID}/messages/${anchored.sequence}`,
+        evidenceDigest: note.evidenceDigest,
+        patchDigest: note.patchDigest,
+        baseCommit: note.baseCommit,
+        headCommit: note.headCommit,
+        decision: note.decision,
+        createdAt: note.createdAt,
+      },
+    },
+    anchor: { topicId: ACTION_GUARD_TOPIC_ID, sequence: anchored.sequence, transactionId: anchored.tx },
   };
 }
