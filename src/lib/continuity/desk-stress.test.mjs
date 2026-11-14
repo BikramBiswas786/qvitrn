@@ -1,3 +1,4 @@
+import { gcm } from "@noble/ciphers/aes.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes } from "@noble/hashes/utils.js";
@@ -11,7 +12,7 @@ import {
   verifyTicket,
 } from "./batchseal.mjs";
 import { checkFresh, dealFolio, elidedCard, freshAnswer, openSubject, revealField, verifyFolio } from "./folio.mjs";
-import { hybridKeygen, hybridSelfCheck } from "./hybrid3.mjs";
+import { hybridEncapsulate, hybridKeygen, hybridSelfCheck } from "./hybrid3.mjs";
 import {
   agentPermit,
   answerHold,
@@ -24,7 +25,7 @@ import {
   retireAlias,
   sealAlias,
 } from "./servicedesk.mjs";
-import { dealSlipDesk, formatStrip, openSlipDesk, parseStrip } from "./slipdesk.mjs";
+import { dealSlipDesk, cutSlipTicket, formatStrip, openRelease, openSlipDesk, parseStrip, verifySlipTicket } from "./slipdesk.mjs";
 
 function b64(bytes) {
   let text = "";
@@ -97,6 +98,12 @@ test("stress: public and sealed batches fail closed", () => {
   const cipher = flipped.leaves[0].cipher;
   flipped.leaves[0].cipher = `${cipher.slice(0, -1)}${cipher.endsWith("A") ? "B" : "A"}`;
   assert.equal(openSealed(flipped, sealed.recipient.secretKey, 0).ok, false);
+  const brokenKey = structuredClone(sealed.pack);
+  brokenKey.recipientPublicKey = "!!!";
+  assert.equal(openSealed(brokenKey, sealed.recipient.secretKey, 0).detail, "recipient key does not match the signature");
+  const swappedKey = structuredClone(sealed.pack);
+  swappedKey.signatures.mlDsa87.publicKey = swappedKey.signatures.slhDsa.publicKey;
+  assert.equal(openSealed(swappedKey, sealed.recipient.secretKey, 0).ok, false);
 });
 
 test("stress: slip desk refuses a swapped strip, one strip, and a second claimant", async () => {
@@ -110,7 +117,8 @@ test("stress: slip desk refuses a swapped strip, one strip, and a second claiman
     assert.equal(body.includes("secretKey"), false);
     assert.equal(body.includes(dealt === alpha ? "note-alpha-kappa-1" : "note-bravo-kappa-2"), false);
   }
-  const key = claimant();
+  const person = hybridKeygen();
+  const key = b64(person.publicKey);
   const opened = await openSlipDesk(alpha.pack, {
     strips: [alpha.strips[0].text, alpha.strips[1].text],
     claimantPublicKey: key,
@@ -143,6 +151,91 @@ test("stress: slip desk refuses a swapped strip, one strip, and a second claiman
   });
   assert.equal(second.ok, false);
   assert.equal(second.detail, "a shown release already names another claimant");
+  const junk = await openSlipDesk(alpha.pack, {
+    strips: [alpha.strips[0].text, alpha.strips[1].text],
+    claimantPublicKey: "!!!",
+  });
+  assert.equal(junk.ok, false);
+  const ticket = cutSlipTicket(alpha.pack, 3);
+  assert.equal(verifySlipTicket(ticket.ticket).ok, true, ticket.detail);
+  const forged = structuredClone(ticket.ticket);
+  forged.leaf = forged.proof[0];
+  forged.proof = [ticket.ticket.leaf];
+  assert.equal(verifySlipTicket(forged).ok, false);
+  const relabeled = structuredClone(ticket.ticket);
+  relabeled.signatures.mlDsa87.publicKey = relabeled.signatures.slhDsa.publicKey;
+  assert.equal(verifySlipTicket(relabeled).ok, false);
+  const released = openRelease(opened.release, b64(person.secretKey), alpha.pack);
+  assert.equal(released.note, "note-alpha-kappa-1");
+  const enc = hybridEncapsulate(person.publicKey);
+  const nonce = randomBytes(12);
+  const cipher = gcm(enc.sharedSecret, nonce).encrypt(new TextEncoder().encode("forged-note-kappa"));
+  const swappedRelease = openRelease(
+    { ...opened.release, kem: b64(enc.cipherText), nonce: b64(nonce), cipher: b64(cipher) },
+    b64(person.secretKey),
+    alpha.pack,
+  );
+  assert.equal(swappedRelease.ok, false);
+  assert.notEqual(swappedRelease.note, "forged-note-kappa");
+  assert.equal(openRelease(opened.release, b64(person.secretKey)).detail, "release is not bound to the signed pack");
+  const renamed = { ...opened.release, claimant: `sha512:${"ab".repeat(64)}` };
+  assert.equal(openRelease(renamed, b64(person.secretKey), alpha.pack).ok, false);
+  const torn = structuredClone(alpha.pack);
+  torn.leaves[0].publicKey = "!!!";
+  const tornOpen = await openSlipDesk(torn, {
+    strips: [alpha.strips[0].text, alpha.strips[1].text],
+    claimantPublicKey: key,
+  });
+  assert.equal(tornOpen.ok, false);
+});
+
+test("stress: random damage fails closed and does not throw", async () => {
+  const slip = await dealSlipDesk("damage-note-kappa-8");
+  const folio = await dealFolio(
+    [{ name: "Ada kappa", handle: "ada-handle-kappa" }, { name: "Bo kappa", handle: "bo-handle-kappa" }],
+    { when: "2026-11-20T09:00:00Z", subject: "sealed subject kappa-9" },
+    { name: "exhibit-note", body: "file body kappa-3" },
+  );
+  const batch = sealDispatch(["damage-line-aa", "damage-line-bb", "damage-line-cc"]);
+  assert.equal(slip.ok && folio.ok && batch.ok, true, slip.detail || folio.detail || batch.detail);
+  const key = claimant();
+  const samples = [
+    ["slip", slip.pack],
+    ["folio", folio.pack],
+    ["batch", batch.pack],
+  ];
+  for (const [kind, pack] of samples) {
+    const text = JSON.stringify(pack);
+    let exercised = 0;
+    for (let i = 0; i < 24; i += 1) {
+      const at = 32 + ((i * 97) % Math.max(1, text.length - 64));
+      const flipped = `${text.slice(0, at)}${text[at] === "a" ? "b" : "a"}${text.slice(at + 1)}`;
+      let parsed;
+      try {
+        parsed = JSON.parse(flipped);
+      } catch {
+        continue;
+      }
+      exercised += 1;
+      if (kind === "slip") {
+        const opened = await openSlipDesk(parsed, { strips: slip.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: key });
+        assert.equal(typeof opened.detail, "string");
+        if (opened.ok) assert.equal(opened.note, "damage-note-kappa-8");
+      } else if (kind === "folio") {
+        const verdict = verifyFolio(parsed);
+        assert.equal(typeof verdict.detail, "string");
+        if (verdict.ok) assert.equal(parsed.statement.root, folio.pack.statement.root);
+        const subject = openSubject(parsed, folio.recipientSecret);
+        assert.equal(typeof subject.detail, "string");
+        if (subject.ok) assert.equal(subject.subject, "sealed subject kappa-9");
+      } else {
+        const opened = openSealed(parsed, batch.recipient.secretKey, i % 3);
+        assert.equal(typeof opened.detail, "string");
+        if (opened.ok) assert.ok(["damage-line-aa", "damage-line-bb", "damage-line-cc"].includes(opened.plaintext));
+      }
+    }
+    assert.ok(exercised > 0, kind);
+  }
 });
 
 test("stress: service desk hold, reshare, frame, alias length, and agent", async () => {
@@ -156,6 +249,9 @@ test("stress: service desk hold, reshare, frame, alias length, and agent", async
   assert.equal(checkHold(first.strips[1].text, challenge, hold.answer).ok, false);
   assert.equal(checkHold(first.strips[0].text, "cd".repeat(16), hold.answer).ok, false);
   assert.equal(answerHold(first.pack, 1, first.helpers[1].secretKey, challenge).ok, false);
+  const unsigned = structuredClone(first.pack);
+  unsigned.signatures.mlDsa87.value = "AAAA";
+  assert.equal(answerHold(unsigned, 1, first.helpers[0].secretKey, challenge).ok, false);
   const second = await dealSlipDesk(note);
   const stale = await openSlipDesk(second.pack, {
     strips: [first.strips[0].text, first.strips[1].text],
@@ -179,6 +275,7 @@ test("stress: service desk hold, reshare, frame, alias length, and agent", async
   assert.equal(JSON.stringify(short.drop).includes("secretKey"), false);
   const dead = retireAlias(alias);
   assert.equal(sealAlias(dead, "m").detail, "alias retired");
+  assert.equal(sealAlias(alias, "😀".repeat(80)).detail, "message length");
   const agent = agentPermit(first.pack, hybridKeygen().publicKey);
   assert.equal(agent.ok, true);
   assert.equal(openAsAgent(agent.permit).detail, "agent cannot open");
@@ -219,4 +316,14 @@ test("stress: folio hides fields and refuses a dead window", async () => {
   const hash = structuredClone(pack);
   hash.statement.merkle = "SHA-384-sorted-pair";
   assert.equal(verifyFolio(hash).detail, "hash was downgraded");
+  const moved = structuredClone(pack);
+  moved.archive[0].leaf = moved.contacts[0].leaf;
+  moved.archive[0].proof = moved.contacts[0].proof;
+  assert.equal(verifyFolio(moved).ok, false);
+  const junkPack = structuredClone(pack);
+  junkPack.recipientPublicKey = "!!!";
+  assert.equal(verifyFolio(junkPack).ok, false);
+  const wide = await dealFolio(contacts, { when: "2026-11-20T09:00:00Z", subject: "😀".repeat(40) }, { name: "exhibit-note", body });
+  assert.equal(wide.ok, false);
+  assert.equal(wide.detail, "subject does not fit");
 });

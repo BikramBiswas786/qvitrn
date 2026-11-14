@@ -171,6 +171,7 @@ function buildTree(leaves) {
 }
 
 function walk(leaf, proof, root) {
+  if (!Array.isArray(proof) || proof.length > 8) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
   let acc = leaf;
   for (const sibling of proof) {
@@ -191,7 +192,7 @@ function limits() {
     "the helper hybrid key opens the same share without the paper",
     "one ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 root",
     "no elliptic curve on this path",
-    "a shown release names one claimant; a hidden release still opens",
+    "a release decrypts only against the signed pack and its note digest",
     "not a mailbox, not an identity login, not a payment, not vault@2",
     "one process, not an audit, not reviewed C",
   ];
@@ -225,15 +226,24 @@ function verifyStatement(statement, signatures) {
   } catch (error) {
     return fail(error.message);
   }
-  const key = `${stamp}|${signatures.mlDsa87.value}|${signatures.slhDsa.value}`;
+  const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
   const cached = verified.get(key);
   if (cached) return cached;
-  if (!ml_dsa87.verify(unb64(signatures.mlDsa87.value), signedBytes(statement), unb64(signatures.mlDsa87.publicKey))) {
-    return fail("ML-DSA-87 did not verify");
+  const bytes = signedBytes(statement);
+  let dsaOk = false;
+  let slhOk = false;
+  try {
+    dsaOk = ml_dsa87.verify(unb64(signatures.mlDsa87.value), bytes, unb64(signatures.mlDsa87.publicKey));
+  } catch {
+    dsaOk = false;
   }
-  if (!slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), signedBytes(statement), unb64(signatures.slhDsa.publicKey))) {
-    return fail("SLH-DSA-SHA2-256f did not verify");
+  if (!dsaOk) return fail("ML-DSA-87 did not verify");
+  try {
+    slhOk = slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), bytes, unb64(signatures.slhDsa.publicKey));
+  } catch {
+    slhOk = false;
   }
+  if (!slhOk) return fail("SLH-DSA-SHA2-256f did not verify");
   const result = { ok: true, detail: "" };
   if (verified.size > 24) verified.clear();
   verified.set(key, result);
@@ -287,6 +297,7 @@ export async function dealSlipDesk(note) {
     noteDigest: bytesToHex(sha512(te.encode(note))),
     noteNonce: b64(noteNonce),
     noteCipher: b64(noteCipher),
+    leafHashes: leaves,
     helpers: slots.map((slot) => ({ index: slot.record.index, id: slot.record.id, fingerprint: slot.record.fingerprint })),
     signatures: [DSA_ID, SLH_ID],
     liveTopic: false,
@@ -319,14 +330,31 @@ export async function dealSlipDesk(note) {
 }
 
 function readLeaf(pack, index) {
+  if (index !== 1 && index !== 2 && index !== 3) return fail("unknown helper");
   const record = pack.leaves?.find((item) => item.index === index);
   if (!record) return fail("unknown helper");
+  const listed = pack.statement.leafHashes?.[index - 1];
+  if (listed !== record.leaf) return fail("inclusion proof did not reach the signed root");
   const named = pack.statement.helpers?.find((item) => item.index === index);
   if (!named || named.fingerprint !== record.fingerprint) return fail("helper fingerprint moved");
-  if (fingerprint(unb64(record.publicKey)) !== record.fingerprint) return fail("helper key does not match the signature");
+  let publicKey;
+  try {
+    publicKey = unb64(record.publicKey);
+  } catch {
+    return fail("helper key does not match the signature");
+  }
+  if (fingerprint(publicKey) !== record.fingerprint) return fail("helper key does not match the signature");
   const leaf = leafHash(record);
   if (leaf !== record.leaf || !walk(leaf, record.proof ?? [], pack.statement.root)) return fail("inclusion proof did not reach the signed root");
   return { ok: true, record };
+}
+
+function stripKeyFromHelper(record, secretKey) {
+  try {
+    return gcm(hybridDecapsulate(unb64(record.kem), secretKey), unb64(record.stripNonce)).decrypt(unb64(record.wrappedStrip));
+  } catch {
+    return null;
+  }
 }
 
 function shareFromStripKey(record, stripKey) {
@@ -338,12 +366,26 @@ function shareFromStripKey(record, stripKey) {
 }
 
 function shareFromHelper(record, secretKey) {
+  const stripKey = stripKeyFromHelper(record, secretKey);
+  if (!stripKey) return null;
+  return shareFromStripKey(record, stripKey);
+}
+
+export function possessedStripKey(pack, index, secretKeyB64) {
+  if (!pack || pack.type !== DESK_TYPE) return fail("hold check refused");
+  const checked = verifyStatement(pack.statement, pack.signatures);
+  if (!checked.ok) return fail("hold check refused");
+  const leaf = readLeaf(pack, index);
+  if (!leaf.ok) return fail("hold check refused");
+  let secret;
   try {
-    const stripKey = gcm(hybridDecapsulate(unb64(record.kem), secretKey), unb64(record.stripNonce)).decrypt(unb64(record.wrappedStrip));
-    return shareFromStripKey(record, stripKey);
+    secret = unb64(secretKeyB64);
   } catch {
-    return null;
+    return fail("hold check refused");
   }
+  const stripKey = stripKeyFromHelper(leaf.record, secret);
+  if (!stripKey || !shareFromStripKey(leaf.record, stripKey)) return fail("hold check refused");
+  return { ok: true, stripKey };
 }
 
 export async function openSlipDesk(pack, input) {
@@ -404,7 +446,7 @@ export async function openSlipDesk(pack, input) {
   if (bytesToHex(sha512(te.encode(note))) !== pack.statement.noteDigest) return fail("note digest moved");
   const wrapped = hybridEncapsulate(claimant);
   const nonce = randomBytes(12);
-  const cipher = gcm(wrapped.sharedSecret, nonce).encrypt(te.encode(note));
+  const cipher = gcm(wrapped.sharedSecret, nonce, releaseAad(pack.statement, claimantFp)).encrypt(te.encode(note));
   const release = {
     type: RELEASE_TYPE,
     packDigest: packDigest(pack.statement),
@@ -425,11 +467,21 @@ export async function openSlipDesk(pack, input) {
   };
 }
 
-export function openRelease(release, secretKeyB64) {
+function releaseAad(statement, claimantFp) {
+  return te.encode(["qv-slip-release@1", packDigest(statement), claimantFp, statement.noteDigest, "maySpend:false"].join("\n"));
+}
+
+export function openRelease(release, secretKeyB64, pack) {
   if (!release || release.type !== RELEASE_TYPE || release.maySpend !== false) return fail("not a slip release");
+  if (!pack || pack.type !== DESK_TYPE) return fail("release is not bound to the signed pack");
+  const checked = verifyStatement(pack.statement, pack.signatures);
+  if (!checked.ok) return checked;
+  if (typeof release.claimant !== "string" || !release.claimant.startsWith("sha512:")) return fail("release is for another pack");
+  if (release.packDigest !== packDigest(pack.statement)) return fail("release is for another pack");
   try {
     const dek = hybridDecapsulate(unb64(release.kem), unb64(secretKeyB64));
-    const note = td.decode(gcm(dek, unb64(release.nonce)).decrypt(unb64(release.cipher)));
+    const note = td.decode(gcm(dek, unb64(release.nonce), releaseAad(pack.statement, release.claimant)).decrypt(unb64(release.cipher)));
+    if (bytesToHex(sha512(te.encode(note))) !== pack.statement.noteDigest) return fail("note digest moved");
     return { ok: true, note, detail: "Claimant key opened the release." };
   } catch {
     return fail("wrong key refused");
@@ -461,6 +513,8 @@ export function verifySlipTicket(ticket) {
   if (ticket?.type !== TICKET_TYPE) return fail("not a slip ticket");
   const checked = verifyStatement(ticket.statement, ticket.signatures);
   if (!checked.ok) return checked;
+  if (ticket.index !== 1 && ticket.index !== 2 && ticket.index !== 3) return fail("helper fingerprint moved");
+  if (ticket.statement.leafHashes?.[ticket.index - 1] !== ticket.leaf) return fail("inclusion proof did not reach the signed root");
   if (!walk(ticket.leaf, ticket.proof ?? [], ticket.statement.root)) return fail("inclusion proof did not reach the signed root");
   const named = ticket.statement.helpers?.find((item) => item.index === ticket.index);
   if (!named || named.fingerprint !== ticket.fingerprint) return fail("helper fingerprint moved");
@@ -532,8 +586,8 @@ export async function rehearseSlipDesk() {
   const ticketBody = JSON.stringify(ticket.ticket ?? {});
   const verifiedTicket = ticket.ok ? verifySlipTicket(ticket.ticket) : ticket;
   push("ticket-hides-note", ticket.ok && verifiedTicket.ok && !ticketBody.includes(note) && !ticketBody.includes(dealt.strips[0].text), "Ticket names helper 1 only.");
-  const released = cold.ok ? openRelease(cold.release, b64(claimant.secretKey)) : fail("no release");
-  const foreign = cold.ok ? openRelease(cold.release, b64(other.secretKey)) : fail("no release");
+  const released = cold.ok ? openRelease(cold.release, b64(claimant.secretKey), dealt.pack) : fail("no release");
+  const foreign = cold.ok ? openRelease(cold.release, b64(other.secretKey), dealt.pack) : fail("no release");
   push("release-claimant", released.ok && released.note === note && !foreign.ok && foreign.detail === "wrong key refused", foreign.detail);
   const second = cold.ok
     ? await openSlipDesk(dealt.pack, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: b64(other.publicKey), prior: cold.release })

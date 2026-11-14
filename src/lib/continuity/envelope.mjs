@@ -823,6 +823,8 @@ export async function createOwnerPack(plaintext, cards) {
 
 export function openPackWithOwnerKey(publicPack, ownerKey) {
   if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
+  const verdict = verifyBundle({ envelope: publicPack.envelope });
+  if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
   const opened = openWithPrimary({
     primaryDisabled: false,
     primarySk: unb64(ownerKey.secretKeyB64),
@@ -895,7 +897,7 @@ export function applySpentLog(identity, log) {
   if (!Array.isArray(identity.spentAuth)) identity.spentAuth = [];
   let added = 0;
   for (const entry of log.entries) {
-    if (entry?.guardianIndex !== identity.index || !entry.authNonce) continue;
+    if (entry?.guardianIndex !== identity.index || typeof entry.authNonce !== "string" || entry.authNonce.length < 8 || entry.authNonce.length > 80) continue;
     const key = `${identity.fingerprint}|${entry.authNonce}`;
     if (!identity.spentAuth.includes(key)) {
       identity.spentAuth.push(key);
@@ -912,7 +914,9 @@ export function applySpentLog(identity, log) {
 }
 
 async function reconstructFromReleases(envelope, releases, claimantSecretKey) {
-  if (!Array.isArray(releases) || new Set(releases.map((item) => item?.index)).size < 2) {
+  const verdict = verifyBundle({ envelope });
+  if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
+  if (!Array.isArray(releases) || releases.length < 2 || releases.length > 3 || new Set(releases.map((item) => item?.index)).size < 2) {
     return { ok: false, detail: "two distinct guardian releases are required" };
   }
   const fingerprints = new Set(releases.map((item) => item?.claimantFingerprint));
@@ -926,6 +930,7 @@ async function reconstructFromReleases(envelope, releases, claimantSecretKey) {
   try {
     for (const release of releases) {
       if (!release || release.ok === false) return { ok: false, detail: release?.detail || "release was not usable" };
+      if (![1, 2, 3].includes(release.index)) return { ok: false, detail: "two distinct guardian releases are required" };
       if (release.vaultId !== envelope.vaultId || release.epoch !== envelope.epoch || release.packageDigest !== envelope.packageDigest) {
         return { ok: false, detail: "release is for a different file, epoch, or digest" };
       }
@@ -1322,6 +1327,8 @@ export async function revokeAndReshare(session, index) {
 
 export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSigning, replacementCard) {
   if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
+  const prior = verifyBundle({ envelope: publicPack.envelope });
+  if (!prior.ok) return { ok: false, detail: prior.detail || "envelope signatures did not verify" };
   let replacement;
   try {
     replacement = cardToGuardian(replacementCard);

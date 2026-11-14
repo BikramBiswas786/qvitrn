@@ -82,6 +82,7 @@ function buildTree(leaves) {
 }
 
 function walk(leaf, proof, root) {
+  if (!Array.isArray(proof) || proof.length > 16) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
   let acc = leaf;
   for (const sibling of proof) {
@@ -143,7 +144,7 @@ function verifyStatement(statement, signatures) {
   } catch (error) {
     return fail(error.message);
   }
-  const key = `${stamp}|${signatures.mlDsa87.algorithm}|${signatures.mlDsa87.value}|${signatures.slhDsa.algorithm}|${signatures.slhDsa.value}`;
+  const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
   const cached = verified.get(key);
   if (cached) return cached;
   let bytes;
@@ -152,16 +153,30 @@ function verifyStatement(statement, signatures) {
   } catch (error) {
     return fail(error.message);
   }
-  if (!ml_dsa87.verify(unb64(signatures.mlDsa87.value), bytes, unb64(signatures.mlDsa87.publicKey))) {
-    return fail("ML-DSA-87 did not verify");
+  let dsaOk = false;
+  let slhOk = false;
+  try {
+    dsaOk = ml_dsa87.verify(unb64(signatures.mlDsa87.value), bytes, unb64(signatures.mlDsa87.publicKey));
+  } catch {
+    dsaOk = false;
   }
-  if (!slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), bytes, unb64(signatures.slhDsa.publicKey))) {
-    return fail("SLH-DSA-SHA2-256f did not verify");
+  if (!dsaOk) return fail("ML-DSA-87 did not verify");
+  try {
+    slhOk = slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), bytes, unb64(signatures.slhDsa.publicKey));
+  } catch {
+    slhOk = false;
   }
+  if (!slhOk) return fail("SLH-DSA-SHA2-256f did not verify");
   const result = { ok: true, detail: "" };
   if (verified.size > 24) verified.clear();
   verified.set(key, result);
   return result;
+}
+
+function recordsMatch(pack) {
+  if (!Array.isArray(pack?.leaves) || pack.leaves.length !== pack.statement?.count) return false;
+  const indexes = pack.leaves.map((item) => item.index);
+  return new Set(indexes).size === indexes.length;
 }
 
 function checkLines(lines) {
@@ -263,6 +278,7 @@ export function verifyLine(pack, text) {
   if (pack.statement?.mode === "sealed") return fail("sealed batch has no plaintext line to show");
   const checked = verifyStatement(pack.statement, pack.signatures);
   if (!checked.ok) return checked;
+  if (!recordsMatch(pack)) return fail("batch records do not match the signature");
   if (typeof text !== "string" || text.length < 1) return fail("line missing");
   const leaf = leafHash(text);
   const record = pack.leaves?.find((item) => item.leaf === leaf);
@@ -298,6 +314,7 @@ export function verifyTicket(ticket, text) {
   const checked = verifyStatement(ticket.statement, ticket.signatures);
   if (!checked.ok) return checked;
   if (typeof text !== "string" || leafHash(text) !== ticket.leaf) return fail("that line is not this ticket");
+  if (!Number.isInteger(ticket.index) || ticket.index < 0 || ticket.index >= ticket.statement.count) return fail("that line is not this ticket");
   if (!walk(ticket.leaf, ticket.proof ?? [], ticket.statement.root)) return fail("inclusion proof did not reach the signed root");
   return { ok: true, detail: `Line ${ticket.index + 1} of ${ticket.statement.count} is under the signed root.` };
 }
@@ -305,7 +322,13 @@ export function verifyTicket(ticket, text) {
 function openRecord(statement, signatures, recipientPublicKey, record, secretKeyB64) {
   const checked = verifyStatement(statement, signatures);
   if (!checked.ok) return checked;
-  if (fingerprint(unb64(recipientPublicKey)) !== statement.recipient) return fail("recipient key does not match the signature");
+  let recipientKey;
+  try {
+    recipientKey = unb64(recipientPublicKey);
+  } catch {
+    return fail("recipient key does not match the signature");
+  }
+  if (fingerprint(recipientKey) !== statement.recipient) return fail("recipient key does not match the signature");
   if (!record?.kem || !record.nonce || !record.cipher) return fail("sealed line missing");
   let kem;
   let nonce;
@@ -330,6 +353,7 @@ function openRecord(statement, signatures, recipientPublicKey, record, secretKey
 
 export function openSealed(pack, secretKeyB64, index) {
   if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
+  if (!recordsMatch(pack)) return fail("batch records do not match the signature");
   const record = pack.leaves?.find((item) => item.index === index);
   return openRecord(pack.statement, pack.signatures, pack.recipientPublicKey, record, secretKeyB64);
 }
@@ -338,6 +362,7 @@ export function cutSealedTicket(pack, index) {
   if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
   const checked = verifyStatement(pack.statement, pack.signatures);
   if (!checked.ok) return checked;
+  if (!recordsMatch(pack)) return fail("batch records do not match the signature");
   const record = pack.leaves?.find((item) => item.index === index);
   if (!record) return fail("line missing");
   return {

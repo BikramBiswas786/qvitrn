@@ -11,7 +11,7 @@
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
-import { cutSlipTicket, dealSlipDesk, openSlipDesk, parseStrip } from "./slipdesk.mjs";
+import { cutSlipTicket, dealSlipDesk, openSlipDesk, parseStrip, possessedStripKey } from "./slipdesk.mjs";
 import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mjs";
 
 export const SERVICE_TYPE = "qv-service-desk@1";
@@ -46,16 +46,11 @@ function holdDigest(challenge, stripKey) {
 
 export function answerHold(pack, index, secretKeyB64, challenge) {
   if (!/^[0-9a-f]{32}$/.test(challenge)) return fail("hold check refused");
-  const record = pack?.leaves?.find((item) => item.index === index);
-  if (!record) return fail("hold check refused");
-  try {
-    const stripKey = gcm(hybridDecapsulate(unb64(record.kem), unb64(secretKeyB64)), unb64(record.stripNonce)).decrypt(unb64(record.wrappedStrip));
-    const answer = { type: "qv-hold@1", index, challenge, answer: holdDigest(challenge, stripKey) };
-    if (JSON.stringify(answer).includes("secretKey")) return fail("hold check refused");
-    return { ok: true, answer, detail: "Hold answer covers the challenge only." };
-  } catch {
-    return fail("hold check refused");
-  }
+  const possessed = possessedStripKey(pack, index, secretKeyB64);
+  if (!possessed.ok) return fail("hold check refused");
+  const answer = { type: "qv-hold@1", index, challenge, answer: holdDigest(challenge, possessed.stripKey) };
+  if (JSON.stringify(answer).includes("secretKey")) return fail("hold check refused");
+  return { ok: true, answer, detail: "Hold answer covers the challenge only." };
 }
 
 export function checkHold(stripText, challenge, answer) {
@@ -96,6 +91,7 @@ export function sealAlias(alias, message) {
   if (!alias?.live || !alias.publicKey) return fail("alias retired");
   if (typeof message !== "string" || message.length < 1 || message.length > 240) return fail("message length");
   const encoded = te.encode(message);
+  if (encoded.length > BUCKET - 2) return fail("message length");
   const padded = new Uint8Array(BUCKET);
   padded.set(encoded);
   if (encoded.length < BUCKET - 2) padded.set(randomBytes(BUCKET - 2 - encoded.length), encoded.length);

@@ -40,7 +40,7 @@ export function SlipDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="slip-desk">
       <h2 className="font-serif text-2xl">Slip desk</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        One pack. Three helpers. Two shares open a synthetic note. The paper strip is a 256-bit unwrap key, so a copy of the paper is not a share. That helper's key opens the same share. One ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 root. There is no elliptic curve on this path. It does not replace their codec, mailbox, login, or payment account.
+        One pack. Three helpers. Two shares open a synthetic note. The paper strip is a 256-bit unwrap key, so a copy of the paper is not a share. That helper's key opens the same share. One ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 root. A release opens only against that signed pack. There is no elliptic curve on this path. It does not replace their codec, mailbox, login, or payment account.
       </p>
       <ul className="mt-3 grid gap-2">
         {compared.map(([name, ahead, here]) => (

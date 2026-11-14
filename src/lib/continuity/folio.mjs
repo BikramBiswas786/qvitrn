@@ -75,6 +75,7 @@ function buildTree(leaves) {
 }
 
 function walk(leaf, proof, root) {
+  if (!Array.isArray(proof) || proof.length > 8) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
   let acc = leaf;
   for (const sibling of proof) {
@@ -102,12 +103,24 @@ function verifyStatement(statement, signatures) {
   } catch (error) {
     return fail(error instanceof Error ? error.message : "unreadable statement");
   }
-  const key = `${stamp}|${signatures.mlDsa87.value}|${signatures.slhDsa.value}`;
+  const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
   const cached = verified.get(key);
   if (cached) return cached;
   const bytes = signedBytes(statement);
-  if (!ml_dsa87.verify(unb64(signatures.mlDsa87.value), bytes, unb64(signatures.mlDsa87.publicKey))) return fail("ML-DSA-87 did not verify");
-  if (!slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), bytes, unb64(signatures.slhDsa.publicKey))) return fail("SLH-DSA-SHA2-256f did not verify");
+  let dsaOk = false;
+  let slhOk = false;
+  try {
+    dsaOk = ml_dsa87.verify(unb64(signatures.mlDsa87.value), bytes, unb64(signatures.mlDsa87.publicKey));
+  } catch {
+    dsaOk = false;
+  }
+  if (!dsaOk) return fail("ML-DSA-87 did not verify");
+  try {
+    slhOk = slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), bytes, unb64(signatures.slhDsa.publicKey));
+  } catch {
+    slhOk = false;
+  }
+  if (!slhOk) return fail("SLH-DSA-SHA2-256f did not verify");
   const result = { ok: true, detail: "" };
   if (verified.size > 24) verified.clear();
   verified.set(key, result);
@@ -116,6 +129,7 @@ function verifyStatement(statement, signatures) {
 
 function pad(text) {
   const encoded = te.encode(text);
+  if (encoded.length < 1 || encoded.length > BUCKET - 2) return null;
   const out = new Uint8Array(BUCKET);
   out.set(encoded);
   if (encoded.length < BUCKET - 2) out.set(randomBytes(BUCKET - 2 - encoded.length), encoded.length);
@@ -136,13 +150,16 @@ export async function dealFolio(contacts, slot, file) {
   if (!Array.isArray(contacts) || contacts.length < 2 || contacts.length > 8) return fail("a folio needs 2 to 8 contacts");
   if (contacts.some((item) => typeof item.name !== "string" || typeof item.handle !== "string" || item.name.length < 1 || item.handle.length < 1)) return fail("contact missing");
   if (typeof slot?.when !== "string" || typeof slot?.subject !== "string" || slot.subject.length < 1 || slot.subject.length > 80) return fail("slot missing");
+  if (te.encode(slot.subject).length > BUCKET - 2) return fail("subject does not fit");
   if (typeof file?.name !== "string" || typeof file?.body !== "string" || file.body.length < 8) return fail("file missing");
   const names = contacts.map((item) => hexHash(`qv-folio@1\nname\n${item.name}`));
   if (new Set(names).size !== names.length) return fail("duplicate contact refused");
   const recipient = hybridKeygen();
   const enc = hybridEncapsulate(recipient.publicKey);
   const nonce = randomBytes(12);
-  const cipher = gcm(enc.sharedSecret, nonce).encrypt(pad(slot.subject));
+  const padded = pad(slot.subject);
+  if (!padded) return fail("subject does not fit");
+  const cipher = gcm(enc.sharedSecret, nonce).encrypt(padded);
   const digest = bytesToHex(sha512(te.encode(file.body)));
   const archive = [
     { n: 0, label: "contact-book" },
@@ -182,6 +199,7 @@ export async function dealFolio(contacts, slot, file) {
       "the subject is sealed; the time is not",
       "the file bytes are not in the folio",
       "a freshness window is local, not a network ping",
+      "every attached record has to match the signed folio",
       "not a mailbox, calendar server, hosted drive, or identity login",
       "not vault@2",
     ],
@@ -237,7 +255,40 @@ export async function dealFolio(contacts, slot, file) {
 export function verifyFolio(pack) {
   const checked = verifyStatement(pack?.statement, pack?.signatures);
   if (!checked.ok) return checked;
-  if (fingerprint(unb64(pack.recipientPublicKey)) !== pack.statement.recipient) return fail("recipient key does not match the signature");
+  try {
+    if (fingerprint(unb64(pack.recipientPublicKey)) !== pack.statement.recipient) return fail("recipient key does not match the signature");
+    const archive = pack.statement.archive;
+    if (!Array.isArray(pack.contacts) || !pack.slot || !pack.file || !Array.isArray(archive) || !Array.isArray(pack.archive)) {
+      return fail("folio records do not match the signature");
+    }
+    if (pack.contacts.length + 2 + archive.length !== pack.statement.count || pack.archive.length !== archive.length) {
+      return fail("folio records do not match the signature");
+    }
+    const root = pack.statement.root;
+    for (let index = 0; index < pack.contacts.length; index += 1) {
+      const card = pack.contacts[index];
+      if (card?.index !== index || typeof card.nameHash !== "string" || typeof card.handleHash !== "string") return fail("folio records do not match the signature");
+      const leaf = hexHash(`qv-folio@1\ncontact\n${card.index}\n${card.nameHash}\n${card.handleHash}`);
+      if (leaf !== card.leaf || !walk(leaf, card.proof ?? [], root)) return fail("inclusion proof did not reach the signed root");
+    }
+    if (pack.slot.when !== pack.statement.when) return fail("folio records do not match the signature");
+    const kem = unb64(pack.slot.kem);
+    const nonce = unb64(pack.slot.nonce);
+    const cipher = unb64(pack.slot.cipher);
+    const slotLeaf = hexHash(`qv-folio@1\nslot\n${pack.slot.when}\n${bytesToHex(kem)}\n${bytesToHex(nonce)}\n${bytesToHex(cipher)}`);
+    if (slotLeaf !== pack.slot.leaf || !walk(slotLeaf, pack.slot.proof ?? [], root)) return fail("inclusion proof did not reach the signed root");
+    if (pack.file.name !== pack.statement.file?.name || pack.file.digest !== pack.statement.file?.digest) return fail("folio records do not match the signature");
+    const fileLeaf = hexHash(`qv-folio@1\nfile\n${pack.file.name}\n${pack.file.digest}`);
+    if (fileLeaf !== pack.file.leaf || !walk(fileLeaf, pack.file.proof ?? [], root)) return fail("inclusion proof did not reach the signed root");
+    for (let index = 0; index < archive.length; index += 1) {
+      const item = archive[index];
+      const record = pack.archive[index];
+      const leaf = hexHash(`qv-folio@1\narchive\n${item.n}\n${item.label}`);
+      if (!record || record.leaf !== leaf || !walk(leaf, record.proof ?? [], root)) return fail("inclusion proof did not reach the signed root");
+    }
+  } catch {
+    return fail("folio records do not match the signature");
+  }
   return { ok: true, detail: "Folio verified." };
 }
 

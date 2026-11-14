@@ -69,7 +69,7 @@ const rows = [
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "Paper is an unwrap key, not a share. A hold check is not the share. A contact field can be shown without the other field. Not a mailbox, calendar, hosted alias, or identity login.",
+    note: "Paper is an unwrap key, not a share. A release opens only against the signed pack. A hold check is not the share. A contact field can be shown without the other field. Not a mailbox, calendar, hosted alias, or identity login.",
   },
   {
     name: "Claimant binding and lattice note",

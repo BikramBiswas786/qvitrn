@@ -250,3 +250,23 @@ test("a spent log blocks only the guardian who imports it", async () => {
   assert.equal(applySpentLog(other, logged.log).added, 0);
   assert.equal(releaseFromIdentity(other, owner.publicPack, pk, auth).ok, true);
 });
+
+test("a tampered public pack is not opened and is not reshared", async () => {
+  const { made, owner } = await sealed("tamper-canary");
+  const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
+  assert.equal(opened.ok, true, opened.detail);
+  const broken = structuredClone(owner.publicPack);
+  const guardian = broken.envelope.registry.find((item) => item.keyId === "guardian-2");
+  guardian.publicKey = made[0].publicCard.publicKeyB64;
+  assert.equal(openPackWithOwnerKey(broken, owner.ownerKey).ok, false);
+  const reshared = await revokeGuardianAndReshare(broken, owner.ownerKey, owner.ownerSigning, made[2].publicCard);
+  assert.equal(reshared.ok, false);
+  const claimant = createClaimant();
+  const pk = unb64(claimant.publicCard.publicKeyB64);
+  const sk = unb64(claimant.secretKeyB64);
+  const auth = ticketFor(owner, pk);
+  const left = releaseTo(made[0].identity, owner, pk, auth);
+  const right = releaseTo(made[1].identity, owner, pk, auth);
+  assert.equal((await claimantOpenFromPack(broken, [left, right], sk)).ok, false);
+  assert.equal((await claimantOpenFromPack(owner.publicPack, [left, right], sk)).plaintext, "tamper-canary");
+});
