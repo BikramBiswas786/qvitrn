@@ -1,6 +1,6 @@
 # Status, 12 November 2026
 
-This note is an author review by the desk that ships the code. It is not a third-party audit. A buyer who wants an outside firm still has to hire one.
+What we checked ourselves, what we fixed, and what is still open, all in one page. This is an author review by the team that ships the code, not a third-party audit; an independent review is the next step and has not happened yet.
 
 Checked: `vault-core.mjs`, `vault-pay.mjs`, `vault-ledger.mjs`, `SEAL-SPEC.md`, `verify.mjs`, `check-predicate.mjs`, and the threshold page.
 

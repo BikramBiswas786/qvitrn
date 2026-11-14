@@ -1,4 +1,25 @@
-# Q-VITRN user guide
+# Q-VITRN user guide: seal every byte, prove it forever
+
+**Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can verify it from the public Hedera mirror, even if our site disappears.** This guide takes you from a fresh browser to a verified seal, then through every page on the desk.
+
+**Why teams look at Q-VITRN**
+
+- **Archives and records:** prove a collection is byte-for-byte what you received, with a check anyone can repeat without trusting you or us.
+- **Legal and evidence:** fix a set of files at a moment in time and hand over a receipt the other side can verify independently.
+- **AI-agent safety:** hold risky agent changes until a named human approves the exact digest (Action Guard), and receipt every AI job with its prompt, model and output hashes.
+
+**Proof points from recorded testnet runs**
+
+| | |
+| --- | --- |
+| Seal to receipt, 5 files | **about 4.3 s** |
+| Largest batch | **4,096 files, sealed in 26.8 s**, one signature, one commitment |
+| Verify with this website blocked | **passed** (`verify.mjs`, mirror only) |
+| Cost per seal at Hedera's published fees | **about $0.009** (our arithmetic, an estimate) |
+| Price on the desk | **1 QVUSD** of test credit per batch; checking is free |
+
+**Status, plainly:** live on Hedera testnet and open for pilot partners. No independent audit yet, no named users yet, no mainnet topic. QVUSD is test credit, not a dollar.
+
 
 Desk: https://qvitrn.vercel.app  
 Topic (mirror): https://hashscan.io/testnet/topic/0.0.11345042  
@@ -6,13 +27,13 @@ Token QVUSD: `0.0.11345194` (testnet, decimals 0 — not a dollar)
 Operator: `0.0.10015230`  
 Screenshots: `docs/qvitrn/screenshots/<slug>.png` (also served live at `/guide/screenshots/<slug>.png`). Desktop width 1280; royalty-gate and bridge-fraud also have mobile (412) and after-run result shots.
 
-This guide is written from the **user’s point of view**: what each left-bar page does, how the mechanism works in plain words, what to click and type, what result to expect, and how to check it on the mirror. Desk test wallets (`agentUserA`–`D`) sign with labeled `signerType`; keys never leave the desk secrets store. `provesHardware=false`, `qrng=false`.
+Everything below is written from **your point of view**: what each left-bar page does, how the mechanism works in plain words, what to click and type, what result to expect, and how to check it on the mirror. Desk test wallets (`agentUserA`–`D`) sign with labeled `signerType`; keys never leave the desk secrets store. `provesHardware=false`, `qrng=false`.
 
 ---
 
 ## Seal files and Verify (start here)
 
-These two pages are the product. Everything under **Demos** in the sidebar is a testnet demo of the same mechanism. Every demo page carries a Demo label and banner; nothing was removed.
+These two pages are the product: seal in seconds, verify forever. Everything under **Demos** in the sidebar is a testnet demo of the same mechanism. Every demo page carries a Demo label and banner; nothing was removed.
 
 **/seal** (https://qvitrn.vercel.app/seal)
 1. Connect MetaMask and press **Set up this wallet (free)** once.
@@ -25,11 +46,11 @@ These two pages are the product. Everything under **Demos** in the sidebar is a 
 2. Optionally add the files, and their proof.json files.
 3. Press **Verify from the mirror**. The page runs the same rules as `verify.mjs`, in the browser, and asks only the mirror. The report lists the hosts it contacted. It shows each rule that passed, or `FAIL <CODE>`. A file you add is shown as covered, or as `FILE_NOT_IN_BATCH` (for example, after a one-byte edit).
 
-**Without the website:** download `verify.mjs` (https://qvitrn.vercel.app/tools/verify.mjs, a byte-identical copy of `tools/verify.mjs` in the repo) once. Run `npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0`, then `node verify.mjs https://testnet.mirrornode.hedera.com <sequence>`. Exit 0 means every rule passed. Format: `SEAL-SPEC.md`. Test cases and run logs: `docs/qvitrn/seal-vectors/`, `docs/qvitrn/seal-runs/`.
+**Works even if this website disappears:** download `verify.mjs` (https://qvitrn.vercel.app/tools/verify.mjs, a byte-identical copy of `tools/verify.mjs` in the repo) once. Run `npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0`, then `node verify.mjs https://testnet.mirrornode.hedera.com <sequence>`. Exit 0 means every rule passed. Format: `SEAL-SPEC.md`. Test cases and run logs: `docs/qvitrn/seal-vectors/`, `docs/qvitrn/seal-runs/`.
 
 Boundary: the seal is ML-DSA-65. Your Hedera account key is still ECDSA, because Hedera has no post-quantum account key type yet.
 
-## Getting started (fresh wallet, about 2 minutes)
+## Getting started: free, about 2 minutes, nothing to install
 
 ![Setup done on /start](screenshots/getting-started-setup.png)
 

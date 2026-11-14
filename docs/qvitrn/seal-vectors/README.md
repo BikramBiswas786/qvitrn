@@ -1,5 +1,7 @@
 # q-vitrn/seal@1 test cases (Hedera testnet)
 
+Don't trust the verifier, test it: one real batch that must pass and four tampered seals that must each fail with the right code, all live on testnet.
+
 Written by `scripts/seal/write-vectors.mjs`, with the raw record in [vectors.json](vectors.json) and the files in [files/](files/). Signer key `2344ba71d5c799a1…`, announced on material topic `0.0.11381220` at #298..#299 ([mirror](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11381220/messages/298), [Hashscan](https://hashscan.io/testnet/transaction/1794241184.445329104)).
 
 Check any case with nothing but its sequence: `node tools/verify.mjs https://testnet.mirrornode.hedera.com <seq>`. Run logs (stdout plus exit code): [online](../seal-runs/run-online/), [site down](../seal-runs/run-site-down/).

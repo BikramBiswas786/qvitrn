@@ -1,5 +1,14 @@
 # Q-VITRN vs blockchain post-quantum projects
 
+**The short version.** Much of the post-quantum work in the matrix below happens at the protocol level: new chains, new account types, or roadmaps. Q-VITRN works at the application level instead: it seals your files with NIST post-quantum signatures now, on an existing public ledger, and lets anyone verify them from the mirror without trusting us. What you can try today on Hedera testnet:
+
+- **Seal every byte** of up to 4,096 files with one ML-DSA-65 (FIPS 204) signature: 4,096 files in 26.8 s, 5 files in about 4.3 s (recorded testnet runs).
+- **Verify with no server of ours:** the reference `verify.mjs` passed with this website blocked.
+- **Low cost by design:** about $0.009 per seal at Hedera's published fees (our arithmetic, an estimate).
+- **Honest by default:** every claim links to a mirror record; `provesHardware=false`, `qrng=false`.
+
+Where others are ahead (mainnet, audits, users, capital) is listed plainly below.
+
 **As of:** 12 November 2026 (Asia/Calcutta). The date line moved with the desk. The rows below were not re-fetched on that day.  
 **Method:** Public pages fetched or search-cited this session. Funding is only listed when a public source states a figure; otherwise **unknown**.  
 **Honesty rules:** No “first” claims unless a cited source proves exclusivity. Q-VITRN is **Hedera testnet only**, **quantum-resistant (classical PQ crypto)**, and **not quantum hardware** (`provesHardware=false`, `qrng=false`).

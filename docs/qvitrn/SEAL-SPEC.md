@@ -1,5 +1,7 @@
 # q-vitrn/seal@1
 
+*A seal you never have to take our word for.* This open format lets anyone prove that every byte of up to 4,096 files is unchanged, using one ML-DSA-65 (FIPS 204) signature and nothing but the public Hedera mirror. No account, no API key, no Q-VITRN server: the reference verifier passed with this website blocked. The rules below are the whole contract; this paragraph is not one of them.
+
 Every rule below is checked by `tools/verify.mjs` and has a failure code. A seal passes only if every rule holds. The verifier takes two inputs, a mirror URL and a main-topic sequence, and reads nothing but the Hedera mirror. Each rule has a live test case on testnet: [seal-vectors/README.md](seal-vectors/README.md).
 
 | | Value |

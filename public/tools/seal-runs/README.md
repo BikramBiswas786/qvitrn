@@ -1,5 +1,7 @@
 # Seal verification runs
 
+Proof that the proof survives us: the same five checks, run once on a normal network and once with every Q-VITRN website blocked, gave identical results.
+
 Each file holds the full stdout+stderr of `node tools/verify.mjs https://testnet.mirrornode.hedera.com <seq>` and its exit code. Cases are listed in [../seal-vectors/README.md](../seal-vectors/README.md).
 
 - [run-online/](run-online/): normal network.
