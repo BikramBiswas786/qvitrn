@@ -45,9 +45,17 @@ function combine(mlSs, xSs, mlCt, xCt) {
   return hkdf(sha384, concat([mlSs, xSs]), salt, te.encode("qv-triple-hybrid@1"), 32);
 }
 
+function x25519Keypair() {
+  // The app lockfile is @noble/curves 1.9.1, which has no x25519.keygen.
+  // 2.x added keygen. Both versions have getPublicKey and getSharedSecret.
+  if (typeof x25519.keygen === "function") return x25519.keygen();
+  const secretKey = x25519.utils.randomPrivateKey();
+  return { secretKey, publicKey: x25519.getPublicKey(secretKey) };
+}
+
 export function hybridKeygen() {
   const ml = ml_kem1024_p384.keygen();
-  const x = x25519.keygen();
+  const x = x25519Keypair();
   if (ml.publicKey.length !== ML_PK || ml.secretKey.length !== ML_SK) throw new Error("unexpected ML-KEM-1024+P-384 key length");
   if (x.publicKey.length !== X || x.secretKey.length !== X) throw new Error("unexpected X25519 key length");
   return { publicKey: concat([ml.publicKey, x.publicKey]), secretKey: concat([ml.secretKey, x.secretKey]) };
@@ -57,7 +65,7 @@ export function hybridEncapsulate(publicKey) {
   if (publicKey.length !== PUBLIC_KEY_BYTES) throw new Error("hybrid public key length");
   const ml = ml_kem1024_p384.encapsulate(publicKey.subarray(0, ML_PK));
   const xPk = publicKey.subarray(ML_PK);
-  const eph = x25519.keygen();
+  const eph = x25519Keypair();
   const xSs = x25519.getSharedSecret(eph.secretKey, xPk);
   if (ml.cipherText.length !== ML_CT || eph.publicKey.length !== X) throw new Error("unexpected hybrid ciphertext length");
   const cipherText = concat([ml.cipherText, eph.publicKey]);
