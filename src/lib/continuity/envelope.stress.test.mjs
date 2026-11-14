@@ -176,7 +176,8 @@ test("owner-dealt reshare kills old releases and keeps the file digest", async (
   const clonedDeal = JSON.parse(JSON.stringify(deal.publicPack));
   assert.equal(JSON.stringify(deal.publicPack).includes("padB64"), false);
   assert.equal((await claimantOpenFromPack(clonedDeal, [nextLeft, nextRight], sk)).detail, "epoch pad missing or wrong");
-  assert.equal((await claimantOpenFromPack(clonedDeal, [nextLeft, nextRight], sk, undefined, deal.epochPad)).plaintext, "reshare-pack");
+  assert.equal((await claimantOpenFromPack(clonedDeal, [nextLeft, nextRight], sk, undefined, deal.epochPad)).detail, "epoch beacon missing or wrong");
+  assert.equal((await claimantOpenFromPack(clonedDeal, [nextLeft, nextRight], sk, undefined, deal.epochPad, deal.epochBeacon)).plaintext, "reshare-pack");
   const retired = releaseFromIdentity(made[2].identity, deal.publicPack, pk, next);
   assert.equal(retired.ok, false);
   const session = await createSession("reshare-session");
@@ -215,8 +216,10 @@ test("settlement receipt keeps the digest, kills old releases on the new epoch, 
   assert.equal(bare.ok, false);
   assert.equal(bare.detail, "epoch pad missing or wrong");
   const withPad = await claimantOpenFromPack(copied, [left, right], sk, undefined, owner.epochPad);
-  assert.equal(withPad.ok, true);
-  assert.equal(withPad.plaintext, "settle-canary");
+  assert.equal(withPad.detail, "epoch beacon missing or wrong");
+  const withBoth = await claimantOpenFromPack(copied, [left, right], sk, undefined, owner.epochPad, owner.epochBeacon);
+  assert.equal(withBoth.ok, true, withBoth.detail);
+  assert.equal(withBoth.plaintext, "settle-canary");
   const wrongPad = await claimantOpenFromPack(copied, [left, right], sk, undefined, new Uint8Array(32));
   assert.equal(wrongPad.ok, false);
   assert.equal(openPackWithOwnerKey(copied, owner.ownerKey).ok, true);
@@ -238,7 +241,8 @@ test("settlement receipt keeps the digest, kills old releases on the new epoch, 
   assert.equal(settled.epochPad?.type, "qv-epoch-pad@1");
   assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk)).detail, "epoch pad missing or wrong");
   assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk, undefined, owner.epochPad)).ok, false);
-  assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk, undefined, settled.epochPad)).plaintext, "settle-canary");
+  assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk, undefined, settled.epochPad)).detail, "epoch beacon missing or wrong");
+  assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk, undefined, settled.epochPad, settled.epochBeacon)).plaintext, "settle-canary");
   const rebound = await claimantOpenFromPack(settled.publicPack, [nextLeft, nextRight], sk);
   assert.equal(rebound.ok, true, rebound.detail);
 });

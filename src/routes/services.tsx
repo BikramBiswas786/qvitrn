@@ -69,7 +69,7 @@ const rows = [
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "Local send to an alias card, mailbox and calendar file sync, a 60-second verifier-bound login, and a two-level share capsule. Not SMTP, not DNS, not OIDC, not an audit. The paid topic stamp stays ML-DSA-65.",
+    note: "Local send to an alias card, mailbox and calendar file sync, fountain droplets instead of UR, a verifier-bound login, and a pad that does not open without its beacon. Not SMTP, not DNS, not OIDC, not an audit. The paid topic stamp stays ML-DSA-65.",
   },
   {
     name: "Claimant binding and lattice note",

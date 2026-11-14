@@ -30,7 +30,7 @@ export function IdentityDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="identity-desk">
       <h2 className="font-serif text-2xl">Selective disclosure login</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        The issuer signs the claim root with ML-DSA-87 and SLH-DSA-SHA2-256f. The holder reveals one claim and keeps the other off the presentation. The proof names one verifier and the challenge that verifier issued. A different verifier refuses it. A same-id copy refuses it after the verifier file is merged, or 60 seconds after it was issued, without that file. Not OIDC, not SD-JWT, and not FHE.
+        The issuer signs the claim root with ML-DSA-87 and SLH-DSA-SHA2-256f. The holder reveals one claim and keeps the other off the presentation. The proof names one verifier and the challenge that verifier issued. A different verifier refuses it. A same-id copy in this browser refuses the proof as soon as the nonce is spent. A verifier that never hears the spend can still accept it until it is 60 seconds old. Not OIDC, not SD-JWT, and not FHE.
       </p>
       <button type="button" data-testid="identity-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the login…" : "Run selective disclosure"}

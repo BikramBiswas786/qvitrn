@@ -82,6 +82,7 @@ export function RecoveryPage() {
     setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad });
     writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
     rememberShares(owner.padShares);
+    rememberBeacon(owner.beaconShares);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
     setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. Three pad shares were stored apart from the public pack. One share does not open a copied envelope." : opened.detail);
   }
@@ -111,9 +112,10 @@ export function RecoveryPage() {
     setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad });
     writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
     rememberShares(owner.padShares);
+    rememberBeacon(owner.beaconShares);
     downloadJson("public-pack.json", owner.publicPack);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
-    setProfileNote(opened.ok ? "Owner key opened the synthetic file. public-pack.json has no pad. Three pad-share files were downloaded. One of them does not open a copied envelope. Two do." : opened.detail);
+    setProfileNote(opened.ok ? "Owner key opened the synthetic file. public-pack.json has no pad and no beacon. Pad shares and beacon shares were downloaded. The pad file alone does not open a copied envelope." : opened.detail);
   }
 
   function makeClaimant() {
@@ -156,7 +158,7 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack), padFor(importedPack?.envelope));
+      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack), padFor(importedPack?.envelope), beaconFor(importedPack?.envelope));
       const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
       setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}.` : (openedText.detail ?? "open failed"));
     } catch (cause) {
@@ -238,6 +240,7 @@ export function RecoveryPage() {
     writeRole("owner", { publicPack: result.publicPack, ownerKey, ownerSigning });
     writeRole("guardian-3", { identity: replacement.identity, publicCard: replacement.publicCard });
     rememberShares(result.padShares);
+    rememberBeacon(result.beaconShares);
     downloadJson("public-pack.json", result.publicPack);
     downloadJson("guardian-3-replacement-identity.json", replacement.identity);
     setIdentities((current) => ({ ...current, 3: replacement }));
@@ -253,7 +256,7 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack), padFor(pack.publicPack?.envelope));
+      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack), padFor(pack.publicPack?.envelope), beaconFor(pack.publicPack?.envelope));
       const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
       setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : (openedText.detail ?? "open failed"));
     } catch (cause) {
@@ -279,7 +282,7 @@ export function RecoveryPage() {
     try {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
-      const settled = await settleRecovery(publicPack, releases, unb64(storedClaimant.secretKeyB64), padFor(publicPack.envelope));
+      const settled = await settleRecovery(publicPack, releases, unb64(storedClaimant.secretKeyB64), padFor(publicPack.envelope), beaconFor(publicPack.envelope));
       if (!settled.ok || !("receipt" in settled) || !settled.publicPack || !settled.ownerKey || !settled.ownerSigning || !settled.receipt) {
         setError(settled.detail ?? "settlement failed");
         return;
@@ -288,6 +291,7 @@ export function RecoveryPage() {
       writeRole("owner", { publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
       writeRole("successor", settled.publicPack);
       rememberShares(settled.padShares);
+      rememberBeacon(settled.beaconShares);
       downloadJson("settled-public-pack.json", settled.publicPack);
       downloadJson("new-holder-key.json", settled.ownerKey);
       downloadJson("recovery-receipt.json", settled.receipt);
@@ -486,7 +490,7 @@ export function RecoveryPage() {
         </div>
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
           <li>On each guardian profile, generate that guardian. Keep the secret. Move only the public JSON.</li>
-          <li>On the owner profile, paste the three public cards and seal. Move public-pack.json. Keep the three pad-share files apart from it. One pad share does not open the pack.</li>
+          <li>On the owner profile, paste the three public cards and seal. Move public-pack.json. Keep the pad shares and the beacon shares apart from it. The pad alone does not open the pack.</li>
           <li>On the claimant profile, create a claimant key and move only the public card.</li>
           <li>On the owner profile, paste that public card and authorize it. Move only the authorization. It is not a share.</li>
           <li>On two guardian profiles, paste the pack, the claimant public key, and the authorization, then download a release.</li>
@@ -513,7 +517,7 @@ export function RecoveryPage() {
         </label>
         <textarea id="claimant-auth" data-testid="claimant-auth" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={authText} onChange={(event) => setAuthText(event.target.value)} />
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="epoch-pad">
-          Two pad-share JSON objects, as an array. One share must fail.
+          Two pad-share files as an array, and the beacon shares stay in this profile. The pad alone must fail.
         </label>
         <textarea id="epoch-pad" data-testid="epoch-pad" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={padText} onChange={(event) => setPadText(event.target.value)} />
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="spent-log">
@@ -580,6 +584,18 @@ function successorFor(imported: { envelope?: { envelopeDigest?: string } } | nul
   return current.envelope.previousEnvelopeDigest === imported.envelope.envelopeDigest ? current : undefined;
 }
 
+function rememberBeacon(files: { shareB64?: string }[] | undefined) {
+  if (!Array.isArray(files) || files.length < 2) return;
+  writeRole("beacon-shares", files);
+  files.forEach((file, index) => downloadJson(`beacon-share-${index + 1}.json`, file));
+}
+
+function beaconFor(envelope?: { vaultId?: string; epoch?: number }) {
+  const stored = readRole("beacon-shares");
+  if (!Array.isArray(stored)) return undefined;
+  const matched = stored.filter((item) => (!envelope?.vaultId || item.vaultId === envelope.vaultId) && (envelope?.epoch == null || item.epoch === envelope.epoch));
+  return matched.length >= 2 ? matched : undefined;
+}
 function rememberShares(files: { shareB64?: string }[] | undefined) {
   if (!Array.isArray(files) || files.length < 2) return;
   writeRole("pad-shares", files);
@@ -629,7 +645,7 @@ function writeRole(role: string, value: unknown) {
 
 function clearRoles() {
   try {
-    for (const role of [...ROLES, "successor", "epoch-pad", "pad-shares"]) localStorage.removeItem(`qv-rehearsal:v1:${role}`);
+    for (const role of [...ROLES, "successor", "epoch-pad", "pad-shares", "beacon-shares"]) localStorage.removeItem(`qv-rehearsal:v1:${role}`);
   } catch {
     /* nothing stored */
   }

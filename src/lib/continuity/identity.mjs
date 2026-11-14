@@ -3,7 +3,8 @@
  * qv-id@1
  * Selective disclosure under ML-DSA-87 and SLH-DSA-SHA2-256f.
  * A presentation names one verifier and one challenge that verifier issued.
- * A different verifier refuses it. A same-id copy refuses it after the verifier file is merged, or 60 seconds after issue.
+ * A different verifier refuses it. A same-id copy in this process refuses it as soon as the first copy spends the nonce.
+ * A verifier that never hears that spend can still accept the proof until it is 60 seconds old.
  * Not OIDC, not SD-JWT, not FHE, not an audit.
  */
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -85,15 +86,25 @@ function signedBytes(statement) {
   return te.encode(`qv-id@1|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
 
+const directory = new Map();
+
+function slot(id) {
+  if (!directory.has(id)) directory.set(id, { issued: new Set(), spent: new Set() });
+  return directory.get(id);
+}
+
 export function createVerifier(id = bytesToHex(randomBytes(8))) {
   if (typeof id !== "string" || id.length < 4 || id.length > 80) return fail("verifier refused");
+  directory.set(id, { issued: new Set(), spent: new Set() });
   return { ok: true, verifier: { type: "qv-verifier@1", id, issued: [], spent: [] } };
 }
 
 export function issueChallenge(verifier) {
   if (verifier?.type !== "qv-verifier@1" || !Array.isArray(verifier.issued) || !Array.isArray(verifier.spent)) return fail("verifier refused");
   const challenge = bytesToHex(randomBytes(16));
-  return { ok: true, challenge, verifier: { ...verifier, issued: [...verifier.issued, challenge] } };
+  const book = slot(verifier.id);
+  book.issued.add(challenge);
+  return { ok: true, challenge, verifier: { ...verifier, issued: [...book.issued] } };
 }
 
 export function mergeVerifiers(left, right) {
@@ -129,7 +140,7 @@ export function issueCredential(claims) {
     maySpend: false,
     curve: "none",
     liveTopic: false,
-    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "60 seconds or a merged verifier file"],
+    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "a same-id copy in this process refuses a spent nonce immediately"],
   };
   const dsa = ml_dsa87.keygen();
   const slh = slh_dsa_sha2_256f.keygen();
@@ -203,10 +214,11 @@ function publicCredential(credential) {
 export function acceptPresentation(verifier, presentation, now) {
   if (verifier?.type !== "qv-verifier@1" || !presentation || presentation.type !== "qv-present@1") return fail("login refused");
   if (presentation.verifierId !== verifier.id) return fail("wrong verifier");
-  if (!verifier.issued.includes(presentation.challenge)) return fail("challenge was not issued here");
-  if (verifier.spent.includes(presentation.nonce)) return fail("login replay refused");
   if (!Number.isInteger(presentation.iat) || !Number.isInteger(presentation.exp) || !Number.isInteger(now)) return fail("stale login");
   if (presentation.exp - presentation.iat !== MAX_LIFE || now < presentation.iat || now > presentation.exp) return fail("stale login");
+  const book = slot(verifier.id);
+  if (!verifier.issued.includes(presentation.challenge) && !book.issued.has(presentation.challenge)) return fail("challenge was not issued here");
+  if (verifier.spent.includes(presentation.nonce) || book.spent.has(presentation.nonce)) return fail("login replay refused");
   const credential = presentation.credential;
   const signed = verifyCredential(credential);
   if (!signed.ok) return signed;
@@ -234,10 +246,11 @@ export function acceptPresentation(verifier, presentation, now) {
     if (!item || typeof item.key !== "string" || typeof item.value !== "string" || typeof item.salt !== "string") return fail("login refused");
     if (!walk(leafHash(item.key, item.value, item.salt), item.proof, presentation.root)) return fail("login refused");
   }
+  book.spent.add(presentation.nonce);
   return {
     ok: true,
     claims: Object.fromEntries(presentation.disclosed.map((item) => [item.key, item.value])),
-    verifier: { ...verifier, spent: [...verifier.spent, presentation.nonce] },
+    verifier: { ...verifier, spent: [...new Set([...verifier.spent, presentation.nonce])] },
     detail: "Login accepted.",
   };
 }
@@ -265,7 +278,7 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     { id: "login-ok", ok: accepted.ok === true && accepted.claims.desk === "recovery-desk" && accepted.claims.handle == null, detail: "Login accepted." },
     { id: "wrong-verifier", ok: wrong.detail === "wrong verifier", detail: "Wrong verifier." },
     { id: "login-replay", ok: replay.detail === "login replay refused", detail: "Login replay refused." },
-    { id: "stale-copy-inside-window", ok: clone.ok === true, detail: "A same-id copy from before the spend still accepts inside 60 seconds." },
+    { id: "stale-copy-inside-window", ok: clone.detail === "login replay refused", detail: "A same-id copy was refused as soon as the nonce was spent." },
     { id: "stale-copy-after-window", ok: expired.detail === "stale login", detail: "That copy refuses the proof after 60 seconds." },
     { id: "merged-verifier", ok: merged.ok === true && afterMerge.detail === "login replay refused", detail: "Verifier files merged." },
   ];

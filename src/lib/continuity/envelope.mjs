@@ -270,12 +270,15 @@ function registryEntry(keyId, algorithm, publicKey, state) {
 }
 
 const epochPads = new WeakMap();
+const epochBeacons = new WeakMap();
 
 /** @param {Uint8Array} left @param {Uint8Array} right */
-function concatBytes(left, right) {
-  const out = new Uint8Array(left.length + right.length);
+function concatBytes(left, right, third) {
+  const extra = third ? third.length : 0;
+  const out = new Uint8Array(left.length + right.length + extra);
   out.set(left, 0);
   out.set(right, left.length);
+  if (third) out.set(third, left.length + right.length);
   return out;
 }
 
@@ -283,6 +286,28 @@ function concatBytes(left, right) {
 function rememberPad(envelope, pad) {
   epochPads.set(envelope, pad);
   return envelope;
+}
+
+/** @param {object} envelope @param {Uint8Array} beacon */
+function rememberBeacon(envelope, beacon) {
+  epochBeacons.set(envelope, beacon);
+  return envelope;
+}
+
+/** @param {Uint8Array | string | { beaconB64?: string } | null | undefined} value @param {object | null | undefined} [envelope] */
+function asBeacon(value, envelope) {
+  if (value instanceof Uint8Array && value.length === 32) return value;
+  if (typeof value === "string" && value.length > 0) {
+    try {
+      const bytes = unb64(value);
+      if (bytes.length === 32) return bytes;
+    } catch {
+      return null;
+    }
+  }
+  if (value?.beaconB64) return asBeacon(value.beaconB64, null);
+  if (envelope && epochBeacons.has(envelope)) return epochBeacons.get(envelope);
+  return null;
 }
 
 /** @param {Uint8Array | string | { padB64?: string } | null | undefined} value @param {object | null | undefined} [envelope] */
@@ -307,8 +332,28 @@ function padShareFiles(vaultId, epoch, shares) {
     vaultId,
     epoch,
     shareB64: b64(share),
-    note: "One share does not open this epoch. Two shares do. Not in the public pack.",
+    note: "One share does not open this epoch. Two shares do, and only together with the beacon. Not in the public pack.",
   }));
+}
+
+function beaconShareFiles(vaultId, epoch, shares) {
+  return shares.map((share) => ({
+    type: "qv-beacon-share@1",
+    vaultId,
+    epoch,
+    shareB64: b64(share),
+    note: "Not the pad. One beacon share does not open this epoch. Two do, and only together with the pad.",
+  }));
+}
+
+function beaconFile(vaultId, epoch, beacon) {
+  return {
+    type: "qv-epoch-beacon@1",
+    vaultId,
+    epoch,
+    beaconB64: b64(beacon),
+    note: "Not in the public pack and not in the pad file. A saved pad does not open this epoch without this beacon.",
+  };
 }
 
 /** @param {Uint8Array | string | { padB64?: string, shareB64?: string, shares?: unknown[] } | unknown[] | null | undefined} value @param {object | null | undefined} [envelope] */
@@ -336,13 +381,21 @@ async function resolvePad(value, envelope) {
   }
 }
 
+async function resolveBeacon(value, envelope) {
+  const direct = asBeacon(value, envelope);
+  if (direct) return direct;
+  return resolvePad(value, null);
+}
+
 async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   const root = random(32);
   const pad = random(32);
+  const beacon = random(32);
   const shares = await split(root, 3, 2);
   const padShares = await split(pad, 3, 2);
+  const beaconShares = await split(beacon, 3, 2);
   const recoverySalt = random(32);
-  const recoveryKek = derive(concatBytes(root, pad), recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-root", "AES-KW"]);
+  const recoveryKek = derive(concatBytes(root, pad, beacon), recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-root", "AES-KW"]);
   const wrappedDek = wrapKey(recoveryKek, dek);
   const wrappedShares = guardians.map((guardian, index) => {
     const salt = random(32);
@@ -358,7 +411,7 @@ async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
       wrappedShare: b64(wrapShare(kek, shares[index])),
     };
   });
-  return { root, recoverySalt, wrappedDek, wrappedShares, pad, padShares, padDigest: digestBytes(pad) };
+  return { root, recoverySalt, wrappedDek, wrappedShares, pad, padShares, beacon, beaconShares, padDigest: digestBytes(pad), beaconDigest: digestBytes(beacon) };
 }
 
 function primaryWrap(dek, vaultId, epoch, packageDigest, recipient) {
@@ -403,6 +456,7 @@ function publicBody(input) {
       salt: b64(input.recoverySalt),
       wrappedDek: b64(input.wrappedDek),
       padDigest: input.padDigest,
+      beaconDigest: input.beaconDigest,
     },
     shares: input.wrappedShares,
     registry: input.registry,
@@ -419,7 +473,8 @@ function publicBody(input) {
       "synthetic file only",
       "one-process dual signature, not two devices",
       "owner deals the recovery root; this is not DKG and not Feldman VSS",
-      "the recovery unwrap needs a 32-byte epoch pad that is not in this envelope",
+      "the recovery unwrap needs a 32-byte epoch pad and a 32-byte epoch beacon; neither is in this envelope",
+      "a saved pad does not open this epoch without the beacon",
       "not an independent audit",
       "not a customer or a paid pilot",
       "vault@2 bytes are not modified",
@@ -427,12 +482,13 @@ function publicBody(input) {
   };
 }
 
-function finishEnvelope(body, signing, pad) {
+function finishEnvelope(body, signing, pad, beacon) {
   const digest = digestBytes(utf8(canonical(body)));
   const signed = { ...body, anchor: { ...body.anchor, digest } };
   const signatures = signBody(signed, signing);
   const envelope = { ...signed, signatures, envelopeDigest: digestBytes(utf8(canonical(signed))) };
   if (pad) rememberPad(envelope, pad);
+  if (beacon) rememberBeacon(envelope, beacon);
   return envelope;
 }
 
@@ -468,11 +524,13 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
       padDigest: recovery.padDigest,
+      beaconDigest: recovery.beaconDigest,
       registry,
       previousEnvelopeDigest: null,
     }),
     signing,
     recovery.pad,
+    recovery.beacon,
   );
   return {
     label: "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER",
@@ -493,6 +551,7 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
     registry,
     envelopes: [envelope],
     epochPad: recovery.pad,
+    epochBeacon: recovery.beacon,
     primaryDisabled: false,
   };
 }
@@ -570,7 +629,7 @@ export function releaseShare(session, index, claimantPublicKey, auth) {
 
 export async function recoverWithReleases(session, releases, claimantSecretKey) {
   const envelope = currentEnvelope(session);
-  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, session.epochPad);
+  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, session.epochPad, session.epochBeacon);
   if (!opened.ok) return opened;
   const matched = session.plaintext == null || opened.plaintext === session.plaintext;
   return {
@@ -604,15 +663,18 @@ export async function rotateRecipient(session) {
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
       padDigest: recovery.padDigest,
+      beaconDigest: recovery.beaconDigest,
       registry,
       previousEnvelopeDigest: currentEnvelope(session).envelopeDigest,
     }),
     session.signing,
     recovery.pad,
+    recovery.beacon,
   );
   session.primarySk = nextKeys.secretKey;
   session.primaryPk = nextKeys.publicKey;
   session.epochPad = recovery.pad;
+  session.epochBeacon = recovery.beacon;
   session.registry = registry;
   session.envelopes.push(envelope);
   const unchanged = bytesToHex(before) === bytesToHex(session.ciphertext) && session.packageDigest === beforeDigest;
@@ -646,14 +708,17 @@ export async function compromise(session) {
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
       padDigest: recovery.padDigest,
+      beaconDigest: recovery.beaconDigest,
       registry: session.registry,
       previousEnvelopeDigest: currentEnvelope(session).envelopeDigest,
     }),
     session.signing,
     recovery.pad,
+    recovery.beacon,
   );
   envelope.supersedes = oldDigest;
   session.epochPad = recovery.pad;
+  session.epochBeacon = recovery.beacon;
   envelope.compromise = "Rewrap of the old DEK is not a remedy. Old ciphertext copies cannot be recalled.";
   session.envelopes.push(envelope);
   session.primaryDisabled = false;
@@ -764,7 +829,7 @@ function superseded(envelope, successor) {
   return null;
 }
 
-export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor, epochPad) {
+export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor, epochPad, epochBeacon) {
   const blocked = superseded(publicPack?.envelope, successor);
   if (blocked) return blocked;
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
@@ -774,6 +839,7 @@ export async function claimantOpenFromPack(publicPack, releases, claimantSecretK
       packageDigest: publicPack.envelope.packageDigest,
       envelopes: [publicPack.envelope],
       epochPad: asPad(epochPad, publicPack.envelope) ?? epochPad,
+      epochBeacon: asBeacon(epochBeacon, publicPack.envelope) ?? epochBeacon,
     },
     releases,
     claimantSecretKey,
@@ -888,13 +954,16 @@ export async function createOwnerPack(plaintext, cards) {
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
       padDigest: recovery.padDigest,
+      beaconDigest: recovery.beaconDigest,
       registry,
       previousEnvelopeDigest: null,
     }),
     signing,
     recovery.pad,
+    recovery.beacon,
   );
   const padShares = padShareFiles(vaultId, 1, recovery.padShares);
+  const beaconShares = beaconShareFiles(vaultId, 1, recovery.beaconShares);
   const publicPack = {
     type: "qv-profile-public@1",
     label: REHEARSAL_LABEL,
@@ -909,13 +978,15 @@ export async function createOwnerPack(plaintext, cards) {
     note: "No DEK and no guardian secret. Each guardian generates a key on their own device and sends only a public card.",
   };
   const published = JSON.stringify(publicPack);
-  if (published.includes(b64(recovery.pad)) || padShares.some((item) => published.includes(item.shareB64))) {
+  if (published.includes(b64(recovery.pad)) || published.includes(b64(recovery.beacon)) || padShares.some((item) => published.includes(item.shareB64)) || beaconShares.some((item) => published.includes(item.shareB64))) {
     return { ok: false, detail: "pad share leaked into the public pack" };
   }
   return {
     ok: true,
-    epochPad: { type: "qv-epoch-pad@1", vaultId, epoch: 1, padB64: b64(recovery.pad), note: "Not in the public pack. Two pad shares also open this epoch. One pad share does not." },
+    epochPad: { type: "qv-epoch-pad@1", vaultId, epoch: 1, padB64: b64(recovery.pad), note: "Not enough on its own. The beacon file is also required." },
     padShares,
+    epochBeacon: beaconFile(vaultId, 1, recovery.beacon),
+    beaconShares,
     publicPack,
     ownerKey: {
       type: "qv-owner-primary@1",
@@ -1025,7 +1096,7 @@ export function applySpentLog(identity, log) {
   };
 }
 
-async function reconstructFromReleases(envelope, releases, claimantSecretKey, epochPad) {
+async function reconstructFromReleases(envelope, releases, claimantSecretKey, epochPad, epochBeacon) {
   const verdict = verifyBundle({ envelope });
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
   if (!Array.isArray(releases) || releases.length < 2 || releases.length > 3 || new Set(releases.map((item) => item?.index)).size < 2) {
@@ -1057,7 +1128,9 @@ async function reconstructFromReleases(envelope, releases, claimantSecretKey, ep
     const root = await combine(shares);
     const pad = await resolvePad(epochPad, envelope);
     if (!pad || digestBytes(pad) !== envelope.recoveryWrap?.padDigest) return { ok: false, detail: "epoch pad missing or wrong" };
-    const kek = derive(concatBytes(root, pad), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
+    const beacon = await resolveBeacon(epochBeacon, envelope);
+    if (!beacon || digestBytes(beacon) !== envelope.recoveryWrap?.beaconDigest) return { ok: false, detail: "epoch beacon missing or wrong" };
+    const kek = derive(concatBytes(root, pad, beacon), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
     const dek = unwrapKey(kek, unb64(envelope.recoveryWrap.wrappedDek));
     const plaintext = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
     return {
@@ -1073,12 +1146,12 @@ async function reconstructFromReleases(envelope, releases, claimantSecretKey, ep
   }
 }
 
-export async function settleRecovery(publicPack, releases, claimantSecretKey, epochPad) {
+export async function settleRecovery(publicPack, releases, claimantSecretKey, epochPad, epochBeacon) {
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
   const envelope = publicPack.envelope;
   const prior = verifyBundle({ envelope });
   if (!prior.ok) return { ok: false, detail: prior.detail || "envelope signatures did not verify" };
-  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, asPad(epochPad, envelope) ?? epochPad);
+  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, asPad(epochPad, envelope) ?? epochPad, asBeacon(epochBeacon, envelope) ?? epochBeacon);
   if (!opened.ok) return opened;
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
     return { ok: false, detail: "plaintext commitment did not match" };
@@ -1118,7 +1191,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     spentNonce: opened.authNonce,
     claimantFingerprint: opened.claimantFingerprint,
     guardianIndexes,
-    recall: "A public copy of the previous envelope does not open without its pad. One pad share is not enough. Two saved pad shares, or a saved full pad, still open the old envelope.",
+    recall: "A public copy does not open from the pad alone. The beacon is a second file. A person who saved both can still open that epoch.",
   };
   const recovery = await recoveryMaterial(opened.dek, envelope.vaultId, epoch, envelope.packageDigest, guardians);
   const next = finishEnvelope(
@@ -1133,6 +1206,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
       padDigest: recovery.padDigest,
+      beaconDigest: recovery.beaconDigest,
       registry,
       previousEnvelopeDigest: envelope.envelopeDigest,
       spentAuthorizations: [recoveryReceipt],
@@ -1140,6 +1214,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     }),
     signing,
     recovery.pad,
+    recovery.beacon,
   );
   const verdict = verifyBundle({ envelope: next });
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "settled envelope did not verify" };
@@ -1149,7 +1224,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     ceremony: "claimant-settlement",
     note: "New holder key. Same ciphertext and package digest. The dealer of this epoch is whoever opened the shares. Not DKG. Not Feldman VSS.",
   };
-  if (/secretKey|dsaSk|slhSk|dekB64|padB64/.test(JSON.stringify(publicPackNext))) {
+  if (/secretKey|dsaSk|slhSk|dekB64|padB64|beaconB64/.test(JSON.stringify(publicPackNext))) {
     return { ok: false, detail: "settlement refused to publish a secret" };
   }
   const receipt = {
@@ -1181,10 +1256,12 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
       vaultId: envelope.vaultId,
       epoch,
       padB64: b64(recovery.pad),
-      note: "Not in the public pack. Two pad shares also open this epoch. One pad share does not.",
+      note: "Not enough on its own. The beacon file is also required.",
     },
     padShares: padShareFiles(envelope.vaultId, epoch, recovery.padShares),
-    detail: "Settled. The file digest did not change. Old releases do not open this epoch. One new pad share does not open it. Two do. A saved full pad, or two saved pad shares, still open the old envelope.",
+    epochBeacon: beaconFile(envelope.vaultId, epoch, recovery.beacon),
+    beaconShares: beaconShareFiles(envelope.vaultId, epoch, recovery.beaconShares),
+    detail: "Settled. The file digest did not change. Old releases do not open this epoch. A saved pad does not open an epoch without its beacon. A person who saved both still can.",
   };
 }
 
@@ -1299,15 +1376,17 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
     const auth = authorizeFromOwner(owner.ownerSigning, owner.publicPack, claimantPk);
     const wireAuth = publicHandoff(auth.auth);
     const pad = owner.epochPad;
+    const beacon = owner.epochBeacon;
     const pair12 = [1, 2].map((index) => publicHandoff(releaseFromIdentity(devices[index].identity, wirePack, claimantPk, wireAuth)));
     const bare = await claimantOpenFromPack(wirePack, pair12, claimantSk);
-    const alone = await claimantOpenFromPack(wirePack, [pair12[0]], claimantSk, undefined, pad);
-    const opened = await claimantOpenFromPack(wirePack, pair12, claimantSk, undefined, pad);
+    const padOnly = await claimantOpenFromPack(wirePack, pair12, claimantSk, undefined, pad);
+    const alone = await claimantOpenFromPack(wirePack, [pair12[0]], claimantSk, undefined, pad, beacon);
+    const opened = await claimantOpenFromPack(wirePack, pair12, claimantSk, undefined, pad, beacon);
     const other = createClaimant();
     const otherPk = unb64(other.publicCard.publicKeyB64);
     const otherAuth = publicHandoff(authorizeFromOwner(owner.ownerSigning, owner.publicPack, otherPk).auth);
     const pair23 = [2, 3].map((index) => publicHandoff(releaseFromIdentity(devices[index].identity, wirePack, otherPk, otherAuth)));
-    const opened23 = await claimantOpenFromPack(wirePack, pair23, unb64(other.secretKeyB64), undefined, pad);
+    const opened23 = await claimantOpenFromPack(wirePack, pair23, unb64(other.secretKeyB64), undefined, pad, beacon);
     const primary = openPackWithOwnerKey(wirePack, owner.ownerKey);
     const ownerKeyOnWire = JSON.stringify(wirePack).includes(owner.ownerKey.secretKeyB64);
     const signingOnWire = JSON.stringify(wirePack).includes(owner.ownerSigning.dsaSkB64);
@@ -1317,6 +1396,7 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
       { id: "handoff-signing-key-stays", expected: "local", actual: signingOnWire ? "on-wire" : "local", ok: signingOnWire === false, network: false },
       { id: "handoff-primary-open", expected: "open", actual: primary.ok ? "open" : primary.detail, ok: primary.ok === true, network: false },
       { id: "handoff-pad-required", expected: "fail", actual: bare.ok ? "opened" : bare.detail, ok: bare.ok === false && bare.detail === "epoch pad missing or wrong", network: false },
+      { id: "handoff-beacon-required", expected: "fail", actual: padOnly.ok ? "opened" : padOnly.detail, ok: padOnly.ok === false && padOnly.detail === "epoch beacon missing or wrong", network: false },
       { id: "handoff-one-release", expected: "fail", actual: alone.ok ? "opened" : "fail", ok: alone.ok === false, network: false },
       { id: "handoff-pair-1-2", expected: "open", actual: opened.ok ? "open" : opened.detail, ok: opened.ok === true && opened.plaintext === plaintext, network: false },
       { id: "handoff-pair-2-3", expected: "open", actual: opened23.ok ? "open" : opened23.detail, ok: opened23.ok === true && opened23.plaintext === plaintext, network: false },
@@ -1348,7 +1428,7 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
 
 function publicHandoff(value) {
   const text = JSON.stringify(value);
-  if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey|dsaSk|slhSk|ownerSigning|padB64|shareB64/.test(text)) throw new Error("a secret crossed the handoff");
+  if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey|dsaSk|slhSk|ownerSigning|padB64|beaconB64|shareB64/.test(text)) throw new Error("a secret crossed the handoff");
   return JSON.parse(text);
 }
 
@@ -1433,14 +1513,17 @@ export async function revokeAndReshare(session, index) {
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
       padDigest: recovery.padDigest,
+      beaconDigest: recovery.beaconDigest,
       registry,
       previousEnvelopeDigest: previous.envelopeDigest,
     }),
     session.signing,
     recovery.pad,
+    recovery.beacon,
   );
   session.epoch = epoch;
   session.epochPad = recovery.pad;
+  session.epochBeacon = recovery.beacon;
   session.guardians = guardians;
   session.registry = registry;
   session.envelopes.push(envelope);
@@ -1506,11 +1589,13 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
       padDigest: recovery.padDigest,
+      beaconDigest: recovery.beaconDigest,
       registry,
       previousEnvelopeDigest: envelope.envelopeDigest,
     }),
     signing,
     recovery.pad,
+    recovery.beacon,
   );
   const verdict = verifyBundle({ envelope: next });
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "reshared envelope did not verify" };
@@ -1520,7 +1605,7 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     ceremony: "owner-dealt-reshare",
     note: "Owner dealt a new recovery root. Same ciphertext and package digest. Not DKG. Not Feldman VSS. Old releases are for the previous epoch.",
   };
-  if (/secretKey|dsaSk|slhSk|dekB64|padB64/.test(JSON.stringify(publicPackNext))) {
+  if (/secretKey|dsaSk|slhSk|dekB64|padB64|beaconB64/.test(JSON.stringify(publicPackNext))) {
     return { ok: false, detail: "reshare refused to publish a secret" };
   }
   return {
@@ -1536,10 +1621,12 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
       vaultId: envelope.vaultId,
       epoch,
       padB64: b64(recovery.pad),
-      note: "Not in the public pack. The previous pad shares do not open this epoch.",
+      note: "Not enough on its own. The beacon file is also required.",
     },
     padShares: padShareFiles(envelope.vaultId, epoch, recovery.padShares),
-    detail: "Owner dealt a new 2-of-3 root at the next epoch. The file digest did not change. This is not distributed key generation and not Feldman VSS. Releases from the previous epoch do not open. One new pad share does not open this epoch. Two do.",
+    epochBeacon: beaconFile(envelope.vaultId, epoch, recovery.beacon),
+    beaconShares: beaconShareFiles(envelope.vaultId, epoch, recovery.beaconShares),
+    detail: "Owner dealt a new 2-of-3 root at the next epoch. The file digest did not change. Releases from the previous epoch do not open. A saved pad does not open this epoch without its beacon.",
   };
 }
 

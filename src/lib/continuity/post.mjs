@@ -81,6 +81,19 @@ export function publishAlias(alias) {
   return { ok: true, card, detail: "Public card only. No DNS." };
 }
 
+export function mergeAliasCards(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right)) return fail("alias refused");
+  const byId = new Map();
+  for (const card of [...left, ...right]) {
+    if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string" || typeof card.boxPk !== "string") return fail("alias refused");
+    const prior = byId.get(card.id);
+    if (!prior) byId.set(card.id, card);
+    else if (prior.state === "retired" || card.state === "retired") byId.set(card.id, { ...card, state: "retired", boxPk: prior.boxPk });
+    else if (prior.boxPk !== card.boxPk) return fail("alias conflict");
+  }
+  return { ok: true, cards: [...byId.values()], detail: "Alias book merged. A retired card wins. No DNS." };
+}
+
 export function retireAlias(alias) {
   if (alias?.type !== "qv-alias@1") return fail("alias refused");
   return {
@@ -239,6 +252,9 @@ export async function rehearsePost() {
   const opened = sent.ok ? receiveMail(bo.alias, sent.letter, sender.card) : fail("letter refused");
   const wrong = sent.ok ? receiveMail(ada.alias, sent.letter, sender.card) : fail("letter refused");
   const retired = retireAlias(bo.alias);
+  const retiredCard = retired.ok ? publishAlias(retired.alias) : fail("alias refused");
+  const book = card.ok && retiredCard.ok ? mergeAliasCards([card.card], [retiredCard.card]) : fail("alias refused");
+  const nextSend = book.ok ? sendMail(ada.alias, book.cards.find((item) => item.id === bo.alias.id), "after-retire", "should-fail") : fail("alias refused");
   const after = sent.ok && retired.ok ? receiveMail(retired.alias, sent.letter, sender.card) : fail("alias retired");
   const savedOpen = sent.ok ? receiveMail(saved, sent.letter, sender.card) : fail("letter refused");
   const second = card.ok ? sendMail(ada.alias, card.card, "second-note", "sync-body-qv") : fail("letter refused");
@@ -262,6 +278,7 @@ export async function rehearsePost() {
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },
     { id: "wrong-alias", ok: wrong.ok === false, detail: "Wrong alias refused." },
     { id: "alias-retired", ok: after.detail === "alias retired", detail: "Alias retired." },
+    { id: "alias-book", ok: book.ok === true && nextSend.detail === "alias refused", detail: "Retired card wins in the merged book." },
     { id: "saved-key-still-opens", ok: savedOpen.ok === true, detail: "A saved copy of the alias key still opens." },
     { id: "mailbox-sync", ok: synced.ok === true && synced.letters.length === 2 && again.ok === true && again.letters.length === 2, detail: "Mailbox synced." },
     { id: "mailbox-conflict", ok: clash.detail === "mailbox conflict", detail: "Mailbox conflict refused." },
