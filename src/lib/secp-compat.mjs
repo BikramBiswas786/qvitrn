@@ -5,24 +5,29 @@
  */
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 
-const NATIVE = secp256k1.Point?.Fn ? secp256k1.Point : null;
+// Typed loosely on purpose: the installed version decides which of the two shapes exists.
+const curve = /** @type {any} */ (secp256k1);
+const NATIVE = curve.Point?.Fn ? curve.Point : null;
 const LEGACY = !NATIVE && secp256k1.ProjectivePoint && secp256k1.CURVE?.n ? secp256k1.ProjectivePoint : null;
 
 if (!NATIVE && !LEGACY) {
   throw new Error("secp256k1 is missing both Point.Fn and ProjectivePoint");
 }
 
+/** @param {any} [value] @param {any} [order] */
 function mod(value, order) {
   const rest = value % order;
   return rest >= 0n ? rest : rest + order;
 }
 
+/** @param {any} [bytes] */
 function bytesToNumber(bytes) {
   let value = 0n;
   for (const byte of bytes) value = (value << 8n) + BigInt(byte);
   return value;
 }
 
+/** @param {any} [value] @param {any} [length] */
 function numberToBytes(value, length) {
   const out = new Uint8Array(length);
   let left = value;
@@ -33,8 +38,9 @@ function numberToBytes(value, length) {
   return out;
 }
 
+/** @param {any} [order] */
 function legacyField(order) {
-  const inv = (value) => {
+  const inv = /** @param {any} [value] */ (value) => {
     if (value === 0n) throw new Error("no inverse");
     let base = mod(value, order);
     let exp = order - 2n;
@@ -52,62 +58,63 @@ function legacyField(order) {
     ZERO: 0n,
     ONE: 1n,
     isLE: false,
-    fromBytes(bytes) {
+    fromBytes(/** @type {any} */ bytes) {
       if (!(bytes instanceof Uint8Array) || bytes.length !== 32) throw new Error("scalar must be 32 bytes");
       const value = bytesToNumber(bytes);
       if (value >= order) throw new Error("scalar out of range");
       return value;
     },
-    toBytes(value) {
+    toBytes(/** @type {any} */ value) {
       return numberToBytes(mod(value, order), 32);
     },
-    is0(value) {
+    is0(/** @type {any} */ value) {
       return value === 0n;
     },
-    isValid(value) {
+    isValid(/** @type {any} */ value) {
       return typeof value === "bigint" && value >= 0n && value < order;
     },
-    eql(left, right) {
+    eql(/** @type {any} */ left, /** @type {any} */ right) {
       return left === right;
     },
-    create(value) {
+    create(/** @type {any} */ value) {
       return mod(value, order);
     },
-    add(left, right) {
+    add(/** @type {any} */ left, /** @type {any} */ right) {
       return mod(left + right, order);
     },
-    sub(left, right) {
+    sub(/** @type {any} */ left, /** @type {any} */ right) {
       return mod(left - right, order);
     },
-    mul(left, right) {
+    mul(/** @type {any} */ left, /** @type {any} */ right) {
       return mod(left * right, order);
     },
-    neg(value) {
+    neg(/** @type {any} */ value) {
       return mod(-value, order);
     },
     inv,
-    div(left, right) {
+    div(/** @type {any} */ left, /** @type {any} */ right) {
       return mod(left * inv(right), order);
     },
   };
 }
 
+/** @param {any} [point] */
 function wrapLegacy(point) {
   return {
     _p: point,
-    add(other) {
+    add(/** @type {any} */ other) {
       return wrapLegacy(point.add(other._p));
     },
-    subtract(other) {
+    subtract(/** @type {any} */ other) {
       return wrapLegacy(point.subtract(other._p));
     },
     negate() {
       return wrapLegacy(point.negate());
     },
-    multiply(scalar) {
+    multiply(/** @type {any} */ scalar) {
       return wrapLegacy(point.multiply(scalar));
     },
-    equals(other) {
+    equals(/** @type {any} */ other) {
       return point.equals(other._p);
     },
     toBytes() {
@@ -120,7 +127,7 @@ const legacyPoint = LEGACY
   ? {
       BASE: wrapLegacy(LEGACY.BASE),
       ZERO: wrapLegacy(LEGACY.ZERO),
-      fromBytes(bytes) {
+      fromBytes(/** @type {any} */ bytes) {
         return wrapLegacy(LEGACY.fromHex(bytes));
       },
     }

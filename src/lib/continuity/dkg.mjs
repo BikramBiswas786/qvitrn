@@ -22,16 +22,23 @@ export const DKG_TYPE = "qv-dkg@2";
 const te = new TextEncoder();
 const td = new TextDecoder();
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [value] */
 function unb64(value) {
   const text = atob(value);
   const out = new Uint8Array(text.length);
@@ -39,6 +46,10 @@ function unb64(value) {
   return out;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {string}
+ */
 function canonical(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map((item) => canonical(item)).join(",")}]`;
@@ -58,6 +69,7 @@ function randomScalar() {
   }
 }
 
+/** @type {any} */
 let pedersenH = null;
 /** A second generator with no known discrete log relative to G: hash-and-increment to a curve point. */
 function generatorH() {
@@ -77,6 +89,7 @@ function generatorH() {
   throw new Error("no H point");
 }
 
+/** @param {any} [point] @param {any} [scalar] */
 function mulPoint(point, scalar) {
   return Fn.is0(scalar) ? Point.ZERO : point.multiply(scalar);
 }
@@ -85,7 +98,7 @@ function pedersenDeal() {
   const a = [randomScalar(), randomScalar()];
   const b = [randomScalar(), randomScalar()];
   const H = generatorH();
-  const at = (coeffs, index) => Fn.add(coeffs[0], Fn.mul(coeffs[1], Fn.create(BigInt(index))));
+  const at = /** @param {any} [coeffs] @param {any} [index] */ (coeffs, index) => Fn.add(coeffs[0], Fn.mul(coeffs[1], Fn.create(BigInt(index))));
   return {
     secret: a[0],
     shares: [1, 2, 3].map((index) => ({ index, value: at(a, index), blind: at(b, index) })),
@@ -93,7 +106,11 @@ function pedersenDeal() {
   };
 }
 
-/** s*G + t*H must equal C0 + i*C1. */
+/** s*G + t*H must equal C0 + i*C1. * @param {any} [index]
+ * @param {any} [value]
+ * @param {any} [blind]
+ * @param {any} [commitments]
+ */
 function verifyPedersen(index, value, blind, commitments) {
   let rhs = Point.ZERO;
   let power = Fn.ONE;
@@ -105,6 +122,7 @@ function verifyPedersen(index, value, blind, commitments) {
   return mulPoint(Point.BASE, value).add(mulPoint(generatorH(), blind)).equals(rhs);
 }
 
+/** @param {any} [points] */
 function lagrangeAtZero(points) {
   let acc = Fn.ZERO;
   for (let i = 0; i < points.length; i += 1) {
@@ -122,20 +140,23 @@ function lagrangeAtZero(points) {
   return acc;
 }
 
+/** @param {any} [scalar] */
 function fileKey(scalar) {
   return sha384(new Uint8Array([...te.encode("qv-dkg@2|file-key|"), ...Fn.toBytes(scalar)])).slice(0, 32);
 }
 
+/** @param {any} [lists] */
 function addCommitments(lists) {
-  const summed = lists[0].map((bytes) => Point.fromBytes(bytes));
+  const summed = lists[0].map(/** @param {any} [bytes] */ (bytes) => Point.fromBytes(bytes));
   for (const list of lists.slice(1)) {
-    list.forEach((bytes, index) => {
+    list.forEach(/** @param {any} [bytes] @param {any} [index] */ (bytes, index) => {
       summed[index] = summed[index].add(Point.fromBytes(bytes));
     });
   }
-  return summed.map((point) => point.toBytes(true));
+  return summed.map(/** @param {any} [point] */ (point) => point.toBytes(true));
 }
 
+/** @param {any} [cards] */
 function cardMap(cards) {
   if (!Array.isArray(cards) || cards.length !== 3) throw new Error("three public cards are required");
   const sorted = [...cards].sort((a, b) => a.index - b.index);
@@ -144,12 +165,13 @@ function cardMap(cards) {
   return sorted;
 }
 
+/** @param {any} [index] @param {any} [cards] */
 export function dkgContribute(index, cards) {
   if (![1, 2, 3].includes(index)) return fail("contribution index must be 1, 2, or 3");
   let sorted;
   try {
     sorted = cardMap(cards);
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return fail(error.message);
   }
   const mine = sorted.find((card) => card.index === index);
@@ -173,6 +195,7 @@ export function dkgContribute(index, cards) {
       shareHash: bytesToHex(digest),
     };
   });
+  /** @type {{ index: number, ownShares: any[], dsaPk?: Uint8Array, dsaSk?: Uint8Array, slhPk?: Uint8Array, slhSk?: Uint8Array }} */
   const local = { index, ownShares: deal.shares.map((share) => ({ x: share.index, y: share.value, blind: share.blind })) };
   if (index === 1) {
     const dsa = ml_dsa65.keygen();
@@ -196,12 +219,13 @@ export function dkgContribute(index, cards) {
   return { ok: true, contribution, local, self: mine.publicKey };
 }
 
+/** @param {any} [local] @param {any} [contributions] @param {any} [secretKey] */
 export function dkgJoint(local, contributions, secretKey) {
   if (!local || !Array.isArray(contributions) || contributions.length !== 3) return fail("three contributions are required");
   const parts = [];
   const checks = [];
   for (const contribution of contributions) {
-    const box = contribution?.boxes?.find((item) => item.to === local.index);
+    const box = contribution?.boxes?.find(/** @param {any} [item] */ (item) => item.to === local.index);
     if (!box) return fail("a contribution has no box for this guardian");
     let wrapped;
     try {
@@ -214,7 +238,7 @@ export function dkgJoint(local, contributions, secretKey) {
     const body = wrapped.subarray(0, 64);
     const digest = sha384(body);
     if (bytesToHex(digest) !== box.shareHash || !equal(digest, wrapped.subarray(64))) return fail("contribution hash refused");
-    const commitments = contribution.commitments.map((item) => unb64(item));
+    const commitments = contribution.commitments.map(/** @param {any} [item] */ (item) => unb64(item));
     let value;
     let blind;
     try {
@@ -229,12 +253,13 @@ export function dkgJoint(local, contributions, secretKey) {
   }
   const jointValue = parts.reduce((sum, value) => Fn.add(sum, value), Fn.ZERO);
   const jointBlind = checks.reduce((sum, value) => Fn.add(sum, value), Fn.ZERO);
-  const commitments = addCommitments(contributions.map((item) => item.commitments.map((value) => unb64(value))));
+  const commitments = addCommitments(contributions.map((item) => item.commitments.map(/** @param {any} [value] */ (value) => unb64(value))));
   if (!verifyPedersen(local.index, jointValue, jointBlind, commitments)) return fail("joint Pedersen check failed");
   const jointShare = Fn.toBytes(jointValue);
   return { ok: true, index: local.index, jointShare, jointBlind, shareHash: bytesToHex(sha384(jointShare)) };
 }
 
+/** @param {any} [left] @param {any} [right] */
 function equal(left, right) {
   if (left.length !== right.length) return false;
   let diff = 0;
@@ -242,7 +267,9 @@ function equal(left, right) {
   return diff === 0;
 }
 
-/** Check each joint share against the summed commitments, then combine exactly those shares. */
+/** Check each joint share against the summed commitments, then combine exactly those shares. * @param {any} [joints]
+ * @param {any} [commitments]
+ */
 function combineVerified(joints, commitments) {
   const used = [];
   for (const joint of joints) {
@@ -260,12 +287,13 @@ function combineVerified(joints, commitments) {
   return { ok: true, dek: fileKey(lagrangeAtZero(used)) };
 }
 
+/** @param {any} [plaintext] @param {any} [joints] @param {any} [contributions] @param {any} [shareHashes] */
 export async function dkgBody(plaintext, joints, contributions, shareHashes) {
   if (typeof plaintext !== "string" || plaintext.length < 8 || plaintext.length > 2000) return fail("plaintext must be 8 to 2000 characters");
   // The sealer gets two joint shares (the threshold) plus the public share hashes of all three; it never needs a third share.
   if (!Array.isArray(joints) || joints.length !== 2 || !Array.isArray(contributions) || contributions.length !== 3) return fail("two joint shares and three contributions are required");
   if (!Array.isArray(shareHashes) || shareHashes.length !== 3) return fail("three public share hashes are required");
-  const commitments = addCommitments(contributions.map((item) => item.commitments.map((value) => unb64(value))));
+  const commitments = addCommitments(contributions.map((item) => item.commitments.map(/** @param {any} [value] */ (value) => unb64(value))));
   const combined = combineVerified(joints, commitments);
   if (!combined.ok) return combined;
   const dek = combined.dek;
@@ -287,7 +315,7 @@ export async function dkgBody(plaintext, joints, contributions, shareHashes) {
       nonce: b64(nonce),
       cipher: b64(cipher),
       noteDigest: bytesToHex(sha384(te.encode(plaintext))),
-      commitments: commitments.map((item) => b64(item)),
+      commitments: commitments.map(/** @param {any} [item] */ (item) => b64(item)),
       shareHashes: shareHashes
         .slice()
         .sort((a, b) => a.index - b.index)
@@ -299,18 +327,21 @@ export async function dkgBody(plaintext, joints, contributions, shareHashes) {
   };
 }
 
+/** @param {any} [body] @param {any} [local] */
 export function signDkgMl(body, local) {
   if (!local?.dsaSk) return fail("contribution 1 holds the ML-DSA key");
   const bytes = te.encode(canonical(body));
   return { ok: true, algorithm: "ML-DSA-65", value: b64(ml_dsa65.sign(bytes, local.dsaSk)) };
 }
 
+/** @param {any} [body] @param {any} [local] */
 export function signDkgSlh(body, local) {
   if (!local?.slhSk) return fail("contribution 2 holds the SLH-DSA key");
   const bytes = te.encode(canonical(body));
   return { ok: true, algorithm: "SLH-DSA-SHA2-128f", value: b64(slh_dsa_sha2_128f.sign(bytes, local.slhSk)) };
 }
 
+/** @param {any} [body] @param {any} [ml] @param {any} [slh] */
 export function finishDkg(body, ml, slh) {
   if (!ml?.value || !slh?.value) return fail("both contribution signatures are required");
   const pack = { type: DKG_TYPE, body, signatures: { mlDsa65: ml, slhDsa: slh } };
@@ -320,6 +351,7 @@ export function finishDkg(body, ml, slh) {
   return { ok: true, pack };
 }
 
+/** @param {any} [pack] */
 export function verifyDkg(pack) {
   if (!pack || pack.type !== DKG_TYPE || !pack.body) return fail("not a qv-dkg@1 pack");
   const bytes = te.encode(canonical(pack.body));
@@ -335,16 +367,17 @@ export function verifyDkg(pack) {
   return { ok: true };
 }
 
+/** @param {any} [pack] @param {any} [joints] */
 export async function dkgOpen(pack, joints) {
   const verdict = verifyDkg(pack);
   if (!verdict.ok) return verdict;
   if (!Array.isArray(joints) || joints.length < 2) return fail("threshold is 2");
   for (const joint of joints.slice(0, 2)) {
     if (!joint?.jointShare || joint.jointShare.length !== 32) return fail("joint share refused");
-    const listed = pack.body.shareHashes.find((item) => item.index === joint.index);
+    const listed = pack.body.shareHashes.find(/** @param {any} [item] */ (item) => item.index === joint.index);
     if (!listed || listed.shareHash !== bytesToHex(sha384(joint.jointShare))) return fail("joint share hash refused");
   }
-  const combined = combineVerified(joints.slice(0, 2), pack.body.commitments.map((item) => unb64(item)));
+  const combined = combineVerified(joints.slice(0, 2), pack.body.commitments.map(/** @param {any} [item] */ (item) => unb64(item)));
   if (!combined.ok) return combined;
   let plain = "";
   try {
@@ -358,10 +391,12 @@ export async function dkgOpen(pack, joints) {
   return { ok: true, plaintext: plain, detail: "Opened from two joint shares. Neither contribution was the file key." };
 }
 
-/** Test helper: a contribution whose box for guardian 1 carries a random value share and the honest blinding share. */
+/** Test helper: a contribution whose box for guardian 1 carries a random value share and the honest blinding share. * @param {any} [contribution]
+ * @param {any} [guardianOnePublicKey]
+ */
 export function cheatingContribution(contribution, guardianOnePublicKey) {
   const evil = structuredClone(contribution);
-  const box = evil.boxes.find((item) => item.to === 1);
+  const box = evil.boxes.find(/** @param {any} [item] */ (item) => item.to === 1);
   const forged = new Uint8Array(64);
   forged.set(Fn.toBytes(randomScalar()), 0);
   forged.set(Fn.toBytes(randomScalar()), 32);
@@ -377,8 +412,9 @@ export function cheatingContribution(contribution, guardianOnePublicKey) {
 
 export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   const started = Date.now();
+  /** @type {any} */
   const steps = [];
-  const push = (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
+  const push = /** @param {any} [id] @param {any} [ok] @param {any} [detail] */ (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
   const holders = [1, 2, 3].map((index) => {
     const keys = ml_kem768.keygen();
     return { index, publicKey: keys.publicKey, secretKey: keys.secretKey };
@@ -393,10 +429,10 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   push("cheating-contributor-refused", !cheated.ok && cheated.detail === "Pedersen check refused this share", cheated.detail || "a cheating contributor was accepted");
   const wire = JSON.parse(JSON.stringify(made.map((item) => item.contribution)));
   const wired = made.map((item, index) => dkgJoint(item.local, wire, holders[index].secretKey));
-  push("file-separated-contributions", wired.every((item) => item.ok) && wire.every((item) => !JSON.stringify(item).includes("dsaSk")), "Contributions were serialized as files and still checked. Not three witnessed devices.");
+  push("file-separated-contributions", wired.every((item) => item.ok) && wire.every(/** @param {any} [item] */ (item) => !JSON.stringify(item).includes("dsaSk")), "Contributions were serialized as files and still checked. Not three witnessed devices.");
   const badLocal = { ...made[0].local, index: 1 };
   const tampered = made.map((item) => item.contribution);
-  const broken = { ...tampered[1], boxes: tampered[1].boxes.map((box) => (box.to === 1 ? { ...box, shareHash: "00" } : box)) };
+  const broken = { ...tampered[1], boxes: tampered[1].boxes.map(/** @param {any} [box] */ (box) => (box.to === 1 ? { ...box, shareHash: "00" } : box)) };
   const refused = dkgJoint(badLocal, [tampered[0], broken, tampered[2]], holders[0].secretKey);
   push("bad-box-refused", !refused.ok, refused.detail || "tampered box was accepted");
   const hashes = joints.map((item) => ({ index: item.index, shareHash: item.shareHash }));
@@ -409,7 +445,7 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   const opened = packed.ok ? await dkgOpen(packed.pack, [joints[0], joints[2]]) : packed;
   push("two-shares-open", opened.ok && opened.plaintext === plaintext, opened.detail || "open failed");
   const ownOnly = packed.ok
-    ? await dkgOpen(packed.pack, made[0].local.ownShares.slice(0, 2).map((share) => ({ index: share.x, jointShare: Fn.toBytes(share.y), jointBlind: share.blind })))
+    ? await dkgOpen(packed.pack, made[0].local.ownShares.slice(0, 2).map(/** @param {any} [share] */ (share) => ({ index: share.x, jointShare: Fn.toBytes(share.y), jointBlind: share.blind })))
     : fail("no pack");
   push("one-contribution-is-not-the-file", !ownOnly.ok, ownOnly.detail || "One contribution opened the file.");
   const one = packed.ok ? await dkgOpen(packed.pack, [joints[1]]) : fail("no pack");
@@ -420,7 +456,7 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   push("flipped-share-refused", !damaged.ok && damaged.detail === "joint share hash refused", damaged.detail || "flipped share opened");
   const published = packed.ok ? JSON.stringify(packed.pack) : "";
   push("pack-hides-file", packed.ok && !published.includes(plaintext) && !published.includes("dsaSk"), "The pack has ciphertext and check commitments, not the file and not a signing secret.");
-  const ok = steps.every((step) => step.ok);
+  const ok = steps.every(/** @param {any} [step] */ (step) => step.ok);
   return {
     ok,
     steps,

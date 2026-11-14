@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-smtp@1
  * A local SMTP dialogue: EHLO, MAIL FROM, RCPT TO, DATA, QUIT.
@@ -19,11 +18,13 @@ export const DIRECTORY_PURPOSE = "alias-directory";
 export const DELIVERY_PURPOSE = "mail-delivery";
 const te = new TextEncoder();
 
+/** @param {any} [cards] */
 function directoryBytes(cards) {
   return te.encode(`qv-alias-directory@2|${bytesToHex(sha384(te.encode(canonical({ type: "qv-alias-directory@1", cards }))))}`);
 }
 
-/** The directory host signs the card list with keys pinned in the reader's trust root. */
+/** The directory host signs the card list with keys pinned in the reader's trust root. * @param {any} [cards]
+ */
 export function signDirectory(cards, signer = createSigner(DIRECTORY_PURPOSE)) {
   const bytes = directoryBytes(cards);
   return {
@@ -39,6 +40,7 @@ export function signDirectory(cards, signer = createSigner(DIRECTORY_PURPOSE)) {
   };
 }
 
+/** @param {any} [directory] @param {any} [trust] */
 export function verifyDirectory(directory, trust) {
   if (directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) return fail("directory file required");
   const sig = directory.signatures;
@@ -54,6 +56,11 @@ export function verifyDirectory(directory, trust) {
   return { ok: true };
 }
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
@@ -69,14 +76,17 @@ export function createMailHost() {
   return { ...signer, delivery, trust: { root, ownerFingerprint: signer.trust.ownerFingerprint } };
 }
 
+/** @param {any} [letter] */
 function letterDigest(letter) {
   return bytesToHex(sha384(te.encode(canonical(letter))));
 }
 
+/** @param {any} [body] */
 function receiptBytes(body) {
   return te.encode(`qv-delivery@1|${canonical(body)}`);
 }
 
+/** @param {any} [host] @param {any} [letter] */
 function signReceipt(host, letter) {
   const body = { type: "qv-delivery@1", letterId: letter.id, from: letter.from, to: letter.to, letterDigest: letterDigest(letter) };
   const bytes = receiptBytes(body);
@@ -89,7 +99,10 @@ function signReceipt(host, letter) {
   };
 }
 
-/** A receipt must name this exact letter and be signed by delivery keys pinned in `trust`. */
+/** A receipt must name this exact letter and be signed by delivery keys pinned in `trust`. * @param {any} [receipt]
+ * @param {any} [letter]
+ * @param {any} [trust]
+ */
 export function verifyDeliveryReceipt(receipt, letter, trust) {
   if (!receipt) return fail("delivery receipt required");
   if (receipt.type !== "qv-delivery@1" || !receipt.signatures) return fail("delivery receipt refused");
@@ -106,20 +119,26 @@ export function verifyDeliveryReceipt(receipt, letter, trust) {
   return { ok: true };
 }
 
+/** @param {any} [path] */
 function aliasOf(path) {
   const inner = path.trim().replace(/^</, "").replace(/>$/, "");
   const at = inner.lastIndexOf("@");
   return at > 0 ? inner.slice(0, at) : "";
 }
 
+/** @param {any} [cards] @param {any} [id] */
 function listedCard(cards, id) {
-  const card = cards.find((item) => item?.id === id);
+  const card = cards.find(/** @param {any} [item] */ (item) => item?.id === id);
   return card && card.state !== "retired" && verifyCard(card).ok ? card : null;
 }
 
 /**
  * Run one SMTP dialogue against a signed directory. Replies are returned; a 5xx reply ends the session,
  * so nothing after a 550 is read. `host` (from createMailHost) signs a delivery receipt for the letter.
+ * @param {any} [lines]
+ * @param {any} [directory]
+ * @param {any} [trust]
+ * @param {any} [host]
  */
 export function deliverSmtp(lines, directory, trust, host) {
   if (!Array.isArray(lines) || directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) return fail("directory file required");
@@ -127,7 +146,7 @@ export function deliverSmtp(lines, directory, trust, host) {
   if (!signedDirectory.ok) return signedDirectory;
   const cards = directory.cards;
   const replies = ["220 qvitrn.local ESMTP"];
-  const end = (code, detail) => {
+  const end = /** @param {any} [code] @param {any} [detail] */ (code, detail) => {
     replies.push(`${code} ${detail}`, "221 closing after refusal");
     return { ok: false, detail, replies, ended: true };
   };

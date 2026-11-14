@@ -23,8 +23,9 @@ export const CIPHERTEXT_BYTES = ML_CT + X;
 
 const te = new TextEncoder();
 
+/** @param {any} [parts] */
 function concat(parts) {
-  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  const out = new Uint8Array(parts.reduce(/** @param {any} [n] @param {any} [part] */ (n, part) => n + part.length, 0));
   let offset = 0;
   for (const part of parts) {
     out.set(part, offset);
@@ -33,6 +34,7 @@ function concat(parts) {
   return out;
 }
 
+/** @param {any} [left] @param {any} [right] */
 function same(left, right) {
   if (left.length !== right.length) return false;
   let diff = 0;
@@ -40,6 +42,7 @@ function same(left, right) {
   return diff === 0;
 }
 
+/** @param {any} [mlSs] @param {any} [xSs] @param {any} [mlCt] @param {any} [xCt] */
 function combine(mlSs, xSs, mlCt, xCt) {
   const salt = sha384(concat([mlCt, xCt]));
   return hkdf(sha384, concat([mlSs, xSs]), salt, te.encode("qv-triple-hybrid@1"), 32);
@@ -48,7 +51,8 @@ function combine(mlSs, xSs, mlCt, xCt) {
 function x25519Keypair() {
   // The app lockfile is @noble/curves 1.9.1, which has no x25519.keygen.
   // 2.x added keygen. Both versions have getPublicKey and getSharedSecret.
-  if (typeof x25519.keygen === "function") return x25519.keygen();
+  const x = /** @type {any} */ (x25519); // 1.9.1 types have no keygen; 2.x does
+  if (typeof x.keygen === "function") return x.keygen();
   const secretKey = x25519.utils.randomPrivateKey();
   return { secretKey, publicKey: x25519.getPublicKey(secretKey) };
 }
@@ -61,6 +65,7 @@ export function hybridKeygen() {
   return { publicKey: concat([ml.publicKey, x.publicKey]), secretKey: concat([ml.secretKey, x.secretKey]) };
 }
 
+/** @param {any} [publicKey] */
 export function hybridEncapsulate(publicKey) {
   if (publicKey.length !== PUBLIC_KEY_BYTES) throw new Error("hybrid public key length");
   const ml = ml_kem1024_p384.encapsulate(publicKey.subarray(0, ML_PK));
@@ -72,6 +77,7 @@ export function hybridEncapsulate(publicKey) {
   return { cipherText, sharedSecret: combine(ml.sharedSecret, xSs, ml.cipherText, eph.publicKey) };
 }
 
+/** @param {any} [cipherText] @param {any} [secretKey] */
 export function hybridDecapsulate(cipherText, secretKey) {
   if (cipherText.length !== CIPHERTEXT_BYTES || secretKey.length !== SECRET_KEY_BYTES) throw new Error("hybrid secret length");
   const mlCt = cipherText.subarray(0, ML_CT);

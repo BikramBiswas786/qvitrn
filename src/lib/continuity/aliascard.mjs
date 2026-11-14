@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-alias-card@2 helpers.
  * The alias id is a hash over all four public keys, so a card that swaps any key gets a different id.
@@ -12,20 +11,24 @@ import { b64, unb64 } from "../trust/trust.mjs";
 
 const te = new TextEncoder();
 
+/** @param {any} [keys] */
 export function aliasIdOf(keys) {
   const bound = canonical({ type: "qv-alias-id@2", boxPk: keys.boxPk, inboxPk: keys.inboxPk, devicePk: keys.devicePk, signPk: keys.signPk });
   return `sha512:${bytesToHex(sha512(te.encode(bound)))}`;
 }
 
+/** @param {any} [card] */
 export function cardBody(card) {
   return { type: "qv-alias-card@1", label: card.label, id: card.id, boxPk: card.boxPk, inboxPk: card.inboxPk, devicePk: card.devicePk, signPk: card.signPk, state: card.state === "retired" ? "retired" : "active" };
 }
 
+/** @param {any} [alias] @param {any} [state] */
 export function signCard(alias, state) {
   const body = cardBody({ ...alias, state });
   return { ...body, sig: b64(ml_dsa87.sign(te.encode(canonical(body)), unb64(alias.signSk))) };
 }
 
+/** @param {any} [card] */
 export function verifyCard(card) {
   if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string" || typeof card.sig !== "string") return { ok: false, detail: "alias card is not signed" };
   for (const key of ["boxPk", "inboxPk", "devicePk", "signPk"]) if (typeof card[key] !== "string") return { ok: false, detail: "alias refused" };
@@ -41,7 +44,9 @@ export function verifyCard(card) {
   return { ok: true };
 }
 
-/** Check a sealed letter's ML-DSA-87 signature, and that the sender card names the same alias and key. */
+/** Check a sealed letter's ML-DSA-87 signature, and that the sender card names the same alias and key. * @param {any} [letter]
+ * @param {any} [senderCard]
+ */
 export function verifyLetter(letter, senderCard, requireCard = true) {
   if (letter?.type !== "qv-letter@2" || typeof letter.sig !== "string" || typeof letter.signPk !== "string") return { ok: false, detail: "letter refused" };
   if (requireCard || senderCard) {

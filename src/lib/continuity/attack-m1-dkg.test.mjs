@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression for audit M1 (PoC dkg-feldman.mjs): a contributor sends guardian 1 a garbage value share with a
 // valid-looking check share. The old code checked a separate scalar and accepted it; now the combined share itself
 // is checked against Pedersen commitments and the cheating contributor is refused before combine.
@@ -10,8 +9,8 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { cheatingContribution, dkgBody, dkgContribute, dkgJoint, dkgOpen, finishDkg, signDkgMl, signDkgSlh } from "./dkg.mjs";
 
-const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
-const b64 = (u) => btoa(String.fromCharCode(...u));
+const unb64 = /** @param {any} [t] */ (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const b64 = /** @param {any} [u] */ (u) => btoa(String.fromCharCode(...u));
 
 test("M1: a cheating contributor is refused; only verified shares are combined", async () => {
   const holders = [1, 2, 3].map((index) => ({ index, ...ml_kem768.keygen() }));
@@ -20,7 +19,7 @@ test("M1: a cheating contributor is refused; only verified shares are combined",
 
   // The PoC's exact move: keep the second half of the box (check/blind), replace the value half.
   const evil = structuredClone(made[1].contribution);
-  const box = evil.boxes.find((b) => b.to === 1);
+  const box = evil.boxes.find(/** @param {any} [b] */ (b) => b.to === 1);
   const shared = ml_kem768.decapsulate(unb64(box.kem), holders[0].secretKey);
   const body = gcm(shared, unb64(box.nonce)).decrypt(unb64(box.cipher)).subarray(0, 64);
   const forged = new Uint8Array(64);

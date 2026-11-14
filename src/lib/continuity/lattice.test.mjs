@@ -13,7 +13,7 @@ test("lattice rehearsal: two-level hybrid recovery, claimant binding, settlement
   const report = rehearseLattice("lattice-canary");
   assert.equal(report.ok, true, JSON.stringify(report.steps));
   assert.equal(report.steps.length, 12);
-  assert.ok(report.ms > 0);
+  assert.ok((report.ms ?? 0) > 0);
 });
 
 test("qv-vault@4 opens with the holder and with two groups, and is not hybridAesKey", () => {

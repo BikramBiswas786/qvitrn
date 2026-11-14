@@ -5,6 +5,7 @@ import { createVerifier, issueAuthCode, pkcePair, verifyIdToken } from "./identi
 import { dnsLabelOf, dnsQuery, listenLocal, smtpExchange } from "./localnet.mjs";
 import { createAlias, hostDirectory, publishAlias } from "./post.mjs";
 
+/** @param {any} [port] @param {any} [name] */
 function ask(port, name) {
   return new Promise((resolve) => {
     const socket = dgram.createSocket("udp4");
@@ -63,8 +64,8 @@ test("localhost SMTP, DNS, and the token endpoint answer only this directory", a
     assert.deepEqual(doc.token_endpoint_auth_methods_supported, ["client_secret_basic"]);
     const base = `http://127.0.0.1:${bound.httpPort}`;
     const [clientId, secret] = Object.entries(bound.clients)[0];
-    const basic = (id, pass) => `Basic ${Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(pass)}`).toString("base64")}`;
-    const post = (auth, fields) => fetch(`${base}/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...(auth ? { authorization: auth } : {}) }, body: new URLSearchParams(fields) });
+    const basic = /** @param {any} [id] @param {any} [pass] */ (id, pass) => `Basic ${Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(pass)}`).toString("base64")}`;
+    const post = /** @param {any} [auth] @param {any} [fields] */ (auth, fields) => fetch(`${base}/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...(auth ? { authorization: auth } : {}) }, body: new URLSearchParams(fields) });
     const verifier = createVerifier("verifier-local");
     const pkce = pkcePair();
     const coded = issueAuthCode(verifier.verifier, "challenge-local", { clientId, codeChallenge: pkce.codeChallenge });

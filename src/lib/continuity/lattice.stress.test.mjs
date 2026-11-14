@@ -8,7 +8,7 @@ test("either hybrid half fails closed, and the share hash is inside the signed p
   const sealed = createLattice("bind-canary");
   assert.equal(sealed.ok, true);
   assert.equal(sealed.publicPack.envelope.algorithms.hybrid, "qv-triple-hybrid@1");
-  assert.ok(sealed.publicPack.envelope.shares.every((share) => typeof share.shareHash === "string" && share.shareHash.startsWith("sha384:")));
+  assert.ok(sealed.publicPack.envelope.shares.every(/** @param {any} [share] */ (share) => typeof share.shareHash === "string" && share.shareHash.startsWith("sha384:")));
   const flipped = structuredClone(sealed.publicPack);
   const hash = flipped.envelope.shares[0].shareHash;
   const last = hash.at(-1);
@@ -54,6 +54,6 @@ test("stress: random files, failed groups, and a time budget", () => {
   assert.ok(worstSeal < 8000, `slowest seal ${worstSeal.toFixed(0)} ms`);
   assert.ok(worstOpen < 2500, `slowest open ${worstOpen.toFixed(0)} ms`);
   const report = rehearseLattice("stress-canary-ζ");
-  assert.equal(report.ok, true, JSON.stringify(report.steps?.filter((step) => !step.ok)));
-  assert.ok(report.ms < 20000, `rehearsal ${report.ms} ms`);
+  assert.equal(report.ok, true, JSON.stringify(report.steps?.filter(/** @param {any} [step] */ (step) => !step.ok)));
+  assert.ok((report.ms ?? Infinity) < 20000, `rehearsal ${report.ms} ms`);
 });

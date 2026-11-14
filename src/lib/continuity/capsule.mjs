@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-capsule@2
  * Two-level secret split: 2 of 3 groups, and 2 of 3 members inside a group.
@@ -26,16 +25,23 @@ const VOW = "aeio";
 const C2 = "wxyz";
 const te = new TextEncoder();
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -43,6 +49,7 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [left] @param {any} [right] */
 function equal(left, right) {
   if (!left || !right || left.length !== right.length) return false;
   let diff = 0;
@@ -50,10 +57,12 @@ function equal(left, right) {
   return diff === 0;
 }
 
+/** @param {any} [byte] */
 function wordCheck(byte) {
   return (byte ^ (byte >> 2) ^ (byte >> 4) ^ (byte >> 6)) & 3;
 }
 
+/** @param {any} [byte] */
 export function encodeByte(byte) {
   const c1 = C1[byte >> 4];
   const v1 = VOW[(byte >> 2) & 3];
@@ -62,6 +71,7 @@ export function encodeByte(byte) {
   return `${c1}${v1}${c2}${parity}`;
 }
 
+/** @param {any} [word] */
 export function decodeByte(word) {
   if (typeof word !== "string" || word.length !== 4) return null;
   const i1 = C1.indexOf(word[0]);
@@ -74,20 +84,24 @@ export function decodeByte(word) {
   return byte;
 }
 
+/** @param {any} [group] @param {any} [member] @param {any} [bytes] */
 function lineCheck(group, member, bytes) {
   const head = te.encode(`${LINE}|g${group}|m${member}|x${bytes[bytes.length - 1]}|`);
   return sha384(new Uint8Array([...head, ...bytes])).slice(0, LINE_CHECK);
 }
 
+/** @param {any} [salt] @param {any} [secret] */
 function secretCheckOf(salt, secret) {
   return bytesToHex(sha384(new Uint8Array([...te.encode(`${CAPSULE_TYPE}|secret-check|`), ...salt, ...secret])));
 }
 
+/** @param {any} [group] @param {any} [member] @param {any} [bytes] */
 function encodeShare(group, member, bytes) {
   const words = [...bytes, ...lineCheck(group, member, bytes)].map((byte) => encodeByte(byte));
   return words.join(" ");
 }
 
+/** @param {any} [line] */
 function parseLine(line) {
   if (typeof line !== "string") return null;
   const parts = line.trim().split(/\s+/);
@@ -118,18 +132,22 @@ function parseLine(line) {
   return { group: g, member: m, bytes: payload };
 }
 
+/** @param {any} [share] */
 function shareHash(share) {
   return bytesToHex(sha384(te.encode(canonical({ t: "qv-capsule-share@2", group: share.group, member: share.member, bytes: b64(share.bytes) }))));
 }
 
+/** @param {any} [share] */
 function lineOf(share) {
   return `${LINE} g${share.group} m${share.member} ${encodeShare(share.group, share.member, share.bytes)}`;
 }
 
+/** @param {any} [statement] */
 function signedBytes(statement) {
   return te.encode(`qv-capsule@1|${bytesToHex(sha384(te.encode(canonical(statement))))}`);
 }
 
+/** @param {any} [pack] @param {any} [trust] */
 function verifyCapsule(pack, trust) {
   if (pack?.statement?.type !== CAPSULE_TYPE) return fail("not a qv-capsule@2");
   if (pack.statement.groups?.t !== 2 || pack.statement.members?.t !== 2) return fail("threshold was downgraded");
@@ -203,6 +221,7 @@ export async function dealCapsule(secret = randomBytes(32), signer = createSigne
   return { ok: true, pack, lines, shares: shares.length, trust: signer.trust };
 }
 
+/** @param {any} [line] */
 export function checkShareLine(line) {
   const share = parseLine(line);
   if (share?.relabeled) return fail("label does not match this line");
@@ -210,8 +229,10 @@ export function checkShareLine(line) {
   return { ok: true, group: share.group, member: share.member, detail: "Checksum held. The secret was not required." };
 }
 
+/** @param {any} [lines] */
 export function inspectLines(lines) {
   if (!Array.isArray(lines)) return fail("share line refused");
+  /** @type {any} */
   const found = [];
   for (const line of lines) {
     const share = parseLine(line);
@@ -221,10 +242,10 @@ export function inspectLines(lines) {
   const missing = [];
   for (let group = 1; group <= 3; group += 1) {
     for (let member = 1; member <= 3; member += 1) {
-      if (!found.some((share) => share.group === group && share.member === member)) missing.push(`g${group}m${member}`);
+      if (!found.some(/** @param {any} [share] */ (share) => share.group === group && share.member === member)) missing.push(`g${group}m${member}`);
     }
   }
-  const groupsReady = [1, 2, 3].filter((group) => new Set(found.filter((share) => share.group === group).map((share) => share.member)).size >= 2);
+  const groupsReady = [1, 2, 3].filter((group) => new Set(found.filter(/** @param {any} [share] */ (share) => share.group === group).map(/** @param {any} [share] */ (share) => share.member)).size >= 2);
   return {
     ok: true,
     missing,
@@ -234,6 +255,7 @@ export function inspectLines(lines) {
   };
 }
 
+/** @param {any} [lines] @param {any} [pack] @param {any} [trust] */
 export async function openCapsule(lines, pack, trust) {
   const verdict = verifyCapsule(pack, trust);
   if (!verdict.ok) return verdict;
@@ -253,12 +275,12 @@ export async function openCapsule(lines, pack, trust) {
     list.push(share);
     byGroup.set(share.group, list);
   }
-  const ready = [...byGroup.values()].filter((list) => new Set(list.map((item) => item.member)).size >= 2);
+  const ready = [...byGroup.values()].filter((list) => new Set(list.map(/** @param {any} [item] */ (item) => item.member)).size >= 2);
   if (ready.length < 2) return fail(ready.length === 0 ? "threshold is 2" : "one group is not enough");
   try {
     const groupShares = [];
     for (const list of ready.slice(0, 2)) {
-      groupShares.push(await combine(list.slice(0, 2).map((item) => item.bytes)));
+      groupShares.push(await combine(list.slice(0, 2).map(/** @param {any} [item] */ (item) => item.bytes)));
     }
     const secret = await combine(groupShares);
     const salt = hexToBytes(pack.statement.checkSalt);

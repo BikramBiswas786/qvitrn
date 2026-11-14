@@ -15,13 +15,23 @@ import { slh_dsa_sha2_128f } from "@noble/post-quantum/slh-dsa.js";
 import { combine, split } from "shamir-secret-sharing";
 import { createTrustRoot, isPinned, shortOwner } from "../trust/trust.mjs";
 
+/**
+ * A refusal. Typed loosely so callers can read the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
+function refuse(detail) {
+  return { ok: false, detail };
+}
+
 export const ENVELOPE_TYPE = "qv-key-continuity@1";
 export const SLH_ID = "SLH-DSA-SHA2-128f";
 export const DSA_ID = "ML-DSA-65";
 export const ENVELOPE_PURPOSE = "recovery-envelope";
 const SELF_CONSISTENT = "self-consistent only: the signing keys came with this file and no pinned record was checked";
 
-/** Pin the envelope signing keys in a trust root the envelope does not carry. */
+/** Pin the envelope signing keys in a trust root the envelope does not carry. * @param {any} [signing]
+ */
 function pinEnvelopeSigner(signing) {
   return createTrustRoot("recovery envelope signer", [
     { purpose: `${ENVELOPE_PURPOSE}/${DSA_ID}`, algorithm: DSA_ID, publicKey: signing.dsaPk },
@@ -29,9 +39,10 @@ function pinEnvelopeSigner(signing) {
   ]).trust;
 }
 
+/** @param {any} [signatures] @param {any} [registry] @param {any} [trust] */
 function signerPinned(signatures, registry, trust) {
-  const dsaKey = registry.find((item) => item.keyId === signatures?.mlDsa65?.keyId);
-  const slhKey = registry.find((item) => item.keyId === signatures?.slhDsa?.keyId);
+  const dsaKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures?.mlDsa65?.keyId);
+  const slhKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures?.slhDsa?.keyId);
   if (!dsaKey || !slhKey) return false;
   return isPinned(trust, `${ENVELOPE_PURPOSE}/${DSA_ID}`, unb64(dsaKey.publicKey)) && isPinned(trust, `${ENVELOPE_PURPOSE}/${SLH_ID}`, unb64(slhKey.publicKey));
 }
@@ -39,18 +50,21 @@ const ALLOWED_SIGNATURES = [DSA_ID, SLH_ID];
 
 const te = new TextEncoder();
 
+/** @param {any} [n] */
 function random(n) {
   const out = new Uint8Array(n);
   crypto.getRandomValues(out);
   return out;
 }
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -58,24 +72,31 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [value] */
 function utf8(value) {
   return te.encode(value);
 }
 
+/** @param {any} [bytes] */
 function hex(bytes) {
   return bytesToHex(bytes);
 }
 
+/** @param {any} [value] */
 function digestBytes(value) {
   const bytes = typeof value === "string" ? utf8(value) : value;
   return `sha384:${hex(sha384(bytes))}`;
 }
 
+/**
+ * @param {any} [value]
+ * @returns {string}
+ */
 export function canonical(value) {
   if (value === null) return "null";
   if (typeof value === "string") {
     for (const char of value) {
-      const code = char.codePointAt(0);
+      const code = char.codePointAt(0) ?? 0;
       if (code >= 0xd800 && code <= 0xdfff) throw new Error("invalid unicode");
     }
     return JSON.stringify(value);
@@ -95,6 +116,7 @@ export function canonical(value) {
   throw new Error("unsupported value");
 }
 
+/** @param {any} [text] */
 export function assertNoDuplicateKeys(text) {
   let i = 0;
   const stack = [];
@@ -111,7 +133,7 @@ export function assertNoDuplicateKeys(text) {
       i += 1;
       while (text[i] === " " || text[i] === "\n") i += 1;
       if (text[i] === ":" && stack.at(-1) instanceof Set) {
-        const keys = stack.at(-1);
+        const keys = /** @type {Set<string>} */ (stack.at(-1));
         if (keys.has(token)) throw new Error("duplicate key");
         keys.add(token);
       }
@@ -125,22 +147,26 @@ export function assertNoDuplicateKeys(text) {
   return true;
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha384:${hex(sha384(publicKey)).slice(0, 32)}`;
 }
 
+/** @param {any} [publicKey] */
 function claimantFingerprint(publicKey) {
   return digestBytes(publicKey);
 }
 
 export const CLAIMANT_AUTH_TYPE = "qv-claimant-auth@1";
 
+/** @param {any} [value] */
 function asPublicKey(value) {
   if (value instanceof Uint8Array) return value;
   if (typeof value === "string") return unb64(value);
   throw new Error("claimant public key missing");
 }
 
+/** @param {any} [signing] */
 function materializeSigning(signing) {
   if (signing?.dsaSk && signing?.slhSk) return signing;
   if (!signing?.dsaSkB64 || !signing?.slhSkB64) throw new Error("owner signing key missing");
@@ -154,6 +180,7 @@ function materializeSigning(signing) {
   };
 }
 
+/** @param {any} [signing] */
 function exportOwnerSigning(signing) {
   return {
     type: "qv-owner-signing@1",
@@ -167,16 +194,17 @@ function exportOwnerSigning(signing) {
   };
 }
 
+/** @param {any} [signing] @param {any} [envelope] @param {any} [claimantPublicKey] */
 export function authorizeClaimant(signing, envelope, claimantPublicKey) {
-  if (!envelope?.vaultId || !envelope?.packageDigest) return { ok: false, detail: "envelope missing" };
+  if (!envelope?.vaultId || !envelope?.packageDigest) return refuse("envelope missing");
   let pk;
   let signer;
   try {
     pk = asPublicKey(claimantPublicKey);
-    if (pk.length !== 1184) return { ok: false, detail: "claimant public key is not ML-KEM-768" };
+    if (pk.length !== 1184) return refuse("claimant public key is not ML-KEM-768");
     signer = materializeSigning(signing);
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
   const body = {
     type: CLAIMANT_AUTH_TYPE,
@@ -189,8 +217,9 @@ export function authorizeClaimant(signing, envelope, claimantPublicKey) {
   return { ok: true, auth: { ...body, signatures: signBody(body, signer) } };
 }
 
+/** @param {any} [auth] @param {any} [envelope] */
 export function verifyClaimantAuth(auth, envelope) {
-  const fail = (detail) => ({ ok: false, detail, claimantFingerprint: "", nonce: "" });
+  const fail = /** @param {any} [detail] */ (detail) => ({ ok: false, detail, claimantFingerprint: "", nonce: "" });
   if (!auth || auth.type !== CLAIMANT_AUTH_TYPE) return fail("claimant authorization missing");
   const { signatures, ...body } = auth;
   if (body.vaultId !== envelope.vaultId || body.epoch !== envelope.epoch || body.packageDigest !== envelope.packageDigest) {
@@ -202,39 +231,48 @@ export function verifyClaimantAuth(auth, envelope) {
   return { ok: true, detail: "", claimantFingerprint: body.claimantFingerprint, nonce: body.nonce };
 }
 
+/** @param {any} [session] @param {any} [claimantPublicKey] */
 export function authorizeOnSession(session, claimantPublicKey) {
   return authorizeClaimant(session.signing, currentEnvelope(session), claimantPublicKey);
 }
 
+/** @param {any} [ownerSigning] @param {any} [publicPack] @param {any} [claimantPublicKey] */
 export function authorizeFromOwner(ownerSigning, publicPack, claimantPublicKey) {
-  if (!publicPack?.envelope) return { ok: false, detail: "public pack missing" };
+  if (!publicPack?.envelope) return refuse("public pack missing");
   return authorizeClaimant(ownerSigning, publicPack.envelope, claimantPublicKey);
 }
 
+/** @param {any} [parts] */
 function infoFor(parts) {
   return utf8(["qv-key-continuity@1", ...parts].join("|"));
 }
 
+/** @param {any} [kek] @param {any} [plaintext] */
 function wrapKey(kek, plaintext) {
   return aeskw(kek).encrypt(plaintext);
 }
 
+/** @param {any} [kek] @param {any} [ciphertext] */
 function unwrapKey(kek, ciphertext) {
   return aeskw(kek).decrypt(ciphertext);
 }
 
+/** @param {any} [kek] @param {any} [share] */
 function wrapShare(kek, share) {
   return aeskwp(kek).encrypt(share);
 }
 
+/** @param {any} [kek] @param {any} [ciphertext] */
 function unwrapShare(kek, ciphertext) {
   return aeskwp(kek).decrypt(ciphertext);
 }
 
+/** @param {any} [ikm] @param {any} [salt] @param {any} [parts] */
 function derive(ikm, salt, parts) {
   return hkdf(sha384, ikm, salt, infoFor(parts), 32);
 }
 
+/** @param {any} [dek] @param {any} [plaintext] */
 function sealFile(dek, plaintext) {
   const nonce = random(12);
   const ciphertext = gcm(dek, nonce).encrypt(utf8(plaintext));
@@ -242,15 +280,18 @@ function sealFile(dek, plaintext) {
   return { nonce, ciphertext, packageDigest };
 }
 
+/** @param {any} [dek] @param {any} [nonce] @param {any} [ciphertext] */
 function openFile(dek, nonce, ciphertext) {
   const plain = gcm(dek, nonce).decrypt(ciphertext);
   return new TextDecoder().decode(plain);
 }
 
+/** @param {any} [plaintext] */
 function commitmentOf(plaintext) {
   return digestBytes(utf8(plaintext));
 }
 
+/** @param {any} [body] @param {any} [signing] */
 function signBody(body, signing) {
   const bytes = utf8(canonical(body));
   return {
@@ -261,28 +302,30 @@ function signBody(body, signing) {
   };
 }
 
+/** @param {any} [body] @param {any} [signatures] @param {any} [registry] */
 function verifySignatures(body, signatures, registry) {
-  if (!signatures?.mlDsa65 || !signatures?.slhDsa) return { ok: false, detail: "both signatures are required" };
+  if (!signatures?.mlDsa65 || !signatures?.slhDsa) return refuse("both signatures are required");
   if (!ALLOWED_SIGNATURES.includes(signatures.mlDsa65.algorithm) || signatures.mlDsa65.algorithm !== DSA_ID) {
-    return { ok: false, detail: "unknown or downgraded ML-DSA algorithm" };
+    return refuse("unknown or downgraded ML-DSA algorithm");
   }
-  if (signatures.slhDsa.algorithm !== SLH_ID) return { ok: false, detail: "unknown or downgraded SLH-DSA algorithm" };
-  const dsaKey = registry.find((item) => item.keyId === signatures.mlDsa65.keyId);
-  const slhKey = registry.find((item) => item.keyId === signatures.slhDsa.keyId);
-  if (!dsaKey || !slhKey) return { ok: false, detail: "signing key is not in the registry" };
-  if (dsaKey.state === "COMPROMISED" || slhKey.state === "COMPROMISED") return { ok: false, detail: "signing key is compromised" };
+  if (signatures.slhDsa.algorithm !== SLH_ID) return refuse("unknown or downgraded SLH-DSA algorithm");
+  const dsaKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures.mlDsa65.keyId);
+  const slhKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures.slhDsa.keyId);
+  if (!dsaKey || !slhKey) return refuse("signing key is not in the registry");
+  if (dsaKey.state === "COMPROMISED" || slhKey.state === "COMPROMISED") return refuse("signing key is compromised");
   let bytes;
   try {
     bytes = utf8(canonical(body));
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
   const dsaOk = ml_dsa65.verify(unb64(signatures.mlDsa65.value), bytes, unb64(dsaKey.publicKey));
   const slhOk = slh_dsa_sha2_128f.verify(unb64(signatures.slhDsa.value), bytes, unb64(slhKey.publicKey));
-  if (!dsaOk || !slhOk) return { ok: false, detail: "a signature did not verify" };
+  if (!dsaOk || !slhOk) return refuse("a signature did not verify");
   return { ok: true };
 }
 
+/** @param {any} [keyId] @param {any} [algorithm] @param {any} [publicKey] @param {any} [state] */
 function registryEntry(keyId, algorithm, publicKey, state) {
   return { keyId, algorithm, publicKey: b64(publicKey), state, fingerprint: fingerprint(publicKey) };
 }
@@ -291,7 +334,7 @@ const epochPads = new WeakMap();
 const epochBeacons = new WeakMap();
 const epochWitnesses = new WeakMap();
 
-/** @param {Uint8Array} left @param {Uint8Array} right */
+/** @param {...Uint8Array} parts */
 function concatBytes(...parts) {
   const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
   let offset = 0;
@@ -314,11 +357,13 @@ function rememberBeacon(envelope, beacon) {
   return envelope;
 }
 
+/** @param {any} [envelope] @param {any} [witness] */
 function rememberWitness(envelope, witness) {
   epochWitnesses.set(envelope, witness);
   return envelope;
 }
 
+/** @param {any} [value] @param {any} [envelope] */
 function asWitness(value, envelope) {
   if (value instanceof Uint8Array && value.length === 32) return value;
   if (typeof value === "string" && value.length > 0) {
@@ -345,7 +390,7 @@ function asBeacon(value, envelope) {
       return null;
     }
   }
-  if (value?.beaconB64) return asBeacon(value.beaconB64, null);
+  if (typeof value === "object" && value && "beaconB64" in value && value.beaconB64) return asBeacon(value.beaconB64, null);
   if (envelope && epochBeacons.has(envelope)) return epochBeacons.get(envelope);
   return null;
 }
@@ -361,13 +406,14 @@ function asPad(value, envelope) {
       return null;
     }
   }
-  if (value?.padB64) return asPad(value.padB64, null);
+  if (typeof value === "object" && value && "padB64" in value && value.padB64) return asPad(value.padB64, null);
   if (envelope && epochPads.has(envelope)) return epochPads.get(envelope);
   return null;
 }
 
+/** @param {any} [vaultId] @param {any} [epoch] @param {any} [shares] */
 function padShareFiles(vaultId, epoch, shares) {
-  return shares.map((share) => ({
+  return shares.map(/** @param {any} [share] */ (share) => ({
     type: "qv-pad-share@1",
     vaultId,
     epoch,
@@ -376,8 +422,9 @@ function padShareFiles(vaultId, epoch, shares) {
   }));
 }
 
+/** @param {any} [vaultId] @param {any} [epoch] @param {any} [shares] */
 function beaconShareFiles(vaultId, epoch, shares) {
-  return shares.map((share) => ({
+  return shares.map(/** @param {any} [share] */ (share) => ({
     type: "qv-beacon-share@1",
     vaultId,
     epoch,
@@ -386,6 +433,7 @@ function beaconShareFiles(vaultId, epoch, shares) {
   }));
 }
 
+/** @param {any} [vaultId] @param {any} [epoch] @param {any} [beacon] */
 function beaconFile(vaultId, epoch, beacon) {
   return {
     type: "qv-epoch-beacon@1",
@@ -396,8 +444,9 @@ function beaconFile(vaultId, epoch, beacon) {
   };
 }
 
+/** @param {any} [vaultId] @param {any} [epoch] @param {any} [shares] */
 function witnessShareFiles(vaultId, epoch, shares) {
-  return shares.map((share) => ({
+  return shares.map(/** @param {any} [share] */ (share) => ({
     type: "qv-witness-share@1",
     vaultId,
     epoch,
@@ -406,6 +455,7 @@ function witnessShareFiles(vaultId, epoch, shares) {
   }));
 }
 
+/** @param {any} [vaultId] @param {any} [epoch] @param {any} [witness] */
 function witnessFile(vaultId, epoch, witness) {
   return {
     type: "qv-epoch-witness@1",
@@ -418,9 +468,9 @@ function witnessFile(vaultId, epoch, witness) {
 
 /** @param {Uint8Array | string | { padB64?: string, shareB64?: string, shares?: unknown[] } | unknown[] | null | undefined} value @param {object | null | undefined} [envelope] */
 async function resolvePad(value, envelope) {
-  const direct = asPad(value, envelope);
+  const direct = Array.isArray(value) ? null : asPad(/** @type {any} */ (value), envelope);
   if (direct) return direct;
-  const list = Array.isArray(value) ? value : value?.shares;
+  const list = Array.isArray(value) ? value : /** @type {any} */ (value)?.shares;
   if (!Array.isArray(list) || list.length < 2) return null;
   const shares = [];
   for (const item of list) {
@@ -441,18 +491,21 @@ async function resolvePad(value, envelope) {
   }
 }
 
+/** @param {any} [value] @param {any} [envelope] */
 async function resolveWitness(value, envelope) {
   const direct = asWitness(value, envelope);
   if (direct) return direct;
   return resolvePad(value, null);
 }
 
+/** @param {any} [value] @param {any} [envelope] */
 async function resolveBeacon(value, envelope) {
   const direct = asBeacon(value, envelope);
   if (direct) return direct;
   return resolvePad(value, null);
 }
 
+/** @param {any} [dek] @param {any} [vaultId] @param {any} [epoch] @param {any} [packageDigest] @param {any} [guardians] */
 async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   const root = random(32);
   const pad = random(32);
@@ -465,7 +518,7 @@ async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   const recoverySalt = random(32);
   const recoveryKek = derive(concatBytes(root, pad, beacon, witness), recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-root", "AES-KW"]);
   const wrappedDek = wrapKey(recoveryKek, dek);
-  const wrappedShares = guardians.map((guardian, index) => {
+  const wrappedShares = guardians.map(/** @param {any} [guardian] @param {any} [index] */ (guardian, index) => {
     const salt = random(32);
     const { cipherText, sharedSecret } = ml_kem768.encapsulate(guardian.publicKey);
     const kek = derive(sharedSecret, salt, [vaultId, String(epoch), packageDigest, guardian.fingerprint, String(index + 1), "AES-KWP"]);
@@ -482,6 +535,7 @@ async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   return { root, recoverySalt, wrappedDek, wrappedShares, pad, padShares, beacon, beaconShares, witness, witnessShares, padDigest: digestBytes(pad), beaconDigest: digestBytes(beacon), witnessDigest: digestBytes(witness) };
 }
 
+/** @param {any} [dek] @param {any} [vaultId] @param {any} [epoch] @param {any} [packageDigest] @param {any} [recipient] */
 function primaryWrap(dek, vaultId, epoch, packageDigest, recipient) {
   const salt = random(32);
   const { cipherText, sharedSecret } = ml_kem768.encapsulate(recipient.publicKey);
@@ -496,6 +550,7 @@ function primaryWrap(dek, vaultId, epoch, packageDigest, recipient) {
   };
 }
 
+/** @param {any} [input] */
 function publicBody(input) {
   return {
     type: ENVELOPE_TYPE,
@@ -551,6 +606,7 @@ function publicBody(input) {
   };
 }
 
+/** @param {any} [body] @param {any} [signing] @param {any} [pad] @param {any} [beacon] @param {any} [witness] */
 function finishEnvelope(body, signing, pad, beacon, witness) {
   const digest = digestBytes(utf8(canonical(body)));
   const signed = { ...body, anchor: { ...body.anchor, digest } };
@@ -630,12 +686,14 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
   };
 }
 
+/** @param {any} [session] */
 export function currentEnvelope(session) {
   return session.envelopes[session.envelopes.length - 1];
 }
 
+/** @param {any} [session] */
 export function openWithPrimary(session) {
-  if (session.primaryDisabled) return { ok: false, detail: "primary test key is disabled" };
+  if (session.primaryDisabled) return refuse("primary test key is disabled");
   try {
     const envelope = currentEnvelope(session);
     const wrap = envelope.primaryWrap;
@@ -646,42 +704,44 @@ export function openWithPrimary(session) {
     const matched = session.plaintext == null || plain === session.plaintext;
     return { ok: matched, plaintext: plain, detail: matched ? "primary key opened the synthetic file" : "plaintext mismatch" };
   } catch {
-    return { ok: false, detail: "primary open failed" };
+    return refuse("primary open failed");
   }
 }
 
+/** @param {any} [session] @param {any} [index] */
 function guardianByIndex(session, index) {
-  return session.guardians.find((item) => item.index === index);
+  return session.guardians.find(/** @param {any} [item] */ (item) => item.index === index);
 }
 
+/** @param {any} [session] @param {any} [index] @param {any} [claimantPublicKey] @param {any} [auth] */
 export function releaseShare(session, index, claimantPublicKey, auth) {
   const envelope = currentEnvelope(session);
   const guardian = guardianByIndex(session, index);
-  const record = envelope.shares.find((item) => item.index === index);
-  if (!guardian || !record) return { ok: false, detail: "guardian missing" };
-  if (guardian.state !== "ACTIVE" || record.state !== "ACTIVE") return { ok: false, detail: "guardian is not active" };
-  if (guardian.fingerprint !== record.guardianFingerprint) return { ok: false, detail: "guardian key does not match this epoch's share" };
+  const record = envelope.shares.find(/** @param {any} [item] */ (item) => item.index === index);
+  if (!guardian || !record) return refuse("guardian missing");
+  if (guardian.state !== "ACTIVE" || record.state !== "ACTIVE") return refuse("guardian is not active");
+  if (guardian.fingerprint !== record.guardianFingerprint) return refuse("guardian key does not match this epoch's share");
   const checked = verifyClaimantAuth(auth, envelope);
   if (!checked.ok) return checked;
   let claimantKey;
   try {
     claimantKey = asPublicKey(claimantPublicKey);
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
   if (claimantFingerprint(claimantKey) !== checked.claimantFingerprint) {
-    return { ok: false, detail: "claimant key does not match the authorization" };
+    return refuse("claimant key does not match the authorization");
   }
   const spent = session.spentAuth instanceof Set ? session.spentAuth : (session.spentAuth = new Set());
   const spentKey = `${guardian.fingerprint}|${checked.nonce}`;
-  if (spent.has(spentKey)) return { ok: false, detail: "this guardian already released for that authorization" };
+  if (spent.has(spentKey)) return refuse("this guardian already released for that authorization");
   let share;
   try {
     const shared = ml_kem768.decapsulate(unb64(record.kemCiphertext), guardian.secretKey);
     const kek = derive(shared, unb64(record.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, guardian.fingerprint, String(index), "AES-KWP"]);
     share = unwrapShare(kek, unb64(record.wrappedShare));
   } catch {
-    return { ok: false, detail: "share unwrap failed" };
+    return refuse("share unwrap failed");
   }
   spent.add(spentKey);
   const { cipherText, sharedSecret } = ml_kem768.encapsulate(claimantKey);
@@ -701,6 +761,7 @@ export function releaseShare(session, index, claimantPublicKey, auth) {
   };
 }
 
+/** @param {any} [session] @param {any} [releases] @param {any} [claimantSecretKey] */
 export async function recoverWithReleases(session, releases, claimantSecretKey) {
   const envelope = currentEnvelope(session);
   const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, session.epochPad, session.epochBeacon, session.epochWitness);
@@ -714,6 +775,7 @@ export async function recoverWithReleases(session, releases, claimantSecretKey) 
   };
 }
 
+/** @param {any} [session] */
 export async function rotateRecipient(session) {
   const before = session.ciphertext.slice();
   const beforeDigest = session.packageDigest;
@@ -722,7 +784,7 @@ export async function rotateRecipient(session) {
   const epoch = session.epoch + 1;
   session.epoch = epoch;
   const recipient = { id: `owner-${epoch}`, publicKey: nextKeys.publicKey, fingerprint: fingerprint(nextKeys.publicKey) };
-  const registry = session.registry.map((item) => (item.keyId === "owner-1" || item.keyId.startsWith("owner-") ? { ...item, state: item.state === "ACTIVE" ? "RETIRED" : item.state } : item));
+  const registry = session.registry.map(/** @param {any} [item] */ (item) => (item.keyId === "owner-1" || item.keyId.startsWith("owner-") ? { ...item, state: item.state === "ACTIVE" ? "RETIRED" : item.state } : item));
   registry.push(registryEntry(recipient.id, "ML-KEM-768", nextKeys.publicKey, "ACTIVE"));
   const recovery = await recoveryMaterial(session.dek, session.vaultId, epoch, session.packageDigest, session.guardians);
   const envelope = finishEnvelope(
@@ -758,6 +820,7 @@ export async function rotateRecipient(session) {
   return { ok: unchanged && envelope.anchor.digest !== beforeAnchor, ciphertextUnchanged: unchanged, previousAnchor: beforeAnchor, detail: "rotation changed the sidecar only" };
 }
 
+/** @param {any} [session] */
 export async function compromise(session) {
   const oldDek = session.dek.slice();
   const oldNonce = session.nonce.slice();
@@ -811,6 +874,7 @@ export async function compromise(session) {
   };
 }
 
+/** @param {any} [session] */
 export function toPublicBundle(session) {
   const envelope = currentEnvelope(session);
   return {
@@ -828,6 +892,9 @@ export function toPublicBundle(session) {
 /**
  * Check an envelope. With `trust` (a trust root the file does not carry), both signing keys must be pinned there.
  * Without it the pass is labelled "self-consistent only": the keys came with the file.
+ * @param {any} [bundle]
+ * @param {any} [trust]
+ * @returns {{ ok: boolean, checks: Record<string, boolean>, detail: string, assurance: string, limits?: any, ignored?: any }}
  */
 export function verifyBundle(bundle, trust) {
   const envelope = bundle?.envelope ?? bundle;
@@ -837,7 +904,7 @@ export function verifyBundle(bundle, trust) {
   try {
     canonicalBody = canonical(body);
     assertNoDuplicateKeys(canonicalBody);
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return { ok: false, checks: { package_integrity: false }, detail: error.message, assurance: "none" };
   }
   const pre = { ...body, anchor: { ...body.anchor, digest: null } };
@@ -866,6 +933,7 @@ export function verifyBundle(bundle, trust) {
   };
 }
 
+/** @param {any} [session] */
 export function exportProfileKits(session) {
   const envelope = currentEnvelope(session);
   const publicPack = {
@@ -879,7 +947,7 @@ export function exportProfileKits(session) {
     envelope,
     note: "This pack has no DEK, no ML-KEM private key, and no guardian secret. Move each guardian kit to its own browser profile. An automated run that creates the keys in one process is not a three-device ceremony.",
   };
-  const kits = session.guardians.map((guardian) => ({
+  const kits = session.guardians.map(/** @param {any} [guardian] */ (guardian) => ({
     type: "qv-guardian-kit@1",
     role: "guardian",
     id: guardian.id,
@@ -893,8 +961,9 @@ export function exportProfileKits(session) {
   return { publicPack, kits };
 }
 
+/** @param {any} [kit] @param {any} [claimantPublicKey] @param {any} [auth] */
 export function guardianReleaseFromKit(kit, claimantPublicKey, auth) {
-  if (!kit || kit.type !== "qv-guardian-kit@1") return { ok: false, detail: "not a guardian kit" };
+  if (!kit || kit.type !== "qv-guardian-kit@1") return refuse("not a guardian kit");
   const standIn = {
     guardians: [{
       id: kit.id,
@@ -909,24 +978,26 @@ export function guardianReleaseFromKit(kit, claimantPublicKey, auth) {
   return releaseShare(standIn, kit.index, claimantPublicKey, auth);
 }
 
+/** @param {any} [envelope] @param {any} [successor] */
 function superseded(envelope, successor) {
   const next = successor?.envelope ?? successor;
   if (!next) return null;
-  if (next.type !== ENVELOPE_TYPE) return { ok: false, detail: "successor is not an envelope" };
+  if (next.type !== ENVELOPE_TYPE) return refuse("successor is not an envelope");
   const verdict = verifyBundle({ envelope: next });
-  if (!verdict.ok) return { ok: false, detail: "successor signatures did not verify" };
+  if (!verdict.ok) return refuse("successor signatures did not verify");
   if (next.previousEnvelopeDigest === envelope?.envelopeDigest && next.vaultId === envelope?.vaultId && next.epoch > envelope.epoch) {
-    return { ok: false, detail: "this envelope was superseded. The successor is the current pack." };
+    return refuse("this envelope was superseded. The successor is the current pack.");
   }
   return null;
 }
 
+/** @param {any} [publicPack] @param {any} [releases] @param {any} [claimantSecretKey] @param {any} [successor] @param {any} [epochPad] @param {any} [epochBeacon] @param {any} [epochWitness] @param {any} [trust] */
 export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor, epochPad, epochBeacon, epochWitness, trust) {
   const blocked = superseded(publicPack?.envelope, successor);
   if (blocked) return blocked;
-  if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
+  if (!publicPack || publicPack.type !== "qv-profile-public@1") return refuse("not a public profile pack");
   const verdict = verifyBundle({ envelope: publicPack.envelope }, trust);
-  if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
+  if (!verdict.ok) return refuse(verdict.detail || "envelope signatures did not verify");
   const opened = await recoverWithReleases(
     {
       plaintext: null,
@@ -941,7 +1012,7 @@ export async function claimantOpenFromPack(publicPack, releases, claimantSecretK
   );
   if (typeof opened.plaintext !== "string") return opened;
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
-    return { ok: false, detail: "plaintext commitment did not match" };
+    return refuse("plaintext commitment did not match");
   }
   return { ...opened, ok: true, assurance: verdict.assurance };
 }
@@ -977,9 +1048,10 @@ export async function rehearseProfiles(plaintext = "synthetic-canary-qvitrn") {
 export const REHEARSAL_LABEL = "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER";
 export const REHEARSAL_TENANT = "rehearsal-testnet-local";
 
+/** @param {any} [index] */
 export function createGuardianIdentity(index) {
   const n = Number(index);
-  if (![1, 2, 3].includes(n)) return { ok: false, detail: "guardian index must be 1, 2, or 3" };
+  if (![1, 2, 3].includes(n)) return refuse("guardian index must be 1, 2, or 3");
   const keys = ml_kem768.keygen();
   const id = `guardian-${n}`;
   const fp = fingerprint(keys.publicKey);
@@ -1005,6 +1077,7 @@ export function createGuardianIdentity(index) {
   };
 }
 
+/** @param {any} [card] */
 function cardToGuardian(card) {
   if (!card || card.type !== "qv-guardian-public@1") throw new Error("not a guardian public card");
   if (card.secretKeyB64 || card.secretKey) throw new Error("public card carried a secret");
@@ -1013,15 +1086,16 @@ function cardToGuardian(card) {
   return { id: card.id, index: card.index, publicKey, fingerprint: card.fingerprint, state: card.state || "ACTIVE" };
 }
 
+/** @param {any} [plaintext] @param {any} [cards] */
 export async function createOwnerPack(plaintext, cards) {
-  if (!Array.isArray(cards) || cards.length !== 3) return { ok: false, detail: "three public cards are required" };
+  if (!Array.isArray(cards) || cards.length !== 3) return refuse("three public cards are required");
   let guardians;
   try {
     guardians = cards.map(cardToGuardian).sort((a, b) => a.index - b.index);
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
-  if (guardians.map((item) => item.index).join(",") !== "1,2,3") return { ok: false, detail: "cards must be guardians 1, 2, and 3" };
+  if (guardians.map((item) => item.index).join(",") !== "1,2,3") return refuse("cards must be guardians 1, 2, and 3");
   const dek = random(32);
   const sealed = sealFile(dek, plaintext);
   const vaultId = `synthetic-${hex(random(8))}`;
@@ -1075,8 +1149,8 @@ export async function createOwnerPack(plaintext, cards) {
     note: "No DEK and no guardian secret. Each guardian generates a key on their own device and sends only a public card.",
   };
   const published = JSON.stringify(publicPack);
-  if (published.includes(b64(recovery.pad)) || published.includes(b64(recovery.beacon)) || published.includes(b64(recovery.witness)) || padShares.some((item) => published.includes(item.shareB64)) || beaconShares.some((item) => published.includes(item.shareB64))) {
-    return { ok: false, detail: "pad share leaked into the public pack" };
+  if (published.includes(b64(recovery.pad)) || published.includes(b64(recovery.beacon)) || published.includes(b64(recovery.witness)) || padShares.some(/** @param {any} [item] */ (item) => published.includes(item.shareB64)) || beaconShares.some(/** @param {any} [item] */ (item) => published.includes(item.shareB64))) {
+    return refuse("pad share leaked into the public pack");
   }
   return {
     ok: true,
@@ -1099,15 +1173,16 @@ export async function createOwnerPack(plaintext, cards) {
   };
 }
 
+/** @param {any} [publicPack] @param {any} [ownerKey] @param {any} [successor] @param {any} [trust] */
 export function openPackWithOwnerKey(publicPack, ownerKey, successor, trust) {
-  if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
+  if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return refuse("pack or owner key missing");
   if (Number.isInteger(ownerKey.minEpoch) && publicPack.envelope.epoch < ownerKey.minEpoch) {
-    return { ok: false, detail: "this owner key refuses an earlier epoch" };
+    return refuse("this owner key refuses an earlier epoch");
   }
   const blocked = superseded(publicPack.envelope, successor);
   if (blocked) return blocked;
   const verdict = verifyBundle({ envelope: publicPack.envelope }, trust);
-  if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
+  if (!verdict.ok) return refuse(verdict.detail || "envelope signatures did not verify");
   const opened = openWithPrimary({
     primaryDisabled: false,
     primarySk: unb64(ownerKey.secretKeyB64),
@@ -1118,14 +1193,15 @@ export function openPackWithOwnerKey(publicPack, ownerKey, successor, trust) {
   });
   if (typeof opened.plaintext !== "string") return opened;
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
-    return { ok: false, detail: "plaintext commitment did not match" };
+    return refuse("plaintext commitment did not match");
   }
   return { ...opened, ok: true, assurance: verdict.assurance };
 }
 
+/** @param {any} [identity] @param {any} [publicPack] @param {any} [claimantPublicKey] @param {any} [auth] */
 export function releaseFromIdentity(identity, publicPack, claimantPublicKey, auth) {
-  if (!identity || identity.type !== "qv-guardian-identity@1") return { ok: false, detail: "not a guardian identity" };
-  if (!publicPack?.envelope) return { ok: false, detail: "public pack missing" };
+  if (!identity || identity.type !== "qv-guardian-identity@1") return refuse("not a guardian identity");
+  if (!publicPack?.envelope) return refuse("public pack missing");
   if (!Array.isArray(identity.spentAuth)) identity.spentAuth = [];
   const spentAuth = new Set(identity.spentAuth);
   const release = guardianReleaseFromKit(
@@ -1149,8 +1225,9 @@ export function releaseFromIdentity(identity, publicPack, claimantPublicKey, aut
 export const SPENT_LOG_TYPE = "qv-spent-log@1";
 export const RECOVERY_RECEIPT_TYPE = "qv-recovery-receipt@1";
 
+/** @param {any} [releases] */
 export function spentLogFromReleases(releases) {
-  if (!Array.isArray(releases) || releases.length === 0) return { ok: false, detail: "no releases" };
+  if (!Array.isArray(releases) || releases.length === 0) return refuse("no releases");
   const entries = [];
   for (const release of releases) {
     if (!release || release.ok === false || !release.authNonce || !release.index) continue;
@@ -1163,7 +1240,7 @@ export function spentLogFromReleases(releases) {
       claimantFingerprint: release.claimantFingerprint,
     });
   }
-  if (entries.length === 0) return { ok: false, detail: "releases had no authorization nonce" };
+  if (entries.length === 0) return refuse("releases had no authorization nonce");
   return {
     ok: true,
     log: {
@@ -1174,9 +1251,10 @@ export function spentLogFromReleases(releases) {
   };
 }
 
+/** @param {any} [identity] @param {any} [log] */
 export function applySpentLog(identity, log) {
-  if (!identity || identity.type !== "qv-guardian-identity@1") return { ok: false, detail: "not a guardian identity" };
-  if (!log || log.type !== SPENT_LOG_TYPE || !Array.isArray(log.entries)) return { ok: false, detail: "not a spent log" };
+  if (!identity || identity.type !== "qv-guardian-identity@1") return refuse("not a guardian identity");
+  if (!log || log.type !== SPENT_LOG_TYPE || !Array.isArray(log.entries)) return refuse("not a spent log");
   if (!Array.isArray(identity.spentAuth)) identity.spentAuth = [];
   let added = 0;
   for (const entry of log.entries) {
@@ -1196,42 +1274,43 @@ export function applySpentLog(identity, log) {
   };
 }
 
+/** @param {any} [envelope] @param {any} [releases] @param {any} [claimantSecretKey] @param {any} [epochPad] @param {any} [epochBeacon] @param {any} [epochWitness] */
 async function reconstructFromReleases(envelope, releases, claimantSecretKey, epochPad, epochBeacon, epochWitness) {
   const verdict = verifyBundle({ envelope });
-  if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
+  if (!verdict.ok) return refuse(verdict.detail || "envelope signatures did not verify");
   if (!Array.isArray(releases) || releases.length < 2 || releases.length > 3 || new Set(releases.map((item) => item?.index)).size < 2) {
-    return { ok: false, detail: "two distinct guardian releases are required" };
+    return refuse("two distinct guardian releases are required");
   }
   const fingerprints = new Set(releases.map((item) => item?.claimantFingerprint));
   const nonces = new Set(releases.map((item) => item?.authNonce));
   if (fingerprints.size !== 1 || nonces.size !== 1 || !releases[0]?.claimantFingerprint || !releases[0]?.authNonce) {
-    return { ok: false, detail: "releases must share one claimant authorization" };
+    return refuse("releases must share one claimant authorization");
   }
   const claimantFingerprintValue = releases[0].claimantFingerprint;
   const authNonce = releases[0].authNonce;
   const shares = [];
   try {
     for (const release of releases) {
-      if (!release || release.ok === false) return { ok: false, detail: release?.detail || "release was not usable" };
-      if (![1, 2, 3].includes(release.index)) return { ok: false, detail: "two distinct guardian releases are required" };
+      if (!release || release.ok === false) return refuse(release?.detail || "release was not usable");
+      if (![1, 2, 3].includes(release.index)) return refuse("two distinct guardian releases are required");
       if (release.vaultId !== envelope.vaultId || release.epoch !== envelope.epoch || release.packageDigest !== envelope.packageDigest) {
-        return { ok: false, detail: "release is for a different file, epoch, or digest" };
+        return refuse("release is for a different file, epoch, or digest");
       }
       const shared = ml_kem768.decapsulate(unb64(release.kemCiphertext), claimantSecretKey);
       const kek = derive(shared, unb64(release.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "claimant-session", String(release.index), claimantFingerprintValue, authNonce, "AES-KWP"]);
       try {
         shares.push(unwrapShare(kek, unb64(release.wrappedShare)));
       } catch {
-        return { ok: false, detail: "claimant could not unwrap a share" };
+        return refuse("claimant could not unwrap a share");
       }
     }
     const root = await combine(shares);
     const pad = await resolvePad(epochPad, envelope);
-    if (!pad || digestBytes(pad) !== envelope.recoveryWrap?.padDigest) return { ok: false, detail: "epoch pad missing or wrong" };
+    if (!pad || digestBytes(pad) !== envelope.recoveryWrap?.padDigest) return refuse("epoch pad missing or wrong");
     const beacon = await resolveBeacon(epochBeacon, envelope);
-    if (!beacon || digestBytes(beacon) !== envelope.recoveryWrap?.beaconDigest) return { ok: false, detail: "epoch beacon missing or wrong" };
+    if (!beacon || digestBytes(beacon) !== envelope.recoveryWrap?.beaconDigest) return refuse("epoch beacon missing or wrong");
     const witness = await resolveWitness(epochWitness, envelope);
-    if (!witness || digestBytes(witness) !== envelope.recoveryWrap?.witnessDigest) return { ok: false, detail: "epoch witness missing or wrong" };
+    if (!witness || digestBytes(witness) !== envelope.recoveryWrap?.witnessDigest) return refuse("epoch witness missing or wrong");
     const kek = derive(concatBytes(root, pad, beacon, witness), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
     const dek = unwrapKey(kek, unb64(envelope.recoveryWrap.wrappedDek));
     const plaintext = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
@@ -1244,27 +1323,28 @@ async function reconstructFromReleases(envelope, releases, claimantSecretKey, ep
       indexes: releases.map((item) => item.index),
     };
   } catch {
-    return { ok: false, detail: "recovery failed closed" };
+    return refuse("recovery failed closed");
   }
 }
 
+/** @param {any} [publicPack] @param {any} [releases] @param {any} [claimantSecretKey] @param {any} [epochPad] @param {any} [epochBeacon] @param {any} [epochWitness] */
 export async function settleRecovery(publicPack, releases, claimantSecretKey, epochPad, epochBeacon, epochWitness) {
-  if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
+  if (!publicPack || publicPack.type !== "qv-profile-public@1") return refuse("not a public profile pack");
   const envelope = publicPack.envelope;
   const prior = verifyBundle({ envelope });
-  if (!prior.ok) return { ok: false, detail: prior.detail || "envelope signatures did not verify" };
+  if (!prior.ok) return refuse(prior.detail || "envelope signatures did not verify");
   const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, asPad(epochPad, envelope) ?? epochPad, asBeacon(epochBeacon, envelope) ?? epochBeacon, asWitness(epochWitness, envelope) ?? epochWitness);
   if (!opened.ok) return opened;
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
-    return { ok: false, detail: "plaintext commitment did not match" };
+    return refuse("plaintext commitment did not match");
   }
   let guardians;
   try {
-    guardians = guardiansFromEnvelope(envelope).filter((item) => item.state === "ACTIVE");
-  } catch (error) {
-    return { ok: false, detail: error.message };
+    guardians = guardiansFromEnvelope(envelope).filter(/** @param {any} [item] */ (item) => item.state === "ACTIVE");
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
-  if (guardians.length !== 3) return { ok: false, detail: "settlement needs three active guardian public keys" };
+  if (guardians.length !== 3) return refuse("settlement needs three active guardian public keys");
   const epoch = envelope.epoch + 1;
   const primary = ml_kem768.keygen();
   const dsa = ml_dsa65.keygen();
@@ -1278,7 +1358,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     slhSk: slh.secretKey,
   };
   const recipient = { id: `holder-e${epoch}`, publicKey: primary.publicKey, fingerprint: fingerprint(primary.publicKey) };
-  const registry = (envelope.registry || []).map((item) => {
+  const registry = (envelope.registry || []).map(/** @param {any} [item] */ (item) => {
     const retiring = item.algorithm === DSA_ID || item.algorithm === SLH_ID || item.keyId === envelope.primaryWrap?.recipientId;
     if (retiring && item.state === "ACTIVE") return { ...item, state: "RETIRED" };
     return item;
@@ -1321,7 +1401,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     recovery.witness,
   );
   const verdict = verifyBundle({ envelope: next });
-  if (!verdict.ok) return { ok: false, detail: verdict.detail || "settled envelope did not verify" };
+  if (!verdict.ok) return refuse(verdict.detail || "settled envelope did not verify");
   const publicPackNext = {
     ...publicPack,
     envelope: next,
@@ -1329,7 +1409,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     note: "New holder key. Same ciphertext and package digest. The dealer of this epoch is whoever opened the shares. Not DKG. Not Feldman VSS.",
   };
   if (/secretKey|dsaSk|slhSk|dekB64|padB64|beaconB64|witnessB64/.test(JSON.stringify(publicPackNext))) {
-    return { ok: false, detail: "settlement refused to publish a secret" };
+    return refuse("settlement refused to publish a secret");
   }
   const receipt = {
     ...recoveryReceipt,
@@ -1371,21 +1451,22 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
   };
 }
 
+/** @param {any} [receipt] @param {any} [publicPack] */
 export function verifyRecoveryReceipt(receipt, publicPack) {
-  if (!receipt || receipt.type !== RECOVERY_RECEIPT_TYPE) return { ok: false, detail: "not a recovery receipt" };
+  if (!receipt || receipt.type !== RECOVERY_RECEIPT_TYPE) return refuse("not a recovery receipt");
   const envelope = publicPack?.envelope;
-  if (!envelope) return { ok: false, detail: "pack missing" };
+  if (!envelope) return refuse("pack missing");
   const verdict = verifyBundle({ envelope });
-  if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
+  if (!verdict.ok) return refuse(verdict.detail || "envelope signatures did not verify");
   const committed = envelope.recoveryReceipt;
   if (!committed || committed.spentNonce !== receipt.spentNonce || committed.claimantFingerprint !== receipt.claimantFingerprint) {
-    return { ok: false, detail: "receipt is not the one signed into this envelope" };
+    return refuse("receipt is not the one signed into this envelope");
   }
   if (envelope.epoch !== receipt.toEpoch || envelope.packageDigest !== receipt.packageDigest) {
-    return { ok: false, detail: "receipt does not match this epoch or digest" };
+    return refuse("receipt does not match this epoch or digest");
   }
   if (envelope.previousEnvelopeDigest !== receipt.previousEnvelopeDigest) {
-    return { ok: false, detail: "receipt does not point at the previous envelope" };
+    return refuse("receipt does not point at the previous envelope");
   }
   return { ok: true, detail: "receipt matches the signed envelope. It does not burn an epoch pad the holder already saved." };
 }
@@ -1455,6 +1536,7 @@ export async function rehearseSeparated(plaintext = "synthetic-separated-canary"
 }
 
 export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
+  /** @type {Record<string | number, any>} */
   const devices = {
     1: createGuardianIdentity(1),
     2: createGuardianIdentity(2),
@@ -1464,11 +1546,12 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
     return fileExchangeFail("identity failed");
   }
   let wireCards;
+  /** @type {any} */
   let wirePack;
   let wireClaimant;
   try {
     wireCards = [1, 2, 3].map((index) => publicHandoff(devices[index].publicCard));
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return fileExchangeFail(error.message);
   }
   const owner = await createOwnerPack(plaintext, wireCards);
@@ -1530,17 +1613,19 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
         },
       ],
     };
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return fileExchangeFail(error.message);
   }
 }
 
+/** @param {any} [value] */
 function publicHandoff(value) {
   const text = JSON.stringify(value);
   if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey|dsaSk|slhSk|ownerSigning|padB64|beaconB64|witnessB64|shareB64/.test(text)) throw new Error("a secret crossed the handoff");
   return JSON.parse(text);
 }
 
+/** @param {any} [detail] */
 function fileExchangeFail(detail) {
   return {
     steps: [{ id: "file-exchange-handoff", expected: "pass", actual: detail, ok: false, network: false }],
@@ -1555,6 +1640,7 @@ function fileExchangeFail(detail) {
   };
 }
 
+/** @param {any} [envelope] @param {any} [primarySk] */
 function unwrapPrimary(envelope, primarySk) {
   const wrap = envelope.primaryWrap;
   const shared = ml_kem768.decapsulate(unb64(wrap.kemCiphertext), primarySk);
@@ -1562,9 +1648,10 @@ function unwrapPrimary(envelope, primarySk) {
   return unwrapKey(kek, unb64(wrap.wrappedDek));
 }
 
+/** @param {any} [envelope] */
 function guardiansFromEnvelope(envelope) {
-  return envelope.shares.map((share) => {
-    const record = (envelope.registry || []).find((item) => item.keyId === share.guardianId);
+  return envelope.shares.map(/** @param {any} [share] */ (share) => {
+    const record = (envelope.registry || []).find(/** @param {any} [item] */ (item) => item.keyId === share.guardianId);
     if (!record) throw new Error("guardian public key missing");
     const publicKey = unb64(record.publicKey);
     return {
@@ -1574,12 +1661,13 @@ function guardiansFromEnvelope(envelope) {
       fingerprint: fingerprint(publicKey),
       state: share.state || "ACTIVE",
     };
-  }).sort((a, b) => a.index - b.index);
+  }).sort(/** @param {any} [a] @param {any} [b] */ (a, b) => a.index - b.index);
 }
 
+/** @param {any} [envelope] */
 function recipientFromEnvelope(envelope) {
   const id = envelope.primaryWrap?.recipientId;
-  const record = (envelope.registry || []).find((item) => item.keyId === id && item.state === "ACTIVE");
+  const record = (envelope.registry || []).find(/** @param {any} [item] */ (item) => item.keyId === id && item.state === "ACTIVE");
   if (!record) throw new Error("active owner public key missing");
   const publicKey = unb64(record.publicKey);
   const fp = fingerprint(publicKey);
@@ -1587,14 +1675,15 @@ function recipientFromEnvelope(envelope) {
   return { id, publicKey, fingerprint: fp };
 }
 
+/** @param {any} [session] @param {any} [index] */
 export async function revokeAndReshare(session, index) {
   const n = Number(index);
-  if (![1, 2, 3].includes(n)) return { ok: false, detail: "guardian index must be 1, 2, or 3" };
+  if (![1, 2, 3].includes(n)) return refuse("guardian index must be 1, 2, or 3");
   const before = session.ciphertext.slice();
   const beforeDigest = session.packageDigest;
   const previous = currentEnvelope(session);
-  const old = session.guardians.find((item) => item.index === n);
-  if (!old) return { ok: false, detail: "guardian missing" };
+  const old = session.guardians.find(/** @param {any} [item] */ (item) => item.index === n);
+  if (!old) return refuse("guardian missing");
   const keys = ml_kem768.keygen();
   const epoch = session.epoch + 1;
   const replacement = {
@@ -1605,8 +1694,8 @@ export async function revokeAndReshare(session, index) {
     fingerprint: fingerprint(keys.publicKey),
     state: "ACTIVE",
   };
-  const guardians = session.guardians.map((item) => (item.index === n ? replacement : item));
-  const registry = session.registry.map((item) => (item.keyId === old.id ? { ...item, keyId: `${item.keyId}-revoked-e${session.epoch}`, state: "REVOKED" } : item));
+  const guardians = session.guardians.map(/** @param {any} [item] */ (item) => (item.index === n ? replacement : item));
+  const registry = session.registry.map(/** @param {any} [item] */ (item) => (item.keyId === old.id ? { ...item, keyId: `${item.keyId}-revoked-e${session.epoch}`, state: "REVOKED" } : item));
   registry.push(registryEntry(replacement.id, "ML-KEM-768", replacement.publicKey, "ACTIVE"));
   const recipient = { id: previous.primaryWrap.recipientId, publicKey: session.primaryPk, fingerprint: fingerprint(session.primaryPk) };
   const recovery = await recoveryMaterial(session.dek, session.vaultId, epoch, session.packageDigest, guardians);
@@ -1651,15 +1740,16 @@ export async function revokeAndReshare(session, index) {
   };
 }
 
+/** @param {any} [publicPack] @param {any} [ownerKey] @param {any} [ownerSigning] @param {any} [replacementCard] */
 export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSigning, replacementCard) {
-  if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
+  if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return refuse("pack or owner key missing");
   const prior = verifyBundle({ envelope: publicPack.envelope });
-  if (!prior.ok) return { ok: false, detail: prior.detail || "envelope signatures did not verify" };
+  if (!prior.ok) return refuse(prior.detail || "envelope signatures did not verify");
   let replacement;
   try {
     replacement = cardToGuardian(replacementCard);
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
   const envelope = publicPack.envelope;
   let dek;
@@ -1667,10 +1757,10 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     dek = unwrapPrimary(envelope, unb64(ownerKey.secretKeyB64));
     const plain = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
     if (publicPack.plaintextCommitment && commitmentOf(plain) !== publicPack.plaintextCommitment) {
-      return { ok: false, detail: "plaintext commitment did not match" };
+      return refuse("plaintext commitment did not match");
     }
   } catch {
-    return { ok: false, detail: "owner could not open the file; reshare refused" };
+    return refuse("owner could not open the file; reshare refused");
   }
   let current;
   let recipient;
@@ -1679,14 +1769,14 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     current = guardiansFromEnvelope(envelope);
     recipient = recipientFromEnvelope(envelope);
     signing = materializeSigning(ownerSigning);
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
-  const old = current.find((item) => item.index === replacement.index);
-  if (!old) return { ok: false, detail: "replacement card does not match a guardian index" };
+  const old = current.find(/** @param {any} [item] */ (item) => item.index === replacement.index);
+  if (!old) return refuse("replacement card does not match a guardian index");
   const epoch = envelope.epoch + 1;
-  const guardians = current.map((item) => (item.index === replacement.index ? { ...replacement, state: "ACTIVE" } : item)).sort((a, b) => a.index - b.index);
-  const registry = (envelope.registry || []).map((item) => (item.keyId === old.id ? { ...item, keyId: `${item.keyId}-revoked-e${envelope.epoch}`, state: "REVOKED" } : item));
+  const guardians = current.map(/** @param {any} [item] */ (item) => (item.index === replacement.index ? { ...replacement, state: "ACTIVE" } : item)).sort(/** @param {any} [a] @param {any} [b] */ (a, b) => a.index - b.index);
+  const registry = (envelope.registry || []).map(/** @param {any} [item] */ (item) => (item.keyId === old.id ? { ...item, keyId: `${item.keyId}-revoked-e${envelope.epoch}`, state: "REVOKED" } : item));
   registry.push(registryEntry(replacement.id, "ML-KEM-768", replacement.publicKey, "ACTIVE"));
   const recovery = await recoveryMaterial(dek, envelope.vaultId, epoch, envelope.packageDigest, guardians);
   const next = finishEnvelope(
@@ -1712,7 +1802,7 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     recovery.witness,
   );
   const verdict = verifyBundle({ envelope: next });
-  if (!verdict.ok) return { ok: false, detail: verdict.detail || "reshared envelope did not verify" };
+  if (!verdict.ok) return refuse(verdict.detail || "reshared envelope did not verify");
   const publicPackNext = {
     ...publicPack,
     envelope: next,
@@ -1720,7 +1810,7 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     note: "Owner dealt a new recovery root. Same ciphertext and package digest. Not DKG. Not Feldman VSS. Old releases are for the previous epoch.",
   };
   if (/secretKey|dsaSk|slhSk|dekB64|padB64|beaconB64|witnessB64/.test(JSON.stringify(publicPackNext))) {
-    return { ok: false, detail: "reshare refused to publish a secret" };
+    return refuse("reshare refused to publish a secret");
   }
   return {
     ok: true,
@@ -1839,19 +1929,21 @@ export async function rehearse(plaintext = "synthetic-canary-qvitrn") {
   return { session, steps, gates, bundle, verified, liveProvider: false, network: false };
 }
 
-/** Attack helper: re-sign an envelope with fresh keys and swap them into the carried registry. */
+/** Attack helper: re-sign an envelope with fresh keys and swap them into the carried registry. * @param {any} [envelope]
+ */
 export function resignWithOwnKeys(envelope) {
   const { signatures, envelopeDigest, supersedes, compromise: note, ...body } = envelope;
   const dsa = ml_dsa65.keygen();
   const slh = slh_dsa_sha2_128f.keygen();
   const signing = { dsaId: signatures.mlDsa65.keyId, dsaPk: dsa.publicKey, dsaSk: dsa.secretKey, slhId: signatures.slhDsa.keyId, slhPk: slh.publicKey, slhSk: slh.secretKey };
-  const registry = body.registry.map((item) => (item.keyId === signing.dsaId ? registryEntry(signing.dsaId, DSA_ID, dsa.publicKey, item.state) : item.keyId === signing.slhId ? registryEntry(signing.slhId, SLH_ID, slh.publicKey, item.state) : item));
+  const registry = body.registry.map(/** @param {any} [item] */ (item) => (item.keyId === signing.dsaId ? registryEntry(signing.dsaId, DSA_ID, dsa.publicKey, item.state) : item.keyId === signing.slhId ? registryEntry(signing.slhId, SLH_ID, slh.publicKey, item.state) : item));
   const next = { ...body, registry, anchor: { ...body.anchor, digest: null } };
   const digest = digestBytes(utf8(canonical(next)));
   const signed = { ...next, anchor: { ...next.anchor, digest } };
   return { ...signed, signatures: signBody(signed, signing), envelopeDigest: digestBytes(utf8(canonical(signed))) };
 }
 
+/** @param {any} [release] */
 export function corruptShare(release) {
   const bytes = unb64(release.wrappedShare);
   bytes[0] ^= 0xff;

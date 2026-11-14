@@ -27,6 +27,7 @@ import {
 } from "./servicedesk.mjs";
 import { dealSlipDesk, cutSlipTicket, formatStrip, openRelease, openSlipDesk, parseStrip, verifySlipTicket } from "./slipdesk.mjs";
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
@@ -219,7 +220,7 @@ test("stress: random damage fails closed and does not throw", async () => {
       }
       exercised += 1;
       if (kind === "slip") {
-        const opened = await openSlipDesk(parsed, { strips: slip.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: key }, slip.trust);
+        const opened = await openSlipDesk(parsed, { strips: slip.strips.slice(0, 2).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: key }, slip.trust);
         assert.equal(typeof opened.detail, "string");
         if (opened.ok) assert.equal(opened.note, "damage-note-kappa-8");
       } else if (kind === "folio") {

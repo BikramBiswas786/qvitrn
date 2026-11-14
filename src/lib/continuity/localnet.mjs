@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-localnet@1
  * SMTP, DNS, and an OIDC token endpoint bound to 127.0.0.1.
@@ -14,15 +13,17 @@ import { createIdIssuer, redeemAuthCode, signIdToken } from "./identity.mjs";
 import { verifyCard } from "./aliascard.mjs";
 import { verifyDirectory } from "./smtp.mjs";
 
+/** @param {any} [name] */
 function encodeName(name) {
   const parts = [];
-  for (const label of name.split(".").filter((item) => item.length > 0)) {
+  for (const label of name.split(".").filter(/** @param {any} [item] */ (item) => item.length > 0)) {
     parts.push(Buffer.from([label.length]), Buffer.from(label));
   }
   parts.push(Buffer.from([0]));
   return Buffer.concat(parts);
 }
 
+/** @param {any} [packet] @param {any} [offset] */
 function readName(packet, offset) {
   const labels = [];
   let cursor = offset;
@@ -36,16 +37,18 @@ function readName(packet, offset) {
   return { name: labels.join("."), next: cursor + 1 };
 }
 
-/** Alias ids are longer than a DNS label; the label is the first 60 hex digits of the id, after "q". */
+/** Alias ids are longer than a DNS label; the label is the first 60 hex digits of the id, after "q". * @param {any} [id]
+ */
 export function dnsLabelOf(id) {
   return `q${String(id).replace(/^sha512:/, "").slice(0, 60)}`;
 }
 
+/** @param {any} [query] @param {any} [directory] */
 function mxAnswer(query, directory) {
   const parsed = readName(query, 12);
   if (!parsed) return null;
   const label = parsed.name.split(".")[0];
-  const known = directory.cards.some((card) => typeof card?.id === "string" && dnsLabelOf(card.id) === label && card.state !== "retired");
+  const known = directory.cards.some(/** @param {any} [card] */ (card) => typeof card?.id === "string" && dnsLabelOf(card.id) === label && card.state !== "retired");
   const header = Buffer.alloc(12);
   query.copy(header, 0, 0, 2);
   header.writeUInt16BE(known ? 0x8180 : 0x8183, 2);
@@ -65,19 +68,22 @@ function mxAnswer(query, directory) {
   return Buffer.concat([header, question, answer]);
 }
 
+/** @param {any} [directory] @param {any} [path] */
 function listed(directory, path) {
   const inner = path.trim().replace(/^</, "").replace(/>$/, "");
   const id = inner.lastIndexOf("@") > 0 ? inner.slice(0, inner.lastIndexOf("@")) : "";
-  const card = directory.cards.find((item) => item?.id === id);
+  const card = directory.cards.find(/** @param {any} [item] */ (item) => item?.id === id);
   return card && card.state !== "retired" && verifyCard(card).ok ? card : null;
 }
 
-/** A 550 ends the session: the server says goodbye and closes, so DATA after it is never read. */
+/** A 550 ends the session: the server says goodbye and closes, so DATA after it is never read. * @param {any} [socket]
+ * @param {any} [directory]
+ */
 function smtpSession(socket, directory) {
   let state = "ehlo";
   let pending = "";
   socket.write("220 qvitrn.local ESMTP\r\n");
-  socket.on("data", (chunk) => {
+  socket.on("data", /** @param {any} [chunk] */ (chunk) => {
     if (state === "closed") return;
     pending += chunk.toString("utf8");
     let cut;
@@ -126,14 +132,21 @@ function smtpSession(socket, directory) {
   });
 }
 
+/** @param {any} [request] */
 function readBody(request) {
   return new Promise((resolve) => {
+    /** @type {any} */
     const chunks = [];
-    request.on("data", (chunk) => chunks.push(chunk));
+    request.on("data", /** @param {any} [chunk] */ (chunk) => chunks.push(chunk));
     request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
   });
 }
 
+/** @param {any} [directory] @param {any} [trust] */ /**
+ * @param {any} directory
+ * @param {any} trust
+ * @param {{ issuer?: any, clients?: Record<string, string> }} [options]
+ */
 export function listenLocal(directory, trust, options = {}) {
   if (directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) {
     return Promise.resolve({ ok: false, detail: "directory file required" });
@@ -142,8 +155,8 @@ export function listenLocal(directory, trust, options = {}) {
   if (!signed.ok) return Promise.resolve(signed);
   const issuerKeys = options.issuer ?? createIdIssuer();
   const clients = options.clients ?? { "qv-local-client": randomBytes(24).toString("base64url") };
-  const digest = (text) => createHash("sha256").update(String(text)).digest();
-  const clientOk = (header) => {
+  const digest = /** @param {any} [text] */ (text) => createHash("sha256").update(String(text)).digest();
+  const clientOk = /** @param {any} [header] */ (header) => {
     if (typeof header !== "string" || !header.startsWith("Basic ")) return null;
     const raw = Buffer.from(header.slice(6), "base64").toString("utf8");
     const cut = raw.indexOf(":");
@@ -216,9 +229,9 @@ export function listenLocal(directory, trust, options = {}) {
     smtp.listen(0, "127.0.0.1", () => {
       dns.bind(0, "127.0.0.1", () => {
         web.listen(0, "127.0.0.1", () => {
-          const smtpPort = smtp.address().port;
+          const smtpPort = /** @type {import('node:net').AddressInfo} */ (smtp.address()).port;
           const dnsPort = dns.address().port;
-          const httpPort = web.address().port;
+          const httpPort = /** @type {import('node:net').AddressInfo} */ (web.address()).port;
           resolve({
             ok: true,
             smtpPort,
@@ -239,6 +252,7 @@ export function listenLocal(directory, trust, options = {}) {
   });
 }
 
+/** @param {any} [name] */
 export function dnsQuery(name) {
   const header = Buffer.alloc(12);
   header.writeUInt16BE(0x1234, 0);
@@ -247,6 +261,7 @@ export function dnsQuery(name) {
   return Buffer.concat([header, encodeName(name), Buffer.from([0x00, 0x0f, 0x00, 0x01])]);
 }
 
+/** @param {any} [port] @param {any} [lines] */
 export function smtpExchange(port, lines) {
   return new Promise((resolve) => {
     const socket = net.connect(port, "127.0.0.1");

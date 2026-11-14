@@ -27,12 +27,14 @@ const MAX_LEAVES = 32;
 const te = new TextEncoder();
 const verified = new Map();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -40,30 +42,36 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [text] */
 function hexHash(text) {
   return bytesToHex(sha512(te.encode(text)));
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha512:${bytesToHex(sha512(publicKey))}`;
 }
 
+/** @param {any} [text] */
 export function leafHash(text) {
   return hexHash(`qv-batch-seal@2\nleaf\n${text}`);
 }
 
+/** @param {any} [kem] @param {any} [nonce] @param {any} [cipher] */
 function sealedLeaf(kem, nonce, cipher) {
   return hexHash(`qv-batch-seal@2\nsealed\n${bytesToHex(kem)}\n${bytesToHex(nonce)}\n${bytesToHex(cipher)}`);
 }
 
+/** @param {any} [left] @param {any} [right] */
 function pairHash(left, right) {
   const [a, b] = left < right ? [left, right] : [right, left];
   return hexHash(`qv-batch-seal@2\npair\n${a}\n${b}`);
 }
 
+/** @param {any} [leaves] */
 function buildTree(leaves) {
   const proofs = leaves.map(() => []);
-  let layer = leaves.map((leaf, index) => ({ hash: leaf, cover: [index] }));
+  let layer = leaves.map(/** @param {any} [leaf] @param {any} [index] */ (leaf, index) => ({ hash: leaf, cover: [index] }));
   while (layer.length > 1) {
     const next = [];
     for (let i = 0; i < layer.length; i += 2) {
@@ -82,6 +90,7 @@ function buildTree(leaves) {
   return { root: layer[0].hash, proofs };
 }
 
+/** @param {any} [leaf] @param {any} [proof] @param {any} [root] */
 function walk(leaf, proof, root) {
   if (!Array.isArray(proof) || proof.length > 16) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
@@ -93,6 +102,7 @@ function walk(leaf, proof, root) {
   return acc === root;
 }
 
+/** @param {any} [statement] */
 function signedBytes(statement) {
   return te.encode(`qv-batch-seal@2|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
@@ -112,6 +122,7 @@ function limits() {
   ];
 }
 
+/** @param {any} [statement] @param {any} [signing] */
 function signStatement(statement, signing) {
   const bytes = signedBytes(statement);
   return {
@@ -122,12 +133,18 @@ function signStatement(statement, signing) {
   };
 }
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
 export const BATCH_PURPOSE = "batch-seal";
 
+/** @param {any} [statement] @param {any} [signatures] @param {any} [trust] */
 function verifyStatement(statement, signatures, trust) {
   if (statement?.type !== BATCH_TYPE) return fail("not a qv-batch-seal@2 statement");
   if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
@@ -145,7 +162,7 @@ function verifyStatement(statement, signatures, trust) {
   let stamp = "";
   try {
     stamp = bytesToHex(sha512(te.encode(canonical(statement))));
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return fail(error.message);
   }
   const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
@@ -155,7 +172,7 @@ function verifyStatement(statement, signatures, trust) {
   let bytes;
   try {
     bytes = signedBytes(statement);
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return fail(error.message);
   }
   let dsaOk = false;
@@ -178,18 +195,21 @@ function verifyStatement(statement, signatures, trust) {
   return result;
 }
 
+/** @param {any} [pack] */
 function recordsMatch(pack) {
   if (!Array.isArray(pack?.leaves) || pack.leaves.length !== pack.statement?.count) return false;
-  const indexes = pack.leaves.map((item) => item.index);
+  const indexes = pack.leaves.map(/** @param {any} [item] */ (item) => item.index);
   return new Set(indexes).size === indexes.length;
 }
 
+/** @param {any} [lines] */
 function checkLines(lines) {
   if (!Array.isArray(lines) || lines.length < 2 || lines.length > MAX_LEAVES) return "a batch needs 2 to 32 lines";
   if (lines.some((line) => typeof line !== "string" || line.length < 1 || line.length > 4000)) return "each line must be 1 to 4000 characters";
   return "";
 }
 
+/** @param {any} [statement] @param {any} [leaves] @param {any} [extras] @param {any} [started] @param {any} [signer] */
 function finish(statement, leaves, extras, started, signer) {
   const { dsa, slh } = signer;
   const signatures = signStatement(statement, { dsaPk: dsa.publicKey, dsaSk: dsa.secretKey, slhPk: slh.publicKey, slhSk: slh.secretKey });
@@ -204,11 +224,12 @@ function finish(statement, leaves, extras, started, signer) {
   };
 }
 
+/** @param {any} [lines] */
 export function sealBatch(lines, signer = createSigner(BATCH_PURPOSE)) {
   const started = Date.now();
   const problem = checkLines(lines);
   if (problem) return fail(problem);
-  const leaves = lines.map((line) => leafHash(line));
+  const leaves = lines.map(/** @param {any} [line] */ (line) => leafHash(line));
   if (new Set(leaves).size !== leaves.length) return fail("duplicate lines are refused");
   const tree = buildTree(leaves);
   const statement = {
@@ -223,23 +244,24 @@ export function sealBatch(lines, signer = createSigner(BATCH_PURPOSE)) {
     liveTopic: false,
     limits: limits(),
   };
-  const packed = leaves.map((leaf, index) => ({ index, leaf, proof: tree.proofs[index] }));
+  const packed = leaves.map(/** @param {any} [leaf] @param {any} [index] */ (leaf, index) => ({ index, leaf, proof: tree.proofs[index] }));
   return finish(statement, packed, {}, started, signer);
 }
 
+/** @param {any} [lines] */
 export function sealDispatch(lines, signer = createSigner(BATCH_PURPOSE)) {
   const started = Date.now();
   const problem = checkLines(lines);
   if (problem) return fail(problem);
   const recipientKeys = hybridKeygen();
-  const wrapped = lines.map((line) => {
+  const wrapped = lines.map(/** @param {any} [line] */ (line) => {
     const enc = hybridEncapsulate(recipientKeys.publicKey);
     const nonce = crypto.getRandomValues(new Uint8Array(12));
     const cipher = gcm(enc.sharedSecret, nonce).encrypt(te.encode(line));
     return { kem: enc.cipherText, nonce, cipher, leaf: sealedLeaf(enc.cipherText, nonce, cipher) };
   });
-  if (new Set(wrapped.map((item) => item.leaf)).size !== wrapped.length) return fail("duplicate lines are refused");
-  const tree = buildTree(wrapped.map((item) => item.leaf));
+  if (new Set(wrapped.map(/** @param {any} [item] */ (item) => item.leaf)).size !== wrapped.length) return fail("duplicate lines are refused");
+  const tree = buildTree(wrapped.map(/** @param {any} [item] */ (item) => item.leaf));
   const statement = {
     type: BATCH_TYPE,
     environment: "synthetic",
@@ -252,7 +274,7 @@ export function sealDispatch(lines, signer = createSigner(BATCH_PURPOSE)) {
     liveTopic: false,
     limits: limits(),
   };
-  const packed = wrapped.map((item, index) => ({
+  const packed = wrapped.map(/** @param {any} [item] @param {any} [index] */ (item, index) => ({
     index,
     leaf: item.leaf,
     proof: tree.proofs[index],
@@ -269,7 +291,7 @@ export function sealDispatch(lines, signer = createSigner(BATCH_PURPOSE)) {
   );
   if (!sealed.ok) return sealed;
   const body = JSON.stringify(sealed.pack);
-  if (lines.some((line) => line.length >= 8 && body.includes(line))) return fail("plaintext leaked into the pack");
+  if (lines.some(/** @param {any} [line] */ (line) => line.length >= 8 && body.includes(line))) return fail("plaintext leaked into the pack");
   return {
     ok: true,
     pack: sealed.pack,
@@ -280,6 +302,7 @@ export function sealDispatch(lines, signer = createSigner(BATCH_PURPOSE)) {
   };
 }
 
+/** @param {any} [pack] @param {any} [text] @param {any} [trust] */
 export function verifyLine(pack, text, trust) {
   if (!pack || pack.type !== BATCH_TYPE) return fail("not a qv-batch-seal@2 pack");
   if (pack.statement?.mode === "sealed") return fail("sealed batch has no plaintext line to show");
@@ -288,19 +311,20 @@ export function verifyLine(pack, text, trust) {
   if (!recordsMatch(pack)) return fail("batch records do not match the signature");
   if (typeof text !== "string" || text.length < 1) return fail("line missing");
   const leaf = leafHash(text);
-  const record = pack.leaves?.find((item) => item.leaf === leaf);
+  const record = pack.leaves?.find(/** @param {any} [item] */ (item) => item.leaf === leaf);
   if (!record) return fail("that line is not in this batch");
   if (record.cipher || record.kem) return fail("public batch must not carry a ciphertext");
   if (!walk(record.leaf, record.proof ?? [], pack.statement.root)) return fail("inclusion proof did not reach the signed root");
   return { ok: true, detail: `Line ${record.index + 1} of ${pack.statement.count} is under the signed root.` };
 }
 
+/** @param {any} [pack] @param {any} [text] @param {any} [trust] */
 export function cutTicket(pack, text, trust) {
   if (pack?.statement?.mode !== "public") return fail("sealed lines use a sealed ticket");
   const checked = verifyLine(pack, text, trust);
   if (!checked.ok) return checked;
   const leaf = leafHash(text);
-  const record = pack.leaves.find((item) => item.leaf === leaf);
+  const record = pack.leaves.find(/** @param {any} [item] */ (item) => item.leaf === leaf);
   return {
     ok: true,
     ticket: {
@@ -315,6 +339,7 @@ export function cutTicket(pack, text, trust) {
   };
 }
 
+/** @param {any} [ticket] @param {any} [text] @param {any} [trust] */
 export function verifyTicket(ticket, text, trust) {
   if (ticket?.type !== TICKET_TYPE) return fail("not a qv-batch-ticket@2");
   if (ticket.statement?.mode !== "public") return fail("not a public ticket");
@@ -326,6 +351,7 @@ export function verifyTicket(ticket, text, trust) {
   return { ok: true, detail: `Line ${ticket.index + 1} of ${ticket.statement.count} is under the signed root.` };
 }
 
+/** @param {any} [statement] @param {any} [signatures] @param {any} [recipientPublicKey] @param {any} [record] @param {any} [secretKeyB64] @param {any} [trust] */
 function openRecord(statement, signatures, recipientPublicKey, record, secretKeyB64, trust) {
   const checked = verifyStatement(statement, signatures, trust);
   if (!checked.ok) return checked;
@@ -358,19 +384,21 @@ function openRecord(statement, signatures, recipientPublicKey, record, secretKey
   }
 }
 
+/** @param {any} [pack] @param {any} [secretKeyB64] @param {any} [index] @param {any} [trust] */
 export function openSealed(pack, secretKeyB64, index, trust) {
   if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
   if (!recordsMatch(pack)) return fail("batch records do not match the signature");
-  const record = pack.leaves?.find((item) => item.index === index);
+  const record = pack.leaves?.find(/** @param {any} [item] */ (item) => item.index === index);
   return openRecord(pack.statement, pack.signatures, pack.recipientPublicKey, record, secretKeyB64, trust);
 }
 
+/** @param {any} [pack] @param {any} [index] @param {any} [trust] */
 export function cutSealedTicket(pack, index, trust) {
   if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
   const checked = verifyStatement(pack.statement, pack.signatures, trust);
   if (!checked.ok) return checked;
   if (!recordsMatch(pack)) return fail("batch records do not match the signature");
-  const record = pack.leaves?.find((item) => item.index === index);
+  const record = pack.leaves?.find(/** @param {any} [item] */ (item) => item.index === index);
   if (!record) return fail("line missing");
   return {
     ok: true,
@@ -390,17 +418,20 @@ export function cutSealedTicket(pack, index, trust) {
   };
 }
 
+/** @param {any} [ticket] @param {any} [secretKeyB64] @param {any} [trust] */
 export function openSealedTicket(ticket, secretKeyB64, trust) {
   if (ticket?.type !== TICKET_TYPE || ticket.statement?.mode !== "sealed") return fail("not a sealed ticket");
   return openRecord(ticket.statement, ticket.signatures, ticket.recipientPublicKey, ticket, secretKeyB64, trust);
 }
 
+/** @param {any} [pack] @param {any} [trust] */
 export function openWithForeignKey(pack, trust) {
   const other = hybridKeygen();
   const result = openSealed(pack, b64(other.secretKey), 0, trust);
   return { ok: result.ok, detail: result.detail };
 }
 
+/** @param {any} [pack] */
 export function batchCost(pack) {
   const count = pack?.statement?.count ?? 0;
   const signatureChars = JSON.stringify(pack?.signatures ?? {}).length;

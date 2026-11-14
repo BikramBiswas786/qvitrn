@@ -1,10 +1,10 @@
-// @ts-nocheck
 /**
  * qv-calserver@1
  * One ICS file on 127.0.0.1. Not a public calendar host.
  */
 import http from "node:http";
 
+/** @param {any} [ics] */
 export function serveIcs(ics) {
   if (typeof ics !== "string" || !ics.includes("BEGIN:VCALENDAR")) return Promise.resolve({ ok: false, detail: "calendar refused" });
   return new Promise((resolve) => {
@@ -21,6 +21,7 @@ export function serveIcs(ics) {
       const address = server.address();
       const port = typeof address === "object" && address ? address.port : 0;
       const reader = http.get(`http://127.0.0.1:${port}/calendar.ics`, (response) => {
+        /** @type {any} */
         const chunks = [];
         response.on("data", (chunk) => chunks.push(chunk));
         response.on("end", () => {

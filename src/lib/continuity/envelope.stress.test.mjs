@@ -24,6 +24,7 @@ import {
 
 const SECRET = "canary-secret-do-not-publish-9f3a";
 
+/** @param {any} [value] */
 function unb64(value) {
   const raw = atob(value);
   const out = new Uint8Array(raw.length);
@@ -31,12 +32,14 @@ function unb64(value) {
   return out;
 }
 
+/** @param {any} [owner] @param {any} [publicKey] */
 function ticketFor(owner, publicKey) {
   const auth = authorizeFromOwner(owner.ownerSigning, owner.publicPack, publicKey);
   assert.equal(auth.ok, true, auth.detail);
   return auth.auth;
 }
 
+/** @param {any} [identity] @param {any} [owner] @param {any} [publicKey] @param {any} [auth] */
 function releaseTo(identity, owner, publicKey, auth) {
   return releaseFromIdentity(identity, owner.publicPack, publicKey, auth ?? ticketFor(owner, publicKey));
 }
@@ -280,7 +283,7 @@ test("a tampered public pack is not opened and is not reshared", async () => {
   const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
   assert.equal(opened.ok, true, opened.detail);
   const broken = structuredClone(owner.publicPack);
-  const guardian = broken.envelope.registry.find((item) => item.keyId === "guardian-2");
+  const guardian = broken.envelope.registry.find(/** @param {any} [item] */ (item) => item.keyId === "guardian-2");
   guardian.publicKey = made[0].publicCard.publicKeyB64;
   assert.equal(openPackWithOwnerKey(broken, owner.ownerKey).ok, false);
   const reshared = await revokeGuardianAndReshare(broken, owner.ownerKey, owner.ownerSigning, made[2].publicCard);

@@ -19,12 +19,14 @@ const BUCKET = 256;
 const te = new TextEncoder();
 const td = new TextDecoder();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -32,18 +34,26 @@ function unb64(text) {
   return out;
 }
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha512:${bytesToHex(sha512(publicKey))}`;
 }
 
+/** @param {any} [challenge] @param {any} [stripKey] */
 function holdDigest(challenge, stripKey) {
   return bytesToHex(sha512(te.encode(`qv-service-desk@1\nhold\n${challenge}\n${bytesToHex(stripKey)}`)));
 }
 
+/** @param {any} [pack] @param {any} [index] @param {any} [secretKeyB64] @param {any} [challenge] @param {any} [trust] */
 export function answerHold(pack, index, secretKeyB64, challenge, trust) {
   if (!/^[0-9a-f]{32}$/.test(challenge)) return fail("hold check refused");
   const possessed = possessedStripKey(pack, index, secretKeyB64, trust);
@@ -53,6 +63,7 @@ export function answerHold(pack, index, secretKeyB64, challenge, trust) {
   return { ok: true, answer, detail: "Hold answer covers the challenge only." };
 }
 
+/** @param {any} [stripText] @param {any} [challenge] @param {any} [answer] */
 export function checkHold(stripText, challenge, answer) {
   const parsed = parseStrip(stripText);
   if (!parsed.ok || !answer || answer.type !== "qv-hold@1" || answer.challenge !== challenge) return fail("hold check refused");
@@ -60,6 +71,7 @@ export function checkHold(stripText, challenge, answer) {
   return { ok: true, detail: "Hold check passed. The share was not returned." };
 }
 
+/** @param {any} [pack] @param {any} [stripText] */
 export function oneFrame(pack, stripText) {
   const parsed = parseStrip(stripText);
   if (!parsed.ok || !/^[0-9a-f]{128}$/.test(pack?.statement?.root ?? "")) return fail("frame refused");
@@ -69,6 +81,7 @@ export function oneFrame(pack, stripText) {
   return { ok: true, frame, detail: `One frame, ${frame.length} characters. Not an animated code.` };
 }
 
+/** @param {any} [frame] @param {any} [pack] */
 export function readFrame(frame, pack) {
   if (typeof frame !== "string" || !frame.startsWith("qv2-") || frame.length < 40) return fail("frame refused");
   const id = frame.slice(4, 36);
@@ -83,10 +96,12 @@ export function mintAlias() {
   return { id: fingerprint(keys.publicKey), publicKey: b64(keys.publicKey), secretKey: b64(keys.secretKey), live: true };
 }
 
+/** @param {any} [alias] */
 export function retireAlias(alias) {
   return { id: alias.id, publicKey: alias.publicKey, live: false };
 }
 
+/** @param {any} [alias] @param {any} [message] */
 export function sealAlias(alias, message) {
   if (!alias?.live || !alias.publicKey) return fail("alias retired");
   if (typeof message !== "string" || message.length < 1 || message.length > 240) return fail("message length");
@@ -107,6 +122,7 @@ export function sealAlias(alias, message) {
   return { ok: true, drop, detail: "Fresh hybrid wrap. The ciphertext is one size." };
 }
 
+/** @param {any} [drop] @param {any} [secretKeyB64] */
 export function openAlias(drop, secretKeyB64) {
   if (drop?.type !== "qv-alias-drop@1") return fail("not an alias drop");
   try {
@@ -120,6 +136,7 @@ export function openAlias(drop, secretKeyB64) {
   }
 }
 
+/** @param {any} [pack] @param {any} [agentPublicKey] */
 export function agentPermit(pack, agentPublicKey) {
   if (!/^[0-9a-f]{128}$/.test(pack?.statement?.root ?? "")) return fail("agent permit refused");
   const permit = {
@@ -132,6 +149,7 @@ export function agentPermit(pack, agentPublicKey) {
   return { ok: true, permit, detail: "An agent can carry this permit. It cannot open the note." };
 }
 
+/** @param {any} [permit] */
 export function openAsAgent(permit) {
   if (!permit || permit.mayRead !== false || permit.maySpend !== false) return fail("agent permit refused");
   return fail("agent cannot open");
@@ -140,8 +158,9 @@ export function openAsAgent(permit) {
 export async function rehearseServiceDesk() {
   const started = Date.now();
   const note = "Service desk note kappa-4. Not mail.";
+  /** @type {any} */
   const steps = [];
-  const push = (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
+  const push = /** @param {any} [id] @param {any} [ok] @param {any} [detail] */ (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
   const dealt = await dealSlipDesk(note);
   if (!dealt.ok) {
     push("deal", false, dealt.detail);
@@ -160,10 +179,10 @@ export async function rehearseServiceDesk() {
 
   const again = await dealSlipDesk(note);
   const stale = again.ok
-    ? await openSlipDesk(again.pack, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey }, again.trust)
+    ? await openSlipDesk(again.pack, { strips: dealt.strips.slice(0, 2).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: claimantKey }, again.trust)
     : again;
   const fresh = again.ok
-    ? await openSlipDesk(again.pack, { strips: again.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey }, again.trust)
+    ? await openSlipDesk(again.pack, { strips: again.strips.slice(0, 2).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: claimantKey }, again.trust)
     : again;
   push("reshare-old-strip", again.ok && !stale.ok, stale.detail ?? "reshare missing");
   push("reshare-same-note", fresh.ok && fresh.note === note, fresh.ok ? "New strips open the same note." : fresh.detail);
@@ -196,7 +215,7 @@ export async function rehearseServiceDesk() {
   const ticket = cutSlipTicket(dealt.pack, 1, dealt.trust);
   push("claim-hides-note", ticket.ok && !JSON.stringify(ticket.ticket).includes(note), "Ticket names the helper. It is not an identity token.");
 
-  const ok = steps.every((step) => step.ok);
+  const ok = steps.every(/** @param {any} [step] */ (step) => step.ok);
   const status = `Service desk. ${checked.ok ? "Hold check passed." : "Hold check failed."} One frame ${framed.ok ? framed.frame.length : 0} characters. Alias retired. Agent cannot open. Not a mailbox.`;
   return { ok, steps, ms: Date.now() - started, status };
 }

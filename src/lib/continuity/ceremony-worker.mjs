@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * One guardian process for qv-ceremony@2.
  * Arguments: command, shared directory, private directory, index.
@@ -19,12 +18,14 @@ const index = Number(indexText);
 const te = new TextEncoder();
 const td = new TextDecoder();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [value] */
 function unb64(value) {
   const text = atob(value);
   const out = new Uint8Array(text.length);
@@ -32,19 +33,22 @@ function unb64(value) {
   return out;
 }
 
+/** @param {any} [result] */
 function finish(result) {
   writeFileSync(join(shared, `result-${command}-${index || 0}.json`), JSON.stringify({ ok: result.ok, detail: result.detail || "", pid: process.pid }));
   writeFileSync(join(shared, `pid-${command}-${index || 0}.txt`), String(process.pid));
   process.exit(result.ok ? 0 : 1);
 }
 
-const readShared = (name) => JSON.parse(readFileSync(join(shared, name), "utf8"));
-const readOwn = (name) => JSON.parse(readFileSync(join(own, name), "utf8"));
+const readShared = /** @param {any} [name] */ (name) => JSON.parse(readFileSync(join(shared, name), "utf8"));
+const readOwn = /** @param {any} [name] */ (name) => JSON.parse(readFileSync(join(own, name), "utf8"));
 
+/** @param {any} [raw] */
 function jointOf(raw) {
   return { index: raw.index, jointShare: unb64(raw.jointShare), jointBlind: Fn.fromBytes(unb64(raw.jointBlind)), shareHash: raw.shareHash };
 }
 
+/** @param {any} [from] */
 function openHandoff(from) {
   const box = readShared(`handoff-${from}-to-${index}.json`);
   const device = readOwn(`device-${index}.json`);

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-id@1
  * Selective disclosure under ML-DSA-87 and SLH-DSA-SHA2-256f.
@@ -22,16 +21,23 @@ import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mj
 const MAX_LIFE = 60_000;
 const te = new TextEncoder();
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -39,22 +45,26 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [text] */
 function hexHash(text) {
   return bytesToHex(sha512(te.encode(text)));
 }
 
+/** @param {any} [left] @param {any} [right] */
 function pairHash(left, right) {
   const [a, b] = left < right ? [left, right] : [right, left];
   return hexHash(`qv-id@1\npair\n${a}\n${b}`);
 }
 
+/** @param {any} [key] @param {any} [value] @param {any} [salt] */
 function leafHash(key, value, salt) {
   return hexHash(`qv-id@1\nclaim\n${salt}\n${key}\n${value}`);
 }
 
+/** @param {any} [leaves] */
 function buildTree(leaves) {
   const proofs = leaves.map(() => []);
-  let layer = leaves.map((leaf, index) => ({ hash: leaf, cover: [index] }));
+  let layer = leaves.map(/** @param {any} [leaf] @param {any} [index] */ (leaf, index) => ({ hash: leaf, cover: [index] }));
   while (layer.length > 1) {
     const next = [];
     for (let i = 0; i < layer.length; i += 2) {
@@ -73,6 +83,7 @@ function buildTree(leaves) {
   return { root: layer[0].hash, proofs };
 }
 
+/** @param {any} [leaf] @param {any} [proof] @param {any} [root] */
 function walk(leaf, proof, root) {
   if (!Array.isArray(proof) || proof.length > 8) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
@@ -84,10 +95,12 @@ function walk(leaf, proof, root) {
   return acc === root;
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha512:${bytesToHex(sha512(publicKey))}`;
 }
 
+/** @param {any} [statement] */
 function signedBytes(statement) {
   return te.encode(`qv-id@1|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
@@ -96,6 +109,7 @@ const directory = new Map();
 const tickets = new Map();
 const codes = new Map();
 
+/** @param {any} [id] */
 function slot(id) {
   if (!directory.has(id)) directory.set(id, { issued: new Set(), spent: new Set() });
   return directory.get(id);
@@ -116,11 +130,13 @@ export function createVerifier(id = bytesToHex(randomBytes(8))) {
   return { ok: true, verifier: { type: "qv-verifier@1", id, issued: [], spent: [] } };
 }
 
+/** @param {any} [id] */
 function headOf(id) {
   const book = slot(id);
   return { type: "qv-login-head@1", id, seq: book.seq || 0, issued: [...book.issued], spent: [...book.spent] };
 }
 
+/** @param {any} [verifier] */
 export function issueChallenge(verifier) {
   if (verifier?.type !== "qv-verifier@1" || !Array.isArray(verifier.issued) || !Array.isArray(verifier.spent)) return fail("verifier refused");
   const challenge = bytesToHex(randomBytes(16));
@@ -132,6 +148,7 @@ export function issueChallenge(verifier) {
   return { ok: true, challenge, ticketPk: b64(ticket.publicKey), verifier: { ...verifier, issued: [...book.issued] }, head };
 }
 
+/** @param {any} [left] @param {any} [right] */
 export function mergeVerifiers(left, right) {
   if (left?.type !== "qv-verifier@1" || right?.type !== "qv-verifier@1") return fail("verifier refused");
   if (left.id !== right.id) return fail("wrong verifier");
@@ -159,10 +176,12 @@ export function createHolder() {
   return { publicKey: b64(keys.publicKey), secretKey: b64(keys.secretKey) };
 }
 
+/** @param {any} [salt] @param {any} [key] @param {any} [value] */
 function disclosureOf(salt, key, value) {
   return b64urlText(JSON.stringify([salt, key, value]));
 }
 
+/** @param {any} [claims] @param {any} [holderPublicKey] */
 export function issueCredential(claims, holderPublicKey, issuer = createIssuer()) {
   if (typeof holderPublicKey !== "string" || holderPublicKey.length < 100) return fail("holder key required");
   let holderKey;
@@ -215,6 +234,7 @@ export function issueCredential(claims, holderPublicKey, issuer = createIssuer()
   return { ok: true, credential, trust: issuer.trust, detail: "Credential issued. The holder key is not the issuer key." };
 }
 
+/** @param {any} [credential] @param {any} [trust] */
 function verifyCredential(credential, trust) {
   const statement = credential?.statement;
   if (statement?.type !== "qv-id@1" || statement.maySpend !== false || statement.curve !== "none") return fail("credential refused");
@@ -234,16 +254,19 @@ function verifyCredential(credential, trust) {
   return { ok: true };
 }
 
+/** @param {any} [text] */
 function b64urlText(text) {
   return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
 }
 
+/** @param {any} [bytes] */
 function b64urlBytes(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return b64urlText(text);
 }
 
+/** @param {any} [value] */
 function unb64url(value) {
   const pad = value.length % 4 === 0 ? "" : "=".repeat(4 - (value.length % 4));
   const text = atob(value.replaceAll("-", "+").replaceAll("_", "/") + pad);
@@ -252,11 +275,13 @@ function unb64url(value) {
   return out;
 }
 
+/** @param {any} [credential] @param {any} [disclosed] */
 function sdCompact(credential, disclosed) {
-  const disclosures = disclosed.map((item) => disclosureOf(item.salt, item.key, item.value));
+  const disclosures = disclosed.map(/** @param {any} [item] */ (item) => disclosureOf(item.salt, item.key, item.value));
   return `${credential.sdJwt}~${disclosures.join("~")}`;
 }
 
+/** @param {any} [compact] @param {any} [publicKey] @param {any} [root] @param {any} [holder] */
 function readSd(compact, publicKey, root, holder) {
   if (typeof compact !== "string" || !compact.includes("~")) return null;
   const parts = compact.split("~");
@@ -294,7 +319,7 @@ function readSd(compact, publicKey, root, holder) {
 }
 
 const tx = new TextEncoder();
-const b64url = (bytes) => b64urlBytes(bytes);
+const b64url = /** @param {any} [bytes] */ (bytes) => b64urlBytes(bytes);
 
 /** RFC 7636 S256: a fresh code verifier and its challenge. */
 export function pkcePair() {
@@ -304,7 +329,9 @@ export function pkcePair() {
 
 /**
  * Issue a one-time authorization code bound to a client id and an S256 PKCE challenge.
- * @param {{ clientId: string, codeChallenge: string, method?: string }} client
+ * @param {{ clientId?: string, codeChallenge?: string, method?: string }} client
+ * @param {any} verifier
+ * @param {any} challenge
  */
 export function issueAuthCode(verifier, challenge, client) {
   if (verifier?.type !== "qv-verifier@1" || typeof challenge !== "string") return fail("code refused");
@@ -326,7 +353,9 @@ export function parkCodes() {
 
 /**
  * Redeem a code once. The code is burned on the first attempt, right or wrong.
- * @param {{ clientId: string, codeVerifier: string }} proof
+ * @param {{ clientId?: string, codeVerifier?: string }} [proof]
+ * @param {any} code
+ * @param {any} verifier
  */
 export function redeemAuthCode(code, verifier, proof) {
   if (typeof code !== "string" || verifier?.type !== "qv-verifier@1") return fail("code refused");
@@ -347,7 +376,9 @@ export function createIdIssuer() {
   return { signer, kid, trust: signer.trust, jwks: { keys: [{ kty: "AKP", alg: "ML-DSA-87", use: "sig", kid, pub: b64url(signer.dsa.publicKey) }] } };
 }
 
-/** Compact JWS with alg ML-DSA-87. */
+/** Compact JWS with alg ML-DSA-87. * @param {any} [issuer]
+ * @param {any} [claims]
+ */
 export function signIdToken(issuer, claims) {
   const header = b64url(tx.encode(JSON.stringify({ alg: "ML-DSA-87", typ: "JWT", kid: issuer.kid })));
   const payload = b64url(tx.encode(JSON.stringify(claims)));
@@ -358,6 +389,9 @@ export function signIdToken(issuer, claims) {
 /**
  * Check an ID token against a JWKS whose key is pinned in `trust`, plus issuer, audience, and time.
  * @param {{ iss: string, aud: string, now?: number }} expect
+ * @param {any} token
+ * @param {any} jwks
+ * @param {any} trust
  */
 export function verifyIdToken(token, jwks, trust, expect) {
   if (typeof token !== "string") return fail("id token refused");
@@ -372,7 +406,7 @@ export function verifyIdToken(token, jwks, trust, expect) {
     return fail("id token refused");
   }
   if (header?.alg !== "ML-DSA-87") return fail("id token algorithm refused");
-  const jwk = jwks?.keys?.find((key) => key.kid === header.kid && key.alg === "ML-DSA-87" && key.kty === "AKP");
+  const jwk = jwks?.keys?.find(/** @param {any} [key] */ (key) => key.kid === header.kid && key.alg === "ML-DSA-87" && key.kty === "AKP");
   if (!jwk) return fail("id token key not found");
   let pk;
   try {
@@ -396,6 +430,12 @@ export function verifyIdToken(token, jwks, trust, expect) {
 
 /**
  * @param {{ credential: any, holderSecret: string }} wallet the holder's credential plus the key it made itself
+ * @param {any} [fields]
+ * @param {any} [challenge]
+ * @param {any} [verifierId]
+ * @param {any} [iat]
+ * @param {any} [ticketPk]
+ * @param {any} [trust]
  */
 export function present(wallet, fields, challenge, verifierId, iat, ticketPk, trust) {
   const credential = wallet?.credential;
@@ -444,10 +484,12 @@ export function present(wallet, fields, challenge, verifierId, iat, ticketPk, tr
   return { ok: true, presentation, detail: "Disclosed claims are sealed to the ticket key. The head file does not hold that key." };
 }
 
+/** @param {any} [credential] */
 function publicCredential(credential) {
   return { type: credential.type, statement: credential.statement, holderPublic: credential.holderPublic, signatures: credential.signatures };
 }
 
+/** @param {any} [verifier] @param {any} [presentation] @param {any} [now] @param {any} [head] @param {any} [trust] */
 export function acceptPresentation(verifier, presentation, now, head, trust) {
   if (verifier?.type !== "qv-verifier@1" || !presentation || presentation.type !== "qv-present@1") return fail("login refused");
   if (presentation.verifierId !== verifier.id) return fail("wrong verifier");
@@ -517,7 +559,7 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   const started = Date.now();
   const holder = createHolder();
   const issued = issueCredential({ handle: "hidden-handle", desk: "recovery-desk" }, holder.publicKey);
-  const wallet = issued.ok ? { credential: issued.credential, holderSecret: holder.secretKey } : null;
+  const wallet = { credential: issued.ok ? issued.credential : null, holderSecret: holder.secretKey };
   const madeA = createVerifier("verifier-a");
   const madeB = createVerifier("verifier-b");
   if (!issued.ok || !madeA.ok || !madeB.ok) return { ok: false, steps: [{ id: "issue", ok: false, detail: "credential refused" }], ms: 0, status: "Identity failed." };

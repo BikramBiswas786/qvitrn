@@ -17,12 +17,14 @@ export const FROST_NAME = "FROST-secp256k1-SHA256-v1";
 
 const te = new TextEncoder();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -30,6 +32,7 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [value] @param {any} [length] */
 function i2osp(value, length) {
   const out = new Uint8Array(length);
   let left = value;
@@ -40,12 +43,14 @@ function i2osp(value, length) {
   return out;
 }
 
+/** @param {any} [left] @param {any} [right] */
 function xorBytes(left, right) {
   const out = new Uint8Array(left.length);
   for (let index = 0; index < left.length; index += 1) out[index] = left[index] ^ right[index];
   return out;
 }
 
+/** @param {any} [message] @param {any} [dstText] @param {any} [length] */
 function expandXmd(message, dstText, length) {
   const dst = te.encode(dstText);
   const dstPrime = concatBytes(dst, i2osp(dst.length, 1));
@@ -62,6 +67,7 @@ function expandXmd(message, dstText, length) {
   return concatBytes(...blocks).slice(0, length);
 }
 
+/** @param {any} [message] @param {any} [dst] */
 function hashToScalar(message, dst) {
   const width = Math.ceil((Fn.ORDER.toString(2).length + 128) / 8);
   const uniform = expandXmd(message, dst, width);
@@ -72,11 +78,11 @@ function hashToScalar(message, dst) {
   return rest >= 0n ? rest : rest + order;
 }
 
-const H1 = (message) => hashToScalar(message, `${FROST_NAME}rho`);
-const H2 = (message) => hashToScalar(message, `${FROST_NAME}chal`);
-const H3 = (message) => hashToScalar(message, `${FROST_NAME}nonce`);
-const H4 = (message) => sha256(concatBytes(te.encode(`${FROST_NAME}msg`), message));
-const H5 = (message) => sha256(concatBytes(te.encode(`${FROST_NAME}com`), message));
+const H1 = /** @param {any} [message] */ (message) => hashToScalar(message, `${FROST_NAME}rho`);
+const H2 = /** @param {any} [message] */ (message) => hashToScalar(message, `${FROST_NAME}chal`);
+const H3 = /** @param {any} [message] */ (message) => hashToScalar(message, `${FROST_NAME}nonce`);
+const H4 = /** @param {any} [message] */ (message) => sha256(concatBytes(te.encode(`${FROST_NAME}msg`), message));
+const H5 = /** @param {any} [message] */ (message) => sha256(concatBytes(te.encode(`${FROST_NAME}com`), message));
 
 function randomScalar() {
   for (;;) {
@@ -85,20 +91,24 @@ function randomScalar() {
   }
 }
 
+/** @param {any} [index] */
 function identifier(index) {
   return Array.from(Fn.toBytes(Fn.create(BigInt(index))), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** @param {any} [text] */
 function idNumber(text) {
   return Fn.fromBytes(unhex(text));
 }
 
+/** @param {any} [text] */
 function unhex(text) {
   const out = new Uint8Array(text.length / 2);
   for (let index = 0; index < out.length; index += 1) out[index] = Number.parseInt(text.slice(index * 2, index * 2 + 2), 16);
   return out;
 }
 
+/** @param {any} [x] @param {any} [coeffs] */
 function polyAt(x, coeffs) {
   let y = Fn.ZERO;
   let power = Fn.ONE;
@@ -109,6 +119,7 @@ function polyAt(x, coeffs) {
   return y;
 }
 
+/** @param {any} [ids] @param {any} [mine] */
 function lambdaAtZero(ids, mine) {
   let num = Fn.ONE;
   let den = Fn.ONE;
@@ -120,17 +131,19 @@ function lambdaAtZero(ids, mine) {
   return Fn.div(num, den);
 }
 
+/** @param {any} [groupKey] @param {any} [commitmentList] @param {any} [message] */
 function groupCommitment(groupKey, commitmentList, message) {
-  const rows = commitmentList.map((item) => ({
+  const rows = commitmentList.map(/** @param {any} [item] */ (item) => ({
     id: item.identifier,
     num: idNumber(item.identifier),
     hiding: Point.fromBytes(item.hiding),
     binding: Point.fromBytes(item.binding),
   }));
-  rows.sort((left, right) => (left.num < right.num ? -1 : left.num > right.num ? 1 : 0));
+  rows.sort(/** @param {any} [left] @param {any} [right] */ (left, right) => (left.num < right.num ? -1 : left.num > right.num ? 1 : 0));
   const encoded = [];
   for (const row of rows) encoded.push(Fn.toBytes(row.num), row.hiding.toBytes(), row.binding.toBytes());
   const prefix = concatBytes(groupKey.toBytes(), H4(message), H5(concatBytes(...encoded)));
+  /** @type {Record<string | number, any>} */
   const factors = {};
   for (const row of rows) factors[row.id] = H1(concatBytes(prefix, Fn.toBytes(row.num)));
   let combined = Point.ZERO;
@@ -138,13 +151,15 @@ function groupCommitment(groupKey, commitmentList, message) {
     if (Point.ZERO.equals(row.hiding) || Point.ZERO.equals(row.binding)) throw new Error("infinity commitment");
     combined = combined.add(row.hiding).add(row.binding.multiply(factors[row.id]));
   }
-  return { combined, factors, ids: rows.map((row) => row.num) };
+  return { combined, factors, ids: rows.map(/** @param {any} [row] */ (row) => row.num) };
 }
 
+/** @param {any} [commitment] @param {any} [publicKey] @param {any} [message] */
 function challengeOf(commitment, publicKey, message) {
   return H2(concatBytes(commitment.toBytes(), publicKey.toBytes(), message));
 }
 
+/** @param {any} [message] @param {any} [commitment] @param {any} [z] @param {any} [publicKey] */
 function verifyBasic(message, commitment, z, publicKey) {
   const challenge = challengeOf(commitment, publicKey, message);
   const check = Point.BASE.multiply(z).subtract(publicKey.multiply(challenge)).subtract(commitment);
@@ -152,11 +167,13 @@ function verifyBasic(message, commitment, z, publicKey) {
 }
 
 const localFrost = {
-  trustedDealer(signers) {
+  trustedDealer(/** @type {any} */ signers) {
     const secret = randomScalar();
     const coeffs = [secret];
     for (let index = 0; index < signers.min - 1; index += 1) coeffs.push(randomScalar());
+    /** @type {Record<string | number, any>} */
     const secretShares = {};
+    /** @type {Record<string | number, any>} */
     const verifyingShares = {};
     for (let index = 1; index <= signers.max; index += 1) {
       const id = identifier(index);
@@ -173,7 +190,7 @@ const localFrost = {
       secretShares,
     };
   },
-  commit(secret) {
+  commit(/** @type {any} */ secret) {
     const share = Fn.fromBytes(secret.signingShare);
     const hiding = H3(concatBytes(randomBytes(32), Fn.toBytes(share)));
     const binding = H3(concatBytes(randomBytes(32), Fn.toBytes(share)));
@@ -187,7 +204,7 @@ const localFrost = {
       },
     };
   },
-  signShare(secret, pub, nonces, commitmentList, message) {
+  signShare(/** @type {any} */ secret, /** @type {any} */ pub, /** @type {any} */ nonces, /** @type {any} */ commitmentList, /** @type {any} */ message) {
     if (commitmentList.length < pub.signers.min || commitmentList.length > pub.signers.max) throw new Error("wrong commitment count");
     const hiding = Fn.fromBytes(nonces.hiding);
     const binding = Fn.fromBytes(nonces.binding);
@@ -202,17 +219,17 @@ const localFrost = {
     nonces.binding.fill(0);
     return Fn.toBytes(response);
   },
-  aggregate(pub, commitmentList, message, sigShares) {
+  aggregate(/** @type {any} */ pub, /** @type {any} */ commitmentList, /** @type {any} */ message, /** @type {any} */ sigShares) {
     if (commitmentList.length < pub.signers.min) throw new Error("below threshold");
     const groupKey = Point.fromBytes(pub.commitments[0]);
     const { combined, ids } = groupCommitment(groupKey, commitmentList, message);
     let z = Fn.ZERO;
-    for (const id of commitmentList.map((item) => item.identifier)) z = Fn.add(z, Fn.fromBytes(sigShares[id]));
+    for (const id of commitmentList.map(/** @param {any} [item] */ (item) => item.identifier)) z = Fn.add(z, Fn.fromBytes(sigShares[id]));
     if (!verifyBasic(message, combined, z, groupKey)) throw new Error("aggregation failed");
     if (ids.length !== commitmentList.length) throw new Error("aggregation failed");
     return concatBytes(combined.toBytes(), Fn.toBytes(z));
   },
-  verify(signature, message, publicKey) {
+  verify(/** @type {any} */ signature, /** @type {any} */ message, /** @type {any} */ publicKey) {
     try {
       const point = Point.fromBytes(publicKey);
       const commitment = Point.fromBytes(signature.subarray(0, signature.length - Fn.BYTES));
@@ -224,12 +241,14 @@ const localFrost = {
   },
 };
 
-const nobleFrost = curves.secp256k1_FROST ?? null;
+const nobleFrost = /** @type {any} */ (curves).secp256k1_FROST ?? null; // only in @noble/curves 2.x
 const engine = nobleFrost ?? localFrost;
 
+/** @param {any} [deal] @param {any} [message] @param {any} [ids] */
 function signIds(deal, message, ids) {
-  const commits = ids.map((id) => ({ id, committed: engine.commit(deal.secretShares[id]) }));
-  const commitmentList = commits.map((item) => item.committed.commitments);
+  const commits = ids.map(/** @param {any} [id] */ (id) => ({ id, committed: engine.commit(deal.secretShares[id]) }));
+  const commitmentList = commits.map(/** @param {any} [item] */ (item) => item.committed.commitments);
+  /** @type {Record<string | number, any>} */
   const sigShares = {};
   for (const item of commits) {
     sigShares[item.id] = engine.signShare(deal.secretShares[item.id], deal.public, item.committed.nonces, commitmentList, message);
@@ -252,6 +271,7 @@ export function dealQuorum() {
   return engine.trustedDealer({ min: 2, max: 3 });
 }
 
+/** @param {any} [deal] @param {any} [message] */
 export function signQuorum(deal, message) {
   const bytes = typeof message === "string" ? te.encode(message) : message;
   const ids = Object.keys(deal.secretShares).slice(0, 2);
@@ -259,6 +279,7 @@ export function signQuorum(deal, message) {
   return { ...proof, message: typeof message === "string" ? message : "" };
 }
 
+/** @param {any} [deal] @param {any} [message] @param {any} [count] */
 export function quorumWithCount(deal, message, count) {
   try {
     const bytes = te.encode(message);
@@ -270,6 +291,7 @@ export function quorumWithCount(deal, message, count) {
   }
 }
 
+/** @param {any} [proof] @param {any} [message] */
 export function verifyQuorum(proof, message) {
   if (!proof || proof.deal !== FROST_DEAL || proof.algorithm !== FROST_NAME || proof.postQuantum !== false) return false;
   if (typeof message === "string" && proof.message !== message) return false;
@@ -288,6 +310,7 @@ export function frostEnginesAgree(message = "sha384:frost-agree") {
   const ids = Object.keys(deal.secretShares).slice(0, 2);
   const commits = ids.map((id) => ({ id, committed: localFrost.commit(deal.secretShares[id]) }));
   const commitmentList = commits.map((item) => item.committed.commitments);
+  /** @type {Record<string | number, any>} */
   const sigShares = {};
   for (const item of commits) {
     sigShares[item.id] = localFrost.signShare(deal.secretShares[item.id], deal.public, item.committed.nonces, commitmentList, bytes);

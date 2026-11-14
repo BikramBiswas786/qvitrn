@@ -16,6 +16,8 @@ export type GuardAction = {
   providerRef: string | null;
   observedDigest: string | null;
   recovery: { classification: string; state: string; detail: string; providerRef?: string };
+  frost?: unknown;
+  pq?: unknown;
 };
 
 export type Desk = {

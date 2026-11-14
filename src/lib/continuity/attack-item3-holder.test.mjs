@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression for audit item "issuerSecret in holder credential": the credential carries no secret key,
 // the holder key is made by the holder, and a holder cannot mint a token for a claim the issuer never signed.
 import assert from "node:assert/strict";

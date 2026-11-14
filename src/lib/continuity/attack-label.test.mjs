@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A swapped gN mN label used to reconstruct a different secret with ok:true,
 // because the share list hashed the bytes and ignored the label.
 import assert from "node:assert/strict";
@@ -7,6 +6,7 @@ import { randomBytes } from "@noble/hashes/utils.js";
 import { dealCapsule, openCapsule } from "./capsule.mjs";
 import { openNote, sealNote } from "./lattice.mjs";
 
+/** @param {any} [left] @param {any} [right] */
 function same(left, right) {
   if (!left || !right || left.length !== right.length) return false;
   let diff = 0;

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-fountain@1
  * Random linear droplets over GF(256). Any full-rank set recovers the bytes.
@@ -9,10 +8,16 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 
 const BLOCK = 32;
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [a] @param {any} [b] */
 function mul(a, b) {
   let p = 0;
   let x = a;
@@ -26,6 +31,7 @@ function mul(a, b) {
   return p & 255;
 }
 
+/** @param {any} [a] */
 function inv(a) {
   let r = 1;
   let x = a;
@@ -38,12 +44,14 @@ function inv(a) {
   return r;
 }
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -54,15 +62,18 @@ function unb64(text) {
 const DIGEST = 8;
 const te = new TextEncoder();
 
+/** @param {any} [bytes] */
 function payloadDigest(bytes) {
   return sha384(new Uint8Array([...te.encode("qv-fountain@1|payload|"), ...bytes])).slice(0, DIGEST);
 }
 
+/** @param {any} [k] @param {any} [coeff] @param {any} [data] */
 function dropletCheck(k, coeff, data) {
   const head = te.encode(`qv-fountain@1|droplet|${k}|`);
   return bytesToHex(sha384(new Uint8Array([...head, ...coeff, ...data])).slice(0, DIGEST));
 }
 
+/** @param {any} [bytes] */
 function frame(bytes) {
   const body = new Uint8Array(2 + DIGEST + bytes.length);
   body[0] = bytes.length >> 8;
@@ -75,6 +86,7 @@ function frame(bytes) {
   return out;
 }
 
+/** @param {any} [bytes] */
 function unframe(bytes) {
   if (bytes.length < 2 + DIGEST) return null;
   const length = (bytes[0] << 8) | bytes[1];
@@ -86,11 +98,13 @@ function unframe(bytes) {
   return diff === 0 ? out : null;
 }
 
+/** @param {any} [k] @param {any} [coeff] @param {any} [data] */
 function droplet(k, coeff, data) {
   const check = dropletCheck(k, coeff, data);
   return { type: "qv-fountain@1", k, coeff: b64(coeff), data: b64(data), check };
 }
 
+/** @param {any} [bytes] @param {any} [extra] */
 export function spray(bytes, extra) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 1 || bytes.length > 2048) return fail("drip frames refused");
   const payload = frame(bytes);
@@ -117,6 +131,7 @@ export function spray(bytes, extra) {
   return { ok: true, droplets, k, detail: `${droplets.length} droplets. Any full-rank set of ${k} recovers the bytes.` };
 }
 
+/** @param {any} [droplets] */
 export function toFrames(droplets) {
   if (!Array.isArray(droplets) || droplets.length < 1) return fail("drip frames refused");
   const frames = droplets.map((drop, index) => {
@@ -127,6 +142,7 @@ export function toFrames(droplets) {
   return { ok: true, frames, detail: `${frames.length} frames. Any full-rank subset recovers.` };
 }
 
+/** @param {any} [frames] */
 export function fromFrames(frames) {
   if (!Array.isArray(frames) || frames.length < 1) return fail("drip frames refused");
   const droplets = [];
@@ -137,6 +153,7 @@ export function fromFrames(frames) {
   return { ok: true, droplets };
 }
 
+/** @param {any} [droplets] */
 function rowsOf(droplets) {
   if (!Array.isArray(droplets) || droplets.length < 1) return null;
   const k = droplets[0]?.k;
@@ -159,8 +176,9 @@ function rowsOf(droplets) {
   return { k, rows };
 }
 
+/** @param {any} [rows] @param {any} [k] */
 function solve(rows, k) {
-  const work = rows.map((row) => ({ c: row.c.slice(), d: row.d.slice() }));
+  const work = rows.map(/** @param {any} [row] */ (row) => ({ c: row.c.slice(), d: row.d.slice() }));
   let rank = 0;
   const pivotAt = Array(k).fill(-1);
   for (let col = 0; col < k; col += 1) {
@@ -193,6 +211,7 @@ function solve(rows, k) {
   return out;
 }
 
+/** @param {any} [droplets] */
 export function collect(droplets) {
   const parsed = rowsOf(droplets);
   if (!parsed) return fail("drip frames refused");
@@ -211,13 +230,13 @@ export function stressFountain(trials = 24) {
     const sprayed = spray(secret);
     if (!sprayed.ok) return { ok: false, detail: sprayed.detail, ms: Date.now() - started };
     const parity = sprayed.droplets.slice(sprayed.k);
-    const kept = parity.filter((_, index) => ((index * 17 + trial) % 5) !== 0);
+    const kept = parity.filter(/** @param {any} [_] @param {any} [index] */ (_, index) => ((index * 17 + trial) % 5) !== 0);
     const opened = collect(kept.length >= sprayed.k ? kept : parity);
     if (!opened.ok || opened.bytes.length !== secret.length) return { ok: false, detail: opened.detail || "length", ms: Date.now() - started };
     let diff = 0;
     for (let i = 0; i < secret.length; i += 1) diff |= secret[i] ^ opened.bytes[i];
     if (diff !== 0) return { ok: false, detail: "drip frames mismatch", ms: Date.now() - started };
-    const damaged = parity.map((item) => ({ ...item }));
+    const damaged = parity.map(/** @param {any} [item] */ (item) => ({ ...item }));
     damaged[0] = { ...damaged[0], data: damaged[0].data.slice(0, -1) + "A" };
     if (collect([damaged[0], ...parity.slice(1)]).ok) return { ok: false, detail: "damaged droplet was accepted", ms: Date.now() - started };
     if (collect(parity.slice(0, sprayed.k - 1)).ok) return { ok: false, detail: "a short set was accepted", ms: Date.now() - started };

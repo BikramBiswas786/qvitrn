@@ -30,9 +30,9 @@ test("separated guardian keygens open from public cards only", async () => {
   for (const step of report.steps) assert.equal(step.ok, true, `${step.id} ${step.actual}`);
   assert.equal(report.paidPilot, false);
   assert.equal(report.provenIndependentDevices, false);
-  assert.equal(report.gates.find((gate) => gate.id === "separated-keygen").result, "PASS");
-  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
-  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "separated-keygen")?.result, "PASS");
+  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony")?.result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation")?.result, "UNKNOWN");
 });
 
 test("file handoff moves only public cards and releases", async () => {
@@ -41,17 +41,17 @@ test("file handoff moves only public cards and releases", async () => {
   assert.equal(report.paidPilot, false);
   assert.equal(report.provenIndependentDevices, false);
   assert.equal(report.ceremony, "SERIALIZED_HANDOFF_ONE_PROCESS");
-  assert.equal(report.gates.find((gate) => gate.id === "file-exchange-handoff").result, "PASS");
-  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "file-exchange-handoff")?.result, "PASS");
+  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony")?.result, "UNKNOWN");
 });
 
 test("profile kits open with two artifacts and do not claim three devices", async () => {
   const report = await rehearseProfiles("profile-canary");
   for (const step of report.steps) assert.equal(step.ok, true, `${step.id} ${step.actual}`);
   assert.equal(report.provenIndependentDevices, false);
-  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
-  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation").result, "UNKNOWN");
-  assert.equal(report.gates.find((gate) => gate.id === "profile-artifact-exchange").result, "PASS");
+  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony")?.result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation")?.result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "profile-artifact-exchange")?.result, "PASS");
 });
 
 test("synthetic continuity rehearsal", async () => {
@@ -59,7 +59,7 @@ test("synthetic continuity rehearsal", async () => {
   assert.equal(report.liveProvider, false);
   assert.equal(report.network, false);
   for (const step of report.steps) assert.equal(step.ok, true, `${step.id} ${step.actual}`);
-  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation")?.result, "UNKNOWN");
   assert.equal(report.bundle.envelope.liveProvider, false);
   assert.equal(report.verified.checks.external_proof_unavailable, true);
   assert.equal(report.bundle.envelope.dualSignature, "SIMULATED_DUAL_SIGNATURE");

@@ -29,12 +29,14 @@ const te = new TextEncoder();
 const td = new TextDecoder();
 const verified = new Map();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -42,6 +44,7 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [left] @param {any} [right] */
 function same(left, right) {
   if (left.length !== right.length) return false;
   let diff = 0;
@@ -49,18 +52,26 @@ function same(left, right) {
   return diff === 0;
 }
 
+/** @param {any} [text] */
 function hexHash(text) {
   return bytesToHex(sha512(te.encode(text)));
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha512:${bytesToHex(sha512(publicKey))}`;
 }
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [bytes] */
 function encode32(bytes) {
   let bits = 0;
   let value = 0;
@@ -78,6 +89,7 @@ function encode32(bytes) {
   return out;
 }
 
+/** @param {any} [text] */
 function decode32(text) {
   let bits = 0;
   let value = 0;
@@ -97,10 +109,12 @@ function decode32(text) {
   return new Uint8Array(out);
 }
 
+/** @param {any} [raw] */
 function groupStrip(raw) {
   return `qv1-${raw.replace(/(.{4})/g, "$1-").slice(0, -1)}`;
 }
 
+/** @param {any} [index] @param {any} [stripKey] */
 export function formatStrip(index, stripKey) {
   const body = new Uint8Array(33);
   body[0] = index;
@@ -112,6 +126,7 @@ export function formatStrip(index, stripKey) {
   return groupStrip(encode32(all));
 }
 
+/** @param {any} [text] */
 export function parseStrip(text) {
   try {
     const clean = String(text).trim().toLowerCase().replace(/-/g, "");
@@ -129,6 +144,7 @@ export function parseStrip(text) {
   }
 }
 
+/** @param {any} [record] */
 function leafHash(record) {
   return hexHash(
     [
@@ -145,14 +161,16 @@ function leafHash(record) {
   );
 }
 
+/** @param {any} [left] @param {any} [right] */
 function pairHash(left, right) {
   const [a, b] = left < right ? [left, right] : [right, left];
   return hexHash(`qv-slip-desk@1\npair\n${a}\n${b}`);
 }
 
+/** @param {any} [leaves] */
 function buildTree(leaves) {
   const proofs = leaves.map(() => []);
-  let layer = leaves.map((leaf, index) => ({ hash: leaf, cover: [index] }));
+  let layer = leaves.map(/** @param {any} [leaf] @param {any} [index] */ (leaf, index) => ({ hash: leaf, cover: [index] }));
   while (layer.length > 1) {
     const next = [];
     for (let i = 0; i < layer.length; i += 2) {
@@ -171,6 +189,7 @@ function buildTree(leaves) {
   return { root: layer[0].hash, proofs };
 }
 
+/** @param {any} [leaf] @param {any} [proof] @param {any} [root] */
 function walk(leaf, proof, root) {
   if (!Array.isArray(proof) || proof.length > 8) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
@@ -182,6 +201,7 @@ function walk(leaf, proof, root) {
   return acc === root;
 }
 
+/** @param {any} [statement] */
 function signedBytes(statement) {
   return te.encode(`qv-slip-desk@1|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
@@ -199,6 +219,7 @@ function limits() {
   ];
 }
 
+/** @param {any} [statement] @param {any} [signing] */
 function signStatement(statement, signing) {
   const bytes = signedBytes(statement);
   return {
@@ -211,6 +232,7 @@ function signStatement(statement, signing) {
 
 export const SLIPDESK_PURPOSE = "slipdesk";
 
+/** @param {any} [statement] @param {any} [signatures] @param {any} [trust] */
 function verifyStatement(statement, signatures, trust) {
   if (statement?.type !== DESK_TYPE) return fail("not a qv-slip-desk@1 pack");
   if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
@@ -226,7 +248,7 @@ function verifyStatement(statement, signatures, trust) {
   let stamp = "";
   try {
     stamp = bytesToHex(sha512(te.encode(canonical(statement))));
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     return fail(error.message);
   }
   const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
@@ -254,10 +276,12 @@ function verifyStatement(statement, signatures, trust) {
   return result;
 }
 
+/** @param {any} [statement] */
 function packDigest(statement) {
   return bytesToHex(sha512(te.encode(canonical(statement))));
 }
 
+/** @param {any} [note] @param {any} [claimantPublicKey] */
 export async function dealSlipDesk(note, claimantPublicKey, signer = createSigner(SLIPDESK_PURPOSE)) {
   const started = Date.now();
   if (typeof note !== "string" || note.length < 8 || note.length > 2000) return fail("note must be 8 to 2000 characters");
@@ -345,13 +369,14 @@ export async function dealSlipDesk(note, claimantPublicKey, signer = createSigne
   };
 }
 
+/** @param {any} [pack] @param {any} [index] */
 function readLeaf(pack, index) {
   if (index !== 1 && index !== 2 && index !== 3) return fail("unknown helper");
-  const record = pack.leaves?.find((item) => item.index === index);
+  const record = pack.leaves?.find(/** @param {any} [item] */ (item) => item.index === index);
   if (!record) return fail("unknown helper");
   const listed = pack.statement.leafHashes?.[index - 1];
   if (listed !== record.leaf) return fail("inclusion proof did not reach the signed root");
-  const named = pack.statement.helpers?.find((item) => item.index === index);
+  const named = pack.statement.helpers?.find(/** @param {any} [item] */ (item) => item.index === index);
   if (!named || named.fingerprint !== record.fingerprint) return fail("helper fingerprint moved");
   let publicKey;
   try {
@@ -365,6 +390,7 @@ function readLeaf(pack, index) {
   return { ok: true, record };
 }
 
+/** @param {any} [record] @param {any} [secretKey] */
 function stripKeyFromHelper(record, secretKey) {
   try {
     return gcm(hybridDecapsulate(unb64(record.kem), secretKey), unb64(record.stripNonce)).decrypt(unb64(record.wrappedStrip));
@@ -373,6 +399,7 @@ function stripKeyFromHelper(record, secretKey) {
   }
 }
 
+/** @param {any} [record] @param {any} [stripKey] */
 function shareFromStripKey(record, stripKey) {
   try {
     return gcm(stripKey, unb64(record.shareNonce)).decrypt(unb64(record.wrappedShare));
@@ -381,12 +408,14 @@ function shareFromStripKey(record, stripKey) {
   }
 }
 
+/** @param {any} [record] @param {any} [secretKey] */
 function shareFromHelper(record, secretKey) {
   const stripKey = stripKeyFromHelper(record, secretKey);
   if (!stripKey) return null;
   return shareFromStripKey(record, stripKey);
 }
 
+/** @param {any} [pack] @param {any} [index] @param {any} [secretKeyB64] @param {any} [trust] */
 export function possessedStripKey(pack, index, secretKeyB64, trust) {
   if (!pack || pack.type !== DESK_TYPE) return fail("hold check refused");
   const checked = verifyStatement(pack.statement, pack.signatures, trust);
@@ -404,6 +433,7 @@ export function possessedStripKey(pack, index, secretKeyB64, trust) {
   return { ok: true, stripKey };
 }
 
+/** @param {any} [pack] @param {any} [input] @param {any} [trust] */
 export async function openSlipDesk(pack, input, trust) {
   if (!pack || pack.type !== DESK_TYPE) return fail("not a qv-slip-desk@1 pack");
   const checked = verifyStatement(pack.statement, pack.signatures, trust);
@@ -484,10 +514,12 @@ export async function openSlipDesk(pack, input, trust) {
   };
 }
 
+/** @param {any} [statement] @param {any} [claimantFp] */
 function releaseAad(statement, claimantFp) {
   return te.encode(["qv-slip-release@1", packDigest(statement), claimantFp, statement.noteDigest, "maySpend:false"].join("\n"));
 }
 
+/** @param {any} [release] @param {any} [secretKeyB64] @param {any} [pack] @param {any} [trust] */
 export function openRelease(release, secretKeyB64, pack, trust) {
   if (!release || release.type !== RELEASE_TYPE || release.maySpend !== false) return fail("not a slip release");
   if (!pack || pack.type !== DESK_TYPE) return fail("release is not bound to the signed pack");
@@ -505,6 +537,7 @@ export function openRelease(release, secretKeyB64, pack, trust) {
   }
 }
 
+/** @param {any} [pack] @param {any} [index] @param {any} [trust] */
 export function cutSlipTicket(pack, index, trust) {
   if (!pack || pack.type !== DESK_TYPE) return fail("not a qv-slip-desk@1 pack");
   const checked = verifyStatement(pack.statement, pack.signatures, trust);
@@ -526,6 +559,7 @@ export function cutSlipTicket(pack, index, trust) {
   };
 }
 
+/** @param {any} [ticket] @param {any} [trust] */
 export function verifySlipTicket(ticket, trust) {
   if (ticket?.type !== TICKET_TYPE) return fail("not a slip ticket");
   const checked = verifyStatement(ticket.statement, ticket.signatures, trust);
@@ -533,11 +567,12 @@ export function verifySlipTicket(ticket, trust) {
   if (ticket.index !== 1 && ticket.index !== 2 && ticket.index !== 3) return fail("helper fingerprint moved");
   if (ticket.statement.leafHashes?.[ticket.index - 1] !== ticket.leaf) return fail("inclusion proof did not reach the signed root");
   if (!walk(ticket.leaf, ticket.proof ?? [], ticket.statement.root)) return fail("inclusion proof did not reach the signed root");
-  const named = ticket.statement.helpers?.find((item) => item.index === ticket.index);
+  const named = ticket.statement.helpers?.find(/** @param {any} [item] */ (item) => item.index === ticket.index);
   if (!named || named.fingerprint !== ticket.fingerprint) return fail("helper fingerprint moved");
   return { ok: true, detail: `Helper ${ticket.index} is under the signed root.` };
 }
 
+/** @param {any} [pack] @param {any} [index] @param {any} [trust] */
 export function helperPreview(pack, index, trust) {
   if (!pack || pack.type !== DESK_TYPE) return fail("not a qv-slip-desk@1 pack");
   const checked = verifyStatement(pack.statement, pack.signatures, trust);
@@ -547,6 +582,7 @@ export function helperPreview(pack, index, trust) {
   return { ok: true, index, fingerprint: leaf.record.fingerprint, note: null, detail: "A helper sees one wrapped share. The note is not here." };
 }
 
+/** @param {any} [value] */
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
@@ -558,8 +594,9 @@ export async function rehearseSlipDesk() {
   const other = hybridKeygen();
   const claimantKey = b64(claimant.publicKey);
   const dealt = await dealSlipDesk(note, claimantKey);
+  /** @type {any} */
   const steps = [];
-  const push = (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
+  const push = /** @param {any} [id] @param {any} [ok] @param {any} [detail] */ (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
   if (!dealt.ok) {
     push("deal", false, dealt.detail);
     return { ok: false, steps, ms: Date.now() - started, stripChars: 0, packChars: 0, status: dealt.detail };
@@ -576,7 +613,7 @@ export async function rehearseSlipDesk() {
   const cold = await openSlipDesk(dealt.pack, { strips: [dealt.strips[0].text, dealt.strips[1].text], claimantPublicKey: claimantKey }, dealt.trust);
   push("cold-pair", cold.ok && cold.note === note && cold.maySpend === false, cold.ok ? "Note opened from two paper strips." : cold.detail);
   const hot = await openSlipDesk(dealt.pack, {
-    helperSecrets: dealt.helpers.slice(0, 2).map((helper) => ({ index: helper.index, secretKey: helper.secretKey })),
+    helperSecrets: dealt.helpers.slice(0, 2).map(/** @param {any} [helper] */ (helper) => ({ index: helper.index, secretKey: helper.secretKey })),
     claimantPublicKey: claimantKey,
   }, dealt.trust);
   push("hot-pair", hot.ok && hot.note === note, hot.ok ? "Note opened from two helper keys." : hot.detail);
@@ -607,27 +644,27 @@ export async function rehearseSlipDesk() {
   const foreign = cold.ok ? openRelease(cold.release, b64(other.secretKey), dealt.pack, dealt.trust) : fail("no release");
   push("release-claimant", released.ok && released.note === note && !foreign.ok && foreign.detail === "wrong key refused", foreign.detail);
   const second = cold.ok
-    ? await openSlipDesk(dealt.pack, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: b64(other.publicKey), prior: cold.release }, dealt.trust)
+    ? await openSlipDesk(dealt.pack, { strips: dealt.strips.slice(0, 2).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: b64(other.publicKey), prior: cold.release }, dealt.trust)
     : fail("no release");
   push("second-claimant", !second.ok && second.detail === "this pack was sealed to a different claimant", second.detail);
-  const hidden = await openSlipDesk(dealt.pack, { strips: dealt.strips.slice(1).map((item) => item.text), claimantPublicKey: b64(other.publicKey) }, dealt.trust);
+  const hidden = await openSlipDesk(dealt.pack, { strips: dealt.strips.slice(1).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: b64(other.publicKey) }, dealt.trust);
   push("unshown-prior", !hidden.ok && hidden.detail === "this pack was sealed to a different claimant", "A different claimant is refused even when the first release is not shown.");
   const spent = clone(dealt.pack);
   spent.statement.maySpend = true;
-  const spend = await openSlipDesk(spent, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey }, dealt.trust);
+  const spend = await openSlipDesk(spent, { strips: dealt.strips.slice(0, 2).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: claimantKey }, dealt.trust);
   push("spend-flag", !spend.ok && spend.detail === "spend flag is refused", spend.detail);
   const hashed = clone(dealt.pack);
   hashed.statement.merkle = "SHA-384-sorted-pair";
-  const downgraded = await openSlipDesk(hashed, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey }, dealt.trust);
+  const downgraded = await openSlipDesk(hashed, { strips: dealt.strips.slice(0, 2).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: claimantKey }, dealt.trust);
   push("sha384-label", !downgraded.ok && downgraded.detail === "hash was downgraded", downgraded.detail);
   const curved = clone(dealt.pack);
   curved.statement.curve = "secp256k1";
-  const curve = await openSlipDesk(curved, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey }, dealt.trust);
+  const curve = await openSlipDesk(curved, { strips: dealt.strips.slice(0, 2).map(/** @param {any} [item] */ (item) => item.text), claimantPublicKey: claimantKey }, dealt.trust);
   push("no-curve", !curve.ok && curve.detail === "this path has no elliptic curve", curve.detail);
   const preview = helperPreview(dealt.pack, 3, dealt.trust);
   push("unpinned-keys-refused", helperPreview(dealt.pack, 3, foreignTrust()).ok === false, "Keys not pinned in your trust root were refused.");
   push("helper-preview", preview.ok && preview.note === null && !JSON.stringify(preview).includes(note), preview.detail);
-  const ok = steps.every((step) => step.ok);
+  const ok = steps.every(/** @param {any} [step] */ (step) => step.ok);
   const status = `Slip desk: 2 of 3. Strip ${dealt.carriage.stripChars} characters. Pack ${dealt.carriage.packChars} characters. ${cold.ok ? "Note opened." : "Note did not open."} Wrong key refused. A shown release blocks a second claimant. One process.`;
   return { ok, steps, ms: Date.now() - started, stripChars: dealt.carriage.stripChars, packChars: dealt.carriage.packChars, status };
 }

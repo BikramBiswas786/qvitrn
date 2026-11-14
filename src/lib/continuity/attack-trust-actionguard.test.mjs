@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression for audit H2 (Action Guard): an attacker who signs a package with their own FROST and
 // category-5 keys must fail, even on a DENIED action, and swapping signatures must break the digest.
 import assert from "node:assert/strict";

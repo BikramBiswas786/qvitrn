@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression for audit H4 (PoCs new-claims.mjs, 9d-claims.mjs): label swap, single high-bit word typos,
 // whole-line typos, and drip-frame damage must all be refused.
 import assert from "node:assert/strict";

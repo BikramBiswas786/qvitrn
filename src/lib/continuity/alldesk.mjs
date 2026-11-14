@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * One run of the local technical desk: drip frames, two-level capsule, mailbox, calendar, alias book, and verifier-bound login.
  * Not an audit. Not three witnessed devices.

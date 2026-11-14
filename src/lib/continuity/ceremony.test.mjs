@@ -4,7 +4,7 @@ import { rehearseCeremony } from "./ceremony.mjs";
 
 test("three OS processes deal a file and a tampered contribution fails", async () => {
   const report = await rehearseCeremony();
-  assert.equal(report.ok, true, JSON.stringify(report.steps?.filter((step) => !step.ok) ?? report));
+  assert.equal(report.ok, true, JSON.stringify(report.steps?.filter(/** @param {any} [step] */ (step) => !step.ok) ?? report));
   assert.equal(report.witnessed, false);
   assert.equal(report.processes, 3);
   assert.match(report.status, /Three processes opened the file/);

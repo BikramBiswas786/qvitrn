@@ -23,6 +23,15 @@ import { canonical } from "./envelope.mjs";
 import { HYBRID_ID, PUBLIC_KEY_BYTES, hybridDecapsulate, hybridEncapsulate, hybridKeygen, hybridSelfCheck } from "./hybrid3.mjs";
 import { createSigner, pinnedDual } from "../trust/trust.mjs";
 
+/**
+ * A refusal. Typed loosely so callers can read the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
+function refuse(detail) {
+  return { ok: false, detail };
+}
+
 export { hybridSelfCheck };
 export const LATTICE_TYPE = "qv-lattice@2";
 export const VAULT_TYPE = "qv-vault@4";
@@ -44,12 +53,14 @@ export const LATTICE_POLICY = {
 
 const te = new TextEncoder();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -57,10 +68,12 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [value] */
 function utf8(value) {
   return te.encode(value);
 }
 
+/** @param {any} [value] */
 function digestBytes(value) {
   const bytes = typeof value === "string" ? utf8(value) : value;
   return `sha384:${bytesToHex(sha384(bytes))}`;
@@ -77,30 +90,36 @@ function randomScalar() {
   }
 }
 
+/** @param {any} [ikm] @param {any} [salt] @param {any} [parts] */
 function derive(ikm, salt, parts) {
   return hkdf(sha384, ikm, salt, utf8(["qv-lattice@2", ...parts].join("|")), 32);
 }
 
+/** @param {any} [kek] @param {any} [plaintext] */
 function wrapKey(kek, plaintext) {
   return aeskw(kek).encrypt(plaintext);
 }
 
+/** @param {any} [kek] @param {any} [ciphertext] */
 function unwrapKey(kek, ciphertext) {
   return aeskw(kek).decrypt(ciphertext);
 }
 
+/** @param {any} [kek] @param {any} [share] */
 function wrapShare(kek, share) {
   return aeskwp(kek).encrypt(share);
 }
 
+/** @param {any} [kek] @param {any} [ciphertext] */
 function unwrapShare(kek, ciphertext) {
   return aeskwp(kek).decrypt(ciphertext);
 }
 
+/** @param {any} [secret] @param {any} [indexes] @param {any} [threshold] */
 function dealPolynomial(secret, indexes, threshold) {
   const coeffs = [secret];
   for (let i = 1; i < threshold; i += 1) coeffs.push(randomScalar());
-  const shares = indexes.map((index) => {
+  const shares = indexes.map(/** @param {any} [index] */ (index) => {
     let y = Fn.ZERO;
     let xPow = Fn.ONE;
     const x = Fn.create(BigInt(index));
@@ -114,6 +133,7 @@ function dealPolynomial(secret, indexes, threshold) {
   return { shares, commitments };
 }
 
+/** @param {any} [index] @param {any} [value] @param {any} [commitmentBytes] */
 function verifyFeldman(index, value, commitmentBytes) {
   let rhs = Point.ZERO;
   let power = Fn.ONE;
@@ -126,9 +146,10 @@ function verifyFeldman(index, value, commitmentBytes) {
   return Point.BASE.multiply(value).equals(rhs);
 }
 
+/** @param {any} [shares] */
 function combine(shares) {
   let acc = Fn.ZERO;
-  const xs = shares.map((share) => Fn.create(BigInt(share.index)));
+  const xs = shares.map(/** @param {any} [share] */ (share) => Fn.create(BigInt(share.index)));
   for (let i = 0; i < shares.length; i += 1) {
     let lam = Fn.ONE;
     for (let j = 0; j < shares.length; j += 1) {
@@ -145,7 +166,7 @@ function combine(shares) {
 export function feldmanSelfCheck() {
   const secret = randomScalar();
   const dealt = dealPolynomial(secret, [1, 2, 3], 2);
-  const good = dealt.shares.every((share) => verifyFeldman(share.index, share.value, dealt.commitments));
+  const good = dealt.shares.every(/** @param {any} [share] */ (share) => verifyFeldman(share.index, share.value, dealt.commitments));
   const tampered = Fn.add(dealt.shares[0].value, Fn.ONE);
   const bad = verifyFeldman(dealt.shares[0].index, tampered, dealt.commitments);
   const root = combine(dealt.shares.slice(0, 2));
@@ -153,14 +174,17 @@ export function feldmanSelfCheck() {
   return { ok: good && !bad && Fn.eql(root, secret) && bound, good, badRejected: !bad, reconstructed: Fn.eql(root, secret), commitmentBindsSecret: bound };
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha384:${bytesToHex(sha384(publicKey)).slice(0, 32)}`;
 }
 
+/** @param {any} [body] */
 function signedBytes(body) {
   return utf8(`qv-lattice@2|${digestBytes(utf8(canonical(body)))}`);
 }
 
+/** @param {any} [body] @param {any} [signing] */
 function signBody(body, signing) {
   const bytes = signedBytes(body);
   return {
@@ -171,37 +195,40 @@ function signBody(body, signing) {
   };
 }
 
+/** @param {any} [body] @param {any} [signatures] @param {any} [registry] @param {any} [trust] */
 function verifySignatures(body, signatures, registry, trust) {
-  if (!signatures?.mlDsa87 || !signatures?.slhDsa) return { ok: false, detail: "both category-5 signatures are required" };
+  if (!signatures?.mlDsa87 || !signatures?.slhDsa) return refuse("both category-5 signatures are required");
   if (signatures.mlDsa87.algorithm !== DSA_ID || signatures.slhDsa.algorithm !== SLH_ID) {
-    return { ok: false, detail: "unknown or downgraded signature algorithm" };
+    return refuse("unknown or downgraded signature algorithm");
   }
-  const dsaKey = registry.find((item) => item.keyId === signatures.mlDsa87.keyId && item.state === "ACTIVE");
-  const slhKey = registry.find((item) => item.keyId === signatures.slhDsa.keyId && item.state === "ACTIVE");
-  if (!dsaKey || !slhKey) return { ok: false, detail: "signing key is not an active registry key" };
+  const dsaKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures.mlDsa87.keyId && item.state === "ACTIVE");
+  const slhKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures.slhDsa.keyId && item.state === "ACTIVE");
+  if (!dsaKey || !slhKey) return refuse("signing key is not an active registry key");
   if (dsaKey.publicKey !== signatures.mlDsa87.publicKey || slhKey.publicKey !== signatures.slhDsa.publicKey) {
-    return { ok: false, detail: "signing key is not the trust root" };
+    return refuse("signing key is not the trust root");
   }
-  if (!pinnedDual(trust, LATTICE_PURPOSE, signatures)) return { ok: false, detail: "signing key is not pinned in your trust root" };
+  if (!pinnedDual(trust, LATTICE_PURPOSE, signatures)) return refuse("signing key is not pinned in your trust root");
   let bytes;
   try {
     bytes = signedBytes(body);
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
   if (!ml_dsa87.verify(unb64(signatures.mlDsa87.value), bytes, unb64(dsaKey.publicKey))) {
-    return { ok: false, detail: "ML-DSA-87 did not verify" };
+    return refuse("ML-DSA-87 did not verify");
   }
   if (!slh_dsa_sha2_256f.verify(unb64(signatures.slhDsa.value), bytes, unb64(slhKey.publicKey))) {
-    return { ok: false, detail: "SLH-DSA-SHA2-256f did not verify" };
+    return refuse("SLH-DSA-SHA2-256f did not verify");
   }
   return { ok: true };
 }
 
+/** @param {any} [keyId] @param {any} [algorithm] @param {any} [publicKey] */
 function registryEntry(keyId, algorithm, publicKey) {
   return { keyId, algorithm, publicKey: b64(publicKey), state: "ACTIVE", fingerprint: fingerprint(publicKey) };
 }
 
+/** @param {any} [publicKey] @param {any} [parts] */
 function hybridWrap(publicKey, parts) {
   const { cipherText, sharedSecret } = hybridEncapsulate(publicKey);
   const salt = randomBytes(32);
@@ -209,12 +236,14 @@ function hybridWrap(publicKey, parts) {
   return { cipherText, salt, kek };
 }
 
+/** @param {any} [secretKey] @param {any} [cipherText] @param {any} [salt] @param {any} [wrapped] @param {any} [parts] @param {any} [share] */
 function hybridUnwrap(secretKey, cipherText, salt, wrapped, parts, share) {
   const sharedSecret = hybridDecapsulate(cipherText, secretKey);
   const kek = derive(sharedSecret, salt, parts);
   return share ? unwrapShare(kek, wrapped) : unwrapKey(kek, wrapped);
 }
 
+/** @param {any} [value] @param {any} [key] */
 function sharePayload(value, key) {
   const out = new Uint8Array(64);
   out.set(Fn.toBytes(value), 0);
@@ -222,19 +251,23 @@ function sharePayload(value, key) {
   return out;
 }
 
+/** @param {any} [bytes] */
 function splitPayload(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length !== 64) throw new Error("share payload must be 64 bytes");
   return { value: Fn.fromBytes(bytes.subarray(0, 32)), key: Fn.fromBytes(bytes.subarray(32, 64)) };
 }
 
+/** @param {any} [key] @param {any} [salt] */
 function keyCheckOf(key, salt) {
   return digestBytes(concatBytes(utf8("qv-lattice-keycheck@1|"), salt, Fn.toBytes(key)));
 }
 
+/** @param {any} [groupId] @param {any} [memberIndex] @param {any} [valueBytes] */
 function shareBind(groupId, memberIndex, valueBytes) {
   return digestBytes(canonical({ t: "qv-share-bind@2", groupId, memberIndex, share: b64(valueBytes) }));
 }
 
+/** @param {any} [dek] @param {any} [plaintext] */
 function sealFile(dek, plaintext) {
   const nonce = randomBytes(12);
   const ciphertext = gcm(dek, nonce).encrypt(utf8(plaintext));
@@ -242,17 +275,20 @@ function sealFile(dek, plaintext) {
   return { nonce, ciphertext, packageDigest };
 }
 
+/** @param {any} [dek] @param {any} [nonce] @param {any} [ciphertext] */
 function openFile(dek, nonce, ciphertext) {
   return new TextDecoder().decode(gcm(dek, nonce).decrypt(ciphertext));
 }
 
+/** @param {any} [body] @param {any} [signing] */
 function finish(body, signing) {
   const signatures = signBody(body, signing);
   return { ...body, signatures };
 }
 
+/** @param {any} [members] */
 function publicMembers(members) {
-  return members.map((member) => ({
+  return members.map(/** @param {any} [member] */ (member) => ({
     groupId: member.groupId,
     groupIndex: member.groupIndex,
     memberIndex: member.memberIndex,
@@ -261,6 +297,7 @@ function publicMembers(members) {
   }));
 }
 
+/** @param {any} [value] @param {any} [secrets] */
 function assertNoSecrets(value, secrets) {
   const text = JSON.stringify(value);
   for (const secret of secrets) {
@@ -287,6 +324,7 @@ function generateMembers() {
   return members;
 }
 
+/** @param {any} [dek] @param {any} [vaultId] @param {any} [epoch] @param {any} [packageDigest] @param {any} [members] */
 function dealRecovery(dek, vaultId, epoch, packageDigest, members) {
   const root = randomScalar();
   // H1: the file key comes from an independent secret that has no published point.
@@ -294,17 +332,18 @@ function dealRecovery(dek, vaultId, epoch, packageDigest, members) {
   const keySecret = randomScalar();
   const groupDeal = dealPolynomial(root, LATTICE_POLICY.groups.map((group) => group.index), LATTICE_POLICY.groupThreshold);
   const keyDeal = dealPolynomial(keySecret, LATTICE_POLICY.groups.map((group) => group.index), LATTICE_POLICY.groupThreshold);
+  /** @type {Record<string | number, any>} */
   const memberCommitments = {};
   const wrappedShares = [];
   for (const group of LATTICE_POLICY.groups) {
-    const groupShare = groupDeal.shares.find((share) => share.index === group.index);
-    const groupKeyShare = keyDeal.shares.find((share) => share.index === group.index);
+    const groupShare = groupDeal.shares.find(/** @param {any} [share] */ (share) => share.index === group.index);
+    const groupKeyShare = keyDeal.shares.find(/** @param {any} [share] */ (share) => share.index === group.index);
     const memberDeal = dealPolynomial(groupShare.value, group.members, group.memberThreshold);
     const memberKeyDeal = dealPolynomial(groupKeyShare.value, group.members, group.memberThreshold);
     memberCommitments[group.id] = memberDeal.commitments.map((bytes) => b64(bytes));
     for (const share of memberDeal.shares) {
-      const member = members.find((item) => item.groupId === group.id && item.memberIndex === share.index);
-      const keyShare = memberKeyDeal.shares.find((item) => item.index === share.index);
+      const member = members.find(/** @param {any} [item] */ (item) => item.groupId === group.id && item.memberIndex === share.index);
+      const keyShare = memberKeyDeal.shares.find(/** @param {any} [item] */ (item) => item.index === share.index);
       const valueBytes = sharePayload(share.value, keyShare.value);
       const parts = [vaultId, String(epoch), packageDigest, group.id, String(share.index), "member-share"];
       const wrapped = hybridWrap(member.publicKey, parts);
@@ -333,6 +372,7 @@ function dealRecovery(dek, vaultId, epoch, packageDigest, members) {
   };
 }
 
+/** @param {any} [input] */
 function bodyFor(input) {
   return {
     type: LATTICE_TYPE,
@@ -390,6 +430,7 @@ function bodyFor(input) {
   };
 }
 
+/** @param {any} [epoch] @param {any} [signer] */
 function newSigning(epoch, signer) {
   return {
     dsaId: `dsa-e${epoch}`,
@@ -401,6 +442,7 @@ function newSigning(epoch, signer) {
   };
 }
 
+/** @param {any} [signing] */
 function exportSigning(signing) {
   return {
     type: "qv-lattice-signing@1",
@@ -414,6 +456,7 @@ function exportSigning(signing) {
   };
 }
 
+/** @param {any} [signing] */
 function materializeSigning(signing) {
   if (signing?.dsaSk && signing?.slhSk) return signing;
   return {
@@ -426,9 +469,10 @@ function materializeSigning(signing) {
   };
 }
 
+/** @param {any} [plaintext] */
 export function createLattice(plaintext) {
   if (typeof plaintext !== "string" || plaintext.length < 1 || plaintext.length > 65536) {
-    return { ok: false, detail: "plaintext must be 1 to 65536 characters" };
+    return refuse("plaintext must be 1 to 65536 characters");
   }
   const dek = randomBytes(32);
   const sealed = sealFile(dek, plaintext);
@@ -475,7 +519,7 @@ export function createLattice(plaintext) {
   );
   const publicPack = { type: "qv-lattice-pack@2", envelope };
   const secretBytes = [holder.secretKey, signing.dsaSk, signing.slhSk, ...members.map((member) => member.secretKey)];
-  if (!assertNoSecrets(publicPack, secretBytes)) return { ok: false, detail: "public pack contained a secret" };
+  if (!assertNoSecrets(publicPack, secretBytes)) return refuse("public pack contained a secret");
   return {
     ok: true,
     publicPack,
@@ -500,18 +544,21 @@ export function createLattice(plaintext) {
   };
 }
 
+/** @param {any} [pack] @param {any} [trust] */
 export function verifyLattice(pack, trust) {
   const envelope = pack?.envelope ?? pack;
-  if (!envelope || envelope.type !== LATTICE_TYPE) return { ok: false, detail: "not a qv-lattice@2 pack" };
-  if (envelope.algorithms?.hybrid !== HYBRID_ID) return { ok: false, detail: "hybrid algorithm mismatch" };
+  if (!envelope || envelope.type !== LATTICE_TYPE) return refuse("not a qv-lattice@2 pack");
+  if (envelope.algorithms?.hybrid !== HYBRID_ID) return refuse("hybrid algorithm mismatch");
   const { signatures, ...body } = envelope;
   return verifySignatures(body, signatures, envelope.registry ?? [], trust);
 }
 
+/** @param {any} [pack] */
 function envelopeOf(pack) {
   return pack?.envelope ?? pack;
 }
 
+/** @param {any} [pack] @param {any} [holder] @param {any} [trust] */
 export function openHolder(pack, holder, trust) {
   const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
@@ -529,24 +576,27 @@ export function openHolder(pack, holder, trust) {
     const plaintext = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
     return { ok: true, plaintext, detail: "Holder key opened the file. No share was combined." };
   } catch {
-    return { ok: false, detail: "holder key did not open this pack" };
+    return refuse("holder key did not open this pack");
   }
 }
 
+/** @param {any} [envelope] @param {any} [groupId] */
 function commitmentBytes(envelope, groupId) {
   const encoded = groupId ? envelope.feldman.members[groupId] : envelope.feldman.group;
-  return encoded.map((item) => unb64(item));
+  return encoded.map(/** @param {any} [item] */ (item) => unb64(item));
 }
 
+/** @param {any} [identity] @param {any} [pack] @param {any} [trust] */
 export function openOwnShare(identity, pack, trust) {
   const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   return readShare(identity, envelopeOf(pack));
 }
 
+/** @param {any} [identity] @param {any} [envelope] */
 function readShare(identity, envelope) {
-  const record = envelope.shares.find((share) => share.groupId === identity.groupId && share.memberIndex === identity.memberIndex);
-  if (!record) return { ok: false, detail: "no share for that member" };
+  const record = envelope.shares.find(/** @param {any} [share] */ (share) => share.groupId === identity.groupId && share.memberIndex === identity.memberIndex);
+  if (!record) return refuse("no share for that member");
   try {
     const valueBytes = hybridUnwrap(unb64(identity.secretKeyB64), unb64(record.kemCiphertext), unb64(record.salt), unb64(record.wrappedShare), [
       envelope.vaultId,
@@ -565,24 +615,25 @@ function readShare(identity, envelope) {
     }
     return { ok: true, share: { groupId: identity.groupId, groupIndex: identity.groupIndex, memberIndex: identity.memberIndex, value, key }, shareHash: record.shareHash };
   } catch {
-    return { ok: false, detail: "member share did not open" };
+    return refuse("member share did not open");
   }
 }
 
+/** @param {any} [envelope] @param {any} [shares] */
 function rootFromShares(envelope, shares) {
   const satisfied = [];
   for (const group of LATTICE_POLICY.groups) {
-    const mine = shares.filter((share) => share.groupId === group.id);
+    const mine = shares.filter(/** @param {any} [share] */ (share) => share.groupId === group.id);
     if (mine.length < group.memberThreshold) continue;
-    const unique = new Set(mine.map((share) => share.memberIndex));
+    const unique = new Set(mine.map(/** @param {any} [share] */ (share) => share.memberIndex));
     if (unique.size !== mine.length) return { ok: false, detail: `duplicate member in ${group.id}` };
     for (const share of mine) {
       if (!verifyFeldman(share.memberIndex, share.value, commitmentBytes(envelope, group.id))) {
         return { ok: false, detail: `member ${group.id}/${share.memberIndex} failed the Feldman check before combine` };
       }
     }
-    const groupSecret = combine(mine.slice(0, group.memberThreshold).map((share) => ({ index: share.memberIndex, value: share.value })));
-    const groupKey = combine(mine.slice(0, group.memberThreshold).map((share) => ({ index: share.memberIndex, value: share.key })));
+    const groupSecret = combine(mine.slice(0, group.memberThreshold).map(/** @param {any} [share] */ (share) => ({ index: share.memberIndex, value: share.value })));
+    const groupKey = combine(mine.slice(0, group.memberThreshold).map(/** @param {any} [share] */ (share) => ({ index: share.memberIndex, value: share.key })));
     if (!verifyFeldman(group.index, groupSecret, commitmentBytes(envelope, null))) {
       return { ok: false, detail: `group ${group.id} does not match the group commitment` };
     }
@@ -593,15 +644,16 @@ function rootFromShares(envelope, shares) {
   }
   const root = combine(satisfied.slice(0, LATTICE_POLICY.groupThreshold).map((share) => ({ index: share.index, value: share.value })));
   if (!verifyFeldman(0, root, commitmentBytes(envelope, null))) {
-    return { ok: false, detail: "reconstructed root does not match the published commitment" };
+    return refuse("reconstructed root does not match the published commitment");
   }
   const keySecret = combine(satisfied.slice(0, LATTICE_POLICY.groupThreshold).map((share) => ({ index: share.index, value: share.key })));
   if (keyCheckOf(keySecret, unb64(envelope.recoveryWrap.salt)) !== envelope.recoveryWrap.keyCheck) {
-    return { ok: false, detail: "reconstructed key secret does not match the signed key check" };
+    return refuse("reconstructed key secret does not match the signed key check");
   }
   return { ok: true, root: keySecret, groups: satisfied.slice(0, LATTICE_POLICY.groupThreshold).map((share) => share.id) };
 }
 
+/** @param {any} [envelope] @param {any} [root] */
 function plaintextFromRoot(envelope, root) {
   const dek = unwrapKey(
     derive(Fn.toBytes(root), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-key"]),
@@ -611,14 +663,15 @@ function plaintextFromRoot(envelope, root) {
   return { plaintext, dek };
 }
 
+/** @param {any} [pack] @param {any} [members] @param {any} [picks] @param {any} [trust] */
 export function recoverSelection(pack, members, picks, trust) {
   const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
   const envelope = envelopeOf(pack);
   const shares = [];
   for (const pick of picks) {
-    const member = members.find((item) => item.groupId === pick.groupId && item.memberIndex === pick.memberIndex);
-    if (!member) return { ok: false, detail: "missing member secret" };
+    const member = members.find(/** @param {any} [item] */ (item) => item.groupId === pick.groupId && item.memberIndex === pick.memberIndex);
+    if (!member) return refuse("missing member secret");
     const opened = readShare(member, envelope);
     if (!opened.ok) return opened;
     shares.push(opened.share);
@@ -629,10 +682,11 @@ export function recoverSelection(pack, members, picks, trust) {
     const opened = plaintextFromRoot(envelope, root.root);
     return { ok: true, plaintext: opened.plaintext, groups: root.groups, detail: `Opened from groups ${root.groups.join(" + ")}.` };
   } catch {
-    return { ok: false, detail: "shares verified but the file key did not open" };
+    return refuse("shares verified but the file key did not open");
   }
 }
 
+/** @param {any} [publicKey] */
 function claimantFingerprint(publicKey) {
   return digestBytes(publicKey);
 }
@@ -645,6 +699,7 @@ export function createClaimant() {
   };
 }
 
+/** @param {any} [signing] @param {any} [pack] @param {any} [claimantPublicKey] @param {any} [trust] */
 export function authorizeClaimant(signing, pack, claimantPublicKey, trust) {
   const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
@@ -653,10 +708,10 @@ export function authorizeClaimant(signing, pack, claimantPublicKey, trust) {
   let signer;
   try {
     pk = claimantPublicKey instanceof Uint8Array ? claimantPublicKey : unb64(claimantPublicKey.publicKeyB64 ?? claimantPublicKey);
-    if (pk.length !== PUBLIC_KEY_BYTES) return { ok: false, detail: "claimant public key is not the triple hybrid" };
+    if (pk.length !== PUBLIC_KEY_BYTES) return refuse("claimant public key is not the triple hybrid");
     signer = materializeSigning(signing);
-  } catch (error) {
-    return { ok: false, detail: error.message };
+  } catch (/** @type {any} */ error) {
+    return refuse(error.message);
   }
   const body = {
     type: "qv-lattice-auth@1",
@@ -669,17 +724,19 @@ export function authorizeClaimant(signing, pack, claimantPublicKey, trust) {
   return { ok: true, auth: { ...body, signatures: signBody(body, signer) } };
 }
 
+/** @param {any} [auth] @param {any} [envelope] @param {any} [trust] */
 function verifyAuth(auth, envelope, trust) {
-  if (!auth || auth.type !== "qv-lattice-auth@1") return { ok: false, detail: "claimant authorization missing" };
+  if (!auth || auth.type !== "qv-lattice-auth@1") return refuse("claimant authorization missing");
   const { signatures, ...body } = auth;
   if (body.vaultId !== envelope.vaultId || body.epoch !== envelope.epoch || body.packageDigest !== envelope.packageDigest) {
-    return { ok: false, detail: "authorization is for a different file, epoch, or digest" };
+    return refuse("authorization is for a different file, epoch, or digest");
   }
   const checked = verifySignatures(body, signatures, envelope.registry ?? [], trust);
   if (!checked.ok) return checked;
   return { ok: true, claimantFingerprint: body.claimantFingerprint, nonce: body.nonce };
 }
 
+/** @param {any} [identity] @param {any} [pack] @param {any} [claimantPublicKey] @param {any} [auth] @param {any} [trust] */
 export function releaseFromMember(identity, pack, claimantPublicKey, auth, trust) {
   const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
@@ -690,9 +747,9 @@ export function releaseFromMember(identity, pack, claimantPublicKey, auth, trust
   try {
     claimant = claimantPublicKey instanceof Uint8Array ? claimantPublicKey : unb64(claimantPublicKey.publicKeyB64 ?? claimantPublicKey);
   } catch {
-    return { ok: false, detail: "claimant public key missing" };
+    return refuse("claimant public key missing");
   }
-  if (claimantFingerprint(claimant) !== authCheck.claimantFingerprint) return { ok: false, detail: "authorization is for a different claimant" };
+  if (claimantFingerprint(claimant) !== authCheck.claimantFingerprint) return refuse("authorization is for a different claimant");
   const own = readShare(identity, envelope);
   if (!own.ok) return own;
   const parts = [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, authCheck.claimantFingerprint, authCheck.nonce, identity.groupId, String(identity.memberIndex)];
@@ -717,6 +774,7 @@ export function releaseFromMember(identity, pack, claimantPublicKey, auth, trust
   };
 }
 
+/** @param {any} [pack] @param {any} [releases] @param {any} [claimantSecretKey] @param {any} [trust] */
 function reconstructReleases(pack, releases, claimantSecretKey, trust) {
   const verified = verifyLattice(pack, trust);
   if (!verified.ok) return verified;
@@ -724,12 +782,12 @@ function reconstructReleases(pack, releases, claimantSecretKey, trust) {
   const secret = claimantSecretKey instanceof Uint8Array ? claimantSecretKey : unb64(claimantSecretKey);
   const shares = [];
   for (const release of releases) {
-    if (release?.type !== "qv-lattice-release@2") return { ok: false, detail: "release type mismatch" };
+    if (release?.type !== "qv-lattice-release@2") return refuse("release type mismatch");
     if (release.vaultId !== envelope.vaultId || release.epoch !== envelope.epoch || release.packageDigest !== envelope.packageDigest) {
-      return { ok: false, detail: "release is for a different file, epoch, or digest" };
+      return refuse("release is for a different file, epoch, or digest");
     }
-    const record = envelope.shares.find((share) => share.groupId === release.groupId && share.memberIndex === release.memberIndex);
-    if (!record || release.shareHash !== record.shareHash) return { ok: false, detail: "release is not the signed share" };
+    const record = envelope.shares.find(/** @param {any} [share] */ (share) => share.groupId === release.groupId && share.memberIndex === release.memberIndex);
+    if (!record || release.shareHash !== record.shareHash) return refuse("release is not the signed share");
     try {
       const valueBytes = hybridUnwrap(secret, unb64(release.kemCiphertext), unb64(release.salt), unb64(release.wrappedShare), [
         envelope.vaultId,
@@ -749,7 +807,7 @@ function reconstructReleases(pack, releases, claimantSecretKey, trust) {
       }
       shares.push({ groupId: release.groupId, groupIndex: release.groupIndex, memberIndex: release.memberIndex, value, key });
     } catch {
-      return { ok: false, detail: "a release did not open for this claimant" };
+      return refuse("a release did not open for this claimant");
     }
   }
   const root = rootFromShares(envelope, shares);
@@ -758,16 +816,18 @@ function reconstructReleases(pack, releases, claimantSecretKey, trust) {
     const opened = plaintextFromRoot(envelope, root.root);
     return { ok: true, plaintext: opened.plaintext, dek: opened.dek, groups: root.groups, detail: `Claimant opened from groups ${root.groups.join(" + ")}.` };
   } catch {
-    return { ok: false, detail: "releases verified but the file key did not open" };
+    return refuse("releases verified but the file key did not open");
   }
 }
 
+/** @param {any} [pack] @param {any} [releases] @param {any} [claimantSecretKey] @param {any} [trust] */
 export function recoverFromReleases(pack, releases, claimantSecretKey, trust) {
   const opened = reconstructReleases(pack, releases, claimantSecretKey, trust);
   if (!opened.ok) return opened;
   return { ok: true, plaintext: opened.plaintext, groups: opened.groups, detail: opened.detail };
 }
 
+/** @param {any} [pack] @param {any} [releases] @param {any} [claimantSecretKey] @param {any} [members] @param {any} [signer] */
 export function settleLattice(pack, releases, claimantSecretKey, members, signer) {
   const opened = reconstructReleases(pack, releases, claimantSecretKey, signer?.trust);
   if (!opened.ok) return opened;
@@ -776,7 +836,7 @@ export function settleLattice(pack, releases, claimantSecretKey, members, signer
   const holderKeys = hybridKeygen();
   const holder = { id: `holder-e${epoch}`, publicKey: holderKeys.publicKey, secretKey: holderKeys.secretKey, fingerprint: fingerprint(holderKeys.publicKey) };
   const signing = newSigning(epoch, signer);
-  const kept = members.map((member) => ({
+  const kept = members.map(/** @param {any} [member] */ (member) => ({
     groupId: member.groupId,
     groupIndex: member.groupIndex,
     memberIndex: member.memberIndex,
@@ -786,7 +846,7 @@ export function settleLattice(pack, releases, claimantSecretKey, members, signer
   const recovery = dealRecovery(opened.dek, envelope.vaultId, epoch, envelope.packageDigest, kept);
   const primaryParts = [envelope.vaultId, String(epoch), envelope.packageDigest, holder.fingerprint, "primary"];
   const primary = hybridWrap(holder.publicKey, primaryParts);
-  const previous = envelope.registry.map((item) => (item.state === "ACTIVE" && (item.algorithm === DSA_ID || item.algorithm === SLH_ID || item.keyId.startsWith("holder-")) ? { ...item, state: "RETIRED" } : item));
+  const previous = envelope.registry.map(/** @param {any} [item] */ (item) => (item.state === "ACTIVE" && (item.algorithm === DSA_ID || item.algorithm === SLH_ID || item.keyId.startsWith("holder-")) ? { ...item, state: "RETIRED" } : item));
   const registry = [
     ...previous,
     registryEntry(signing.dsaId, DSA_ID, signing.dsaPk),
@@ -821,7 +881,7 @@ export function settleLattice(pack, releases, claimantSecretKey, members, signer
   );
   const publicPack = { type: "qv-lattice-pack@2", envelope: next };
   const holderOut = { type: "qv-lattice-holder@1", secretKeyB64: b64(holder.secretKey), publicKeyB64: b64(holder.publicKey), warning: "New holder. The previous pack still opens if someone kept it." };
-  if (!assertNoSecrets(publicPack, [holder.secretKey, signing.dsaSk, signing.slhSk])) return { ok: false, detail: "settled pack contained a secret" };
+  if (!assertNoSecrets(publicPack, [holder.secretKey, signing.dsaSk, signing.slhSk])) return refuse("settled pack contained a secret");
   return {
     ok: true,
     publicPack,
@@ -831,14 +891,16 @@ export function settleLattice(pack, releases, claimantSecretKey, members, signer
   };
 }
 
+/** @param {any} [list] */
 function picks(list) {
-  return list.map(([groupId, memberIndex]) => ({ groupId, memberIndex }));
+  return list.map((/** @type {any} */ [groupId, memberIndex]) => ({ groupId, memberIndex }));
 }
 
 export function rehearseLattice(plaintext = "lattice-canary") {
   const started = Date.now();
+  /** @type {any} */
   const steps = [];
-  const note = (id, ok, detail) => steps.push({ id, ok, detail });
+  const note = /** @param {any} [id] @param {any} [ok] @param {any} [detail] */ (id, ok, detail) => steps.push({ id, ok, detail });
   const hybrid = hybridSelfCheck();
   note("triple-hybrid-either-half", hybrid.ok, hybrid.ok ? "Flipping the X25519 half or the ML-KEM half does not reproduce the shared secret." : "triple hybrid failed");
   const math = feldmanSelfCheck();
@@ -869,7 +931,7 @@ export function rehearseLattice(plaintext = "lattice-canary") {
   ];
   const releases = [];
   for (const [groupId, memberIndex] of chosen) {
-    const member = sealed.members.find((item) => item.groupId === groupId && item.memberIndex === memberIndex);
+    const member = sealed.members.find(/** @param {any} [item] */ (item) => item.groupId === groupId && item.memberIndex === memberIndex);
     const released = releaseFromMember(member, sealed.publicPack, unb64(claimant.publicCard.publicKeyB64), auth.auth, sealed.trust);
     if (!released.ok) {
       note("claimant-release", false, released.detail);
@@ -893,9 +955,10 @@ export function rehearseLattice(plaintext = "lattice-canary") {
   );
   const leaked = JSON.stringify(sealed.publicPack).includes(sealed.holder.secretKeyB64);
   note("public-pack-has-no-holder-secret", !leaked, leaked ? "holder secret leaked" : "holder secret stayed off the pack");
-  return { ok: steps.every((step) => step.ok), steps, digest: sealed.publicPack?.envelope?.packageDigest ?? "", ms: Date.now() - started };
+  return { ok: steps.every(/** @param {any} [step] */ (step) => step.ok), steps, digest: sealed.publicPack?.envelope?.packageDigest ?? "", ms: Date.now() - started };
 }
 
+/** @param {any} [plaintext] */
 export function sealNote(plaintext) {
   const sealed = createLattice(plaintext);
   if (!sealed.ok) return sealed;
@@ -915,12 +978,14 @@ export function sealNote(plaintext) {
   };
 }
 
+/** @param {any} [vault] @param {any} [holder] @param {any} [trust] */
 export function openNote(vault, holder, trust) {
-  if (vault?.type !== VAULT_TYPE || vault.hybridAesKey !== false) return { ok: false, detail: "not a qv-vault@4 file" };
+  if (vault?.type !== VAULT_TYPE || vault.hybridAesKey !== false) return refuse("not a qv-vault@4 file");
   return openHolder(vault.pack, holder, trust);
 }
 
+/** @param {any} [vault] @param {any} [members] @param {any} [selection] @param {any} [trust] */
 export function recoverNote(vault, members, selection, trust) {
-  if (vault?.type !== VAULT_TYPE) return { ok: false, detail: "not a qv-vault@4 file" };
+  if (vault?.type !== VAULT_TYPE) return refuse("not a qv-vault@4 file");
   return recoverSelection(vault.pack, members, selection, trust);
 }

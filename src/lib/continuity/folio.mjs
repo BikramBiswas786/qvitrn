@@ -24,12 +24,14 @@ const te = new TextEncoder();
 const td = new TextDecoder();
 const verified = new Map();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -37,26 +39,35 @@ function unb64(text) {
   return out;
 }
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [text] */
 function hexHash(text) {
   return bytesToHex(sha512(te.encode(text)));
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha512:${bytesToHex(sha512(publicKey))}`;
 }
 
+/** @param {any} [left] @param {any} [right] */
 function pairHash(left, right) {
   const [a, b] = left < right ? [left, right] : [right, left];
   return hexHash(`qv-folio@1\npair\n${a}\n${b}`);
 }
 
+/** @param {any} [leaves] */
 function buildTree(leaves) {
   const proofs = leaves.map(() => []);
-  let layer = leaves.map((leaf, index) => ({ hash: leaf, cover: [index] }));
+  let layer = leaves.map(/** @param {any} [leaf] @param {any} [index] */ (leaf, index) => ({ hash: leaf, cover: [index] }));
   while (layer.length > 1) {
     const next = [];
     for (let i = 0; i < layer.length; i += 2) {
@@ -75,6 +86,7 @@ function buildTree(leaves) {
   return { root: layer[0].hash, proofs };
 }
 
+/** @param {any} [leaf] @param {any} [proof] @param {any} [root] */
 function walk(leaf, proof, root) {
   if (!Array.isArray(proof) || proof.length > 8) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
@@ -86,12 +98,14 @@ function walk(leaf, proof, root) {
   return acc === root;
 }
 
+/** @param {any} [statement] */
 function signedBytes(statement) {
   return te.encode(`qv-folio@1|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
 
 export const FOLIO_PURPOSE = "folio";
 
+/** @param {any} [statement] @param {any} [signatures] @param {any} [trust] */
 function verifyStatement(statement, signatures, trust) {
   if (statement?.type !== FOLIO_TYPE) return fail("not a qv-folio@1");
   if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
@@ -131,6 +145,7 @@ function verifyStatement(statement, signatures, trust) {
   return result;
 }
 
+/** @param {any} [text] */
 function pad(text) {
   const encoded = te.encode(text);
   if (encoded.length < 1 || encoded.length > BUCKET - 2) return null;
@@ -142,13 +157,15 @@ function pad(text) {
   return out;
 }
 
+/** @param {any} [root] */
 export function folioGlyph(root) {
-  const bits = root.slice(0, 64).split("").map((char) => (parseInt(char, 16) > 7 ? "1" : "0"));
+  const bits = root.slice(0, 64).split("").map(/** @param {any} [char] */ (char) => (parseInt(char, 16) > 7 ? "1" : "0"));
   const rows = [];
   for (let i = 0; i < 64; i += 8) rows.push(bits.slice(i, i + 8).join(""));
   return rows;
 }
 
+/** @param {any} [contacts] @param {any} [slot] @param {any} [file] */
 export async function dealFolio(contacts, slot, file, signer = createSigner(FOLIO_PURPOSE)) {
   const started = Date.now();
   if (!Array.isArray(contacts) || contacts.length < 2 || contacts.length > 8) return fail("a folio needs 2 to 8 contacts");
@@ -169,7 +186,7 @@ export async function dealFolio(contacts, slot, file, signer = createSigner(FOLI
     { n: 0, label: "contact-book" },
     { n: 1, label: "time-slot" },
   ];
-  const contactLeaves = contacts.map((item, index) => ({
+  const contactLeaves = contacts.map((item, index) => /** @type {{ kind: string, index: number, nameHash: string, handleHash: string, leaf?: string }} */ ({
     kind: "contact",
     index,
     nameHash: names[index],
@@ -256,6 +273,7 @@ export async function dealFolio(contacts, slot, file, signer = createSigner(FOLI
   };
 }
 
+/** @param {any} [pack] @param {any} [trust] */
 export function verifyFolio(pack, trust) {
   const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
@@ -296,10 +314,11 @@ export function verifyFolio(pack, trust) {
   return { ok: true, detail: "Folio verified." };
 }
 
+/** @param {any} [pack] @param {any} [index] @param {any} [field] @param {any} [value] @param {any} [trust] */
 export function revealField(pack, index, field, value, trust) {
   const checked = verifyFolio(pack, trust);
   if (!checked.ok) return checked;
-  const card = pack.contacts?.find((item) => item.index === index);
+  const card = pack.contacts?.find(/** @param {any} [item] */ (item) => item.index === index);
   if (!card || (field !== "name" && field !== "handle")) return fail("that field is not this card");
   const hash = hexHash(`qv-folio@1\n${field}\n${value}`);
   if (hash !== card[field === "name" ? "nameHash" : "handleHash"]) return fail("that field is not this card");
@@ -308,16 +327,18 @@ export function revealField(pack, index, field, value, trust) {
   return { ok: true, detail: `Showed ${field} on card ${index}. The other field stayed hashed.` };
 }
 
+/** @param {any} [pack] @param {any} [index] @param {any} [trust] */
 export function elidedCard(pack, index, trust) {
   const checked = verifyFolio(pack, trust);
   if (!checked.ok) return checked;
-  const card = pack.contacts?.find((item) => item.index === index);
+  const card = pack.contacts?.find(/** @param {any} [item] */ (item) => item.index === index);
   if (!card) return fail("card missing");
   const view = { index, nameHash: card.nameHash, handleHash: card.handleHash, leaf: card.leaf, proof: card.proof };
   if (!walk(card.leaf, card.proof ?? [], pack.statement.root)) return fail("inclusion proof did not reach the signed root");
   return { ok: true, view, detail: "Elided card. Neither field is shown." };
 }
 
+/** @param {any} [pack] @param {any} [secretKeyB64] @param {any} [trust] */
 export function openSubject(pack, secretKeyB64, trust) {
   const checked = verifyFolio(pack, trust);
   if (!checked.ok) return checked;
@@ -338,12 +359,14 @@ export function openSubject(pack, secretKeyB64, trust) {
   }
 }
 
+/** @param {any} [now] @param {any} [span] */
 function windowId(now, span) {
   if (!Number.isInteger(span) || span < 1 || span > 86_400_000) return null;
   if (!Number.isFinite(now) || now < 0) return null;
   return Math.floor(now / span);
 }
 
+/** @param {any} [root] @param {any} [challenge] @param {any} [now] @param {any} [span] */
 export function freshAnswer(root, challenge, now, span) {
   const id = windowId(now, span);
   if (id === null || typeof root !== "string" || root.length < 32 || typeof challenge !== "string" || challenge.length < 8) {
@@ -352,6 +375,7 @@ export function freshAnswer(root, challenge, now, span) {
   return { id, answer: hexHash(`qv-folio@1\nfresh\n${root}\n${challenge}\n${id}`) };
 }
 
+/** @param {any} [root] @param {any} [challenge] @param {any} [now] @param {any} [span] @param {any} [answer] */
 export function checkFresh(root, challenge, now, span, answer) {
   const id = windowId(now, span);
   if (id === null || typeof root !== "string" || typeof challenge !== "string" || challenge.length < 8) return fail("stale window refused");
@@ -362,8 +386,9 @@ export function checkFresh(root, challenge, now, span, answer) {
 
 export async function rehearseFolio() {
   const started = Date.now();
+  /** @type {any} */
   const steps = [];
-  const push = (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
+  const push = /** @param {any} [id] @param {any} [ok] @param {any} [detail] */ (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
   const contacts = [
     { name: "Ada kappa", handle: "ada-handle-kappa" },
     { name: "Bo kappa", handle: "bo-handle-kappa" },
@@ -409,7 +434,7 @@ export async function rehearseFolio() {
   push("glyph", glyph.length === 8 && glyph.every((row) => row.length === 8) && glyph.join("").includes("0") && glyph.join("").includes("1"), "8 by 8 mark drawn from the root.");
   push("unpinned-keys-refused", verifyFolio(pack, foreignTrust()).ok === false, "Keys not pinned in your trust root were refused.");
   push("one-signature", dealt.signatureChars * pack.statement.count > dealt.signatureChars && dealt.separateChars > dealt.signatureChars, `Shared signature ${dealt.signatureChars} characters. Signing each leaf alone would be about ${dealt.separateChars} characters.`);
-  const ok = steps.every((step) => step.ok);
+  const ok = steps.every(/** @param {any} [step] */ (step) => step.ok);
   const status = `Folio. ${dealt.detail} Subject absent. Stale window refused. Elided card verifies. Not a calendar. ${Date.now() - started} ms.`;
   return { ok, steps, ms: Date.now() - started, glyph, status };
 }

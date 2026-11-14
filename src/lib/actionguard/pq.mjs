@@ -8,12 +8,14 @@ import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 
 const te = new TextEncoder();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -21,6 +23,7 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [message] */
 function messageBytes(message) {
   return te.encode(`actionguard-pq@1|${message}`);
 }
@@ -29,6 +32,7 @@ export function dealPq() {
   return { dsa: ml_dsa87.keygen(), slh: slh_dsa_sha2_256f.keygen() };
 }
 
+/** @param {any} [keys] @param {any} [message] */
 export function signPq(keys, message) {
   const bytes = messageBytes(message);
   return {
@@ -42,6 +46,7 @@ export function signPq(keys, message) {
   };
 }
 
+/** @param {any} [proof] @param {any} [message] */
 export function verifyPq(proof, message) {
   if (!proof || proof.type !== "actionguard-pq@1" || proof.postQuantum !== true || proof.deal !== "ONE_PROCESS_NOT_TWO_DEVICES") return false;
   if (proof.message !== message) return false;

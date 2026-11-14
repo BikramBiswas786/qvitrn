@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression for audit F2-F5 (PoCs 9d-claims.mjs, mitm9d.mjs, final-mail.mjs):
 // F2 unsigned retire card, F3 card id not bound to keys (MITM), F4 spoofed sender with no card,
 // F5 calendar organizer not bound to its signing key.

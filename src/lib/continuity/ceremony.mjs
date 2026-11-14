@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-ceremony@2
  * Three guardian OS processes and one opener process deal and open a file. They exchange JSON files only.
@@ -17,6 +16,7 @@ import { finishDkg } from "./dkg.mjs";
 
 const worker = fileURLToPath(new URL("./ceremony-worker.mjs", import.meta.url));
 
+/** @param {any} [args] */
 function run(args) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [worker, ...args], { stdio: ["ignore", "pipe", "pipe"] });
@@ -28,6 +28,7 @@ function run(args) {
   });
 }
 
+/** @param {any} [dir] @param {any} [name] */
 async function readJson(dir, name) {
   return JSON.parse(await readFile(join(dir, name), "utf8"));
 }
@@ -35,11 +36,13 @@ async function readJson(dir, name) {
 export async function rehearseCeremony(plaintext = "ceremony-canary-kappa") {
   const started = Date.now();
   const shared = await mkdtemp(join(tmpdir(), "qv-ceremony-shared-"));
+  /** @type {Record<string | number, any>} */
   const own = {};
   for (const index of [0, 1, 2, 3]) own[index] = await mkdtemp(join(tmpdir(), `qv-ceremony-p${index}-`));
-  const go = (command, index, to) => run([command, shared, own[index], String(index), ...(to === undefined ? [] : [String(to)])]);
+  const go = /** @param {any} [command] @param {any} [index] @param {any} [to] */ (command, index, to) => run([command, shared, own[index], String(index), ...(to === undefined ? [] : [String(to)])]);
+  /** @type {any} */
   const steps = [];
-  const push = (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
+  const push = /** @param {any} [id] @param {any} [ok] @param {any} [detail] */ (id, ok, detail) => steps.push({ id, ok: Boolean(ok), detail });
   try {
     push("separate-directories", new Set(Object.values(own)).size === 4 && !Object.values(own).includes(shared), "Each process has its own private directory. Only public files are shared.");
     const cards = await Promise.all([0, 1, 2, 3].map((index) => go("card", index)));
@@ -57,6 +60,7 @@ export async function rehearseCeremony(plaintext = "ceremony-canary-kappa") {
     push("body", sealed.code === 0, sealed.code === 0 ? "Guardian 1 sealed the file from two joint shares." : sealed.err || "seal failed");
     const signed = sealed.code === 0 ? await Promise.all([go("sign-ml", 1), go("sign-slh", 2)]) : [];
     push("split-signatures", signed.length === 2 && signed.every((item) => item.code === 0), "Process 1 signed ML-DSA-65. Process 2 signed SLH-DSA-SHA2-128f, each with keys it made itself.");
+    /** @type {any} */
     let packed = { ok: false, detail: "pack missing" };
     if (sealed.code === 0 && signed.every((item) => item.code === 0)) {
       packed = finishDkg(await readJson(shared, "body.json"), await readJson(shared, "sig-ml.json"), await readJson(shared, "sig-slh.json"));
@@ -79,11 +83,11 @@ export async function rehearseCeremony(plaintext = "ceremony-canary-kappa") {
     }
     push("distinct-pids", new Set(pids.filter((pid) => pid > 0)).size >= 3, "At least three process ids. Not a witnessed room.");
     const tamper = JSON.parse(JSON.stringify(contributionFiles[1]));
-    tamper.boxes = tamper.boxes.map((box) => ({ ...box, shareHash: "00" }));
+    tamper.boxes = tamper.boxes.map(/** @param {any} [box] */ (box) => ({ ...box, shareHash: "00" }));
     await writeFile(join(shared, "contrib-2.json"), JSON.stringify(tamper));
     const refused = await go("joint", 1);
     push("tampered-file-refused", refused.code !== 0, "A tampered contribution file was refused.");
-    const ok = steps.every((step) => step.ok);
+    const ok = steps.every(/** @param {any} [step] */ (step) => step.ok);
     return {
       ok,
       steps,
@@ -92,7 +96,7 @@ export async function rehearseCeremony(plaintext = "ceremony-canary-kappa") {
       processes: 3,
       status: ok
         ? "Three processes opened the file. Separate private directories. A tampered contribution was refused. Signing keys are made by those processes, not pinned outside them. Not a witnessed room. Not an audit."
-        : `Ceremony failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
+        : `Ceremony failed. ${steps.filter(/** @param {any} [step] */ (step) => !step.ok).map(/** @param {any} [step] */ (step) => step.id).join(", ")}`,
     };
   } finally {
     await rm(shared, { recursive: true, force: true });

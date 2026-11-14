@@ -4,7 +4,7 @@ import { rehearseServiceDesk } from "./servicedesk.mjs";
 
 test("service desk holds, reshares, frames, and drops without a mailbox", async () => {
   const report = await rehearseServiceDesk();
-  assert.equal(report.ok, true, JSON.stringify(report.steps.filter((step) => !step.ok)));
+  assert.equal(report.ok, true, JSON.stringify(report.steps.filter(/** @param {any} [step] */ (step) => !step.ok)));
   assert.equal(report.steps.length, 13);
   assert.ok(report.ms < 8000);
   assert.match(report.status, /Hold check passed/);

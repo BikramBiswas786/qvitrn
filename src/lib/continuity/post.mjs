@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-post@1
  * Local send, receive, alias, and calendar sync.
@@ -31,16 +30,23 @@ export function parkDevices() {
   };
 }
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -48,10 +54,12 @@ function unb64(text) {
   return out;
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha512:${bytesToHex(sha512(publicKey))}`;
 }
 
+/** @param {any} [text] */
 function pad(text) {
   const encoded = te.encode(text);
   if (encoded.length < 1 || encoded.length > BUCKET - 2) return null;
@@ -63,6 +71,7 @@ function pad(text) {
   return out;
 }
 
+/** @param {any} [bytes] */
 function unpad(bytes) {
   if (bytes.length !== BUCKET) return null;
   const length = (bytes[BUCKET - 2] << 8) | bytes[BUCKET - 1];
@@ -70,6 +79,7 @@ function unpad(bytes) {
   return td.decode(bytes.subarray(0, length));
 }
 
+/** @param {any} [label] */
 export function createAlias(label) {
   if (typeof label !== "string" || label.length < 2 || label.length > 32) return fail("alias refused");
   const box = hybridKeygen();
@@ -99,6 +109,7 @@ export function createAlias(label) {
   return { ok: true, alias, inbox: inboxFile, detail: "Alias created. The device key stays in this process." };
 }
 
+/** @param {any} [alias] */
 export function publishAlias(alias) {
   if (alias?.type !== "qv-alias@1" || typeof alias.id !== "string" || typeof alias.boxPk !== "string") return fail("alias refused");
   if (alias.state !== "active" || !alias.signSk) return fail("alias retired");
@@ -109,12 +120,13 @@ export function publishAlias(alias) {
   return { ok: true, card, detail: "Signed public card. The id is a hash of its keys. No registrar needed." };
 }
 
+/** @param {any} [left] @param {any} [right] */
 export function mergeAliasCards(left, right) {
   if (!Array.isArray(left) || !Array.isArray(right)) return fail("alias refused");
   const byId = new Map();
   for (const card of [...left, ...right]) {
     const checked = verifyCard(card);
-    if (!checked.ok) return fail(checked.detail);
+    if (!checked.ok) return fail(checked.detail ?? "alias refused");
     const prior = byId.get(card.id);
     if (!prior) byId.set(card.id, card);
     else if (card.state === "retired") byId.set(card.id, card);
@@ -123,6 +135,7 @@ export function mergeAliasCards(left, right) {
   return { ok: true, cards: [...byId.values()], detail: "Alias book merged. A retired card wins." };
 }
 
+/** @param {any} [alias] */
 export function retireAlias(alias) {
   if (alias?.type !== "qv-alias@1" || alias.state !== "active" || !alias.signSk) return fail("alias refused");
   const card = signCard(alias, "retired");
@@ -135,7 +148,7 @@ export function retireAlias(alias) {
   };
 }
 
-function mixSecrets(...parts) {
+function mixSecrets(/** @type {any[]} */ ...parts) {
   if (parts.length < 2) return null;
   const width = parts[0]?.length;
   if (!Number.isInteger(width) || width < 16) return null;
@@ -147,6 +160,7 @@ function mixSecrets(...parts) {
   return out;
 }
 
+/** @param {any} [cards] */
 export function hostDirectory(cards, signer = createMailHost()) {
   if (!Array.isArray(cards) || cards.length < 1) return fail("alias refused");
   for (const card of cards) {
@@ -156,6 +170,10 @@ export function hostDirectory(cards, signer = createMailHost()) {
   return { ok: true, directory: signed.directory, trust: signed.trust, host: signer, detail: "Signed alias directory file. You decide who is listed. The same local host signs delivery receipts." };
 }
 
+/**
+ * @param {any} [fromAlias] @param {any} [toCard] @param {any} [subject] @param {any} [body]
+ * @param {{ id?: string }} [options]
+ */
 export function sendMail(fromAlias, toCard, subject, body, options = {}) {
   if (fromAlias?.type !== "qv-alias@1" || fromAlias.state !== "active" || !fromAlias.signSk || !fromAlias.boxSk) return fail("alias retired");
   if (!verifyCard(toCard).ok) return fail("alias refused");
@@ -195,6 +213,12 @@ export function sendMail(fromAlias, toCard, subject, body, options = {}) {
 /**
  * Open a letter once. It needs the sender card and a delivery receipt from a mail host pinned in `trust`;
  * a letter handed over outside the mail handshake does not open.
+ * @param {any} [alias]
+ * @param {any} [letter]
+ * @param {any} [senderCard]
+ * @param {any} [inbox]
+ * @param {any} [receipt]
+ * @param {any} [trust]
  */
 export function receiveMail(alias, letter, senderCard, inbox, receipt, trust) {
   if (alias?.type !== "qv-alias@1") return fail("alias refused");
@@ -224,6 +248,7 @@ export function receiveMail(alias, letter, senderCard, inbox, receipt, trust) {
   }
 }
 
+/** @param {any} [local] @param {any} [remote] @param {any} [cards] */
 export function syncMailbox(local, remote, cards) {
   if (!Array.isArray(local) || !Array.isArray(remote)) return fail("mailbox refused");
   const byId = new Map();
@@ -238,6 +263,10 @@ export function syncMailbox(local, remote, cards) {
   return { ok: true, letters: [...byId.values()], detail: "Mailbox synced. No server." };
 }
 
+/**
+ * @param {any} [alias] @param {any} [when] @param {any} [minutes]
+ * @param {{ id?: string }} [options]
+ */
 export function signEvent(alias, when, minutes, options = {}) {
   if (alias?.type !== "qv-alias@1" || alias.state !== "active" || !alias.signSk) return fail("alias retired");
   if (typeof when !== "string" || !when.endsWith("Z") || !Number.isInteger(minutes) || minutes < 1 || minutes > 24 * 60) return fail("calendar refused");
@@ -250,6 +279,7 @@ export function signEvent(alias, when, minutes, options = {}) {
   }
 }
 
+/** @param {any} [event] @param {any} [cards] */
 function verifyEvent(event, cards) {
   if (event?.type !== "qv-cal-event@1" || typeof event.sig !== "string") return fail("calendar refused");
   // The organizer must be a signed alias card whose signing key made this event.
@@ -266,6 +296,7 @@ function verifyEvent(event, cards) {
   return { ok: true };
 }
 
+/** @param {any} [left] @param {any} [right] @param {any} [cards] */
 export function mergeCalendars(left, right, cards) {
   if (!Array.isArray(left) || !Array.isArray(right)) return fail("calendar refused");
   const byId = new Map();
@@ -279,6 +310,7 @@ export function mergeCalendars(left, right, cards) {
   return { ok: true, events: [...byId.values()], detail: "Calendar merged. No server." };
 }
 
+/** @param {any} [events] @param {any} [cards] */
 export function eventsToIcs(events, cards) {
   if (!Array.isArray(events) || events.length < 1) return fail("calendar refused");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Q-VITRN//post//EN"];
@@ -341,7 +373,7 @@ export async function rehearsePost() {
   const retired = retireAlias(bo.alias);
   const retiredCard = retired.ok ? { ok: true, card: retired.card } : fail("alias refused");
   const book = card.ok && retiredCard.ok ? mergeAliasCards([card.card], [retiredCard.card]) : fail("alias refused");
-  const nextSend = book.ok ? sendMail(ada.alias, book.cards.find((item) => item.id === bo.alias.id), "after-retire", "should-fail") : fail("alias refused");
+  const nextSend = book.ok ? sendMail(ada.alias, book.cards.find(/** @param {any} [item] */ (item) => item.id === bo.alias.id), "after-retire", "should-fail") : fail("alias refused");
   const after = sent.ok && retired.ok ? receiveMail(retired.alias, sent.letter, sender.card) : fail("alias retired");
   const second = card.ok ? sendMail(ada.alias, card.card, "second-note", "sync-body-qv") : fail("letter refused");
   const synced = sent.ok && second.ok ? syncMailbox([sent.letter], [second.letter], [sender.card]) : fail("mailbox refused");

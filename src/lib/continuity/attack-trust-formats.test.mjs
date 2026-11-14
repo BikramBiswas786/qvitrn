@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression for audit H2/F1: a file signed with attacker keys must be refused by a verifier that
 // holds its own trust root, even though the attacker's signatures are mathematically valid.
 import assert from "node:assert/strict";

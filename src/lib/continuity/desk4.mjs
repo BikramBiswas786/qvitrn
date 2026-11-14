@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * qv-desk4@1
  * Local mailbox, calendar, alias, and login under one category-5 pair.
@@ -26,12 +25,14 @@ const te = new TextEncoder();
 const td = new TextDecoder();
 const verified = new Map();
 
+/** @param {any} [bytes] */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
+/** @param {any} [text] */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -39,26 +40,35 @@ function unb64(text) {
   return out;
 }
 
+/**
+ * A refusal. Typed loosely so callers can read fields of the success shape after checking ok.
+ * @param {string} detail
+ * @returns {any}
+ */
 function fail(detail) {
   return { ok: false, detail };
 }
 
+/** @param {any} [text] */
 function hexHash(text) {
   return bytesToHex(sha512(te.encode(text)));
 }
 
+/** @param {any} [publicKey] */
 function fingerprint(publicKey) {
   return `sha512:${bytesToHex(sha512(publicKey))}`;
 }
 
+/** @param {any} [left] @param {any} [right] */
 function pairHash(left, right) {
   const [a, b] = left < right ? [left, right] : [right, left];
   return hexHash(`qv-desk4@1\npair\n${a}\n${b}`);
 }
 
+/** @param {any} [leaves] */
 function buildTree(leaves) {
   const proofs = leaves.map(() => []);
-  let layer = leaves.map((leaf, index) => ({ hash: leaf, cover: [index] }));
+  let layer = leaves.map(/** @param {any} [leaf] @param {any} [index] */ (leaf, index) => ({ hash: leaf, cover: [index] }));
   while (layer.length > 1) {
     const next = [];
     for (let i = 0; i < layer.length; i += 2) {
@@ -77,6 +87,7 @@ function buildTree(leaves) {
   return { root: layer[0].hash, proofs };
 }
 
+/** @param {any} [leaf] @param {any} [proof] @param {any} [root] */
 function walk(leaf, proof, root) {
   if (!Array.isArray(proof) || proof.length > 8) return false;
   if (!/^[0-9a-f]{128}$/.test(leaf) || !/^[0-9a-f]{128}$/.test(root)) return false;
@@ -88,12 +99,14 @@ function walk(leaf, proof, root) {
   return acc === root;
 }
 
+/** @param {any} [statement] */
 function signedBytes(statement) {
   return te.encode(`qv-desk4@1|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
 
 export const DESK4_PURPOSE = "desk4";
 
+/** @param {any} [statement] @param {any} [signatures] @param {any} [trust] */
 function verifyStatement(statement, signatures, trust) {
   if (statement?.type !== DESK_TYPE) return fail("not a qv-desk4@1");
   if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
@@ -133,6 +146,7 @@ function verifyStatement(statement, signatures, trust) {
   return result;
 }
 
+/** @param {any} [text] */
 function pad(text) {
   const encoded = te.encode(text);
   if (encoded.length < 1 || encoded.length > BUCKET - 2) return null;
@@ -144,6 +158,7 @@ function pad(text) {
   return out;
 }
 
+/** @param {any} [bytes] */
 function unpad(bytes) {
   if (bytes.length !== BUCKET) return null;
   const length = (bytes[BUCKET - 2] << 8) | bytes[BUCKET - 1];
@@ -151,6 +166,7 @@ function unpad(bytes) {
   return td.decode(bytes.subarray(0, length));
 }
 
+/** @param {any} [publicKey] @param {any} [aad] @param {any} [text] */
 function sealText(publicKey, aad, text) {
   const padded = pad(text);
   if (!padded) return null;
@@ -160,6 +176,7 @@ function sealText(publicKey, aad, text) {
   return { kem: b64(enc.cipherText), nonce: b64(nonce), cipher: b64(cipher) };
 }
 
+/** @param {any} [secretB64] @param {any} [aad] @param {any} [kem] @param {any} [nonce] @param {any} [cipher] */
 function openText(secretB64, aad, kem, nonce, cipher) {
   try {
     const shared = hybridDecapsulate(unb64(kem), unb64(secretB64));
@@ -170,10 +187,12 @@ function openText(secretB64, aad, kem, nonce, cipher) {
   }
 }
 
+/** @param {any} [name] */
 function aliasHash(name) {
   return hexHash(`qv-desk4@1\nalias\n${name}`);
 }
 
+/** @param {any} [pack] @param {any} [secretB64] @param {any} [spent] @param {any} [now] @param {any} [trust] */
 export function openMail(pack, secretB64, spent, now, trust) {
   const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
@@ -189,12 +208,14 @@ export function openMail(pack, secretB64, spent, now, trust) {
   return { ok: true, subject, spent: [...spent, mail.id], detail: "Mail opened." };
 }
 
+/** @param {any} [event] @param {any} [secretKey] @param {any} [publicKey] @param {any} [expires] */
 export function signRsvp(event, secretKey, publicKey, expires) {
   if (!event?.leaf || !(secretKey instanceof Uint8Array) || !(publicKey instanceof Uint8Array) || !Number.isInteger(expires)) return fail("calendar answer refused");
   const body = { type: "qv-desk4-rsvp@1", leaf: event.leaf, answer: "yes", expires };
   return { ok: true, rsvp: { ...body, value: b64(ml_dsa87.sign(te.encode(canonical(body)), secretKey)) }, publicKey };
 }
 
+/** @param {any} [pack] @param {any} [eventIndex] @param {any} [rsvp] @param {any} [accepted] @param {any} [now] @param {any} [publicKey] @param {any} [trust] */
 export function acceptRsvp(pack, eventIndex, rsvp, accepted, now, publicKey, trust) {
   const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
@@ -214,22 +235,24 @@ export function acceptRsvp(pack, eventIndex, rsvp, accepted, now, publicKey, tru
   if (!Number.isInteger(rsvp.expires) || rsvp.expires < now) return fail("stale calendar answer");
   const slot = { start: Date.parse(event.when), end: Date.parse(event.when) + event.minutes * 60000 };
   if (!Number.isInteger(slot.start) || !Number.isInteger(event.minutes)) return fail("calendar answer refused");
-  if (accepted.some((item) => item.start < slot.end && slot.start < item.end)) return fail("calendar conflict");
+  if (accepted.some(/** @param {any} [item] */ (item) => item.start < slot.end && slot.start < item.end)) return fail("calendar conflict");
   return { ok: true, accepted: [...accepted, slot], detail: "Calendar answer accepted." };
 }
 
+/** @param {any} [pack] @param {any} [name] @param {any} [trust] */
 export function dropToAlias(pack, name, trust) {
   const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   if (typeof name !== "string" || name.length < 2 || name.length > 32) return fail("alias missing");
   const hash = aliasHash(name);
-  const card = (pack.aliases || []).find((item) => item.hash === hash);
+  const card = (pack.aliases || []).find(/** @param {any} [item] */ (item) => item.hash === hash);
   if (!card || !walk(card.leaf, card.proof, pack.statement.root)) return fail("alias missing");
   if (card.state === "retired") return fail("alias retired");
   if (card.state !== "active") return fail("alias missing");
   return { ok: true, detail: "Alias accepted. The other names were not required." };
 }
 
+/** @param {any} [loginSecret] @param {any} [aliasName] @param {any} [expires] */
 export function issueLogin(loginSecret, aliasName, expires) {
   if (!(loginSecret instanceof Uint8Array) || !Number.isInteger(expires)) return fail("login refused");
   const nonceBytes = randomBytes(16);
@@ -240,13 +263,14 @@ export function issueLogin(loginSecret, aliasName, expires) {
   };
 }
 
+/** @param {any} [pack] @param {any} [proof] @param {any} [spent] @param {any} [now] @param {any} [publicKey] @param {any} [trust] */
 export function verifyLogin(pack, proof, spent, now, publicKey, trust) {
   const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   if (!proof || proof.type !== "qv-desk4-login@1" || !Array.isArray(spent)) return fail("login refused");
   if (!walk(pack.login.leaf, pack.login.proof, pack.statement.root)) return fail("login policy is not in this desk");
   if (fingerprint(publicKey) !== pack.statement.loginKey) return fail("login refused");
-  const card = (pack.aliases || []).find((item) => item.hash === proof.aliasHash && item.state === "active");
+  const card = (pack.aliases || []).find(/** @param {any} [item] */ (item) => item.hash === proof.aliasHash && item.state === "active");
   if (!card || !walk(card.leaf, card.proof, pack.statement.root)) return fail("login refused");
   const body = { type: proof.type, aliasHash: proof.aliasHash, nonce: proof.nonce, expires: proof.expires };
   let signed = false;
@@ -261,6 +285,7 @@ export function verifyLogin(pack, proof, spent, now, publicKey, trust) {
   return { ok: true, spent: [...spent, proof.nonce], detail: "Login accepted." };
 }
 
+/** @param {any} [subject] @param {any} [publicKey] */
 export function sealLetter(subject, publicKey) {
   if (typeof subject !== "string" || subject.length < 1 || subject.length > 80) return fail("letter refused");
   if (!(publicKey instanceof Uint8Array)) return fail("letter refused");
@@ -275,6 +300,7 @@ export function sealLetter(subject, publicKey) {
   return { ok: true, letter, detail: "Letter sealed. It is a file you hand over, with no mail server." };
 }
 
+/** @param {any} [letter] @param {any} [secretB64] */
 export function openLetter(letter, secretB64) {
   if (letter?.type !== "qv-letter@1") return fail("letter refused");
   const subject = openText(secretB64, te.encode(`qv-letter@1|${letter.to}`), letter.kem, letter.nonce, letter.cipher);
@@ -282,6 +308,7 @@ export function openLetter(letter, secretB64) {
   return { ok: true, subject, detail: "Letter opened." };
 }
 
+/** @param {any} [events] */
 export function calendarIcs(events) {
   if (!Array.isArray(events) || events.length < 1) return fail("calendar missing");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Q-VITRN//desk4//EN"];
@@ -298,16 +325,19 @@ export function emptyHead() {
   return { type: "qv-login-head@1", tip: "genesis", spent: [], chain: ["genesis"] };
 }
 
+/** @param {any} [prev] @param {any} [nonce] */
 function nextTip(prev, nonce) {
   return hexHash(`qv-desk4-head\n${prev}\n${nonce}`).slice(0, 32);
 }
 
+/** @param {any} [loginSecret] @param {any} [aliasName] @param {any} [expires] @param {any} [head] */
 export function issueLoginOnHead(loginSecret, aliasName, expires, head) {
   if (!(loginSecret instanceof Uint8Array) || !Number.isInteger(expires) || head?.type !== "qv-login-head@1" || typeof head.tip !== "string") return fail("login refused");
   const body = { type: "qv-desk4-login@1", aliasHash: aliasHash(aliasName), nonce: bytesToHex(randomBytes(16)), expires, prev: head.tip };
   return { ok: true, proof: { ...body, value: b64(ml_dsa87.sign(te.encode(canonical(body)), loginSecret)) } };
 }
 
+/** @param {any} [pack] @param {any} [proof] @param {any} [head] @param {any} [now] @param {any} [publicKey] @param {any} [trust] */
 export function verifyLoginOnHead(pack, proof, head, now, publicKey, trust) {
   const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
@@ -315,7 +345,7 @@ export function verifyLoginOnHead(pack, proof, head, now, publicKey, trust) {
   if (proof.prev !== head.tip) return fail("login head refused");
   if (!walk(pack.login.leaf, pack.login.proof, pack.statement.root)) return fail("login policy is not in this desk");
   if (fingerprint(publicKey) !== pack.statement.loginKey) return fail("login refused");
-  const card = (pack.aliases || []).find((item) => item.hash === proof.aliasHash && item.state === "active");
+  const card = (pack.aliases || []).find(/** @param {any} [item] */ (item) => item.hash === proof.aliasHash && item.state === "active");
   if (!card || !walk(card.leaf, card.proof, pack.statement.root)) return fail("login refused");
   const body = { type: proof.type, aliasHash: proof.aliasHash, nonce: proof.nonce, expires: proof.expires, prev: proof.prev };
   let signed = false;
@@ -336,12 +366,13 @@ export function verifyLoginOnHead(pack, proof, head, now, publicKey, trust) {
   };
 }
 
+/** @param {any} [left] @param {any} [right] */
 export function mergeHeads(left, right) {
   if (left?.type !== "qv-login-head@1" || right?.type !== "qv-login-head@1" || !Array.isArray(left.spent) || !Array.isArray(right.spent)) return fail("login head refused");
   const a = Array.isArray(left.chain) && left.chain.length > 0 ? left.chain : [left.tip];
   const b = Array.isArray(right.chain) && right.chain.length > 0 ? right.chain : [right.tip];
-  const aPrefix = b.length >= a.length && a.every((tip, index) => b[index] === tip);
-  const bPrefix = a.length >= b.length && b.every((tip, index) => a[index] === tip);
+  const aPrefix = b.length >= a.length && a.every(/** @param {any} [tip] @param {any} [index] */ (tip, index) => b[index] === tip);
+  const bPrefix = a.length >= b.length && b.every(/** @param {any} [tip] @param {any} [index] */ (tip, index) => a[index] === tip);
   if (!aPrefix && !bPrefix) return fail("login heads diverged");
   const newer = a.length >= b.length ? left : right;
   const chain = a.length >= b.length ? a : b;
@@ -352,10 +383,12 @@ export function mergeHeads(left, right) {
   };
 }
 
+/** @param {any} [when] @param {any} [minutes] @param {any} [sealed] @param {any} [rsvpKey] */
 function eventLeaf(when, minutes, sealed, rsvpKey) {
   return hexHash(`qv-desk4@1\nevent\n${when}\n${minutes}\n${sealed.kem}\n${sealed.nonce}\n${sealed.cipher}\n${rsvpKey}`);
 }
 
+/** @param {any} [input] */
 export async function dealDesk4(input, signer = createSigner(DESK4_PURPOSE)) {
   const mailSubject = input?.mailSubject;
   const subjects = input?.eventSubjects;
