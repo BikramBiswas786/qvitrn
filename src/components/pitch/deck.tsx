@@ -115,9 +115,30 @@ const uses = [
 ];
 
 const market = [
-  { name: "Custody vaults", who: "Silence Laboratories, The Vault, qVAULT, Crypto4A", fit: "They sell quantum-safe key holding. Q-VITRN seals the file and keeps the opening key off the ciphertext." },
-  { name: "Notaries", who: "NotaryHash, Doc Notary, Anchorify, IOTA Notarization", fit: "They hash a file and anchor the fingerprint. The stamp and the integrity receipt do that job, then add a dual signature." },
-  { name: "Agent control", who: "Lyzr, Zenity, Aembit, ServiceNow, Microsoft Agent 365", fit: "They already gate live tool calls. Action Guard is the deterministic hold: deny, hold for an exact digest, kill a grant on one flipped byte." },
+  {
+    name: "Custody vaults",
+    who: "Silence Laboratories, Crypto4A",
+    fit: "Both publish post-quantum key custody: an ML-DSA threshold (MPC) wallet and a quantum-safe HSM. Q-VITRN seals the file and keeps the opening key off the ciphertext.",
+    sources: [
+      { label: "silencelaboratories.com/post-quantum-mpc", url: "https://silencelaboratories.com/post-quantum-mpc" },
+      { label: "crypto4a.com QxHSM", url: "https://crypto4a.com/products/blade-modules/qx-hsm" },
+    ],
+  },
+  {
+    name: "Notaries",
+    who: "IOTA Notarization",
+    fit: "It anchors a document hash on a public ledger. The stamp and the integrity receipt do that job, then add a dual signature.",
+    sources: [{ label: "docs.iota.org Single Notarization", url: "https://docs.iota.org/developer/iota-notarization/single-notarization/" }],
+  },
+  {
+    name: "Agent control",
+    who: "Zenity, Microsoft Agent 365",
+    fit: "Both publish runtime controls that can block an agent tool call. Action Guard is the deterministic hold: deny, hold for an exact digest, kill a grant on one flipped byte.",
+    sources: [
+      { label: "zenity.io Runtime Boundaries", url: "https://zenity.io/platform/runtime-boundaries" },
+      { label: "learn.microsoft.com Agent 365", url: "https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-agent-365/microsoft-agent-365" },
+    ],
+  },
 ];
 
 export function PitchDeck() {
@@ -138,7 +159,7 @@ export function PitchDeck() {
       <div className="lg:grid lg:grid-cols-[240px_1fr]">
         <aside className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col overflow-y-auto border-r border-[#9a3412] bg-[#e85d04] px-4 py-5 text-[#1a0d09] lg:static lg:h-screen ${open ? "flex" : "hidden"} lg:!flex`}>
           <p className="font-mono text-xs tracking-widest uppercase">Q-VITRN pitch</p>
-          <h1 className="mt-1 font-serif text-3xl leading-tight">The whole desk</h1>
+          <p className="mt-1 font-serif text-3xl leading-tight">The whole desk</p>
           <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
             <span className="font-serif text-lg">Download this app</span>
             <span className="block font-mono text-[11px]">qvitrn-app.zip</span>
@@ -419,7 +440,7 @@ function Market() {
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Who already sells the pieces</p>
       <h1 className="mt-2 font-serif text-4xl">Three markets, one desk</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-mist">
-        The categories are not empty. Custody, notarization, and agent control each have live companies. The desk sits on the overlap: a file the host cannot open, a fingerprint that stays checkable, and a hold before a write.
+        The categories are not empty. Custody, notarization, and agent control each have published products; each name below links the public page it is drawn from. The desk sits on the overlap: a file the host cannot open, a fingerprint that stays checkable, and a hold before a write.
       </p>
       <div className="mt-6 flex flex-col gap-3">
         {market.map((item) => (
@@ -427,6 +448,17 @@ function Market() {
             <h2 className="font-serif text-2xl">{item.name}</h2>
             <p className="mt-1 font-mono text-xs text-copper">{item.who}</p>
             <p className="mt-2 text-sm leading-relaxed text-mist">{item.fit}</p>
+            <p className="mt-2 font-mono text-[11px] text-mist">
+              Source:{" "}
+              {item.sources.map((source, index) => (
+                <span key={source.url}>
+                  {index ? ", " : ""}
+                  <a href={source.url} target="_blank" rel="noreferrer" className="underline decoration-copper underline-offset-2">
+                    {source.label}
+                  </a>
+                </span>
+              ))}
+            </p>
           </article>
         ))}
       </div>

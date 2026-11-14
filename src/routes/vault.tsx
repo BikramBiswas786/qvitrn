@@ -474,6 +474,9 @@ function VaultPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@2 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Vault</h1>
+        <p role="note" data-notice="testnet-browser-storage" className="mt-3 rounded-md border-2 border-ink px-3 py-2 text-sm">
+          <strong>Testnet only: keys are kept in this browser's storage.</strong> The vault keys, including the secret halves, and the last package are saved in this browser's local storage so a reload does not lose them. Anyone with access to this browser profile can read them. Use test files only, download vault-keys.json, and press "Forget secrets in this browser" when you are done.
+        </p>
         <p className="mt-2 text-sm text-muted">
           Full-file hybrid seal. Ciphertext stays in the .qvault you download.{" "}
           <Link to="/products" className="underline">

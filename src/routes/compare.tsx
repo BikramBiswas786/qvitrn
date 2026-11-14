@@ -33,7 +33,7 @@ function ComparePage() {
       <h1 className="mt-2 font-serif text-4xl">Q-VITRN vs post-quantum chains</h1>
       <p className="mt-3 text-sm leading-6 text-muted">
         Factual matrix of what others have shipped, with sources fetched for this page. Q-VITRN is testnet-only and
-        quantum-resistant — not a quantum computer.{" "}
+        quantum-resistant — not quantum hardware.{" "}
         <Link to="/guide" className="underline">
           User guide
         </Link>{" "}
@@ -50,7 +50,7 @@ function ComparePage() {
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-              h1: ({ children }) => <h1 className="font-serif text-3xl">{children}</h1>,
+              h1: ({ children }) => <h2 className="font-serif text-3xl">{children}</h2>,
               h2: ({ children }) => (
                 <h2 className="mt-10 border-t border-line pt-6 font-serif text-2xl">{children}</h2>
               ),

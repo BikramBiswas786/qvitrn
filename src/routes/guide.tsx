@@ -56,7 +56,7 @@ function GuidePage() {
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-              h1: ({ children }) => <h1 className="font-serif text-3xl">{children}</h1>,
+              h1: ({ children }) => <h2 className="font-serif text-3xl">{children}</h2>,
               h2: ({ children }) => (
                 <h2 className="mt-10 border-t border-line pt-6 font-serif text-2xl">{children}</h2>
               ),
