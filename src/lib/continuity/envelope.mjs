@@ -301,10 +301,46 @@ function asPad(value, envelope) {
   return null;
 }
 
+function padShareFiles(vaultId, epoch, shares) {
+  return shares.map((share) => ({
+    type: "qv-pad-share@1",
+    vaultId,
+    epoch,
+    shareB64: b64(share),
+    note: "One share does not open this epoch. Two shares do. Not in the public pack.",
+  }));
+}
+
+/** @param {Uint8Array | string | { padB64?: string, shareB64?: string, shares?: unknown[] } | unknown[] | null | undefined} value @param {object | null | undefined} [envelope] */
+async function resolvePad(value, envelope) {
+  const direct = asPad(value, envelope);
+  if (direct) return direct;
+  const list = Array.isArray(value) ? value : value?.shares;
+  if (!Array.isArray(list) || list.length < 2) return null;
+  const shares = [];
+  for (const item of list) {
+    try {
+      const bytes = item instanceof Uint8Array ? item : unb64(typeof item === "string" ? item : item?.shareB64);
+      if (!(bytes instanceof Uint8Array) || bytes.length < 2) return null;
+      shares.push(bytes);
+    } catch {
+      return null;
+    }
+  }
+  if (new Set(shares.map((share) => share[share.length - 1])).size < 2) return null;
+  try {
+    const pad = await combine(shares);
+    return pad.length === 32 ? pad : null;
+  } catch {
+    return null;
+  }
+}
+
 async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   const root = random(32);
   const pad = random(32);
   const shares = await split(root, 3, 2);
+  const padShares = await split(pad, 3, 2);
   const recoverySalt = random(32);
   const recoveryKek = derive(concatBytes(root, pad), recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-root", "AES-KW"]);
   const wrappedDek = wrapKey(recoveryKek, dek);
@@ -322,7 +358,7 @@ async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
       wrappedShare: b64(wrapShare(kek, shares[index])),
     };
   });
-  return { root, recoverySalt, wrappedDek, wrappedShares, pad, padDigest: digestBytes(pad) };
+  return { root, recoverySalt, wrappedDek, wrappedShares, pad, padShares, padDigest: digestBytes(pad) };
 }
 
 function primaryWrap(dek, vaultId, epoch, packageDigest, recipient) {
@@ -737,7 +773,7 @@ export async function claimantOpenFromPack(publicPack, releases, claimantSecretK
       plaintext: null,
       packageDigest: publicPack.envelope.packageDigest,
       envelopes: [publicPack.envelope],
-      epochPad: asPad(epochPad, publicPack.envelope),
+      epochPad: asPad(epochPad, publicPack.envelope) ?? epochPad,
     },
     releases,
     claimantSecretKey,
@@ -858,25 +894,33 @@ export async function createOwnerPack(plaintext, cards) {
     signing,
     recovery.pad,
   );
+  const padShares = padShareFiles(vaultId, 1, recovery.padShares);
+  const publicPack = {
+    type: "qv-profile-public@1",
+    label: REHEARSAL_LABEL,
+    tenant: REHEARSAL_TENANT,
+    paidPilot: false,
+    environment: "synthetic",
+    liveProvider: false,
+    ceremony: "guardian-public-cards",
+    provenIndependentDevices: false,
+    plaintextCommitment: commitmentOf(plaintext),
+    envelope,
+    note: "No DEK and no guardian secret. Each guardian generates a key on their own device and sends only a public card.",
+  };
+  const published = JSON.stringify(publicPack);
+  if (published.includes(b64(recovery.pad)) || padShares.some((item) => published.includes(item.shareB64))) {
+    return { ok: false, detail: "pad share leaked into the public pack" };
+  }
   return {
     ok: true,
-    epochPad: { type: "qv-epoch-pad@1", vaultId, epoch: 1, padB64: b64(recovery.pad), note: "Not in the public pack. A copy of the pack without this pad does not recover." },
-    publicPack: {
-      type: "qv-profile-public@1",
-      label: REHEARSAL_LABEL,
-      tenant: REHEARSAL_TENANT,
-      paidPilot: false,
-      environment: "synthetic",
-      liveProvider: false,
-      ceremony: "guardian-public-cards",
-      provenIndependentDevices: false,
-      plaintextCommitment: commitmentOf(plaintext),
-      envelope,
-      note: "No DEK and no guardian secret. Each guardian generates a key on their own device and sends only a public card.",
-    },
+    epochPad: { type: "qv-epoch-pad@1", vaultId, epoch: 1, padB64: b64(recovery.pad), note: "Not in the public pack. Two pad shares also open this epoch. One pad share does not." },
+    padShares,
+    publicPack,
     ownerKey: {
       type: "qv-owner-primary@1",
       vaultId,
+      minEpoch: 1,
       secretKeyB64: b64(primary.secretKey),
       warning: "Owner device only. This is not a guardian key.",
     },
@@ -886,6 +930,9 @@ export async function createOwnerPack(plaintext, cards) {
 
 export function openPackWithOwnerKey(publicPack, ownerKey, successor) {
   if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
+  if (Number.isInteger(ownerKey.minEpoch) && publicPack.envelope.epoch < ownerKey.minEpoch) {
+    return { ok: false, detail: "this owner key refuses an earlier epoch" };
+  }
   const blocked = superseded(publicPack.envelope, successor);
   if (blocked) return blocked;
   const verdict = verifyBundle({ envelope: publicPack.envelope });
@@ -1008,7 +1055,7 @@ async function reconstructFromReleases(envelope, releases, claimantSecretKey, ep
       }
     }
     const root = await combine(shares);
-    const pad = asPad(epochPad, envelope);
+    const pad = await resolvePad(epochPad, envelope);
     if (!pad || digestBytes(pad) !== envelope.recoveryWrap?.padDigest) return { ok: false, detail: "epoch pad missing or wrong" };
     const kek = derive(concatBytes(root, pad), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
     const dek = unwrapKey(kek, unb64(envelope.recoveryWrap.wrappedDek));
@@ -1031,7 +1078,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
   const envelope = publicPack.envelope;
   const prior = verifyBundle({ envelope });
   if (!prior.ok) return { ok: false, detail: prior.detail || "envelope signatures did not verify" };
-  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, asPad(epochPad, envelope));
+  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, asPad(epochPad, envelope) ?? epochPad);
   if (!opened.ok) return opened;
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
     return { ok: false, detail: "plaintext commitment did not match" };
@@ -1071,7 +1118,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     spentNonce: opened.authNonce,
     claimantFingerprint: opened.claimantFingerprint,
     guardianIndexes,
-    recall: "A public copy of the previous envelope does not open without its epoch pad. Settlement replaces that pad. A saved copy of the old pad still opens the old envelope.",
+    recall: "A public copy of the previous envelope does not open without its pad. One pad share is not enough. Two saved pad shares, or a saved full pad, still open the old envelope.",
   };
   const recovery = await recoveryMaterial(opened.dek, envelope.vaultId, epoch, envelope.packageDigest, guardians);
   const next = finishEnvelope(
@@ -1123,8 +1170,9 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
     ownerKey: {
       type: "qv-owner-primary@1",
       vaultId: envelope.vaultId,
+      minEpoch: epoch,
       secretKeyB64: b64(primary.secretKey),
-      warning: "New holder only. This replaces the lost primary key. It is not a guardian key.",
+      warning: "New holder only. This key refuses an earlier epoch. A saved copy of the previous owner key still opens the old envelope.",
     },
     ownerSigning: exportOwnerSigning(signing),
     receipt,
@@ -1133,9 +1181,10 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
       vaultId: envelope.vaultId,
       epoch,
       padB64: b64(recovery.pad),
-      note: "Not in the public pack. Settlement replaces this file. A saved copy of the previous pad still opens the previous envelope.",
+      note: "Not in the public pack. Two pad shares also open this epoch. One pad share does not.",
     },
-    detail: "Settled. The file digest did not change. Old releases do not open this epoch. The new epoch pad replaces the previous one. A saved copy of the old pad still opens the old envelope.",
+    padShares: padShareFiles(envelope.vaultId, epoch, recovery.padShares),
+    detail: "Settled. The file digest did not change. Old releases do not open this epoch. One new pad share does not open it. Two do. A saved full pad, or two saved pad shares, still open the old envelope.",
   };
 }
 
@@ -1299,7 +1348,7 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
 
 function publicHandoff(value) {
   const text = JSON.stringify(value);
-  if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey|dsaSk|slhSk|ownerSigning|padB64/.test(text)) throw new Error("a secret crossed the handoff");
+  if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey|dsaSk|slhSk|ownerSigning|padB64|shareB64/.test(text)) throw new Error("a secret crossed the handoff");
   return JSON.parse(text);
 }
 
@@ -1487,9 +1536,10 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
       vaultId: envelope.vaultId,
       epoch,
       padB64: b64(recovery.pad),
-      note: "Not in the public pack. The previous epoch pad does not open this epoch.",
+      note: "Not in the public pack. The previous pad shares do not open this epoch.",
     },
-    detail: "Owner dealt a new 2-of-3 root at the next epoch. The file digest did not change. This is not distributed key generation and not Feldman VSS. Releases from the previous epoch do not open. The epoch pad was replaced.",
+    padShares: padShareFiles(envelope.vaultId, epoch, recovery.padShares),
+    detail: "Owner dealt a new 2-of-3 root at the next epoch. The file digest did not change. This is not distributed key generation and not Feldman VSS. Releases from the previous epoch do not open. One new pad share does not open this epoch. Two do.",
   };
 }
 

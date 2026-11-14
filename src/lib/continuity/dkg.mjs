@@ -371,6 +371,9 @@ export async function rehearseDkg(plaintext = "dkg-canary-kappa-9") {
   push("one-contribution-is-not-the-file", own.length === 32 && !equal(own, jointKey), "One contribution reconstructs only its own random, not the joint file key.");
   const joints = made.map((item, index) => dkgJoint(item.local, made.map((entry) => entry.contribution), holders[index].secretKey));
   push("feldman-before-combine", joints.every((item) => item.ok), joints.find((item) => !item.ok)?.detail || "Each guardian checked Feldman before the shares were added.");
+  const wire = JSON.parse(JSON.stringify(made.map((item) => item.contribution)));
+  const wired = made.map((item, index) => dkgJoint(item.local, wire, holders[index].secretKey));
+  push("file-separated-contributions", wired.every((item) => item.ok) && wire.every((item) => !JSON.stringify(item).includes("dsaSk")), "Contributions were serialized as files and still checked. Not three witnessed devices.");
   const badLocal = { ...made[0].local, index: 1 };
   const tampered = made.map((item) => item.contribution);
   const broken = { ...tampered[1], boxes: tampered[1].boxes.map((box) => (box.to === 1 ? { ...box, shareHash: "00" } : box)) };

@@ -4,8 +4,8 @@
  * Local mailbox, calendar, alias, and login under one category-5 pair.
  * Mail and event subjects are length-padded AES-256-GCM under ML-KEM-1024 + P-384 + X25519.
  * An alias is a hash. A retired alias refuses the next drop.
- * Login is one ML-DSA-87 over a fresh challenge. SLH-DSA is paid once, on the desk, not per login.
- * A spent nonce is local to this process. Another copy of the verifier does not see it.
+ * Login is one ML-DSA-87 over a fresh challenge. A login head file moves with the verifier.
+ * A copy that never receives the new head can still accept the old proof.
  * Not SMTP, not a calendar server, not DNS, not OIDC, not vault@2, not an audit.
  */
 import { gcm } from "@noble/ciphers/aes.js";
@@ -257,6 +257,97 @@ export function verifyLogin(pack, proof, spent, now, publicKey) {
   return { ok: true, spent: [...spent, proof.nonce], detail: "Login accepted." };
 }
 
+export function sealLetter(subject, publicKey) {
+  if (typeof subject !== "string" || subject.length < 1 || subject.length > 80) return fail("letter refused");
+  if (!(publicKey instanceof Uint8Array)) return fail("letter refused");
+  const enc = hybridEncapsulate(publicKey);
+  const nonce = randomBytes(12);
+  const to = fingerprint(publicKey);
+  const aad = te.encode(`qv-letter@1|${to}`);
+  const padded = pad(subject);
+  if (!padded) return fail("letter refused");
+  const letter = { type: "qv-letter@1", to, kem: b64(enc.cipherText), nonce: b64(nonce), cipher: b64(gcm(enc.sharedSecret, nonce, aad).encrypt(padded)) };
+  if (JSON.stringify(letter).includes(JSON.stringify(subject))) return fail("letter leaked");
+  return { ok: true, letter, detail: "Letter sealed. It is a file, not an SMTP send." };
+}
+
+export function openLetter(letter, secretB64) {
+  if (letter?.type !== "qv-letter@1") return fail("letter refused");
+  const subject = openText(secretB64, te.encode(`qv-letter@1|${letter.to}`), letter.kem, letter.nonce, letter.cipher);
+  if (subject == null) return fail("letter refused");
+  return { ok: true, subject, detail: "Letter opened." };
+}
+
+export function calendarIcs(events) {
+  if (!Array.isArray(events) || events.length < 1) return fail("calendar missing");
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Q-VITRN//desk4//EN"];
+  for (const event of events) {
+    if (typeof event?.when !== "string" || !event.when.endsWith("Z") || !Number.isInteger(event.minutes)) return fail("calendar missing");
+    const stamp = event.when.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    lines.push("BEGIN:VEVENT", `DTSTART:${stamp}`, `DURATION:PT${event.minutes}M`, "SUMMARY:sealed", "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return { ok: true, ics: lines.join("\r\n"), detail: "Calendar exported. The subject is not in the file." };
+}
+
+export function emptyHead() {
+  return { type: "qv-login-head@1", tip: "genesis", spent: [], chain: ["genesis"] };
+}
+
+function nextTip(prev, nonce) {
+  return hexHash(`qv-desk4-head\n${prev}\n${nonce}`).slice(0, 32);
+}
+
+export function issueLoginOnHead(loginSecret, aliasName, expires, head) {
+  if (!(loginSecret instanceof Uint8Array) || !Number.isInteger(expires) || head?.type !== "qv-login-head@1" || typeof head.tip !== "string") return fail("login refused");
+  const body = { type: "qv-desk4-login@1", aliasHash: aliasHash(aliasName), nonce: bytesToHex(randomBytes(16)), expires, prev: head.tip };
+  return { ok: true, proof: { ...body, value: b64(ml_dsa87.sign(te.encode(canonical(body)), loginSecret)) } };
+}
+
+export function verifyLoginOnHead(pack, proof, head, now, publicKey) {
+  const checked = verifyStatement(pack?.statement, pack?.signatures);
+  if (!checked.ok) return checked;
+  if (!proof || proof.type !== "qv-desk4-login@1" || head?.type !== "qv-login-head@1" || !Array.isArray(head.spent)) return fail("login refused");
+  if (proof.prev !== head.tip) return fail("login head refused");
+  if (!walk(pack.login.leaf, pack.login.proof, pack.statement.root)) return fail("login policy is not in this desk");
+  if (fingerprint(publicKey) !== pack.statement.loginKey) return fail("login refused");
+  const card = (pack.aliases || []).find((item) => item.hash === proof.aliasHash && item.state === "active");
+  if (!card || !walk(card.leaf, card.proof, pack.statement.root)) return fail("login refused");
+  const body = { type: proof.type, aliasHash: proof.aliasHash, nonce: proof.nonce, expires: proof.expires, prev: proof.prev };
+  let signed = false;
+  try {
+    signed = ml_dsa87.verify(unb64(proof.value), te.encode(canonical(body)), publicKey);
+  } catch {
+    signed = false;
+  }
+  if (!signed) return fail("login refused");
+  if (!Number.isInteger(proof.expires) || proof.expires < now) return fail("stale login");
+  if (head.spent.includes(proof.nonce)) return fail("login replay refused");
+  const tip = nextTip(head.tip, proof.nonce);
+  const chain = [...(Array.isArray(head.chain) && head.chain.length > 0 ? head.chain : [head.tip]), tip];
+  return {
+    ok: true,
+    head: { type: "qv-login-head@1", tip, spent: [...head.spent, proof.nonce], chain },
+    detail: "Login head advanced.",
+  };
+}
+
+export function mergeHeads(left, right) {
+  if (left?.type !== "qv-login-head@1" || right?.type !== "qv-login-head@1" || !Array.isArray(left.spent) || !Array.isArray(right.spent)) return fail("login head refused");
+  const a = Array.isArray(left.chain) && left.chain.length > 0 ? left.chain : [left.tip];
+  const b = Array.isArray(right.chain) && right.chain.length > 0 ? right.chain : [right.tip];
+  const aPrefix = b.length >= a.length && a.every((tip, index) => b[index] === tip);
+  const bPrefix = a.length >= b.length && b.every((tip, index) => a[index] === tip);
+  if (!aPrefix && !bPrefix) return fail("login heads diverged");
+  const newer = a.length >= b.length ? left : right;
+  const chain = a.length >= b.length ? a : b;
+  return {
+    ok: true,
+    head: { type: "qv-login-head@1", tip: newer.tip, spent: [...new Set([...left.spent, ...right.spent])], chain },
+    detail: "Login heads merged.",
+  };
+}
+
 function eventLeaf(when, minutes, sealed, rsvpKey) {
   return hexHash(`qv-desk4@1\nevent\n${when}\n${minutes}\n${sealed.kem}\n${sealed.nonce}\n${sealed.cipher}\n${rsvpKey}`);
 }
@@ -425,6 +516,18 @@ export async function rehearseDesk4(now = Date.now()) {
   const expiredIssue = issueLogin(dealt.loginSecret, names.active, now - 1);
   const expired = expiredIssue.ok ? verifyLogin(pack, expiredIssue.proof, [], now, dealt.loginPublic) : fail("stale login");
   const proofText = JSON.stringify(login.ok ? login.proof : {});
+  const recipient = hybridKeygen();
+  const letter = sealLetter("handoff-note", recipient.publicKey);
+  const letterOpen = letter.ok ? openLetter(letter.letter, b64(recipient.secretKey)) : fail("letter refused");
+  const letterCopy = letter.ok ? openLetter(JSON.parse(JSON.stringify(letter.letter)), b64(hybridKeygen().secretKey)) : fail("letter refused");
+  const ics = calendarIcs(pack.events);
+  const head = emptyHead();
+  const headed = issueLoginOnHead(dealt.loginSecret, names.active, now + 60_000, head);
+  const advanced = headed.ok ? verifyLoginOnHead(pack, headed.proof, head, now, dealt.loginPublic) : fail("login refused");
+  const staleHead = advanced.ok ? verifyLoginOnHead(pack, headed.proof, advanced.head, now, dealt.loginPublic) : fail("login head refused");
+  const oldCopy = advanced.ok ? verifyLoginOnHead(pack, headed.proof, head, now, dealt.loginPublic) : fail("login refused");
+  const merged = advanced.ok ? mergeHeads(head, advanced.head) : fail("login head refused");
+  const afterMerge = merged.ok ? verifyLoginOnHead(pack, headed.proof, merged.head, now, dealt.loginPublic) : fail("login head refused");
   const steps = [
     { id: "mail-open", ok: opened.ok === true && opened.subject === "board-packet-qv", detail: "Mail opened." },
     { id: "mail-subject-absent", ok: !JSON.stringify(pack).includes("board-packet-qv") && !JSON.stringify(pack).includes(subjects[0]), detail: "Subject absent." },
@@ -443,6 +546,12 @@ export async function rehearseDesk4(now = Date.now()) {
     { id: "login-expired", ok: expired.detail === "stale login", detail: "Stale login refused." },
     { id: "login-hides-mail", ok: !proofText.includes(dealt.mailSecret), detail: "Login proof has no mailbox key." },
     { id: "one-pair", ok: dealt.signatureChars * dealt.leaves > dealt.signatureChars, detail: `One category-5 pair covers ${dealt.leaves} leaves.` },
+    { id: "letter-sealed", ok: letter.ok === true && letterOpen.subject === "handoff-note" && !JSON.stringify(letter.letter).includes("handoff-note"), detail: "Letter sealed." },
+    { id: "letter-wrong-key", ok: letterCopy.ok === false, detail: "A copied letter without the key refused." },
+    { id: "calendar-ics", ok: ics.ok === true && ics.ics.includes("BEGIN:VCALENDAR") && !ics.ics.includes(subjects[0]) && !ics.ics.includes(subjects[1]), detail: "Calendar exported." },
+    { id: "login-head", ok: advanced.ok === true && staleHead.detail === "login head refused", detail: "Login head moved." },
+    { id: "login-head-old-copy", ok: oldCopy.ok === true, detail: "A copy that never receives the new head still accepts the old proof." },
+    { id: "login-heads-merged", ok: merged.ok === true && afterMerge.detail === "login head refused", detail: "Login heads merged." },
   ];
   const ok = steps.every((step) => step.ok);
   const ms = Date.now() - started;
@@ -452,7 +561,7 @@ export async function rehearseDesk4(now = Date.now()) {
     ms,
     leaves: dealt.leaves,
     status: ok
-      ? `Mail opened. Subject absent. Replay refused. Calendar conflict refused. Alias retired. Login replay refused. ${dealt.leaves} leaves in ${ms} ms.`
+      ? `Mail opened. Subject absent. Replay refused. Calendar conflict refused. Alias retired. Login replay refused. Letter sealed. Calendar exported. Login head moved. Login heads merged. ${dealt.leaves} leaves in ${ms} ms.`
       : `Desk failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

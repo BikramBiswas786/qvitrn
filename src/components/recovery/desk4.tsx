@@ -37,7 +37,7 @@ export function LocalDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="local-desk">
       <h2 className="font-serif text-2xl">Mailbox, calendar, alias, login</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        These four run in this browser under one ML-DSA-87 and one SLH-DSA-SHA2-256f. Mail and calendar subjects are padded AES-256-GCM under ML-KEM-1024, P-384, and X25519. Login after that is one ML-DSA-87, so the hash signature is not paid again. A nonce spent here can still be accepted by another copy of this verifier. One process. Not an audit. Not SMTP, not a calendar server, not DNS, and not OIDC.
+        These four run in this browser under one ML-DSA-87 and one SLH-DSA-SHA2-256f. A letter is one sealed file. The send desk above seals to an alias card and syncs two mailbox files. This one does not. The login head moves with the verifier. Merging the head file makes the old proof fail on that copy. A copy that never receives the new head can still accept it until you merge. Not SMTP, not a calendar server, not DNS, and not OIDC.
       </p>
       <ul className="mt-3 grid gap-2">
         {compared.map(([name, ahead, here]) => (

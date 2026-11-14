@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { rehearseDkg } from "@/lib/continuity/dkg.mjs";
 import { rehearseLattice } from "@/lib/continuity/lattice.mjs";
+import { CapsuleDesk } from "@/components/recovery/capsule";
 import { FolioDesk } from "@/components/recovery/folio";
+import { IdentityDesk } from "@/components/recovery/identity";
 import { LocalDesk } from "@/components/recovery/desk4";
+import { PostDesk } from "@/components/recovery/post";
 import { ServiceDesk } from "@/components/recovery/servicedesk";
 import { SlipDesk } from "@/components/recovery/slipdesk";
 
@@ -49,7 +52,7 @@ export function CategoryDesks() {
         These run in this browser. They do not open an existing vault file or write the Hedera topic. ML-DSA-87 and SLH-DSA-SHA2-256f are both required. The paid stamp on this site stays ML-DSA-65.
       </p>
       <p className="mt-3 text-sm leading-relaxed" data-testid="still-open">
-        Distributed key generation is the button below: three contributions, and one contribution is not the file key. Feldman checks a separate secp256k1 share, so the public commitment is not the file key. A slip pack sealed to one claimant refuses every other key even when the first release is hidden. A copied public envelope does not recover unless its epoch pad is supplied, and settlement replaces that pad. Still not true: no three witnessed devices, and no independent audit. A person who kept the old epoch pad can still open that old envelope. Mailbox, calendar, alias, and login are the last desk on this page. They are local. They are not SMTP, a calendar server, DNS, or OIDC.
+        Distributed key generation is the button below: three contributions, and one contribution is not the file key. The node test also runs that deal as three OS processes that exchange files only. This page cannot spawn those processes. It is not a witnessed room and not an independent audit. A copied public envelope does not recover from one pad share. Two pad shares do. The new holder key refuses an earlier epoch. A saved copy of the previous owner key still opens the old envelope. Two saved pad shares, or a saved full pad, still open that old envelope.
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
@@ -64,17 +67,17 @@ export function CategoryDesks() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            <tr><td className="py-2 pr-3">Two-level groups</td><td className="py-2 pr-3">Yes. UR shares. Reviewed C.</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. 2 of 3 groups. No UR. No reviewed C.</td></tr>
+            <tr><td className="py-2 pr-3">Two-level groups</td><td className="py-2 pr-3">Yes. UR shares. Reviewed C.</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. 2 of 3, then 2 of 3. A line names the missing share. Category-5 signatures on the share list. Not UR. This app is not their reviewed C.</td></tr>
             <tr><td className="py-2 pr-3">Hybrid wrap</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">X25519 + ML-KEM-1024</td><td className="py-2 pr-3">Claimed</td><td className="py-2 pr-3">FIPS 203 named</td><td className="py-2 pr-3">ML-KEM-1024 + P-384 + X25519. HKDF-SHA-384. Not vault@2.</td></tr>
             <tr><td className="py-2 pr-3">Share check before combine</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Shamir after central keygen</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">Feldman, plus SHA-384 of the share under the category-5 signatures. Feldman is classical.</td></tr>
             <tr><td className="py-2 pr-3">Signatures</td><td className="py-2 pr-3">No PQ</td><td className="py-2 pr-3">Not this object</td><td className="py-2 pr-3">Ed25519 + Dilithium</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">ML-DSA-87 + SLH-DSA-SHA2-256f. Both category 5. One process.</td></tr>
-            <tr><td className="py-2 pr-3">Claimant-bound release</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Different object</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. Another claimant is refused. A copied envelope without its epoch pad does not open.</td></tr>
-            <tr><td className="py-2 pr-3">What a buyer gets</td><td className="py-2 pr-3">Seed tool</td><td className="py-2 pr-3">Mailbox</td><td className="py-2 pr-3">Identity, as claimed</td><td className="py-2 pr-3">OIDC beta</td><td className="py-2 pr-3">Synthetic file, plus a local mailbox, calendar, alias, and login. Not sold.</td></tr>
+            <tr><td className="py-2 pr-3">Claimant-bound release</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Different object</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. Another claimant is refused. One pad share does not open a copied envelope. Two do.</td></tr>
+            <tr><td className="py-2 pr-3">What a buyer gets</td><td className="py-2 pr-3">Seed tool</td><td className="py-2 pr-3">Mailbox</td><td className="py-2 pr-3">Identity, as claimed</td><td className="py-2 pr-3">OIDC beta</td><td className="py-2 pr-3">Local send, alias card, calendar file sync, and a 60-second verifier-bound login. Not sold. Not their servers.</td></tr>
           </tbody>
         </table>
       </div>
       <p className="mt-3 text-sm leading-relaxed">
-        FAME on algofame.org describes guardians who can restore access and cannot spend, sealed with X25519 + ML-KEM-768. A byte-level spec was not on that page. The 2017 FAME paper is pairing attribute-based encryption, a different system, and it is not post-quantum. Neither was copied. SSKR is still ahead on UR encoding and a reviewed Shamir implementation. Aionda still hosts mail. This desk seals it locally and does not relay it. H33 is still their identity stack. This login is ML-DSA-87 and not OIDC. Zentity is still OIDC, SD-JWT, and FHE. DeRec is still a helper protocol with ML-KEM-768 and SHA-384. Action Guard requires both the classical FROST quorum and the category-5 dual signature. It does not write a repository.
+        FAME on algofame.org describes guardians who can restore access and cannot spend, sealed with X25519 + ML-KEM-768. A byte-level spec was not on that page. The 2017 FAME paper is pairing attribute-based encryption, a different system, and it is not post-quantum. Neither was copied. The capsule alphabet is not UR. The Shamir package publishes its own Cure53 and Zellic audits; this app did not commission them. A letter here is sealed to an alias card and two mailbox files merge. That is not SMTP and not DNS. A calendar file merges and exports ICS without the subject. A login proof names one verifier. A different verifier refuses it. A same-id copy refuses it after 60 seconds, or sooner if the verifier file is merged. That is not OIDC and not FHE. Three OS processes can deal one file in the node test. That is not a witnessed room. The new holder key refuses an earlier epoch. A saved old pad still opens the old envelope.
       </p>
       <button type="button" className="mt-3 min-h-11 border border-ink px-3 font-mono text-xs" data-testid="lattice-run" disabled={busy} onClick={run}>
         {busy ? "Running lattice…" : "Run the lattice rehearsal"}
@@ -96,6 +99,9 @@ export function CategoryDesks() {
       <SlipDesk />
       <ServiceDesk />
       <FolioDesk />
+      <CapsuleDesk />
+      <PostDesk />
+      <IdentityDesk />
       <LocalDesk />
     </section>
   );

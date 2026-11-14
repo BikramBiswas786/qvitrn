@@ -69,7 +69,7 @@ const rows = [
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "One category-5 pair covers a sealed mailbox, a calendar that refuses overlap, a hashed alias, and an ML-DSA-87 login. Not SMTP, not a calendar server, not DNS, not OIDC. The paid topic stamp stays ML-DSA-65.",
+    note: "Local send to an alias card, mailbox and calendar file sync, a 60-second verifier-bound login, and a two-level share capsule. Not SMTP, not DNS, not OIDC, not an audit. The paid topic stamp stays ML-DSA-65.",
   },
   {
     name: "Claimant binding and lattice note",

@@ -12,4 +12,8 @@ test("one local desk seals mail, calendar, alias, and login", async () => {
   assert.match(report.status, /Calendar conflict refused/);
   assert.match(report.status, /Alias retired/);
   assert.match(report.status, /Login replay refused/);
+  assert.match(report.status, /Letter sealed/);
+  assert.match(report.status, /Calendar exported/);
+  assert.match(report.status, /Login head moved/);
+  assert.match(report.status, /Login heads merged/);
 });
