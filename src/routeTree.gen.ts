@@ -24,6 +24,7 @@ import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ConsumeRouteImport } from './routes/consume'
 import { Route as CustodyRouteImport } from './routes/custody'
 import { Route as EscrowRouteImport } from './routes/escrow'
+import { Route as EvidenceRouteImport } from './routes/evidence'
 import { Route as FaultRouteImport } from './routes/fault'
 import { Route as FieldRouteImport } from './routes/field'
 import { Route as GuardRouteImport } from './routes/guard'
@@ -36,8 +37,10 @@ import { Route as MigrateRouteImport } from './routes/migrate'
 import { Route as OfferRouteImport } from './routes/offer'
 import { Route as PapersRouteImport } from './routes/papers'
 import { Route as PathRouteImport } from './routes/path'
+import { Route as PitchRouteImport } from './routes/pitch'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReadyRouteImport } from './routes/ready'
+import { Route as RecoveryRouteImport } from './routes/recovery'
 import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
 import { Route as RoyaltyGateRouteImport } from './routes/royalty-gate'
@@ -161,6 +164,11 @@ const EscrowRoute = EscrowRouteImport.update({
   path: '/escrow',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EvidenceRoute = EvidenceRouteImport.update({
+  id: '/evidence',
+  path: '/evidence',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FaultRoute = FaultRouteImport.update({
   id: '/fault',
   path: '/fault',
@@ -221,6 +229,11 @@ const PathRoute = PathRouteImport.update({
   path: '/path',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PitchRoute = PitchRouteImport.update({
+  id: '/pitch',
+  path: '/pitch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductsRoute = ProductsRouteImport.update({
   id: '/products',
   path: '/products',
@@ -229,6 +242,11 @@ const ProductsRoute = ProductsRouteImport.update({
 const ReadyRoute = ReadyRouteImport.update({
   id: '/ready',
   path: '/ready',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecoveryRoute = RecoveryRouteImport.update({
+  id: '/recovery',
+  path: '/recovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RelayRoute = RelayRouteImport.update({
@@ -483,6 +501,7 @@ export interface FileRoutesByFullPath {
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
+  '/evidence': typeof EvidenceRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/guard': typeof GuardRoute
@@ -495,8 +514,10 @@ export interface FileRoutesByFullPath {
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
+  '/pitch': typeof PitchRoute
   '/products': typeof ProductsRoute
   '/ready': typeof ReadyRoute
+  '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -561,6 +582,7 @@ export interface FileRoutesByTo {
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
+  '/evidence': typeof EvidenceRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/guard': typeof GuardRoute
@@ -573,8 +595,10 @@ export interface FileRoutesByTo {
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
+  '/pitch': typeof PitchRoute
   '/products': typeof ProductsRoute
   '/ready': typeof ReadyRoute
+  '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -640,6 +664,7 @@ export interface FileRoutesById {
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
   '/escrow': typeof EscrowRoute
+  '/evidence': typeof EvidenceRoute
   '/fault': typeof FaultRoute
   '/field': typeof FieldRoute
   '/guard': typeof GuardRoute
@@ -652,8 +677,10 @@ export interface FileRoutesById {
   '/offer': typeof OfferRoute
   '/papers': typeof PapersRoute
   '/path': typeof PathRoute
+  '/pitch': typeof PitchRoute
   '/products': typeof ProductsRoute
   '/ready': typeof ReadyRoute
+  '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -720,6 +747,7 @@ export interface FileRouteTypes {
     | '/consume'
     | '/custody'
     | '/escrow'
+    | '/evidence'
     | '/fault'
     | '/field'
     | '/guard'
@@ -732,8 +760,10 @@ export interface FileRouteTypes {
     | '/offer'
     | '/papers'
     | '/path'
+    | '/pitch'
     | '/products'
     | '/ready'
+    | '/recovery'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -798,6 +828,7 @@ export interface FileRouteTypes {
     | '/consume'
     | '/custody'
     | '/escrow'
+    | '/evidence'
     | '/fault'
     | '/field'
     | '/guard'
@@ -810,8 +841,10 @@ export interface FileRouteTypes {
     | '/offer'
     | '/papers'
     | '/path'
+    | '/pitch'
     | '/products'
     | '/ready'
+    | '/recovery'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -876,6 +909,7 @@ export interface FileRouteTypes {
     | '/consume'
     | '/custody'
     | '/escrow'
+    | '/evidence'
     | '/fault'
     | '/field'
     | '/guard'
@@ -888,8 +922,10 @@ export interface FileRouteTypes {
     | '/offer'
     | '/papers'
     | '/path'
+    | '/pitch'
     | '/products'
     | '/ready'
+    | '/recovery'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -955,6 +991,7 @@ export interface RootRouteChildren {
   ConsumeRoute: typeof ConsumeRoute
   CustodyRoute: typeof CustodyRoute
   EscrowRoute: typeof EscrowRoute
+  EvidenceRoute: typeof EvidenceRoute
   FaultRoute: typeof FaultRoute
   FieldRoute: typeof FieldRoute
   GuardRoute: typeof GuardRoute
@@ -967,8 +1004,10 @@ export interface RootRouteChildren {
   OfferRoute: typeof OfferRoute
   PapersRoute: typeof PapersRoute
   PathRoute: typeof PathRoute
+  PitchRoute: typeof PitchRoute
   ProductsRoute: typeof ProductsRoute
   ReadyRoute: typeof ReadyRoute
+  RecoveryRoute: typeof RecoveryRoute
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   RoyaltyGateRoute: typeof RoyaltyGateRoute
@@ -1125,6 +1164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EscrowRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/evidence': {
+      id: '/evidence'
+      path: '/evidence'
+      fullPath: '/evidence'
+      preLoaderRoute: typeof EvidenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/fault': {
       id: '/fault'
       path: '/fault'
@@ -1209,6 +1255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PathRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pitch': {
+      id: '/pitch'
+      path: '/pitch'
+      fullPath: '/pitch'
+      preLoaderRoute: typeof PitchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/products': {
       id: '/products'
       path: '/products'
@@ -1221,6 +1274,13 @@ declare module '@tanstack/react-router' {
       path: '/ready'
       fullPath: '/ready'
       preLoaderRoute: typeof ReadyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recovery': {
+      id: '/recovery'
+      path: '/recovery'
+      fullPath: '/recovery'
+      preLoaderRoute: typeof RecoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relay': {
@@ -1571,6 +1631,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConsumeRoute: ConsumeRoute,
   CustodyRoute: CustodyRoute,
   EscrowRoute: EscrowRoute,
+  EvidenceRoute: EvidenceRoute,
   FaultRoute: FaultRoute,
   FieldRoute: FieldRoute,
   GuardRoute: GuardRoute,
@@ -1583,8 +1644,10 @@ const rootRouteChildren: RootRouteChildren = {
   OfferRoute: OfferRoute,
   PapersRoute: PapersRoute,
   PathRoute: PathRoute,
+  PitchRoute: PitchRoute,
   ProductsRoute: ProductsRoute,
   ReadyRoute: ReadyRoute,
+  RecoveryRoute: RecoveryRoute,
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   RoyaltyGateRoute: RoyaltyGateRoute,
