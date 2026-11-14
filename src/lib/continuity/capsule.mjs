@@ -34,14 +34,14 @@ function fail(detail) {
   return { ok: false, detail };
 }
 
-/** @param {any} [bytes] */
+/** @param {Uint8Array | number[]} bytes */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
-/** @param {any} [text] */
+/** @param {string} text */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -49,7 +49,7 @@ function unb64(text) {
   return out;
 }
 
-/** @param {any} [left] @param {any} [right] */
+/** @param {Uint8Array} left @param {Uint8Array} right */
 function equal(left, right) {
   if (!left || !right || left.length !== right.length) return false;
   let diff = 0;

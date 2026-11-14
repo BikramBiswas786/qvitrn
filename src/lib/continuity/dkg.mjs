@@ -38,14 +38,14 @@ function fail(detail) {
   return { ok: false, detail };
 }
 
-/** @param {any} [bytes] */
+/** @param {Uint8Array | number[]} bytes */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
-/** @param {any} [value] */
+/** @param {string} value */
 function unb64(value) {
   const text = atob(value);
   const out = new Uint8Array(text.length);
@@ -266,7 +266,7 @@ export function dkgJoint(local, contributions, secretKey) {
   return { ok: true, index: local.index, jointShare, jointBlind, shareHash: bytesToHex(sha384(jointShare)) };
 }
 
-/** @param {any} [left] @param {any} [right] */
+/** @param {Uint8Array} left @param {Uint8Array} right */
 function equal(left, right) {
   if (left.length !== right.length) return false;
   let diff = 0;

@@ -29,7 +29,7 @@ function parse(text: string): any {
  * ("ledger-pinned"). Otherwise the owner fingerprint must come from the signer by another path ("pinned").
  * No trust-root file at all: undefined, and a pass is "self-consistent only".
  */
-async function resolveTrust(text: string, fingerprint: string, anchor: string): Promise<any> {
+async function resolveTrust(text: string, fingerprint: string, anchor: string): Promise<{ root: unknown; ownerFingerprint: string } | undefined> {
   const loaded = parse(text);
   if (!loaded) return undefined;
   const root = loaded.trustRoot ?? loaded.root ?? loaded;

@@ -18,14 +18,14 @@ const index = Number(indexText);
 const te = new TextEncoder();
 const td = new TextDecoder();
 
-/** @param {any} [bytes] */
+/** @param {Uint8Array | number[]} bytes */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
-/** @param {any} [value] */
+/** @param {string} value */
 function unb64(value) {
   const text = atob(value);
   const out = new Uint8Array(text.length);

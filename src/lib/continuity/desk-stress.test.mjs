@@ -27,7 +27,7 @@ import {
 } from "./servicedesk.mjs";
 import { dealSlipDesk, cutSlipTicket, formatStrip, openRelease, openSlipDesk, parseStrip, verifySlipTicket } from "./slipdesk.mjs";
 
-/** @param {any} [bytes] */
+/** @param {Uint8Array | number[]} bytes */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);

@@ -53,14 +53,14 @@ export const LATTICE_POLICY = {
 
 const te = new TextEncoder();
 
-/** @param {any} [bytes] */
+/** @param {Uint8Array | number[]} bytes */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
-/** @param {any} [text] */
+/** @param {string} text */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);

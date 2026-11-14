@@ -21,14 +21,14 @@ export const FROST_NAME = "FROST-secp256k1-SHA256-v1";
 
 const te = new TextEncoder();
 
-/** @param {any} [bytes] */
+/** @param {Uint8Array | number[]} bytes */
 function b64(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
 }
 
-/** @param {any} [text] */
+/** @param {string} text */
 function unb64(text) {
   const raw = atob(text);
   const out = new Uint8Array(raw.length);
@@ -36,7 +36,7 @@ function unb64(text) {
   return out;
 }
 
-/** @param {any} [value] @param {any} [length] */
+/** @param {number} value @param {number} length */
 function i2osp(value, length) {
   const out = new Uint8Array(length);
   let left = value;
@@ -47,7 +47,7 @@ function i2osp(value, length) {
   return out;
 }
 
-/** @param {any} [left] @param {any} [right] */
+/** @param {Uint8Array} left @param {Uint8Array} right */
 function xorBytes(left, right) {
   const out = new Uint8Array(left.length);
   for (let index = 0; index < left.length; index += 1) out[index] = left[index] ^ right[index];
@@ -105,7 +105,7 @@ function idNumber(text) {
   return Fn.fromBytes(unhex(text));
 }
 
-/** @param {any} [text] */
+/** @param {string} text */
 function unhex(text) {
   const out = new Uint8Array(text.length / 2);
   for (let index = 0; index < out.length; index += 1) out[index] = Number.parseInt(text.slice(index * 2, index * 2 + 2), 16);

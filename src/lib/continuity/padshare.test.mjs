@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { claimantOpenFromPack, createClaimant, createGuardianIdentity, createOwnerPack, authorizeFromOwner, releaseFromIdentity, openPackWithOwnerKey, settleRecovery } from "./envelope.mjs";
 
-/** @param {any} [value] */
+/** @param {string} value */
 function unb64(value) {
   const raw = atob(value);
   const out = new Uint8Array(raw.length);

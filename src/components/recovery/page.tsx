@@ -24,7 +24,7 @@ type HeldPack = {
   ownerKey: any;
   ownerSigning: any;
   epochPad?: { padB64?: string; vaultId?: string; epoch?: number; type?: string; note?: string };
-  trust?: any;
+  trust?: { root: unknown; ownerFingerprint: string };
 };
 
 function signerNote(assurance?: string) {
