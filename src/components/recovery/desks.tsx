@@ -32,6 +32,34 @@ export function CategoryDesks() {
       <p className="mt-2 max-w-2xl text-sm leading-relaxed">
         These run in this browser. They do not open an existing vault file, write the Hedera topic, or replace a mailbox, a calendar, a hosted alias, or an identity login. ML-DSA-87 and SLH-DSA-SHA2-256f are both required. The paid stamp on this site stays ML-DSA-65.
       </p>
+      <p className="mt-3 text-sm leading-relaxed" data-testid="still-open">
+        Still not true, and not papered over: no distributed key generation, no three separate devices, no independent audit. Feldman on the lattice path is classical secp256k1 and owner-dealt. The older 2-of-3 envelope below is not Feldman. Dual signatures are still one process. A hidden earlier slip release can still open, because there is no shared spent log across machines. A kept copy of the previous recovery envelope still opens. This is not their mailbox, calendar, hosted alias, or identity login.
+      </p>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-line font-mono text-xs">
+              <th className="py-2 pr-3">Capability</th>
+              <th className="py-2 pr-3">SSKR</th>
+              <th className="py-2 pr-3">Aionda</th>
+              <th className="py-2 pr-3">H33</th>
+              <th className="py-2 pr-3">Zentity</th>
+              <th className="py-2 pr-3">This desk</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            <tr><td className="py-2 pr-3">Two-level groups</td><td className="py-2 pr-3">Yes. UR shares. Reviewed C.</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. 2 of 3 groups. No UR. No reviewed C.</td></tr>
+            <tr><td className="py-2 pr-3">Hybrid wrap</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">X25519 + ML-KEM-1024</td><td className="py-2 pr-3">Claimed</td><td className="py-2 pr-3">FIPS 203 named</td><td className="py-2 pr-3">ML-KEM-1024 + P-384 + X25519. HKDF-SHA-384. Not vault@2.</td></tr>
+            <tr><td className="py-2 pr-3">Share check before combine</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Shamir after central keygen</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">Feldman, plus SHA-384 of the share under the category-5 signatures. Feldman is classical.</td></tr>
+            <tr><td className="py-2 pr-3">Signatures</td><td className="py-2 pr-3">No PQ</td><td className="py-2 pr-3">Not this object</td><td className="py-2 pr-3">Ed25519 + Dilithium</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">ML-DSA-87 + SLH-DSA-SHA2-256f. Both category 5. One process.</td></tr>
+            <tr><td className="py-2 pr-3">Claimant-bound release</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Different object</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. A kept copy of the old pack still opens.</td></tr>
+            <tr><td className="py-2 pr-3">What a buyer gets</td><td className="py-2 pr-3">Seed tool</td><td className="py-2 pr-3">Mailbox</td><td className="py-2 pr-3">Identity, as claimed</td><td className="py-2 pr-3">OIDC beta</td><td className="py-2 pr-3">Synthetic file. Not sold.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed">
+        FAME on algofame.org describes guardians who can restore access and cannot spend, sealed with X25519 + ML-KEM-768. A byte-level spec was not on that page. The 2017 FAME paper is pairing attribute-based encryption, a different system, and it is not post-quantum. Neither was copied. SSKR is still ahead on UR encoding and a reviewed Shamir implementation. Aionda is still a mailbox. H33 is still an identity system. Zentity is still OIDC, SD-JWT, and FHE. DeRec is still a helper protocol with ML-KEM-768 and SHA-384. Action Guard requires both the classical FROST quorum and the category-5 dual signature. It does not write a repository.
+      </p>
       <button type="button" className="mt-3 min-h-11 border border-ink px-3 font-mono text-xs" data-testid="lattice-run" disabled={busy} onClick={run}>
         {busy ? "Running lattice…" : "Run the lattice rehearsal"}
       </button>
