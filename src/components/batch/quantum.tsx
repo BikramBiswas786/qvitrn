@@ -34,7 +34,7 @@ export function QuantumBatch({ mode = "issue" }: { mode?: "issue" | "check" }) {
   const [note, setNote] = useState(
     mode === "check"
       ? "A local ticket proves one line. It does not ask the topic, and it does not replace the mirror check below."
-      : "One category-5 pair will cover every line. The paid topic stamp on this page is a separate, weaker receipt.",
+      : "One category-5 pair will cover every line. The paid topic stamp on this page is a separate receipt: ML-DSA-65 on the public topic, while this pair stays local.",
   );
   const [rows, setRows] = useState<{ line: string; ok: boolean; detail: string }[]>([]);
 
@@ -103,7 +103,7 @@ export function QuantumBatch({ mode = "issue" }: { mode?: "issue" | "check" }) {
     <section className="ruled bg-paper px-3 py-3">
       <h2 className="font-serif text-2xl">{mode === "check" ? "Check one line, not the whole list" : "One signature for the whole list"}</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        ML-DSA-87 and SLH-DSA-SHA2-256f sign one SHA-512 Merkle root. Both are category 5, the highest published parameter set for these algorithms. A public ticket proves one line and leaves the others out. A sealed line is AES-256-GCM under ML-KEM-1024, P-384, and X25519, and the recipient fingerprint is inside the signature. This is not the topic stamp, not ML-DSA-65, not a mailbox, not UR shares, and not an identity login. One process. Not an audit.
+        ML-DSA-87 and SLH-DSA-SHA2-256f sign one SHA-512 Merkle root. Both are category 5, the highest published parameter set for these algorithms. A public ticket proves one line and leaves the others out. A sealed line is AES-256-GCM under ML-KEM-1024, P-384, and X25519, and the recipient fingerprint is inside the signature. Separate from the ML-DSA-65 topic stamp. One process. Not an audit.
       </p>
       <label className="mt-3 block font-mono text-xs text-muted" htmlFor={mode === "check" ? "quantum-check-lines" : "quantum-lines"}>
         One item per line, 2 to 32

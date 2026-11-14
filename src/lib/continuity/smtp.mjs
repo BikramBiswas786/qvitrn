@@ -2,7 +2,7 @@
 /**
  * qv-smtp@1
  * A local SMTP dialogue: EHLO, MAIL FROM, RCPT TO, DATA, QUIT.
- * The DATA payload is the sealed letter. This process is not a public MX.
+ * The DATA payload is the sealed letter. Runs on this device only; no public mail server.
  */
 function fail(detail) {
   return { ok: false, detail };
@@ -61,5 +61,5 @@ export function deliverSmtp(lines, cards) {
     return fail("letter refused");
   }
   if (letter?.to !== card.id) return fail("letter refused");
-  return { ok: true, letter, detail: "SMTP dialogue delivered the sealed letter on this device. Not a public MX." };
+  return { ok: true, letter, detail: "Mail handshake delivered the sealed letter on this device." };
 }

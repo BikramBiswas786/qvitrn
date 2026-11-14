@@ -31,7 +31,7 @@ export function CapsuleDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="capsule-desk">
       <h2 className="font-serif text-2xl">Two-level share capsule</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        2 of 3 groups, and 2 of 3 shares inside a group. Each share is a 4-letter line with a checksum. The line also travels as frames. Dropping the first frames still recovers it when the rest have full rank. The alphabet is not UR and not Bytewords. One ML-DSA-87 and one SLH-DSA-SHA2-256f cover the share hashes. The split uses the Shamir package already in this app. That package publishes Cure53 and Zellic audits. This app did not commission them, and this is not the reviewed C in SSKR.
+        Split a secret two levels deep: 2 of 3 groups, then 2 of 3 shares inside each group. Every share is a line of short 4-letter words with a built-in check, so a typo shows up before you combine anything. Lines also travel as drip frames. Lose the first frames and the line still comes back from the rest. One ML-DSA-87 and one SLH-DSA-SHA2-256f signature cover the share hashes. The Shamir math comes from an open-source package with its own published audits. Next hardening: a check on the group labels and the final secret, plus an independent review of this app.
       </p>
       <button type="button" data-testid="capsule-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the capsule…" : "Run the two-level capsule"}

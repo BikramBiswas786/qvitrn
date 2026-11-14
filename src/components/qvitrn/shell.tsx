@@ -2,17 +2,17 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 
 const product = [
-  { to: "/vault", label: "Vault", note: "Lock the file itself with post-quantum keys" },
-  { to: "/seal", label: "Integrity receipt", note: "Prove every byte. Files never leave your computer" },
-  { to: "/verify", label: "Verify", note: "Check any seal from the public ledger. No trust in us" },
-  { to: "/start", label: "Start", note: "Free testnet setup in three steps" },
-  { to: "/products", label: "Products", note: "Everything the desk can do" },
+  { to: "/vault", label: "Vault", note: "Lock the file itself behind post-quantum keys" },
+  { to: "/seal", label: "Integrity receipt", note: "Prove every byte. Only fingerprints leave your computer" },
+  { to: "/verify", label: "Verify", note: "Check any seal from the public ledger. No need to trust us" },
+  { to: "/start", label: "Start", note: "Free testnet setup, three quick steps" },
+  { to: "/products", label: "Products", note: "Every tool on the desk, in one place" },
   { to: "/swap", label: "Get QVUSD", note: "Test credit for the desk. Not a dollar" },
 ] as const;
 
 const papers = [
   { to: "/guide", label: "Guide", note: "Every page, step by step, with screenshots" },
-  { to: "/compare", label: "Compare", note: "How Q-VITRN stacks up against other PQ projects" },
+  { to: "/compare", label: "Compare", note: "Property by property, against typical approaches" },
   { to: "/papers", label: "Papers", note: "Guidebook and whitepaper" },
   { href: "/papers/guidebook.pdf", label: "Guidebook", note: "The full how-to, as a PDF" },
   { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "The science and the evidence, as a PDF" },
@@ -89,7 +89,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="shrink-0 border-b border-[#9a3412] px-4 py-4">
           <p className="font-mono text-[10px] tracking-[0.22em] uppercase">Q-Vault</p>
           <p className="mt-1 font-serif text-3xl leading-none">Legal desk</p>
-          <p className="mt-2 font-serif text-sm leading-snug">Seal a copy today. Open the exact same bytes years from now.</p>
+          <p className="mt-2 font-serif text-sm leading-snug">Seal a copy in seconds. Open the exact same bytes whenever you need them.</p>
           <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
             <span className="font-serif text-lg">Download this app</span>
             <span className="block font-mono text-[11px]">qvitrn-app.zip · offline opener</span>

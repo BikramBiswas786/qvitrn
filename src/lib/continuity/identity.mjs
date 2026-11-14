@@ -6,7 +6,7 @@
  * A different verifier refuses it. Accept needs the head file and a ticket key.
  * That ticket key is not in the verifier and not in the head file.
  * A saved head cannot read the claims. This process can, once.
- * A memory image of this process still can. Not OIDC, not SD-JWT, not FHE, not an audit.
+ * A memory image of this process still can. No password, no hosted sign-in, not an audit.
  */
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -161,7 +161,7 @@ export function issueCredential(claims) {
     maySpend: false,
     curve: "none",
     liveTopic: false,
-    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "a saved head file does not hold the ticket key"],
+    limits: ["no hosted sign-in provider", "no encrypted computation", "a different verifier refuses the proof", "a saved head file does not hold the ticket key"],
   };
   const dsa = ml_dsa87.keygen();
   const slh = slh_dsa_sha2_256f.keygen();
@@ -350,6 +350,6 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     ok,
     steps,
     ms,
-    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Saved head refused. Verifier files merged. ${ms} ms. Not OIDC. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
+    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Saved head refused. Verifier files merged. ${ms} ms. No password, no hosted sign-in.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

@@ -2,8 +2,8 @@
 /**
  * qv-capsule@1
  * Two-level secret split: 2 of 3 groups, and 2 of 3 members inside a group.
- * Each member is a checksummed 4-letter line. The alphabet is original. It is not UR and not Bytewords.
- * The split is shamir-secret-sharing, the package already in this app. That package publishes audits. This app did not commission them, and this is not SSKR's reviewed C.
+ * Each member is a checksummed 4-letter line. The alphabet is our own.
+ * The split is shamir-secret-sharing, the package already in this app. That package publishes its own audits; this app has not been audited.
  * One ML-DSA-87 and one SLH-DSA-SHA2-256f cover the share hashes. Not vault@2. Not an audit.
  */
 import { sha384 } from "@noble/hashes/sha2.js";
@@ -135,9 +135,9 @@ export async function dealCapsule(secret = randomBytes(32)) {
     limits: [
       "two groups, and two members inside each group",
       "a flipped word fails the checksum",
-      "not UR and not Bytewords",
-      "a share line can be recovered from any full-rank set of fountain droplets",
-      "not SSKR's reviewed C",
+      "own 4-letter alphabet and own frame codec",
+      "a share line can be recovered from any full-rank set of drip frames",
+      "this app has not had an independent review",
       "not an audit",
       "not vault@2",
     ],
@@ -242,8 +242,8 @@ export async function rehearseCapsule() {
   const sprayed = spray(te.encode(dealt.lines[0]));
   const fromParity = sprayed.ok ? collect(sprayed.droplets.slice(sprayed.k)) : { ok: false, bytes: new Uint8Array() };
   const lineBack = fromParity.ok ? new TextDecoder().decode(fromParity.bytes) : "";
-  const framed = sprayed.ok ? toFrames(sprayed.droplets) : fail("fountain refused");
-  const frameDroplets = framed.ok ? fromFrames(framed.frames.slice(2)) : fail("fountain refused");
+  const framed = sprayed.ok ? toFrames(sprayed.droplets) : fail("drip frames refused");
+  const frameDroplets = framed.ok ? fromFrames(framed.frames.slice(2)) : fail("drip frames refused");
   const fromFramesOnly = frameDroplets.ok ? collect(frameDroplets.droplets) : { ok: false, bytes: new Uint8Array() };
   const frameLine = fromFramesOnly.ok ? new TextDecoder().decode(fromFramesOnly.bytes) : "";
   const steps = [
@@ -253,8 +253,8 @@ export async function rehearseCapsule() {
     { id: "two-levels-open", ok: opened.ok === true && equal(opened.secret, secret), detail: "Two levels opened." },
     { id: "one-group-refused", ok: oneGroup.detail === "one group is not enough", detail: "One group refused." },
     { id: "flipped-word-refused", ok: flipped.ok === false, detail: "A flipped word refused." },
-    { id: "fountain-without-order", ok: lineBack === dealt.lines[0], detail: "The share line came back from the parity droplets. Not UR." },
-    { id: "frames", ok: framed.ok === true && frameLine === dealt.lines[0] && framed.frames.length > 2, detail: "Frames recovered after the first two were dropped. Not an animated UR." },
+    { id: "drip-frames-any-order", ok: lineBack === dealt.lines[0], detail: "The share line came back from the parity frames, in any order." },
+    { id: "frames", ok: framed.ok === true && frameLine === dealt.lines[0] && framed.frames.length > 2, detail: "Line recovered even with the first two frames dropped." },
     { id: "secret-absent", ok: !dealt.lines.join("\n").includes(b64(secret)), detail: "The lines do not contain the secret." },
   ];
   const ok = steps.every((step) => step.ok);

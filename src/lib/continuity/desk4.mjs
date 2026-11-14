@@ -6,7 +6,7 @@
  * An alias is a hash. A retired alias refuses the next drop.
  * Login is one ML-DSA-87 over a fresh challenge. A login head file moves with the verifier.
  * A copy that never receives the new head can still accept the old proof.
- * Not SMTP, not a calendar server, not DNS, not OIDC, not vault@2, not an audit.
+ * Local files only: no mail server, calendar server, registrar, or hosted sign-in. Separate from vault@2. Not an audit.
  */
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -268,7 +268,7 @@ export function sealLetter(subject, publicKey) {
   if (!padded) return fail("letter refused");
   const letter = { type: "qv-letter@1", to, kem: b64(enc.cipherText), nonce: b64(nonce), cipher: b64(gcm(enc.sharedSecret, nonce, aad).encrypt(padded)) };
   if (JSON.stringify(letter).includes(JSON.stringify(subject))) return fail("letter leaked");
-  return { ok: true, letter, detail: "Letter sealed. It is a file, not an SMTP send." };
+  return { ok: true, letter, detail: "Letter sealed. It is a file you hand over, with no mail server." };
 }
 
 export function openLetter(letter, secretB64) {
@@ -408,10 +408,10 @@ export async function dealDesk4(input) {
     curve: "none",
     limits: [
       "one ML-DSA-87 and one SLH-DSA-SHA2-256f cover the desk",
-      "local mailbox, not an SMTP relay",
+      "local mailbox, no relay server",
       "local calendar, not a calendar server",
-      "local alias, not DNS and not a hosted inbox",
-      "local login, not a password and not OIDC",
+      "local alias, no registrar and no hosted inbox",
+      "local login, no password and no hosted sign-in",
       "a nonce spent here can still be accepted by another copy of this verifier",
       "not an audit",
       "not vault@2",

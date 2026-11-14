@@ -15,9 +15,9 @@ type Step = { id: string; ok: boolean; detail: string };
 export function CategoryDesks() {
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState<Step[] | null>(null);
-  const [note, setNote] = useState("Not run. One process. Not an audit. Not sold.");
-  const [dkgNote, setDkgNote] = useState("Not run. Three contributions. Not three devices. Not an audit.");
-  const [allNote, setAllNote] = useState("Not run.");
+  const [note, setNote] = useState("Ready. Runs in one browser process.");
+  const [dkgNote, setDkgNote] = useState("Ready. Three contributions, dealt in this tab.");
+  const [allNote, setAllNote] = useState("Ready.");
 
   async function run() {
     setBusy(true);
@@ -61,41 +61,43 @@ export function CategoryDesks() {
 
   return (
     <section className="mt-8 border border-line bg-paper p-4" data-testid="category5-desks">
-      <p className="font-mono text-xs tracking-widest text-muted uppercase">Local category-5 desks · not sold</p>
-      <h2 className="mt-1 font-serif text-3xl">One stronger desk, not their products</h2>
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">Category-5 lab · runs in your browser · free</p>
+      <h2 className="mt-1 font-serif text-3xl">Recovery, mail, calendar, and login, rebuilt on category-5 keys</h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed">
-        These run in this browser. They do not open an existing vault file or write the Hedera topic. ML-DSA-87 and SLH-DSA-SHA2-256f are both required. The paid stamp on this site stays ML-DSA-65.
+        Hit a button and watch it run. Every desk here signs with ML-DSA-87 and SLH-DSA-SHA2-256f together, both NIST category 5, and nothing leaves this tab. Your existing vault files and the Hedera topic are untouched, and the paid stamp keeps its ML-DSA-65 default.
       </p>
-      <p className="mt-3 text-sm leading-relaxed" data-testid="still-open">
-        Distributed key generation is the button below: three contributions, and one contribution is not the file key. The node test also runs that deal as three OS processes that exchange files only. This page cannot spawn those processes. It is not a witnessed room and not an independent audit. A copied public envelope does not recover from the pad and the beacon. Recovery also needs the epoch witness, which is a different file. A person who saved all three can still open that epoch. The new holder key refuses an earlier epoch.
-      </p>
+      <div className="mt-3 text-sm leading-relaxed" data-testid="still-open">
+        <p>
+          <strong>Shipped:</strong> a three-contribution key deal where no single contribution is the file key, run as three separate OS processes in the node test. Recovery takes three separate files: the pad, the epoch beacon, and the epoch witness. Any two stay shut; all three open. The new holder key turns down any earlier epoch.
+        </p>
+        <p className="mt-2">
+          <strong>Next hardening:</strong> a witnessed three-device ceremony, an independent audit, and pinning every signing key to a ledger record (today each file carries its own public key). Files someone already saved, such as an old pad, beacon, and witness together, still open that old epoch. No software can reach into a copy you've already handed out.
+        </p>
+      </div>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-line font-mono text-xs">
-              <th className="py-2 pr-3">Capability</th>
-              <th className="py-2 pr-3">SSKR</th>
-              <th className="py-2 pr-3">Aionda</th>
-              <th className="py-2 pr-3">H33</th>
-              <th className="py-2 pr-3">Zentity</th>
-              <th className="py-2 pr-3">This desk</th>
+              <th className="py-2 pr-3">Property</th>
+              <th className="py-2 pr-3">Typical approach</th>
+              <th className="py-2 pr-3">This lab</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            <tr><td className="py-2 pr-3">Two-level groups</td><td className="py-2 pr-3">Yes. UR shares. Reviewed C.</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. 2 of 3, then 2 of 3. Fountain droplets recover a share line in any order. Not UR. This app is not their reviewed C.</td></tr>
-            <tr><td className="py-2 pr-3">Hybrid wrap</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">X25519 + ML-KEM-1024</td><td className="py-2 pr-3">Claimed</td><td className="py-2 pr-3">FIPS 203 named</td><td className="py-2 pr-3">ML-KEM-1024 + P-384 + X25519. HKDF-SHA-384. Not vault@2.</td></tr>
-            <tr><td className="py-2 pr-3">Share check before combine</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Shamir after central keygen</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">Feldman, plus SHA-384 of the share under the category-5 signatures. Feldman is classical.</td></tr>
-            <tr><td className="py-2 pr-3">Signatures</td><td className="py-2 pr-3">No PQ</td><td className="py-2 pr-3">Not this object</td><td className="py-2 pr-3">Ed25519 + Dilithium</td><td className="py-2 pr-3">Not shown</td><td className="py-2 pr-3">ML-DSA-87 + SLH-DSA-SHA2-256f. Both category 5. One process.</td></tr>
-            <tr><td className="py-2 pr-3">Claimant-bound release</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Different object</td><td className="py-2 pr-3">No</td><td className="py-2 pr-3">Yes. Another claimant is refused. The pad file alone does not open a copied envelope.</td></tr>
-            <tr><td className="py-2 pr-3">What a buyer gets</td><td className="py-2 pr-3">Seed tool</td><td className="py-2 pr-3">Mailbox</td><td className="py-2 pr-3">Identity, as claimed</td><td className="py-2 pr-3">OIDC beta</td><td className="py-2 pr-3">Local send, alias card, calendar file sync, and a 60-second verifier-bound login. Not sold. Not their servers.</td></tr>
+            <tr><td className="py-2 pr-3">Split a secret</td><td className="py-2 pr-3">Typical seed backup: one level of shares, often one secret per sheet of paper.</td><td className="py-2 pr-3">Two levels: 2 of 3 groups, then 2 of 3 inside each group. Short 4-letter words with a built-in check, and drip frames that rebuild a line from whichever frames you still have.</td></tr>
+            <tr><td className="py-2 pr-3">Wrap the file key</td><td className="py-2 pr-3">One key-exchange algorithm, often classical only.</td><td className="py-2 pr-3">Three locks on one key: ML-KEM-1024 + P-384 + X25519, mixed with HKDF-SHA-384. Kept separate from vault@2.</td></tr>
+            <tr><td className="py-2 pr-3">Catch a bad share</td><td className="py-2 pr-3">You find out only when recovery fails.</td><td className="py-2 pr-3">A Feldman check plus a SHA-384 share hash under the category-5 signatures, run before combine. Feldman is classical; the hash is the post-quantum part.</td></tr>
+            <tr><td className="py-2 pr-3">Signatures</td><td className="py-2 pr-3">One classical signature, or none.</td><td className="py-2 pr-3">ML-DSA-87 and SLH-DSA-SHA2-256f on the same bytes, so two independent families must both hold.</td></tr>
+            <tr><td className="py-2 pr-3">Who can claim</td><td className="py-2 pr-3">Whoever ends up holding enough shares.</td><td className="py-2 pr-3">Releases are bound to one claimant key, and every other key is turned away. A copied public envelope needs the pad, the beacon, and the witness.</td></tr>
+            <tr><td className="py-2 pr-3">Mail, calendar, login</td><td className="py-2 pr-3">Hosted mailbox, hosted calendar, centralized login.</td><td className="py-2 pr-3">Files you own plus a device key: letters delivered by an on-device mail handshake, a calendar that exports ICS without the subject, and a login whose claim is sealed to a one-time ticket key.</td></tr>
           </tbody>
         </table>
       </div>
       <p className="mt-3 text-sm leading-relaxed">
-        FAME on algofame.org describes guardians who can restore access and cannot spend, sealed with X25519 + ML-KEM-768. A byte-level spec was not on that page. The 2017 FAME paper is pairing attribute-based encryption, a different system, and it is not post-quantum. Neither was copied. Share lines use an original 4-letter alphabet plus GF(256) fountain frames, not UR. The Shamir package publishes its own Cure53 and Zellic audits; this app did not commission them. A letter is sealed to an alias card, an inbox file, and a device key that is not in those files. The files do not open it. Two mailbox files merge. A retired alias wins when the cards are merged. That is not a public MX and not DNS. A calendar file merges and exports ICS without the subject. A login seals the disclosed claim to a ticket key that is not in the head file. A saved head cannot read it. A different verifier refuses the proof. That is not OIDC and not FHE. Three OS processes can deal one file in the node test. Contributions also round-trip as files inside the DKG button. That is not a witnessed room. A saved pad and a saved beacon do not open an epoch without its witness. A person who saved all three still can. A memory image of this process can still open a letter and a login that this process issued.
+        How it holds together. Share lines use our own 4-letter alphabet and GF(256) drip frames. The Shamir math comes from an open-source package whose maintainers publish independent audits of that package; this app itself has not been audited. A letter is sealed to an alias card, an inbox file, and a device key that isn't in either file, so the two files alone open nothing. A retired alias card wins every merge. A login seals the disclosed claim to a ticket key that is never written to the head file, and a different verifier refuses the proof. Roadmap: a memory image of this process can still open the letters and logins it issued, so key isolation is next.
       </p>
       <button type="button" className="mt-3 min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" data-testid="run-all" disabled={busy} onClick={runAll}>
-        {busy ? "Running the desk…" : "Run fountain, mail, calendar, alias, and login"}
+        {busy ? "Running the desk…" : "Run drip frames, mail, calendar, alias, and login"}
       </button>
       <p className="mt-2 text-sm" data-testid="all-status" role="status">{allNote}</p>
       <button type="button" className="mt-3 min-h-11 border border-ink px-3 font-mono text-xs" data-testid="lattice-run" disabled={busy} onClick={run}>

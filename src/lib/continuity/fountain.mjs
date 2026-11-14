@@ -2,7 +2,7 @@
 /**
  * qv-fountain@1
  * Random linear droplets over GF(256). Any full-rank set recovers the bytes.
- * The alphabet and the coefficients are original. This is not UR and not Bytewords.
+ * Drip frames: the alphabet and the coefficients are our own.
  */
 import { sha384 } from "@noble/hashes/sha2.js";
 import { randomBytes } from "@noble/hashes/utils.js";
@@ -75,11 +75,11 @@ function droplet(k, coeff, data) {
 }
 
 export function spray(bytes, extra) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 1 || bytes.length > 2048) return fail("fountain refused");
+  if (!(bytes instanceof Uint8Array) || bytes.length < 1 || bytes.length > 2048) return fail("drip frames refused");
   const payload = frame(bytes);
   const k = payload.length / BLOCK;
   const extras = Number.isInteger(extra) ? extra : k + 4;
-  if (k > 64 || extras < k || extras > 128) return fail("fountain refused");
+  if (k > 64 || extras < k || extras > 128) return fail("drip frames refused");
   const droplets = [];
   for (let i = 0; i < k; i += 1) {
     const coeff = new Uint8Array(k);
@@ -101,20 +101,20 @@ export function spray(bytes, extra) {
 }
 
 export function toFrames(droplets) {
-  if (!Array.isArray(droplets) || droplets.length < 1) return fail("fountain refused");
+  if (!Array.isArray(droplets) || droplets.length < 1) return fail("drip frames refused");
   const frames = droplets.map((drop, index) => {
     if (drop?.type !== "qv-fountain@1") return null;
     return { type: "qv-frame@1", n: index + 1, of: droplets.length, k: drop.k, coeff: drop.coeff, data: drop.data, check: drop.check };
   });
-  if (frames.some((frame) => !frame)) return fail("fountain refused");
-  return { ok: true, frames, detail: `${frames.length} frames. Not an animated UR. Any full-rank subset recovers.` };
+  if (frames.some((frame) => !frame)) return fail("drip frames refused");
+  return { ok: true, frames, detail: `${frames.length} frames. Any full-rank subset recovers.` };
 }
 
 export function fromFrames(frames) {
-  if (!Array.isArray(frames) || frames.length < 1) return fail("fountain refused");
+  if (!Array.isArray(frames) || frames.length < 1) return fail("drip frames refused");
   const droplets = [];
   for (const frame of frames) {
-    if (frame?.type !== "qv-frame@1" || !Number.isInteger(frame.k)) return fail("fountain refused");
+    if (frame?.type !== "qv-frame@1" || !Number.isInteger(frame.k)) return fail("drip frames refused");
     droplets.push({ type: "qv-fountain@1", k: frame.k, coeff: frame.coeff, data: frame.data, check: frame.check });
   }
   return { ok: true, droplets };
@@ -178,11 +178,11 @@ function solve(rows, k) {
 
 export function collect(droplets) {
   const parsed = rowsOf(droplets);
-  if (!parsed) return fail("fountain refused");
+  if (!parsed) return fail("drip frames refused");
   const solved = solve(parsed.rows, parsed.k);
   if (!solved) return fail("not enough rank");
   const bytes = unframe(solved);
-  if (!bytes) return fail("fountain refused");
+  if (!bytes) return fail("drip frames refused");
   return { ok: true, bytes, detail: "Recovered from the droplets that were present." };
 }
 
@@ -199,12 +199,12 @@ export function stressFountain(trials = 24) {
     if (!opened.ok || opened.bytes.length !== secret.length) return { ok: false, detail: opened.detail || "length", ms: Date.now() - started };
     let diff = 0;
     for (let i = 0; i < secret.length; i += 1) diff |= secret[i] ^ opened.bytes[i];
-    if (diff !== 0) return { ok: false, detail: "fountain mismatch", ms: Date.now() - started };
+    if (diff !== 0) return { ok: false, detail: "drip frames mismatch", ms: Date.now() - started };
     const damaged = parity.map((item) => ({ ...item }));
     damaged[0] = { ...damaged[0], data: damaged[0].data.slice(0, -1) + "A" };
     if (collect([damaged[0], ...parity.slice(1)]).ok) return { ok: false, detail: "damaged droplet was accepted", ms: Date.now() - started };
     if (collect(parity.slice(0, sprayed.k - 1)).ok) return { ok: false, detail: "a short set was accepted", ms: Date.now() - started };
     recovered += 1;
   }
-  return { ok: true, recovered, ms: Date.now() - started, detail: `${recovered} random losses recovered. A damaged droplet was refused. Not UR.` };
+  return { ok: true, recovered, ms: Date.now() - started, detail: `${recovered} random losses recovered. A damaged frame was refused.` };
 }

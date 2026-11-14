@@ -3,7 +3,7 @@
  * The remaining commercial jobs, without their protocols.
  * Hold check: a helper proves the share is still there. The answer is not the share.
  * Reshare: a new pack keeps the note and kills the old strip.
- * One frame: the paper plus a pack id, short enough for one code. Not an animated UR.
+ * One frame: the paper plus a pack id, short enough for one code.
  * Alias drop: a fresh ML-KEM-1024 + P-384 + X25519 wrap, padded to one size, then retired.
  * Agent permit: can be carried, cannot read, cannot spend.
  * Not a mailbox, calendar, hosted alias, identity login, or payment. Not vault@2.

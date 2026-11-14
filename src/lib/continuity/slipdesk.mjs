@@ -5,7 +5,7 @@
  * A paper strip holds only a 256-bit unwrap key, so a photographed strip is not a share.
  * The same share also opens with that helper's ML-KEM-1024 + P-384 + X25519 key.
  * One ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 Merkle root.
- * No elliptic curve. Not vault@2. Not a mailbox, UR share, identity login, or payment.
+ * No elliptic curve. Not vault@2. Not a payment.
  * One process. A pack sealed to a claimant refuses every other key. An unbound pack still needs the shown release.
  */
 import { gcm } from "@noble/ciphers/aes.js";
@@ -188,7 +188,7 @@ function signedBytes(statement) {
 function limits() {
   return [
     "2 of 3 shares reconstruct an AES-256-GCM key, not a spend authorization",
-    "the paper strip is a 256-bit unwrap key, not the share and not a UR",
+    "the paper strip is a 256-bit unwrap key, not the share itself",
     "the helper hybrid key opens the same share without the paper",
     "one ML-DSA-87 and one SLH-DSA-SHA2-256f cover a SHA-512 root",
     "no elliptic curve on this path",

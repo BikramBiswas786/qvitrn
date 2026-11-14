@@ -30,7 +30,7 @@ export function IdentityDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="identity-desk">
       <h2 className="font-serif text-2xl">Selective disclosure login</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        The issuer signs the claim root with ML-DSA-87 and SLH-DSA-SHA2-256f. The holder seals the disclosed claim to a ticket key. That key is not in the verifier object and not in the head file. A saved head cannot read the claim. This process can, once. A memory image of this process still can. A different verifier refuses the proof. Not OIDC, not SD-JWT, and not FHE.
+        Show exactly what's needed and nothing more. The issuer signs the claim root with ML-DSA-87 and SLH-DSA-SHA2-256f. Your disclosed claim is sealed to a one-time ticket key that lives only in this process, never in the verifier object or the head file. A saved head can't read it, and a different verifier refuses the proof outright. No password, no third-party sign-in. Roadmap: pinned issuer keys, and protection against a memory image of this process, which can still read its own ticket once.
       </p>
       <button type="button" data-testid="identity-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the login…" : "Run selective disclosure"}
