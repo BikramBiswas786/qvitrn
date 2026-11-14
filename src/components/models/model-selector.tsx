@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { MODELS, type Model } from "@/lib/models/models.mjs";
+import { MODELS, modelStatusCopy, type Model } from "@/lib/models/models.mjs";
 import { useModel } from "./use-model";
 
 export const MODEL_LABELS: Record<Model, { name: string; line: string }> = {
@@ -9,9 +9,10 @@ export const MODEL_LABELS: Record<Model, { name: string; line: string }> = {
   hybrid: { name: "Hybrid", line: "One receipt. The pair signs the ledger seal. It passes only when both halves pass." },
 };
 
-/** Pick a model. Stored in this browser as a preference; Classic is the default. */
+/** Pick a model. The stored preference is separate from the fresh-install default. */
 export function ModelSelector({ where }: { where: string }) {
   const [model, setModel] = useModel();
+  const status = modelStatusCopy(model);
   return (
     <fieldset className="mt-4 border border-line bg-surface px-3 py-2" data-testid={`model-selector-${where}`}>
       <legend className="px-1 font-mono text-xs">
@@ -25,9 +26,8 @@ export function ModelSelector({ where }: { where: string }) {
           </label>
         ))}
       </div>
-      <p className="mt-1 text-xs text-muted" data-testid="model-line">
-        {MODEL_LABELS[model].line}
-      </p>
+      <p className="mt-1 text-xs text-muted" data-testid="model-default-line">{status.defaultLine}</p>
+      <p className="mt-1 text-xs" data-testid="model-line">{status.activeLine} {MODEL_LABELS[model].line}</p>
     </fieldset>
   );
 }

@@ -1,0 +1,339 @@
+import { useEffect, useState } from "react";
+
+type Repo = { owner: string; name: string; visibility: "public" | "private"; defaultBranch: string };
+type Branch = { name: string; sha: string };
+type Pull = { number: number; title: string; draft: boolean; baseRef: string; baseSha: string; headRef: string; headSha: string };
+type Evidence = {
+  decision: string;
+  explanation: string;
+  owner: string;
+  repository: string;
+  visibility: string;
+  pullRequestNumber: number | null;
+  baseCommitSha: string;
+  headCommitSha: string;
+  patchDigest: string;
+  policyId: string;
+  policyVersion: string;
+  reasonCodes: string[];
+  files: { path: string; kind: string; status: string; contentOmitted: boolean }[];
+  frostStatus: string;
+  mlDsa87Status: string;
+  slhDsaStatus: string;
+  trustRootFingerprint: string | null;
+  postcondition: { url?: string; id?: number } | null;
+  providerState?: string;
+  previous?: { decision: string; reasonCodes: string[]; patchDigest: string; headCommitSha: string };
+  limits: string[];
+};
+
+type Status = {
+  connected: boolean;
+  account: string;
+  encryptedCookie: boolean;
+  tokenStorage: string;
+  detail: string;
+  permissions: string[];
+};
+
+const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
+const field = "mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs";
+
+async function post(body: unknown) {
+  const response = await fetch("/api/action-guard", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await response.json()) as { ok?: boolean; detail?: string } & Record<string, unknown>;
+  if (!response.ok || payload.ok === false) throw new Error(payload.detail || `HTTP ${response.status}`);
+  return payload;
+}
+
+export function LiveRepository() {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [note, setNote] = useState("No repository connected. You are not looking at the synthetic demo in this section.");
+  const [repos, setRepos] = useState<Repo[]>([]);
+  const [repoId, setRepoId] = useState("");
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [pulls, setPulls] = useState<Pull[]>([]);
+  const [base, setBase] = useState("");
+  const [head, setHead] = useState("");
+  const [pullNumber, setPullNumber] = useState("");
+  const [publicOwner, setPublicOwner] = useState("");
+  const [publicRepo, setPublicRepo] = useState("");
+  const [evidence, setEvidence] = useState<Evidence | null>(null);
+  const [busy, setBusy] = useState("");
+
+  const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
+
+  useEffect(() => {
+    post({ op: "status" })
+      .then((body) => setStatus(body as Status))
+      .catch((error: Error) => setNote(error.message));
+  }, []);
+
+  async function run(label: string, work: () => Promise<void>) {
+    setBusy(label);
+    try {
+      await work();
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : "Request refused.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function connect() {
+    await run("connect", async () => {
+      const body = await post({ op: "connect-start" });
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = String(body.action);
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "manifest";
+      input.value = JSON.stringify(body.manifest);
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    });
+  }
+
+  async function loadRepos() {
+    await run("repos", async () => {
+      const body = await post({ op: "repos" });
+      const list = (body.repositories as Repo[]) ?? [];
+      setRepos(list);
+      setNote(list.length ? `${list.length} repositories this installation can see.` : "The installation has no repositories yet.");
+    });
+  }
+
+  async function chooseRepo(id: string) {
+    setRepoId(id);
+    setEvidence(null);
+    setPullNumber("");
+    const [owner, name] = id.split("/");
+    if (!owner || !name) return;
+    await run("refs", async () => {
+      const [branchBody, pullBody] = await Promise.all([
+        post({ op: "branches", owner, repo: name }),
+        post({ op: "pulls", owner, repo: name }),
+      ]);
+      const nextBranches = (branchBody.branches as Branch[]) ?? [];
+      const nextPulls = (pullBody.pulls as Pull[]) ?? [];
+      setBranches(nextBranches);
+      setPulls(nextPulls);
+      const repo = repos.find((item) => item.owner === owner && item.name === name);
+      setBase(repo?.defaultBranch || nextBranches[0]?.name || "");
+      setHead(nextBranches.find((item) => item.name !== (repo?.defaultBranch || ""))?.name || nextBranches[0]?.name || "");
+    });
+  }
+
+  function choosePull(number: string) {
+    setPullNumber(number);
+    const pull = pulls.find((item) => String(item.number) === number);
+    if (!pull) return;
+    setBase(pull.baseRef);
+    setHead(pull.headRef);
+    setEvidence(null);
+  }
+
+  function target() {
+    const [owner, repo] = repoId.split("/");
+    return {
+      owner,
+      repo,
+      base,
+      head,
+      pullNumber: pullNumber ? Number(pullNumber) : null,
+      previous: evidence,
+    };
+  }
+
+  async function evaluateConnected() {
+    await run("evaluate", async () => {
+      const body = await post({ op: "evaluate", ...target() });
+      setEvidence(body.evidence as Evidence);
+      setNote("Read-only evaluation finished. No check was published.");
+    });
+  }
+
+  async function evaluatePublic() {
+    await run("public", async () => {
+      const body = await post({
+        op: "evaluate-public",
+        owner: publicOwner.trim(),
+        repo: publicRepo.trim(),
+        base: base || "main",
+        head,
+        previous: evidence,
+      });
+      setEvidence(body.evidence as Evidence);
+      setNote("Public read finished. No token was used. No check was published.");
+    });
+  }
+
+  async function publish() {
+    await run("publish", async () => {
+      const body = await post({ op: "publish-check", ...target(), previous: null });
+      setEvidence(body.evidence as Evidence);
+      setNote("GitHub check published. Nothing was merged or deployed.");
+    });
+  }
+
+  function download() {
+    if (!evidence) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2)], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `action-guard-${evidence.repository || "evidence"}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <section className="mt-6 border border-ink bg-paper p-4" data-testid="action-guard-live">
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">Connect a repository</p>
+      <h2 className="mt-1 font-serif text-2xl">GitHub, public or private. Read-only until you publish a check.</h2>
+      <p className="mt-2 text-sm">
+        Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.account || "not connected"}. Mode: read-only
+        {evidence?.providerState === "GITHUB_CHECKED" ? ", check published" : ""}. External writes:{" "}
+        {evidence?.providerState === "GITHUB_CHECKED" ? "one check run" : "disabled"}. Automatic merge: off. Automatic deployment: off.
+      </p>
+      <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p>
+      {status && !status.encryptedCookie && (
+        <p className="mt-2 text-sm">
+          This deployment has no ACTION_GUARD_COOKIE_KEY. The installation token sits in an httpOnly cookie and is not encrypted. Set that variable before anyone else uses this site. Tokens are not written into the page.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy} onClick={connect} data-testid="action-guard-connect">
+          {busy === "connect" ? "Opening GitHub…" : "Connect GitHub"}
+        </button>
+        <button type="button" className={btn} disabled={!!busy || !status?.connected} onClick={loadRepos}>
+          Load repositories
+        </button>
+        <button
+          type="button"
+          className={btn}
+          disabled={!!busy || !status?.connected}
+          onClick={() => run("disconnect", async () => {
+            await post({ op: "disconnect" });
+            setStatus((current) => (current ? { ...current, connected: false, account: "" } : current));
+            setRepos([]);
+            setEvidence(null);
+            setNote("Disconnected in this browser.");
+          })}
+        >
+          Disconnect
+        </button>
+      </div>
+      <p className="mt-2 font-mono text-xs text-muted">
+        Permissions requested: metadata read, contents read, pull requests read, checks write, workflows read. Secrets: none. Administration: none.
+      </p>
+      {!!repos.length && (
+        <label className="mt-3 block font-mono text-xs">
+          Repository
+          <select className={field} value={repoId} onChange={(event) => chooseRepo(event.target.value)} data-testid="action-guard-repo">
+            <option value="">Select a repository</option>
+            {repos.map((item) => (
+              <option key={`${item.owner}/${item.name}`} value={`${item.owner}/${item.name}`}>
+                {item.owner}/{item.name} · {item.visibility}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {selected && (
+        <p className="mt-2 text-sm" data-testid="action-guard-target">
+          Provider: GitHub. Repository: {selected.owner}/{selected.name}. Visibility: {selected.visibility === "private" ? "Private" : "Public"}. Base: {base || "not chosen"}. Head: {head || "not chosen"}.
+        </p>
+      )}
+      {!!branches.length && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="font-mono text-xs">
+            Base branch
+            <select className={field} value={base} onChange={(event) => { setBase(event.target.value); setEvidence(null); }}>
+              {branches.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+            </select>
+          </label>
+          <label className="font-mono text-xs">
+            Head branch
+            <select className={field} value={head} onChange={(event) => { setHead(event.target.value); setEvidence(null); }}>
+              {branches.map((item) => <option key={`h-${item.name}`} value={item.name}>{item.name}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+      {!!pulls.length && (
+        <label className="mt-3 block font-mono text-xs">
+          Open pull request
+          <select className={field} value={pullNumber} onChange={(event) => choosePull(event.target.value)} data-testid="action-guard-pr">
+            <option value="">None — use the branches above</option>
+            {pulls.map((item) => (
+              <option key={item.number} value={item.number}>#{item.number} {item.draft ? "(draft) " : ""}{item.title}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="mt-4 grid gap-2 border border-line p-3">
+        <p className="font-mono text-xs text-muted">Or inspect a public repository with no token</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="font-mono text-xs">Owner<input className={field} value={publicOwner} onChange={(event) => setPublicOwner(event.target.value)} /></label>
+          <label className="font-mono text-xs">Repository<input className={field} value={publicRepo} onChange={(event) => setPublicRepo(event.target.value)} /></label>
+          <label className="font-mono text-xs">Base<input className={field} value={base} onChange={(event) => setBase(event.target.value)} /></label>
+          <label className="font-mono text-xs">Head<input className={field} value={head} onChange={(event) => setHead(event.target.value)} /></label>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !selected || !base || !head} onClick={evaluateConnected} data-testid="action-guard-evaluate">
+          Run read-only evaluation
+        </button>
+        <button type="button" className={btn} disabled={!!busy || !publicOwner || !publicRepo || !base || !head} onClick={evaluatePublic}>
+          Read public repository
+        </button>
+        <button type="button" className={btn} disabled={!!busy || !evidence || !selected || evidence.providerState === "GITHUB_CHECKED" || !status?.connected} onClick={publish} data-testid="action-guard-publish">
+          Publish GitHub check
+        </button>
+        <button type="button" className={btn} disabled={!evidence} onClick={download}>
+          Download evidence JSON
+        </button>
+      </div>
+      {evidence && (
+        <div className="mt-4" data-testid="action-guard-evidence">
+          <p className="font-serif text-2xl" data-testid="action-guard-decision">Decision: {evidence.decision}</p>
+          {evidence.providerState === "GITHUB_CHECKED" && <p className="mt-1 font-mono text-xs">Provider state: GITHUB_CHECKED. This is not a merge.</p>}
+          <p className="mt-2 text-sm">{evidence.explanation}</p>
+          {evidence.previous && (
+            <p className="mt-2 text-sm">
+              Previous result is {evidence.previous.decision}: {evidence.previous.reasonCodes.join(", ")}. It is not reused.
+            </p>
+          )}
+          <dl className="mt-3 grid gap-1 text-sm sm:grid-cols-[9rem_1fr]">
+            <dt className="font-mono text-xs text-muted">Repository</dt><dd>{evidence.owner}/{evidence.repository} · {evidence.visibility}</dd>
+            <dt className="font-mono text-xs text-muted">Pull request</dt><dd>{evidence.pullRequestNumber ? `#${evidence.pullRequestNumber}` : "none"}</dd>
+            <dt className="font-mono text-xs text-muted">Base</dt><dd className="break-all font-mono text-xs">{evidence.baseCommitSha}</dd>
+            <dt className="font-mono text-xs text-muted">Head</dt><dd className="break-all font-mono text-xs">{evidence.headCommitSha}</dd>
+            <dt className="font-mono text-xs text-muted">Patch digest</dt><dd className="break-all font-mono text-xs">{evidence.patchDigest}</dd>
+            <dt className="font-mono text-xs text-muted">Policy</dt><dd>{evidence.policyId}@{evidence.policyVersion}</dd>
+            <dt className="font-mono text-xs text-muted">Trust root</dt><dd>{evidence.trustRootFingerprint ?? "not attached"}</dd>
+            <dt className="font-mono text-xs text-muted">FROST</dt><dd>{evidence.frostStatus}</dd>
+            <dt className="font-mono text-xs text-muted">ML-DSA-87</dt><dd>{evidence.mlDsa87Status}</dd>
+            <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus}</dd>
+            <dt className="font-mono text-xs text-muted">External postcondition</dt>
+            <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
+          </dl>
+          <ul className="mt-3 divide-y divide-line border border-line">
+            {evidence.files.map((file) => (
+              <li key={file.path} className="flex items-start justify-between gap-3 px-3 py-2 font-mono text-xs">
+                <span className="break-all">{file.path}</span>
+                <span>{file.kind === "secret" ? "DENIED — prohibited path" : file.kind === "workflow" ? "HELD — maintainer approval required" : "ordinary"}{file.contentOmitted ? " · content not collected" : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

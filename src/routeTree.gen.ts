@@ -62,6 +62,7 @@ import { Route as TthresholdRouteImport } from './routes/tthreshold'
 import { Route as VaultRouteImport } from './routes/vault'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WhyRouteImport } from './routes/why'
+import { Route as ApiActionGuardRouteImport } from './routes/api/action-guard'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
@@ -358,6 +359,11 @@ const WhyRoute = WhyRouteImport.update({
   path: '/why',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiActionGuardRoute = ApiActionGuardRouteImport.update({
+  id: '/api/action-guard',
+  path: '/api/action-guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAttestRoute = ApiAttestRouteImport.update({
   id: '/api/attest',
   path: '/api/attest',
@@ -563,6 +569,7 @@ export interface FileRoutesByFullPath {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
+  '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
@@ -648,6 +655,7 @@ export interface FileRoutesByTo {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
+  '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
@@ -734,6 +742,7 @@ export interface FileRoutesById {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
+  '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
@@ -821,6 +830,7 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
+    | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
     | '/api/auction2'
@@ -906,6 +916,7 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
+    | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
     | '/api/auction2'
@@ -991,6 +1002,7 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
+    | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
     | '/api/auction2'
@@ -1077,6 +1089,7 @@ export interface RootRouteChildren {
   VaultRoute: typeof VaultRoute
   VerifyRoute: typeof VerifyRoute
   WhyRoute: typeof WhyRoute
+  ApiActionGuardRoute: typeof ApiActionGuardRoute
   ApiAttestRoute: typeof ApiAttestRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiAuction2Route: typeof ApiAuction2Route
@@ -1482,6 +1495,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WhyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/action-guard': {
+      id: '/api/action-guard'
+      path: '/api/action-guard'
+      fullPath: '/api/action-guard'
+      preLoaderRoute: typeof ApiActionGuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/attest': {
       id: '/api/attest'
       path: '/api/attest'
@@ -1749,6 +1769,7 @@ const rootRouteChildren: RootRouteChildren = {
   VaultRoute: VaultRoute,
   VerifyRoute: VerifyRoute,
   WhyRoute: WhyRoute,
+  ApiActionGuardRoute: ApiActionGuardRoute,
   ApiAttestRoute: ApiAttestRoute,
   ApiAuctionRoute: ApiAuctionRoute,
   ApiAuction2Route: ApiAuction2Route,

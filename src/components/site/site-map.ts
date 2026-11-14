@@ -70,7 +70,7 @@ export const FEATURED: (Entry & { menuNote: string; pitch: string; points: strin
     ],
     price: "Free",
     guide: "action-guard",
-    badge: "Simulated repo",
+    badge: "Demo + GitHub read",
   },
   {
     to: "/recovery",

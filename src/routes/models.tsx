@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ModelSelector } from "@/components/models/model-selector";
+import { useModel } from "@/components/models/use-model";
+import { modelStatusCopy } from "@/lib/models/models.mjs";
 
 export const Route = createFileRoute("/models")({ component: ModelsPage });
 
@@ -39,11 +41,15 @@ const ROWS: { name: string; makes: string; checks: string; trusts: string; costs
 ];
 
 function ModelsPage() {
+  const [model] = useModel();
+  const status = modelStatusCopy(model);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="models">
       <header>
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">qv-models@1 · Classic is the default</p>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">qv-models@1</p>
         <h1 className="mt-1 font-serif text-4xl">Four ways to seal. Pick the proof you want to hand over.</h1>
+        <p className="mt-3 text-sm" data-testid="model-default">{status.defaultLine}</p>
+        <p className="mt-1 text-sm" data-testid="model-active">{status.activeLine}</p>
         <p className="mt-3 text-lg leading-relaxed">
           Classic puts one ML-DSA-65 seal on a public ledger. New signs with a category-5 pair and no ledger at all. Both gives you one of each. Hybrid welds them into a single receipt that fails the moment either half does.
         </p>

@@ -53,6 +53,15 @@ export function writeModel(storage, model) {
   return { ok: true, model: name };
 }
 
+/** Fresh-install default stays Classic even after the visitor picks another model. */
+export function modelStatusCopy(active) {
+  const name = asModel(active);
+  return {
+    defaultLine: "Fresh-install default: Classic. This line does not change when you pick another model.",
+    activeLine: `Active selection: ${name}.`,
+  };
+}
+
 const te = new TextEncoder();
 const isHex = (/** @type {unknown} */ v, /** @type {number} */ n) => typeof v === "string" && new RegExp(`^[0-9a-f]{${n}}$`).test(v);
 

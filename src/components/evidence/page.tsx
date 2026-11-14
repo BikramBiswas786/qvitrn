@@ -10,7 +10,7 @@ const matrix = [
   ["Three isolated browser profiles", "Pass", "Five persistent browser profiles used separate storage. Secrets did not cross."],
   ["Three-process ceremony", "Pass", "Separate browser processes finished the file-only handoff on one machine. That is not three phones held by three people."],
   ["Vault, seal, testnet desk", "Existing product surface", "Testnet HBAR and QVUSD are not money. A mirror file 404 does not mean the hash is missing."],
-  ["Live GitHub writes", "Not available", "No GitHub App is connected from this page."],
+  ["Live GitHub check", "Check run only", "A GitHub App can read a public or private repository and publish a check. No merge, no deploy, no secret read. MOCK_STAGED stays on the synthetic desk."],
   ["Independent audit", "Not audited", "A passing self-check is not a third-party review."],
   ["Real customer data", "Not ready", "No named operator, signed scope, or data-handling approval."],
   ["Paid pilot or funding", "Not established", "A rehearsal tenant id is not a customer and not revenue."],

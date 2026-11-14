@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_MODEL, MODEL_KEY, MODELS, classicRef, createCat5Signer, makeCat5, makeHybrid, readModel, verifyByModel, verifyCat5, verifyHybrid, writeModel } from "./models.mjs";
+import { DEFAULT_MODEL, MODEL_KEY, MODELS, classicRef, createCat5Signer, makeCat5, makeHybrid, modelStatusCopy, readModel, verifyByModel, verifyCat5, verifyHybrid, writeModel } from "./models.mjs";
 
 const ROOT = "ab".repeat(48);
 const OTHER = "cd".repeat(48);
@@ -29,6 +29,10 @@ test("model preference: classic by default, only a model name is stored", () => 
   store.setItem(MODEL_KEY, "garbage");
   assert.equal(readModel(store), "classic");
   assert.equal(readModel(null), "classic");
+  const copy = modelStatusCopy("hybrid");
+  assert.match(copy.defaultLine, /Fresh-install default: Classic/);
+  assert.equal(copy.activeLine, "Active selection: hybrid.");
+  assert.match(modelStatusCopy("nope").activeLine, /classic/);
 });
 
 test("classic mode: passes on the ledger seal alone, fails on a wrong root or a missing message", async () => {

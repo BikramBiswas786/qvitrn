@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { dispatch, packageForAction, seedDesk, verifyPackage, type Command, type Desk } from "@/lib/actionguard/core.mjs";
 import { ModelPanel } from "@/components/models/model-panel";
+import { LiveRepository } from "@/components/actionguard/live";
 
 const TABS = ["Inbox", "Detail", "Policy", "Registry", "Timeline", "Evidence", "Recovery", "Limits"] as const;
 type Tab = (typeof TABS)[number];
@@ -94,8 +95,22 @@ export function ActionGuardPage() {
       <p className="font-mono text-xs tracking-widest text-seal uppercase">{desk.banner}</p>
       <h1 className="mt-2 font-serif text-4xl">Action Guard: your AI agent proposes, a human decides.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
-        Stop an agent from shipping a secret or rewriting your CI. Deterministic policy, approval bound to one exact patch digest, and a one-byte change voids the grant. Mock-stage also needs a 2-of-3 FROST signature and ML-DSA-87 plus SLH-DSA-SHA2-256f over that same digest; FROST alone does not stage. Try it live on a simulated repository: no production writes.
+        Stop an agent from shipping a secret or rewriting your CI. Deterministic policy, approval bound to one exact patch digest, and a one-byte change voids the grant. The synthetic desk below is labeled Mock. Repository mode is separate: it can read a public or private GitHub repository and, only if you ask, publish a check. It does not merge or deploy.
       </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <article className="border border-ink bg-paper p-4">
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Synthetic demo</p>
+          <p className="mt-1 font-serif text-2xl">Mock provider</p>
+          <p className="mt-2 text-sm">Repository: demo/ledger. Writes: disabled. Purpose: learn the policy. MOCK_STAGED is not a GitHub result.</p>
+        </article>
+        <article className="border border-ink bg-paper p-4">
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Connect a repository</p>
+          <p className="mt-1 font-serif text-2xl">GitHub</p>
+          <p className="mt-2 text-sm">Public and private repositories. Starts read-only. A check run is a separate button. No automatic merge.</p>
+        </article>
+      </div>
+      <LiveRepository />
+      <h2 className="mt-8 font-serif text-2xl">Synthetic demo</h2>
       <ModelPanel where="action-guard" />
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" onClick={executeTestRun}>
@@ -111,7 +126,7 @@ export function ActionGuardPage() {
         </div>
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">What this does not do</p>
-          <p className="mt-1 text-sm">Does not open a pull request, merge, store a token, or write any repository. Not an audit. Not a customer product.</p>
+          <p className="mt-1 text-sm">This synthetic desk does not open a pull request, merge, store a token, or write a repository. Not an audit. Not a customer product. Repository mode is the section above.</p>
         </div>
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Expected controls</p>
@@ -196,7 +211,7 @@ export function ActionGuardPage() {
         <section className="mt-6 max-w-2xl">
           <p className="font-serif text-2xl">Limits of this desk</p>
           <ul className="mt-4 flex flex-col gap-2 text-sm leading-relaxed">
-            <li>No live GitHub App, no secrets, no public ledger, no payment. The mock provider never writes to main.</li>
+            <li>This synthetic desk does not hold a GitHub token and never writes to main. Repository mode, above, can publish a GitHub check only. It still does not merge or deploy.</li>
             <li>demo_consistency_tag is recomputed from the package. It is not an authenticity proof or a production signature.</li>
             <li>FROST is RFC 9591 over secp256k1. Its key comes from a three-party FROST KeyGen in this tab: each participant proves it knows its own constant term and checks every share against Feldman commitments, so no single dealer holds the group secret. The three participants still run in one tab, not on three witnessed devices, and it is not post-quantum. A quantum break of secp256k1 breaks that quorum only.</li>
             <li>The category-5 pair is ML-DSA-87 and SLH-DSA-SHA2-256f, one process, not two devices. FROST without that pair does not mock-stage. Neither writes a repository.</li>
