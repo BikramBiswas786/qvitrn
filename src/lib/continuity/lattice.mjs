@@ -15,7 +15,7 @@
 import { aeskw, aeskwp, gcm } from "@noble/ciphers/aes.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha384 } from "@noble/hashes/sha2.js";
-import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { Fn, Point } from "../secp-compat.mjs";
@@ -208,6 +208,22 @@ function hybridUnwrap(secretKey, cipherText, salt, wrapped, parts, share) {
   return share ? unwrapShare(kek, wrapped) : unwrapKey(kek, wrapped);
 }
 
+function sharePayload(value, key) {
+  const out = new Uint8Array(64);
+  out.set(Fn.toBytes(value), 0);
+  out.set(Fn.toBytes(key), 32);
+  return out;
+}
+
+function splitPayload(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 64) throw new Error("share payload must be 64 bytes");
+  return { value: Fn.fromBytes(bytes.subarray(0, 32)), key: Fn.fromBytes(bytes.subarray(32, 64)) };
+}
+
+function keyCheckOf(key, salt) {
+  return digestBytes(concatBytes(utf8("qv-lattice-keycheck@1|"), salt, Fn.toBytes(key)));
+}
+
 function shareBind(groupId, memberIndex, valueBytes) {
   return digestBytes(canonical({ t: "qv-share-bind@2", groupId, memberIndex, share: b64(valueBytes) }));
 }
@@ -266,16 +282,23 @@ function generateMembers() {
 
 function dealRecovery(dek, vaultId, epoch, packageDigest, members) {
   const root = randomScalar();
+  // H1: the file key comes from an independent secret that has no published point.
+  // Feldman commitments cover only the root, which no longer feeds the key derivation.
+  const keySecret = randomScalar();
   const groupDeal = dealPolynomial(root, LATTICE_POLICY.groups.map((group) => group.index), LATTICE_POLICY.groupThreshold);
+  const keyDeal = dealPolynomial(keySecret, LATTICE_POLICY.groups.map((group) => group.index), LATTICE_POLICY.groupThreshold);
   const memberCommitments = {};
   const wrappedShares = [];
   for (const group of LATTICE_POLICY.groups) {
     const groupShare = groupDeal.shares.find((share) => share.index === group.index);
+    const groupKeyShare = keyDeal.shares.find((share) => share.index === group.index);
     const memberDeal = dealPolynomial(groupShare.value, group.members, group.memberThreshold);
+    const memberKeyDeal = dealPolynomial(groupKeyShare.value, group.members, group.memberThreshold);
     memberCommitments[group.id] = memberDeal.commitments.map((bytes) => b64(bytes));
     for (const share of memberDeal.shares) {
       const member = members.find((item) => item.groupId === group.id && item.memberIndex === share.index);
-      const valueBytes = Fn.toBytes(share.value);
+      const keyShare = memberKeyDeal.shares.find((item) => item.index === share.index);
+      const valueBytes = sharePayload(share.value, keyShare.value);
       const parts = [vaultId, String(epoch), packageDigest, group.id, String(share.index), "member-share"];
       const wrapped = hybridWrap(member.publicKey, parts);
       wrappedShares.push({
@@ -291,10 +314,11 @@ function dealRecovery(dek, vaultId, epoch, packageDigest, members) {
     }
   }
   const recoverySalt = randomBytes(32);
-  const recoveryKek = derive(Fn.toBytes(root), recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-root"]);
+  const recoveryKek = derive(Fn.toBytes(keySecret), recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-key"]);
   return {
     root,
     recoverySalt,
+    keyCheck: keyCheckOf(keySecret, recoverySalt),
     wrappedDek: wrapKey(recoveryKek, dek),
     wrappedShares,
     groupCommitments: groupDeal.commitments.map((bytes) => b64(bytes)),
@@ -330,6 +354,9 @@ function bodyFor(input) {
       algorithm: "AES-KW",
       salt: b64(input.recoverySalt),
       wrappedDek: b64(input.wrappedDek),
+      keySource: "independent-shared-secret",
+      keySourceNote: "The recovery key is HKDF-SHA-384 over a second shared secret that has no published commitment. The Feldman points cover a different value.",
+      keyCheck: input.keyCheck,
     },
     feldman: {
       group: input.groupCommitments,
@@ -346,6 +373,7 @@ function bodyFor(input) {
       "one-process dual signature, not two witnessed devices",
       "Feldman checks a share against the commitments; the owner still chose the secret",
       "Feldman is secp256k1, so that check is not post-quantum",
+      "the recovery key comes from a second shared secret with no published point, so solving a Feldman point does not open the file",
       "the share hash under the dual signature is the post-quantum binding of the share bytes",
       "settlement does not recall a kept copy of the previous pack",
       "vault@2 and hybridAesKey are not read or written",
@@ -429,6 +457,7 @@ export function createLattice(plaintext) {
       },
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
+      keyCheck: recovery.keyCheck,
       groupCommitments: recovery.groupCommitments,
       memberCommitments: recovery.memberCommitments,
       wrappedShares: recovery.wrappedShares,
@@ -522,11 +551,11 @@ function readShare(identity, envelope) {
     if (shareBind(identity.groupId, identity.memberIndex, valueBytes) !== record.shareHash) {
       return { ok: false, detail: `member ${identity.groupId}/${identity.memberIndex} failed the SHA-384 share binding` };
     }
-    const value = Fn.fromBytes(valueBytes);
+    const { value, key } = splitPayload(valueBytes);
     if (!verifyFeldman(identity.memberIndex, value, commitmentBytes(envelope, identity.groupId))) {
       return { ok: false, detail: `member ${identity.groupId}/${identity.memberIndex} failed the Feldman check` };
     }
-    return { ok: true, share: { groupId: identity.groupId, groupIndex: identity.groupIndex, memberIndex: identity.memberIndex, value }, shareHash: record.shareHash };
+    return { ok: true, share: { groupId: identity.groupId, groupIndex: identity.groupIndex, memberIndex: identity.memberIndex, value, key }, shareHash: record.shareHash };
   } catch {
     return { ok: false, detail: "member share did not open" };
   }
@@ -545,10 +574,11 @@ function rootFromShares(envelope, shares) {
       }
     }
     const groupSecret = combine(mine.slice(0, group.memberThreshold).map((share) => ({ index: share.memberIndex, value: share.value })));
+    const groupKey = combine(mine.slice(0, group.memberThreshold).map((share) => ({ index: share.memberIndex, value: share.key })));
     if (!verifyFeldman(group.index, groupSecret, commitmentBytes(envelope, null))) {
       return { ok: false, detail: `group ${group.id} does not match the group commitment` };
     }
-    satisfied.push({ index: group.index, value: groupSecret, id: group.id });
+    satisfied.push({ index: group.index, value: groupSecret, key: groupKey, id: group.id });
   }
   if (satisfied.length < LATTICE_POLICY.groupThreshold) {
     return { ok: false, detail: `need ${LATTICE_POLICY.groupThreshold} satisfied groups, have ${satisfied.length}` };
@@ -557,12 +587,16 @@ function rootFromShares(envelope, shares) {
   if (!verifyFeldman(0, root, commitmentBytes(envelope, null))) {
     return { ok: false, detail: "reconstructed root does not match the published commitment" };
   }
-  return { ok: true, root, groups: satisfied.slice(0, LATTICE_POLICY.groupThreshold).map((share) => share.id) };
+  const keySecret = combine(satisfied.slice(0, LATTICE_POLICY.groupThreshold).map((share) => ({ index: share.index, value: share.key })));
+  if (keyCheckOf(keySecret, unb64(envelope.recoveryWrap.salt)) !== envelope.recoveryWrap.keyCheck) {
+    return { ok: false, detail: "reconstructed key secret does not match the signed key check" };
+  }
+  return { ok: true, root: keySecret, groups: satisfied.slice(0, LATTICE_POLICY.groupThreshold).map((share) => share.id) };
 }
 
 function plaintextFromRoot(envelope, root) {
   const dek = unwrapKey(
-    derive(Fn.toBytes(root), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root"]),
+    derive(Fn.toBytes(root), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-key"]),
     unb64(envelope.recoveryWrap.wrappedDek),
   );
   const plaintext = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
@@ -670,7 +704,7 @@ export function releaseFromMember(identity, pack, claimantPublicKey, auth) {
       shareHash: own.shareHash,
       kemCiphertext: b64(wrapped.cipherText),
       salt: b64(wrapped.salt),
-      wrappedShare: b64(wrapShare(wrapped.kek, Fn.toBytes(own.share.value))),
+      wrappedShare: b64(wrapShare(wrapped.kek, sharePayload(own.share.value, own.share.key))),
     },
   };
 }
@@ -701,11 +735,11 @@ function reconstructReleases(pack, releases, claimantSecretKey) {
       if (shareBind(release.groupId, release.memberIndex, valueBytes) !== record.shareHash) {
         return { ok: false, detail: `released share ${release.groupId}/${release.memberIndex} failed the SHA-384 share binding` };
       }
-      const value = Fn.fromBytes(valueBytes);
+      const { value, key } = splitPayload(valueBytes);
       if (!verifyFeldman(release.memberIndex, value, commitmentBytes(envelope, release.groupId))) {
         return { ok: false, detail: `released share ${release.groupId}/${release.memberIndex} failed the Feldman check` };
       }
-      shares.push({ groupId: release.groupId, groupIndex: release.groupIndex, memberIndex: release.memberIndex, value });
+      shares.push({ groupId: release.groupId, groupIndex: release.groupIndex, memberIndex: release.memberIndex, value, key });
     } catch {
       return { ok: false, detail: "a release did not open for this claimant" };
     }
@@ -767,6 +801,7 @@ export function settleLattice(pack, releases, claimantSecretKey, members) {
       },
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
+      keyCheck: recovery.keyCheck,
       groupCommitments: recovery.groupCommitments,
       memberCommitments: recovery.memberCommitments,
       wrappedShares: recovery.wrappedShares,

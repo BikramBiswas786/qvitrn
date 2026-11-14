@@ -78,7 +78,7 @@ export function LatticeNote() {
         AES-256-GCM seals this note. The key wrap is ML-KEM-1024, P-384, and X25519 together, then HKDF-SHA-384. That is not the vault@2 SHA-256 combiner above, and this section does not open an old .qvault.
       </p>
       <p className="text-sm text-muted">
-        Recovery is two of three groups: one device, two custodians, or the offline shard. A bad share fails the SHA-384 binding under the category-5 signatures before combine. Feldman is secp256k1 and owner-dealt, so that check is not post-quantum.{" "}
+        Recovery is two of three groups: one device, two custodians, or the offline shard. A bad share fails the SHA-384 binding under the category-5 signatures before combine. Feldman is secp256k1 and owner-dealt, so that check is not post-quantum, but the file key now comes from a second shared secret with no published point: solving every public point still leaves the note shut.{" "}
         <Link to="/recovery" className="underline">
           Recovery lab
         </Link>
