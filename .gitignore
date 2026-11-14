@@ -29,3 +29,6 @@ native/jobbatch-stark/jobbatch-mldsa/target/
 native/jobbatch-sp1/**/target/
 native/ajtai-acc/target/
 scripts/bin/qvitrn-ajtai-acc
+
+# local audit PoCs (never commit)
+.audit-poc/
