@@ -144,7 +144,7 @@ export const RECIPES: Recipe[] = [
       await precheckSeal(ctx.accountId);
       const paid = await ctx.pay("desk", body);
       const r = need(await post<{ sequence?: string; transactionId?: string }>("/api/service", body), "Desk anchor");
-      return { ok: true, detail: `Circuit intent anchored at sequence ${r.sequence}. This is a classical simulation, not a quantum computer.`, evidence: [paidEvidence(paid), { label: "Intent", sequence: r.sequence ?? undefined, topic: MAIN_TOPIC, tx: r.transactionId }] };
+      return { ok: true, detail: `Circuit intent anchored at sequence ${r.sequence}. This is a classical simulation, not quantum hardware.`, evidence: [paidEvidence(paid), { label: "Intent", sequence: r.sequence ?? undefined, topic: MAIN_TOPIC, tx: r.transactionId }] };
     },
   },
   {

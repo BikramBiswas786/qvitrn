@@ -25,7 +25,7 @@ Re-read `src/lib/qvitrn/stages.ts` and `docs/qvitrn/STAGES.md` against the mirro
 
 ## 3. Live pages
 
-Fetched `https://qvitrn.vercel.app/{why,path,stages,offer}` (HTTP 200). `/why` correctly refuses “first quantum dApp” and “quantum computer”. `/path` is fee arithmetic, not a forecast. `/stages` shows 5 live / 5 partial. `/offer` lists prices without claiming customers or revenue.
+Fetched `https://qvitrn.vercel.app/{why,path,stages,offer}` (HTTP 200). `/why` correctly refuses “first quantum dApp” and any quantum-hardware claim. `/path` is fee arithmetic, not a forecast. `/stages` shows 5 live / 5 partial. `/offer` lists prices without claiming customers or revenue.
 
 ## 4. Hedera post-quantum account keys
 

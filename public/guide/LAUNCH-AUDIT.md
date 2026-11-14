@@ -1,6 +1,6 @@
 # Launch audit — 11 November 2026
 
-This is a diligence note, not a brochure. It answers four questions that came up after a walk that loaded pages and never sent a transaction: where the chain transactions are, what stays closed if the host or the Hedera operators are hostile, what a quantum computer does and does not break, and whether this is ready for investors, public onboarding, or a corporate pilot.
+This is a diligence note, not a brochure. It answers four questions that came up after a walk that loaded pages and never sent a transaction: where the chain transactions are, what stays closed if the host or the Hedera operators are hostile, what a large-scale quantum attacker does and does not break, and whether this is ready for investors, public onboarding, or a corporate pilot.
 
 Live desk: https://qvitrn.vercel.app
 Network: Hedera **testnet** only. No mainnet deployment. QVUSD (`0.0.11345194`) is a test token.
@@ -41,13 +41,13 @@ Split this by time.
 
 **Operator key.** Whoever has `HEDERA_OPERATOR_KEY` can spend the operator’s testnet HBAR and submit messages as the operator. They still cannot open a vault whose key they do not have.
 
-**Classical account.** The Hedera account that pays fees is ECDSA. Compromise of that key, or a future cryptographically relevant quantum computer, can move HBAR and QVUSD and can rewrite files that still have a file key. It does not open a frozen ciphertext whose vault key is elsewhere.
+**Classical account.** The Hedera account that pays fees is ECDSA. Compromise of that key, or a future cryptographically relevant quantum attacker, can move HBAR and QVUSD and can rewrite files that still have a file key. It does not open a frozen ciphertext whose vault key is elsewhere.
 
-## What a government with a quantum computer can and cannot do
+## What a state-level quantum attacker can and cannot do
 
-Do not say “a government with a quantum computer cannot break this.” That sentence is false as a blanket claim.
+Do not say “a state-level quantum attacker cannot break this.” That sentence is false as a blanket claim.
 
-- Shor’s algorithm breaks RSA and ECDSA, including the Hedera account key, once a cryptographically relevant quantum computer exists. NIST standardized ML-KEM, ML-DSA, and SLH-DSA for that threat. ML-KEM-768 and ML-DSA-65 are Category 3 parameter sets. SLH-DSA-SHA2-128s is Category 1.
+- Shor’s algorithm breaks RSA and ECDSA, including the Hedera account key, once a cryptographically relevant quantum attacker exists. NIST standardized ML-KEM, ML-DSA, and SLH-DSA for that threat. ML-KEM-768 and ML-DSA-65 are Category 3 parameter sets. SLH-DSA-SHA2-128s is Category 1.
 - AES-256-GCM is not a lattice scheme. Grover’s algorithm is a quadratic speedup. A 256-bit key is still treated as out of reach. That is an estimate, not a proof.
 - Lattice schemes do not have an unconditional proof that no future algorithm breaks them. Hybrid wrapping means an attacker must break both ML-KEM-768 and X25519 to recover this file key. It does not mean the file is safe against every future paper.
 - None of this matters if the key is phished, malware reads `vault-keys.json`, the browser is hostile, or the implementation is wrong. There has been no independent cryptographic audit of this repository.
@@ -78,7 +78,7 @@ The distinctive piece is narrow and real: a browser-local hybrid seal whose ciph
 | Mass onboarding of real confidential documents | **No** | Testnet, no third-party audit, host can be swapped, starter balance cannot pay the chain copy, no support desk, no insurance. |
 | Corporate pilot of live client files or client assets | **No** | A pilot of hash receipts on copies of non-sensitive documents, on testnet, with this threat model, is the largest honest step. |
 | “Even if the chain team and the host are hostile, old ciphertext stays closed” | Yes, for files already sealed, key offline | Not for the next seal performed on a hostile site. |
-| “A quantum computer cannot break it” | **No** | See above. |
+| “A quantum attacker cannot break it” | **No** | See above. |
 
 ## What still has to be true before a public launch
 

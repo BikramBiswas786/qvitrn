@@ -2,7 +2,7 @@
 
 **As of:** 12 November 2026 (Asia/Calcutta). The date line moved with the desk. The rows below were not re-fetched on that day.  
 **Method:** Public pages fetched or search-cited this session. Funding is only listed when a public source states a figure; otherwise **unknown**.  
-**Honesty rules:** No “first” claims unless a cited source proves exclusivity. Q-VITRN is **Hedera testnet only**, **quantum-resistant (classical PQ crypto)**, and **not a quantum computer** (`provesHardware=false`, `qrng=false`).
+**Honesty rules:** No “first” claims unless a cited source proves exclusivity. Q-VITRN is **Hedera testnet only**, **quantum-resistant (classical PQ crypto)**, and **not quantum hardware** (`provesHardware=false`, `qrng=false`).
 
 **Q-VITRN live evidence**
 - Desk: https://qvitrn.vercel.app  

@@ -37,7 +37,7 @@ const lines = [
     tag: "Approvals, not a second chain",
     buyer: "Multi-party deals, custody, DAOs that want a lattice approval today",
     uniqueness: "Two different constructions. Escrow and threshold escrow collect k independent ML-DSA-65 signatures. /tthreshold is an academic proof of concept that emits one FIPS-204 signature from shares; the Quick run holds every share in one browser tab, and the desk only checks the finished signature. A dual ECDSA and ML-DSA binding, a guard that refuses a classical-only spend, and a payment ladder. The deal file is sealed beside the approval.",
-    resistance: "The approval is a lattice signature. That is not a claim that the share split was enforced on separate devices. A quantum computer does not produce the vault key. It can, once one exists at the relevant size, forge the classical account that pays fees.",
+    resistance: "The approval is a lattice signature. That is not a claim that the share split was enforced on separate devices. A large-scale quantum attacker does not produce the vault key. It can, once such hardware exists at the relevant size, forge the classical account that pays fees.",
     price: "1 QVUSD of test credit per policy or release on testnet. A per-policy price in dollars is not being collected.",
     routes: [
       { to: "/custody", label: "Custody" },

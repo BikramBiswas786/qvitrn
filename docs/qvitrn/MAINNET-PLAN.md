@@ -50,7 +50,7 @@ Hedera publishes its own fee schedule at https://docs.hedera.com/networks/fees. 
 
 ## Account keys
 
-User keys and the fee-account key stay ECDSA or Ed25519 until Hedera ships a post-quantum account key type. A cryptographically relevant quantum computer can forge those account keys. It does not, by that alone, open a vault whose key was never uploaded. The next seal performed on a hostile website can still be stolen, because the JavaScript sees the key.
+User keys and the fee-account key stay ECDSA or Ed25519 until Hedera ships a post-quantum account key type. A cryptographically relevant quantum attacker can forge those account keys. It does not, by that alone, open a vault whose key was never uploaded. The next seal performed on a hostile website can still be stolen, because the JavaScript sees the key.
 
 ## Testnet starter balance (not a mainnet action)
 
@@ -61,7 +61,7 @@ Set up on testnet sends **0.5 HBAR** from PQFaucet2 `0.0.11383404`. The cipherte
 - No mainnet deployment, topic, or account.
 - No faucet, no QVUSD, no fiat collection, no Stripe.
 - No on-chain ML-DSA verifier. The signature does not fit a Hedera transaction as a contract argument in one shot, and the proof stays with the user or in chunked topic messages.
-- No claim that the system is the best post-quantum project, or that a government with a quantum computer can do nothing.
+- No claim that the system is the best post-quantum project, or that a state-level quantum attacker can do nothing.
 
 ## Checklist
 

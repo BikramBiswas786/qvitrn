@@ -870,5 +870,5 @@ A page opening is not a transaction. This run clicked each product. The mirror c
 
 Account `0.0.11409800`. Main topic sequences **901–920**. Vault ciphertext file `0.0.11409903` (key cleared), payment `0.0.7314364@1794396411.429047712` (1 HBAR to the operator, fee on top). The local `.qvault` is not itself a transaction. Check and Offer write nothing, on purpose. Set up gives 0.5 HBAR, which cannot pay the 1 HBAR copy.
 
-Do not read this as “a government with a quantum computer cannot break it.” Without the vault key, the ciphertext does not open, including if the host and the file service are read in full. The Hedera account key is still classical. There is no independent audit. This is testnet. It is not cleared for a corporate pilot of live client files.
+Do not read this as “a state-level quantum attacker cannot break it.” Without the vault key, the ciphertext does not open, including if the host and the file service are read in full. The Hedera account key is still classical. There is no independent audit. This is testnet. It is not cleared for a corporate pilot of live client files.
 

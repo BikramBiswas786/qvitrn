@@ -119,7 +119,7 @@ function Books() {
       <p className="text-sm leading-relaxed text-muted">
         The price that clears the fee is a paid seal, not a tenth-of-a-cent toll. A document stamp on this desk charges
         1 QVUSD of test credit. It does not charge $0.01. Checking that seal is free, so a counterparty does not pay to
-        trust a text they already hold. The circuits are eight amplitudes, not a quantum computer. A payer, a mainnet
+        trust a text they already hold. The circuits are eight amplitudes, not quantum hardware. A payer, a mainnet
         account, and a fee someone agreed to are the only way the book leaves zero. No such fee is being collected.
       </p>
       <p className="font-mono text-xs">

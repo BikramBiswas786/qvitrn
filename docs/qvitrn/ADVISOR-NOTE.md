@@ -12,7 +12,7 @@ This is a static note for the founder and for anyone advising the company. It is
 ## What you must not say
 
 - Not "the best post-quantum project." QRL has been on mainnet since 2018. Algorand has Falcon accounts. This desk is a browser file seal plus testnet receipts.
-- Not "a government with a quantum computer cannot break it." A cryptographically relevant quantum computer forges the classical Hedera account. It does not, by itself, open a vault whose key was never uploaded. The next seal on a replaced website can still be stolen.
+- Not "a state-level quantum attacker cannot break it." A cryptographically relevant quantum attacker forges the classical Hedera account. It does not, by itself, open a vault whose key was never uploaded. The next seal on a replaced website can still be stolen.
 - Not "audited." `AUDIT-PASS-1.md` and `AUDIT-PASS-2.md` are the author's readings. No outside reviewer has signed.
 - Not "2-of-3 custody" for the Quick run on `/tthreshold`. That run holds every share in one browser tab. Escrow is k independent signatures, which is a different thing. See pass 2.
 - Not "mainnet," "invoice," or "pilot of live client files." Testnet. Dummy files. A pilot of hash receipts on non-sensitive copies, with this note in the room, is the largest honest step.

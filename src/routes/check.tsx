@@ -62,7 +62,7 @@ function Check() {
       <p className="text-base leading-relaxed text-muted">
         Checking is free. Paste the document, or the SHA-384 you were given. This page asks the mirror for topic{" "}
         {TOPIC_ID} and reports a match. It does not submit a transaction, and it does not see a signature. A match
-        means that digest was written. It does not mean a quantum computer ran.
+        means that digest was written. It does not mean quantum hardware ran.
       </p>
       <label className="flex flex-col gap-1">
         <span className="font-mono text-xs tracking-widest text-faint uppercase">Document</span>

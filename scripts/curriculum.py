@@ -229,7 +229,7 @@ def chapters():
          "The papers are the long form. The README is the door."),
         ("The guidebook is a test script",
          "The guidebook lists every sidebar page and a full pass from a blank browser. A tester who follows it should end with a sequence they can open on HashScan.",
-         "It also lists the refusals: no pasted keys, no quantum-computer claim, no dollar claim.",
+         "It also lists the refusals: no pasted keys, no quantum-hardware claim, no dollar claim.",
          "When a screen changes, change the guidebook in the same commit. A guidebook of a former screen is a defect."),
         ("Review order",
          "Read the README. Open Stages. Fetch sequences 29, 30, 31, 34, and 37. Compare each sentence with stages.ts. Grep the tree for a private key. Confirm the roadmap is not in the sidebar.",

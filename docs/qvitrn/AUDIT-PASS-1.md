@@ -38,13 +38,13 @@ No dollars are collected. There is no Stripe integration. A downloadable vault r
 
 Set up sends 0.5 HBAR. The store button stays off under about 1.2 HBAR and says why. The faucet amount was not raised. `setAmounts` on PQFaucet2 needs 2 of 3 guardians and cannot exceed 2 HBAR. This pass did not send that transaction.
 
-## What a hostile host or a quantum computer can do
+## What a hostile host or a large-scale quantum attacker can do
 
 Already sealed, key only offline: reading the host, the operator key, or the ledger does not open the file.
 
 The next seal on a website whose JavaScript was replaced: the key can be stolen at the moment it is created or loaded.
 
-A cryptographically relevant quantum computer forges the classical Hedera account. It does not, by itself, open the vault.
+A cryptographically relevant quantum attacker forges the classical Hedera account. It does not, by itself, open the vault.
 
 This desk is not the best post-quantum project. QRL has been in production for years. Algorand has Falcon accounts. This desk is a browser hybrid file plus testnet receipts.
 

@@ -46,6 +46,6 @@ You still trust the copy of the code you run. There is no signed release binary 
 
 - Not an independent audit.
 - Not a proof that lattice schemes survive every future paper.
-- Not “a government with a quantum computer cannot break this.” The paying account is classical ECDSA.
+- Not “a state-level quantum attacker cannot break this.” The paying account is classical ECDSA.
 - Not mainnet. Nothing has been deployed there.
 - Not a fiat invoice. What moves is testnet HBAR and testnet QVUSD.

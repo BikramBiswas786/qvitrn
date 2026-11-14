@@ -42,7 +42,7 @@ Common solutions fail in ordinary ways:
 | --- | --- |
 | Keep the file on a private server | The server can change the file **and** the log together |
 | Email a hash | Good fingerprint, but not a public ordered notebook strangers can re-read |
-| PDF / e-sign (usually RSA or ECDSA) | Useful today; a future large quantum computer is expected to break those schemes with Shor’s algorithm |
+| PDF / e-sign (usually RSA or ECDSA) | Useful today; a future large-scale quantum attacker is expected to break those schemes with Shor’s algorithm |
 | Put only a classical signature on a chain | You get public order, but the long-term agreement is still classical |
 
 **Q-VITRN’s narrow answer:**
@@ -73,7 +73,7 @@ Hedera’s own account keys are still classical today. This desk does **not** pr
 
 ## Why a post-quantum lattice seal matters
 
-Ordinary internet signatures (and Hedera account keys today) rely on mathematics that a **cryptographically relevant quantum computer** is expected to attack with **Shor’s algorithm**.
+Ordinary internet signatures (and Hedera account keys today) rely on mathematics that a **cryptographically relevant quantum attacker** is expected to attack with **Shor’s algorithm**.
 
 Planning a public record as if that computer will never exist is a choice. This desk makes the other choice for the **job agreement**:
 

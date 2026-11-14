@@ -7,7 +7,7 @@ const today = [
   {
     name: "Do nothing",
     how: "Keep ECDSA and Ed25519. Wait for the chain to add a post-quantum account key.",
-    limit: "A large quantum computer running Shor’s algorithm would forge those signatures. Hedera has pointed at native support around 2027.",
+    limit: "A large-scale quantum attacker running Shor’s algorithm would forge those signatures. Hedera has pointed at native support around 2027.",
   },
   {
     name: "Classical timestamp",
@@ -34,14 +34,14 @@ function Why() {
       </Link>
       <h1 className="font-serif text-4xl">Why this desk</h1>
       <p className="text-base leading-relaxed text-muted">
-        This is not a quantum computer, and it is not the first thing called a quantum dApp. The word that fits is
+        This is not quantum hardware, and it is not the first thing called a quantum dApp. The word that fits is
         post-quantum. The signature is ML-DSA-65, a lattice scheme standardized by NIST. The ledger is Hedera
         Consensus Service. The circuit on the home page is a three-qubit check on an ordinary machine.
       </p>
       <h2 className="font-serif text-2xl">The problem</h2>
       <p className="text-sm leading-relaxed text-muted">
         Bitcoin, Ethereum, and Hedera authorize transactions with ECDSA or Ed25519. Those schemes are secure against
-        today’s computers. They are not secure against a large quantum computer. Until a chain accepts an ML-DSA
+        today’s computers. They are not secure against a large-scale quantum attack. Until a chain accepts an ML-DSA
         account key, there is no native place to put a lattice signature. An ML-DSA-65 signature is 3,309 bytes. A
         consensus message stops at 1,024. So the signature cannot ride the topic even if you wanted it to.
       </p>
