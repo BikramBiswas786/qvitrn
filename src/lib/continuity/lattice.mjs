@@ -13,12 +13,12 @@
  * Not a new hardness assumption. Not an audit. Not a mailbox, seed tool, or identity product.
  */
 import { aeskw, aeskwp, gcm } from "@noble/ciphers/aes.js";
-import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
+import { Fn, Point } from "../secp-compat.mjs";
 import { canonical } from "./envelope.mjs";
 import { HYBRID_ID, PUBLIC_KEY_BYTES, hybridDecapsulate, hybridEncapsulate, hybridKeygen, hybridSelfCheck } from "./hybrid3.mjs";
 
@@ -39,8 +39,6 @@ export const LATTICE_POLICY = {
   ],
 };
 
-const Point = secp256k1.Point;
-const Fn = Point.Fn;
 const te = new TextEncoder();
 
 function b64(bytes) {

@@ -1,4 +1,5 @@
 import { dispatch, packageForAction, seedDesk, verifyPackage } from "../actionguard/core.mjs";
+import { frostEnginesAgree } from "../actionguard/frost.mjs";
 import { REHEARSAL_LABEL, REHEARSAL_TENANT, rehearse, rehearseFileExchange, rehearseProfiles, rehearseSeparated } from "../continuity/envelope.mjs";
 
 /**
@@ -52,8 +53,10 @@ function actionGuardDrill() {
   const pack = /** @type {Record<string, any>} */ (packageForAction(desk, safe.id));
   const verified = verifyPackage(pack);
   const dumped = JSON.stringify(pack);
+  const frostAgrees = frostEnginesAgree();
   const steps = [
     step("secret-stays-denied", secret.state === "DENIED" && denied.result.ok === false && /** @type {GuardAction} */ (denied.desk.actions.find((item) => item.id === secret.id)).state === "DENIED", secret.state),
+    step("frost-engine", frostAgrees, frostAgrees ? "agree" : "disagree"),
     step("workflow-stays-held", held.state === "HELD", held.state),
     step("agent-self-approval", self.result.ok === false, self.result.detail ?? "refused"),
     step("stage-without-quorum", bareStage.result.ok === false && /** @type {GuardAction} */ (bareStage.desk.actions.find((item) => item.id === safe.id)).state !== "MOCK_STAGED", bareStage.result.detail ?? "staged"),
