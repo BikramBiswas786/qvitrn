@@ -22,6 +22,32 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
+/**
+ * A complete vault package on Hedera never changes (finish removes the file key), so a successful read is
+ * cached by the CDN. Repeat reads of the same id then cost the desk nothing, across every function instance.
+ */
+function packageJson(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=3600",
+      "cdn-cache-control": "public, max-age=604800",
+      "vercel-cdn-cache-control": "public, max-age=604800",
+    },
+  });
+}
+
+type ReadOutcome = { status: number; body: Record<string, unknown> };
+
+/** A desk file that is not a whole vault package; kept 10 minutes so repeat reads do not each pay a query. */
+function notPackageJson(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status: 400,
+    headers: { "content-type": "application/json", "cache-control": "no-store", "cdn-cache-control": "public, max-age=600", "vercel-cdn-cache-control": "public, max-age=600" },
+  });
+}
+
 async function mirrorJson(path: string): Promise<Record<string, unknown> | null> {
   const res = await fetch(`${MIRROR}${path}`, { signal: AbortSignal.timeout(12_000) }).catch(() => null);
   if (!res) return { __error: 0 };
@@ -30,9 +56,15 @@ async function mirrorJson(path: string): Promise<Record<string, unknown> | null>
   return (await res.json()) as Record<string, unknown>;
 }
 
-const g = globalThis as typeof globalThis & { __qvVaultNotes__?: Map<string, unknown>; __qvVaultReads__?: Map<string, { at: number; body: Record<string, unknown> }> };
+const g = globalThis as typeof globalThis & {
+  __qvVaultNotes__?: Map<string, unknown>;
+  __qvVaultReads__?: Map<string, { at: number; body: Record<string, unknown> }>;
+  __qvVaultReadsInFlight__?: Map<string, Promise<ReadOutcome>>;
+};
 const noteCache: Map<string, unknown> = (g.__qvVaultNotes__ ??= new Map());
 const readCache: Map<string, { at: number; body: Record<string, unknown> }> = (g.__qvVaultReads__ ??= new Map());
+/** One paid FileContentsQuery per file id at a time in this instance; parallel requests share it. */
+const readsInFlight: Map<string, Promise<ReadOutcome>> = (g.__qvVaultReadsInFlight__ ??= new Map());
 
 /** A finished note names this payment (stored), or a FILECREATE claim names it for another package (used). */
 async function paymentUsed(ids: string[], packSha: string): Promise<string | { file: string; detail: string } | null> {
@@ -105,8 +137,19 @@ export const Route = createFileRoute("/api/vault")({
           });
         }
         if (!/^0\.0\.[1-9]\d*$/.test(file)) return json({ ok: false, detail: "File id must look like 0.0.123." }, 400);
+        // One URL per file, so the CDN copy cannot be skipped with an extra query parameter.
+        if ([...url.searchParams.keys()].some((k) => k !== "file") || url.searchParams.getAll("file").length !== 1) {
+          return json({ ok: false, detail: "Send only ?file=0.0.123." }, 400);
+        }
         const cached = readCache.get(file);
-        if (cached && Date.now() - cached.at < 6 * HOUR) return json(cached.body);
+        if (cached && cached.body.ok === false && Date.now() - cached.at < 10 * 60_000) return notPackageJson(cached.body);
+        if (cached && cached.body.ok !== false && Date.now() - cached.at < 6 * HOUR) return packageJson(cached.body);
+        const pending = readsInFlight.get(file);
+        if (pending) {
+          const shared = await pending;
+          if (shared.status === 200) return packageJson(shared.body);
+          return shared.status === 400 ? notPackageJson(shared.body) : json(shared.body, shared.status);
+        }
         const lim = await rateLimit("vault-file", ip, 30, HOUR);
         if (!lim.ok) return limited(lim);
         const all = await rateLimit("vault-file-all", "all", 400, HOUR);
@@ -114,29 +157,44 @@ export const Route = createFileRoute("/api/vault")({
         const known = await isVaultFile(file);
         if (known === null) return json({ ok: false, retry: true, detail: "The mirror did not answer. Try again in a few seconds." }, 503);
         if (!known) return json({ ok: false, detail: "That file id is not a vault package this desk wrote. The desk pays for each file read, so it reads only its own vault files." }, 404);
-        const { vaultReadGate } = await import("@/lib/qvitrn/vault-guard.server");
-        const readGate = await vaultReadGate();
-        if (!readGate.ok) return json({ ok: false, retry: false, detail: readGate.detail }, readGate.status);
-        const { readPackageFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
-        const read = await readPackageFile(file);
-        if (!read.ok) return json(read, 400);
-        const body = {
-          ok: true,
-          file,
-          pack: read.pack,
-          bytes: read.bytes,
-          packSha384: read.packSha384,
-          source: read.source,
-          mirrorRest: false,
-          mirrorFileRoute: 404,
-          retrieval: "FileContentsQuery",
-          mirrorNote: "The public mirror route /api/v1/files/{id} returns 404. Hedera does not serve file bytes there. These bytes are a FileContentsQuery.",
-        };
-        if (read.bytes <= 1_100_000) {
-          readCache.set(file, { at: Date.now(), body });
+        const work = (async (): Promise<ReadOutcome> => {
+          const { vaultReadGate } = await import("@/lib/qvitrn/vault-guard.server");
+          const readGate = await vaultReadGate();
+          if (!readGate.ok) return { status: readGate.status, body: { ok: false, retry: false, detail: readGate.detail } };
+          const { readPackageFile } = await import("@/lib/qvitrn/vault-ledger.mjs");
+          const read = await readPackageFile(file);
+          if (!read.ok) return { status: 400, body: { ...read } };
+          const body = {
+            ok: true,
+            file,
+            pack: read.pack,
+            bytes: read.bytes,
+            packSha384: read.packSha384,
+            source: read.source,
+            mirrorRest: false,
+            mirrorFileRoute: 404,
+            retrieval: "FileContentsQuery",
+            mirrorNote: "The public mirror route /api/v1/files/{id} returns 404. Hedera does not serve file bytes there. These bytes are a FileContentsQuery.",
+          };
+          return { status: 200, body };
+        })();
+        readsInFlight.set(file, work);
+        let done: ReadOutcome;
+        try {
+          done = await work;
+        } finally {
+          readsInFlight.delete(file);
+        }
+        if (done.status === 400) {
+          readCache.set(file, { at: Date.now(), body: { ...done.body, ok: false } });
+          return notPackageJson(done.body);
+        }
+        if (done.status !== 200) return json(done.body, done.status);
+        if (Number(done.body.bytes) <= 1_100_000) {
+          readCache.set(file, { at: Date.now(), body: done.body });
           if (readCache.size > 40) readCache.delete(readCache.keys().next().value as string);
         }
-        return json(body);
+        return packageJson(done.body);
       },
       POST: async ({ request }) => {
         if (Number(request.headers.get("content-length") ?? 0) > VAULT_HTTP_BODY_MAX) return json({ ok: false, detail: "Body too large." }, 413);
