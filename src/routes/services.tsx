@@ -62,7 +62,7 @@ const rows = [
     where: "Batch",
     to: "/batch" as const,
     price: "Not sold",
-    note: "One ML-DSA-87 and one SLH-DSA-SHA2-256f over a SHA-512 list. Local only. It does not replace the ML-DSA-65 topic stamp.",
+    note: "One ML-DSA-87 and one SLH-DSA-SHA2-256f over a SHA-512 list. The same local seal is on Batch, Stamp, and Check. It does not replace the ML-DSA-65 topic stamp.",
   },
   {
     name: "Slip, service, and folio desks",
@@ -70,6 +70,13 @@ const rows = [
     to: "/recovery" as const,
     price: "Not sold",
     note: "Paper is an unwrap key, not a share. A hold check is not the share. A contact field can be shown without the other field. Not a mailbox, calendar, hosted alias, or identity login.",
+  },
+  {
+    name: "Claimant binding and lattice note",
+    where: "Recovery",
+    to: "/vault" as const,
+    price: "Not sold",
+    note: "A guardian wraps a share only to an owner-signed ML-KEM key. Revocation deals a new epoch. The lattice note is qv-vault@4 and does not open a .qvault.",
   },
 ];
 

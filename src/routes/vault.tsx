@@ -21,6 +21,7 @@ import {
   vaultStoreMessage,
 } from "@/lib/qvitrn/vault-core.mjs";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
+import { LatticeNote } from "@/components/vault/lattice-note";
 
 export const Route = createFileRoute("/vault")({ component: VaultPage });
 
@@ -501,6 +502,8 @@ function VaultPage() {
           A file up to {(VAULT_MAX_PLAIN / (1024 * 1024)).toFixed(0)} MB stays in that .qvault on your computer. Hedera's file cap is 1,048,576 bytes, so the optional on-chain copy is the same ciphertext only when the package is under {HEDERA_FILE_MAX.toLocaleString()} bytes, and the file key is then removed. Hedera and this server never receive the secret, so they cannot open it. If this site is shut down, keep the .qvault and vault-keys.json. <span className="font-mono">node scripts/vault-open.mjs file.qvault vault-keys.json</span> opens them without the site. This is not a claim that every future attack is impossible. Lose the secret and nobody can open the file. The wallet that pays the file fee is still a classical Hedera key. Need test QVUSD first? <Link className="underline" to="/swap">Swap HBAR for QVUSD</Link>.
         </p>
       </header>
+
+      <LatticeNote />
 
       <section className="flex flex-col gap-3 border border-ink p-4">
         <h2 className="font-serif text-2xl">1. Key</h2>

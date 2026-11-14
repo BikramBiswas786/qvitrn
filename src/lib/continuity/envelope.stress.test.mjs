@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import {
+  applySpentLog,
+  authorizeFromOwner,
+  authorizeOnSession,
   claimantOpenFromPack,
   createClaimant,
   createGuardianIdentity,
@@ -11,17 +14,31 @@ import {
   recoverWithReleases,
   releaseFromIdentity,
   releaseShare,
+  revokeAndReshare,
+  revokeGuardianAndReshare,
+  settleRecovery,
+  spentLogFromReleases,
   verifyBundle,
+  verifyRecoveryReceipt,
 } from "./envelope.mjs";
 
 const SECRET = "canary-secret-do-not-publish-9f3a";
 
-/** @param {string} value */
 function unb64(value) {
   const raw = atob(value);
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
   return out;
+}
+
+function ticketFor(owner, publicKey) {
+  const auth = authorizeFromOwner(owner.ownerSigning, owner.publicPack, publicKey);
+  assert.equal(auth.ok, true, auth.detail);
+  return auth.auth;
+}
+
+function releaseTo(identity, owner, publicKey, auth) {
+  return releaseFromIdentity(identity, owner.publicPack, publicKey, auth ?? ticketFor(owner, publicKey));
 }
 
 async function sealed(plaintext = SECRET) {
@@ -37,6 +54,7 @@ test("public pack does not carry the file text", async () => {
   const wire = JSON.stringify(owner.publicPack);
   assert.equal(wire.includes(SECRET), false);
   assert.equal(wire.includes("secretKey"), false);
+  assert.equal(wire.includes(owner.ownerSigning.dsaSkB64), false);
   assert.match(owner.publicPack.plaintextCommitment, /^sha384:[0-9a-f]{96}$/);
   const primary = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
   assert.equal(primary.ok, true);
@@ -61,12 +79,18 @@ test("threshold, replay, same guardian twice, and garbage releases fail closed",
   const claimant = createClaimant();
   const pk = unb64(claimant.publicCard.publicKeyB64);
   const sk = unb64(claimant.secretKeyB64);
-  const first = releaseFromIdentity(made[0].identity, owner.publicPack, pk);
-  const second = releaseFromIdentity(made[1].identity, owner.publicPack, pk);
-  const third = releaseFromIdentity(made[2].identity, owner.publicPack, pk);
+  const auth = ticketFor(owner, pk);
+  assert.equal(releaseFromIdentity(made[0].identity, owner.publicPack, pk).ok, false);
+  const attacker = ml_kem768.keygen();
+  assert.equal(releaseFromIdentity(made[0].identity, owner.publicPack, attacker.publicKey, auth).ok, false);
+  const first = releaseTo(made[0].identity, owner, pk, auth);
+  const second = releaseTo(made[1].identity, owner, pk, auth);
+  const third = releaseTo(made[2].identity, owner, pk, auth);
+  assert.equal(first.ok, true, first.detail);
   assert.equal((await claimantOpenFromPack(owner.publicPack, [first], sk)).ok, false);
   assert.equal((await claimantOpenFromPack(owner.publicPack, [first, first], sk)).ok, false);
-  const again = releaseFromIdentity(made[0].identity, owner.publicPack, pk);
+  const again = releaseTo(made[0].identity, owner, pk, auth);
+  assert.equal(again.ok, false);
   assert.equal((await claimantOpenFromPack(owner.publicPack, [first, again], sk)).ok, false);
   const reversed = await claimantOpenFromPack(owner.publicPack, [second, first], sk);
   assert.equal(reversed.ok, true);
@@ -81,7 +105,7 @@ test("threshold, replay, same guardian twice, and garbage releases fail closed",
   assert.equal((await claimantOpenFromPack(owner.publicPack, [first, flipped], sk)).ok, false);
   const otherFile = await sealed("other-file-canary");
   const foreignPk = unb64(createClaimant().publicCard.publicKeyB64);
-  const foreign = releaseFromIdentity(otherFile.made[1].identity, otherFile.owner.publicPack, pk);
+  const foreign = releaseTo(otherFile.made[1].identity, otherFile.owner, pk, ticketFor(otherFile.owner, pk));
   assert.equal(foreign.ok, true);
   assert.equal((await claimantOpenFromPack(owner.publicPack, [first, foreign], sk)).ok, false);
   assert.equal(foreignPk.length > 0, true);
@@ -95,9 +119,10 @@ test("unicode, empty, and a long file round-trip without publishing the text", a
     if (plaintext.length > 0) assert.equal(wire.includes(plaintext.slice(0, 24)), false);
     const claimant = createClaimant();
     const pk = unb64(claimant.publicCard.publicKeyB64);
+    const auth = ticketFor(owner, pk);
     const opened = await claimantOpenFromPack(
       owner.publicPack,
-      [releaseFromIdentity(made[0].identity, owner.publicPack, pk), releaseFromIdentity(made[2].identity, owner.publicPack, pk)],
+      [releaseTo(made[0].identity, owner, pk, auth), releaseTo(made[2].identity, owner, pk, auth)],
       unb64(claimant.secretKeyB64),
     );
     assert.equal(opened.ok, true, opened.detail);
@@ -113,11 +138,115 @@ test("a tampered envelope and a bad primary key do not open", async () => {
   broken.envelope.signatures.mlDsa65.value = `${broken.envelope.signatures.mlDsa65.value.slice(0, -2)}aa`;
   assert.equal(verifyBundle(broken).ok, false);
   const claimant = ml_kem768.keygen();
-  const one = releaseShare(session, 1, claimant.publicKey);
-  const two = releaseShare(session, 2, claimant.publicKey);
+  const auth = authorizeOnSession(session, claimant.publicKey);
+  const one = releaseShare(session, 1, claimant.publicKey, auth.auth);
+  const two = releaseShare(session, 2, claimant.publicKey, auth.auth);
   const bad = { ...two, wrappedShare: `${two.wrappedShare.slice(0, -4)}AAAA` };
   assert.equal((await recoverWithReleases(session, [one, bad], claimant.secretKey)).ok, false);
   const opened = await recoverWithReleases(session, [one, two], claimant.secretKey);
   assert.equal(opened.ok, true);
   assert.equal(opened.plaintext, "tamper-canary");
+});
+
+test("owner-dealt reshare kills old releases and keeps the file digest", async () => {
+  const { made, owner } = await sealed("reshare-pack");
+  const claimant = createClaimant();
+  const pk = unb64(claimant.publicCard.publicKeyB64);
+  const sk = unb64(claimant.secretKeyB64);
+  const auth = ticketFor(owner, pk);
+  const left = releaseTo(made[0].identity, owner, pk, auth);
+  const right = releaseTo(made[1].identity, owner, pk, auth);
+  assert.equal((await claimantOpenFromPack(owner.publicPack, [left, right], sk)).ok, true);
+  const replacement = createGuardianIdentity(3);
+  const deal = await revokeGuardianAndReshare(owner.publicPack, owner.ownerKey, owner.ownerSigning, replacement.publicCard);
+  assert.equal(deal.ok, true, deal.detail);
+  assert.equal(deal.notDkg, true);
+  assert.equal(deal.notFeldmanVss, true);
+  assert.equal(deal.publicPack.envelope.packageDigest, owner.publicPack.envelope.packageDigest);
+  assert.equal(deal.publicPack.envelope.epoch, owner.publicPack.envelope.epoch + 1);
+  assert.equal(JSON.stringify(deal.publicPack).includes(owner.ownerSigning.dsaSkB64), false);
+  const stale = await claimantOpenFromPack(deal.publicPack, [left, right], sk);
+  assert.equal(stale.ok, false);
+  const next = ticketFor({ ...owner, publicPack: deal.publicPack }, pk);
+  const rebound = await claimantOpenFromPack(
+    deal.publicPack,
+    [releaseTo(made[0].identity, { ...owner, publicPack: deal.publicPack }, pk, next), releaseTo(made[1].identity, { ...owner, publicPack: deal.publicPack }, pk, next)],
+    sk,
+  );
+  assert.equal(rebound.ok, true, rebound.detail);
+  assert.equal(rebound.plaintext, "reshare-pack");
+  const retired = releaseFromIdentity(made[2].identity, deal.publicPack, pk, next);
+  assert.equal(retired.ok, false);
+  const session = await createSession("reshare-session");
+  const sessionKey = ml_kem768.keygen();
+  const sessionAuth = authorizeOnSession(session, sessionKey.publicKey).auth;
+  const beforeDigest = session.packageDigest;
+  const a = releaseShare(session, 1, sessionKey.publicKey, sessionAuth);
+  const b = releaseShare(session, 2, sessionKey.publicKey, sessionAuth);
+  assert.equal((await recoverWithReleases(session, [a, b], sessionKey.secretKey)).ok, true);
+  const moved = await revokeAndReshare(session, 3);
+  assert.equal(moved.ok, true);
+  assert.equal(session.packageDigest, beforeDigest);
+  assert.equal((await recoverWithReleases(session, [a, b], sessionKey.secretKey)).ok, false);
+});
+
+test("settlement receipt keeps the digest, kills old releases on the new epoch, and does not recall the old envelope", async () => {
+  const { made, owner } = await sealed("settle-canary");
+  const claimant = createClaimant();
+  const pk = unb64(claimant.publicCard.publicKeyB64);
+  const sk = unb64(claimant.secretKeyB64);
+  const auth = ticketFor(owner, pk);
+  const left = releaseTo(made[0].identity, owner, pk, auth);
+  const right = releaseTo(made[1].identity, owner, pk, auth);
+  const settled = await settleRecovery(owner.publicPack, [left, right], sk);
+  assert.equal(settled.ok, true, settled.detail);
+  assert.equal(settled.publicPack.envelope.packageDigest, owner.publicPack.envelope.packageDigest);
+  assert.equal(settled.publicPack.envelope.ciphertext, owner.publicPack.envelope.ciphertext);
+  assert.equal(settled.plaintext, "settle-canary");
+  assert.equal(JSON.stringify(settled.publicPack).includes(settled.ownerSigning.dsaSkB64), false);
+  assert.equal((await claimantOpenFromPack(settled.publicPack, [left, right], sk)).ok, false);
+  const still = await claimantOpenFromPack(owner.publicPack, [left, right], sk);
+  assert.equal(still.ok, true);
+  assert.equal(still.plaintext, "settle-canary");
+  const checked = verifyRecoveryReceipt(settled.receipt, settled.publicPack);
+  assert.equal(checked.ok, true, checked.detail);
+  const swapped = verifyRecoveryReceipt({ ...settled.receipt, spentNonce: "other" }, settled.publicPack);
+  assert.equal(swapped.ok, false);
+  const holder = openPackWithOwnerKey(settled.publicPack, settled.ownerKey);
+  assert.equal(holder.ok, true, holder.detail);
+  assert.equal(holder.plaintext, "settle-canary");
+  const nextAuth = ticketFor({ ...owner, ownerSigning: settled.ownerSigning, publicPack: settled.publicPack }, pk);
+  const rebound = await claimantOpenFromPack(
+    settled.publicPack,
+    [
+      releaseTo(made[0].identity, { ...owner, publicPack: settled.publicPack }, pk, nextAuth),
+      releaseTo(made[2].identity, { ...owner, publicPack: settled.publicPack }, pk, nextAuth),
+    ],
+    sk,
+  );
+  assert.equal(rebound.ok, true, rebound.detail);
+});
+
+test("a spent log blocks only the guardian who imports it", async () => {
+  const { made, owner } = await sealed("spent-log-canary");
+  const claimant = createClaimant();
+  const pk = unb64(claimant.publicCard.publicKeyB64);
+  const auth = ticketFor(owner, pk);
+  const left = releaseTo(made[0].identity, owner, pk, auth);
+  assert.equal(left.ok, true, left.detail);
+  const logged = spentLogFromReleases([left]);
+  assert.equal(logged.ok, true);
+  const copy = structuredClone(made[0].identity);
+  delete copy.spentAuth;
+  assert.equal(releaseFromIdentity(copy, owner.publicPack, pk, auth).ok, true);
+  const twin = structuredClone(made[0].identity);
+  delete twin.spentAuth;
+  const applied = applySpentLog(twin, logged.log);
+  assert.equal(applied.ok, true);
+  assert.equal(applied.added, 1);
+  assert.equal(releaseFromIdentity(twin, owner.publicPack, pk, auth).ok, false);
+  const other = structuredClone(made[1].identity);
+  delete other.spentAuth;
+  assert.equal(applySpentLog(other, logged.log).added, 0);
+  assert.equal(releaseFromIdentity(other, owner.publicPack, pk, auth).ok, true);
 });

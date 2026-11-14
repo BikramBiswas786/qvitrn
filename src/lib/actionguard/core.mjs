@@ -1,10 +1,13 @@
 /**
  * Local synthetic ActionGuard core.
- * No network, no secrets, no live repository, no custom cryptography.
- * SHA-384 is from @noble/hashes. The local test signer is not a production signature.
+ * No network and no live repository write.
+ * Mock-stage needs RFC 9591 FROST (secp256k1, trusted dealer) and ML-DSA-87 plus SLH-DSA-SHA2-256f.
+ * SHA-384 is from @noble/hashes. demo_consistency_tag is not a production signature.
  */
 import { sha384 as sha384Bytes } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { dealQuorum, signQuorum, verifyQuorum } from "./frost.mjs";
+import { dealPq, signPq, verifyPq } from "./pq.mjs";
 
 export const STATES = [
   "PROPOSED",
@@ -168,6 +171,8 @@ export function evidencePackage(result) {
       "does not prove capture completeness",
       "does not prove code correctness",
       "does not prove a deployment was reversed",
+      "FROST quorum is classical secp256k1 from a trusted dealer, not distributed key generation, and not a post-quantum signature",
+      "the category-5 dual signature is one process, not two devices, and not a threshold post-quantum signature",
     ],
   };
   const packageDigest = `sha384:${sha384(JSON.stringify(body))}`;
@@ -179,16 +184,20 @@ export function evidencePackage(result) {
       keyId: "recomputable-demo-tag",
       value: sha384(`${packageDigest}|demo-consistency-tag`),
     },
+    frost: result.frost ?? null,
+    pq: result.pq ?? null,
   };
 }
 
 export function verifyPackage(pack) {
-  const { packageDigest, signature, ...body } = pack;
+  const { packageDigest, signature, frost, pq, ...body } = pack;
   const checks = {
     package_integrity: packageDigest === `sha384:${sha384(JSON.stringify(body))}`,
     demo_consistency_tag: signature
       ? signature.algorithm === "demo_consistency_tag" && signature.value === sha384(`${packageDigest}|demo-consistency-tag`)
       : false,
+    frost_quorum: verifyQuorum(frost, pack.patchDigest),
+    pq_dual: verifyPq(pq, pack.patchDigest),
     patch_digest_present: typeof pack.patchDigest === "string" && pack.patchDigest.startsWith("sha384:"),
     policy_recorded: Array.isArray(pack.policyRuleIds) && pack.policyRuleIds.length > 0,
     test_evidence_match: pack.checkResult === "passed" && pack.checkPatchDigest === pack.patchDigest,
@@ -201,6 +210,8 @@ export function verifyPackage(pack) {
   const lines = [
     { id: "package_integrity", status: checks.package_integrity ? "passed" : "failed" },
     { id: "demo_consistency_tag", status: checks.demo_consistency_tag ? "passed" : "failed" },
+    { id: "frost_quorum", status: checks.frost_quorum ? "passed" : "failed" },
+    { id: "pq_dual", status: checks.pq_dual ? "passed" : "failed" },
     { id: "patch_digest_present", status: checks.patch_digest_present ? "passed" : "failed" },
     { id: "policy_recorded", status: checks.policy_recorded ? "passed" : "failed" },
     { id: "test_evidence_match", status: checks.test_evidence_match ? "passed" : "failed" },
@@ -214,7 +225,7 @@ export function verifyPackage(pack) {
     checks,
     lines,
     limits: pack.limits ?? [],
-    note: "demo_consistency_tag is recomputed from the package. It is not an authenticity proof, a production signature, or evidence that a person or a repository signed this object.",
+    note: "demo_consistency_tag is recomputed from the package. It is not an authenticity proof. frost_quorum is classical secp256k1 from a trusted dealer. pq_dual is ML-DSA-87 and SLH-DSA-SHA2-256f in one process. Neither is distributed key generation, and neither means a repository signed this object.",
   };
 }
 
@@ -294,6 +305,7 @@ function handle(desk, command) {
   if (command.type === "propose") return propose(desk, command.proposal);
   if (command.type === "approve") return approve(desk, command);
   if (command.type === "check") return runCheck(desk, command);
+  if (command.type === "quorum") return bindQuorum(desk, command.actionId);
   if (command.type === "stage") return stage(desk, command.actionId);
   if (command.type === "recover") return recover(desk, command.actionId);
   if (command.type === "retarget") return retarget(desk, command);
@@ -416,6 +428,20 @@ function stage(desk, actionId) {
     return { ok: false, state: action.state, detail: "provider unavailable; not a success" };
   }
   if (action.state !== "CHECKS_PASSED") return { ok: false, state: action.state, detail: "stage only after matching checks" };
+  if (!action.frost || !verifyQuorum(action.frost, action.patchDigest)) {
+    return {
+      ok: false,
+      state: action.state,
+      detail: "stage needs a 2-of-3 FROST signature over this patch digest. Trusted dealer, not distributed key generation. No repository was written.",
+    };
+  }
+  if (!action.pq || !verifyPq(action.pq, action.patchDigest)) {
+    return {
+      ok: false,
+      state: action.state,
+      detail: "stage needs the category-5 dual signature as well as FROST. A classical quorum alone is not enough. No repository was written.",
+    };
+  }
   if (action.branch === "main") return { ok: false, state: "DENIED", detail: "protected default branch write refused" };
   const pr = {
     id: `mock-pr-${desk.prs.length + 1}`,
@@ -439,6 +465,27 @@ function stage(desk, actionId) {
   };
 }
 
+function bindQuorum(desk, actionId) {
+  const action = desk.actions.find((item) => item.id === actionId);
+  if (!action) return { ok: false, detail: "action missing" };
+  if (action.state !== "APPROVED" && action.state !== "CHECKS_PASSED") {
+    return { ok: false, state: action.state, detail: "quorum binds a digest only after approval" };
+  }
+  if (!desk.frostDeal) desk.frostDeal = dealQuorum();
+  if (!desk.pqKeys) desk.pqKeys = dealPq();
+  const proof = signQuorum(desk.frostDeal, action.patchDigest);
+  const pq = signPq(desk.pqKeys, action.patchDigest);
+  if (!verifyQuorum(proof, action.patchDigest) || !verifyPq(pq, action.patchDigest)) return { ok: false, detail: "quorum did not verify" };
+  action.frost = proof;
+  action.pq = pq;
+  event(desk, action.id, "quorum", "2-of-3 FROST plus category-5 dual signature");
+  return {
+    ok: true,
+    state: action.state,
+    detail: "2-of-3 FROST and a category-5 dual signature over this patch digest. FROST is a trusted dealer, not distributed key generation, and not post-quantum. The dual signature is one process. No repository was written.",
+  };
+}
+
 function recover(desk, actionId) {
   const action = desk.actions.find((item) => item.id === actionId);
   if (!action) return { ok: false, detail: "action missing" };
@@ -458,6 +505,8 @@ function retarget(desk, command) {
     action.state = "PROPOSED";
     action.approval = null;
     action.check = null;
+    action.frost = null;
+    action.pq = null;
     event(desk, action.id, "retarget", "patch changed; approval invalidated");
     return { ok: true, state: "PROPOSED", detail: "patch changed; prior approval dead" };
   }
@@ -481,6 +530,8 @@ export function packageForAction(desk, actionId) {
     execution: { providerRef: action.providerRef, observedDigest: action.observedDigest },
     check: action.check,
     recovery: action.recovery,
+    frost: action.frost ?? null,
+    pq: action.pq ?? null,
   });
 }
 

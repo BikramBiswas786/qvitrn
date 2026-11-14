@@ -25,6 +25,7 @@ import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
+import { QuantumBatch } from "@/components/batch/quantum";
 import { FileVault } from "@/components/qvitrn/file-vault";
 
 export const Route = createFileRoute("/stamp")({ component: Stamp });
@@ -271,6 +272,7 @@ function Stamp() {
           { to: "/products", label: "Products" },
         ]}
       />
+      <QuantumBatch />
       <QuickRun ids={["stamp"]} />
       <p className="text-base leading-relaxed text-muted">
         The text stays in this browser. The topic receives a SHA-384 of it, inside a job signed with ML-DSA-65. One

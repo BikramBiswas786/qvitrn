@@ -47,6 +47,7 @@ export type Command =
   | { type: "propose"; proposal: Record<string, unknown> }
   | { type: "approve"; actionId: string; approverId: string }
   | { type: "check"; actionId: string; check?: { id: string; patchDigest: string; result: string; runner: string } }
+  | { type: "quorum"; actionId: string }
   | { type: "stage"; actionId: string }
   | { type: "recover"; actionId: string }
   | { type: "retarget"; actionId: string; patch?: string; baseCommit?: string; baseMoved?: boolean }

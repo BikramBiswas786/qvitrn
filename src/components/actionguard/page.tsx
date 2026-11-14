@@ -37,6 +37,7 @@ export function ActionGuardPage() {
     const steps: Command[] = [
       { type: "approve", actionId: proposed.id, approverId: "ada-platform" },
       { type: "check", actionId: proposed.id },
+      { type: "quorum", actionId: proposed.id },
       { type: "stage", actionId: proposed.id },
     ];
     let current = desk;
@@ -82,7 +83,7 @@ export function ActionGuardPage() {
       <p className="font-mono text-xs tracking-widest text-seal uppercase">{desk.banner}</p>
       <h1 className="mt-2 font-serif text-4xl">Action Guard</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
-        Interactive simulated repository. Policy is deterministic. Approval binds one patch digest. A one-byte change invalidates the grant. No production writes.
+        Interactive simulated repository. Policy is deterministic. Approval binds one patch digest. Mock-stage also needs a 2-of-3 FROST signature and ML-DSA-87 plus SLH-DSA-SHA2-256f over that same digest. FROST alone does not stage. No production writes.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" onClick={executeTestRun}>
@@ -94,7 +95,7 @@ export function ActionGuardPage() {
       <div className="mt-4 grid gap-3 border border-ink bg-paper p-4 sm:grid-cols-3">
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here: safe path</p>
-          <p className="mt-1 text-sm">Run the walkthrough on src/receipt.ts. It moves from PROPOSED to locally checked to MOCK_STAGED. No PR, merge, or commit.</p>
+          <p className="mt-1 text-sm">Run the walkthrough on src/receipt.ts. It moves from PROPOSED to locally checked, then a trusted-dealer FROST quorum plus one category-5 pair, then MOCK_STAGED. No PR, merge, or commit.</p>
         </div>
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">What this does not do</p>
@@ -154,6 +155,7 @@ export function ActionGuardPage() {
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "approve", actionId: selected.id, approverId: "agent-ink" })}>Try agent self-approval</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "retarget", actionId: selected.id, patch: `${selected.patch} ` })}>Flip one byte</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "check", actionId: selected.id })}>Record matching tests</button>
+            <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "quorum", actionId: selected.id })}>Bind FROST and category-5</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={() => run({ type: "stage", actionId: selected.id }, "Timeline")}>Mock-stage this digest</button>
           </div>
         </section>
@@ -180,6 +182,8 @@ export function ActionGuardPage() {
           <ul className="mt-4 flex flex-col gap-2 text-sm leading-relaxed">
             <li>No live GitHub App, no secrets, no public ledger, no payment. The mock provider never writes to main.</li>
             <li>demo_consistency_tag is recomputed from the package. It is not an authenticity proof or a production signature.</li>
+            <li>FROST is RFC 9591 over secp256k1 from a trusted dealer in this tab. It is not post-quantum and not distributed key generation. A quantum break of secp256k1 breaks that quorum only.</li>
+            <li>The category-5 pair is ML-DSA-87 and SLH-DSA-SHA2-256f, one process, not two devices. FROST without that pair does not mock-stage. Neither writes a repository.</li>
             <li>There is no independent security review and no customer commitment. Zero interviews. Zero paid pilots.</li>
             <li>Real-world validation gate remains UNKNOWN until a real buyer, named operator, signed scope, and independent review exist.</li>
             <li>Hedera account authorization stays classical.</li>
@@ -200,7 +204,7 @@ function hint(state: string) {
   if (state === "HELD") return "Expected control. A workflow file stays held until mina-maintainer approves this exact digest. The maintainer button is a marked demo impersonation, not a GitHub review.";
   if (state === "DENIED") return "Expected control when the path is a secret. It cannot be approved. Remove the secret from the patch and rotate the credential in its secret manager.";
   if (state === "APPROVED") return "Record the mock tests against this exact digest.";
-  if (state === "CHECKS_PASSED") return "Mock-stage only. The provider will not write to main, open a pull request, or merge.";
+  if (state === "CHECKS_PASSED") return "Bind the 2-of-3 FROST quorum and the category-5 pair over this digest, then mock-stage. FROST alone is refused. No repository is written.";
   if (state === "MOCK_STAGED") return "The mock provider staged this digest. No pull request, merge, or commit occurred.";
   return state;
 }

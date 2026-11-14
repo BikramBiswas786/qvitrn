@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CategoryDesks } from "@/components/recovery/desks";
-import { createClaimant, createGuardianIdentity, createOwnerPack, legacyLostKey, openPackWithOwnerKey, releaseFromIdentity } from "@/lib/continuity/envelope.mjs";
+import { applySpentLog, authorizeFromOwner, createClaimant, createGuardianIdentity, createOwnerPack, legacyLostKey, openPackWithOwnerKey, releaseFromIdentity, revokeGuardianAndReshare, settleRecovery, spentLogFromReleases } from "@/lib/continuity/envelope.mjs";
 import { snapshot } from "@/lib/readiness/snapshot.mjs";
 
 type Report = Awaited<ReturnType<typeof snapshot>>;
@@ -29,6 +29,8 @@ export function RecoveryPage() {
   const [cardsText, setCardsText] = useState("");
   const [packText, setPackText] = useState("");
   const [claimantPublicText, setClaimantPublicText] = useState("");
+  const [authText, setAuthText] = useState("");
+  const [spentLogText, setSpentLogText] = useState("");
   const [role, setRole] = useState<Role>("guardian-1");
   const [recorded, setRecorded] = useState<{ gates?: { id: string; result: string; evidence: string }[] } | null>(null);
   const lost = legacyLostKey();
@@ -69,7 +71,7 @@ export function RecoveryPage() {
       return;
     }
     setPack(owner);
-    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey });
+    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
     setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. The owner key stayed in this browser. Guardian secrets were not in those cards." : opened.detail);
   }
@@ -97,16 +99,17 @@ export function RecoveryPage() {
       return;
     }
     setPack(owner);
+    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
     downloadJson("public-pack.json", owner.publicPack);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
-    setProfileNote(opened.ok ? "Owner key opened the synthetic file. Ciphertext is in the public pack. Guardian secrets are not." : opened.detail);
+    setProfileNote(opened.ok ? "Owner key opened the synthetic file. Ciphertext is in the public pack. The owner signing key stayed in this browser. Guardian secrets are not in the pack." : opened.detail);
   }
 
   function makeClaimant() {
     const next = createClaimant();
     setClaimant(next);
     writeRole("claimant", next);
-    setProfileNote("Claimant one-time public key is ready in this tab. A guardian releases a share to that public key only.");
+    setProfileNote("Claimant one-time public key is ready in this tab. The owner must sign an authorization for this exact key before a guardian will release.");
   }
 
   function releaseStored() {
@@ -118,9 +121,10 @@ export function RecoveryPage() {
     try {
       const importedPack = JSON.parse(packText);
       const card = JSON.parse(claimantPublicText);
-      const release = releaseFromIdentity(stored.identity, importedPack, unb64(card.publicKeyB64));
+      const auth = JSON.parse(authText);
+      const release = releaseFromIdentity(stored.identity, importedPack, unb64(card.publicKeyB64 || card.publicCard?.publicKeyB64), auth);
       if (!release.ok) {
-        setError(release.detail ?? "release failed");
+        setError("detail" in release && release.detail ? release.detail : "release failed");
         return;
       }
       writeRole(`${role}:release`, release);
@@ -150,17 +154,81 @@ export function RecoveryPage() {
 
   function localRelease(index: number) {
     const identity = identities[index]?.identity;
-    if (!identity || !pack?.ok || !claimant) {
-      setError("Need the guardian identity, the public pack, and a claimant public key in this tab.");
+    if (!identity || !pack?.ok || !pack.ownerSigning || !claimant) {
+      setError("Need the guardian identity, the public pack, the owner signing key, and a claimant public key in this tab.");
       return;
     }
-    const release = releaseFromIdentity(identity, pack.publicPack, unb64(claimant.publicCard.publicKeyB64));
+    const auth = authorizeFromOwner(pack.ownerSigning, pack.publicPack, unb64(claimant.publicCard.publicKeyB64));
+    if (!auth.ok || !auth.auth) {
+      setError(auth.detail ?? "authorization failed");
+      return;
+    }
+    const release = releaseFromIdentity(identity, pack.publicPack, unb64(claimant.publicCard.publicKeyB64), auth.auth);
     if (!release.ok) {
-      setError(release.detail ?? "release failed");
+      setError("detail" in release && release.detail ? release.detail : "release failed");
       return;
     }
     downloadJson(`release-${index}.json`, release);
     setProfileNote(`Guardian ${index} release downloaded. Paste two release objects as a JSON array, then open. One release must fail.`);
+  }
+
+  function authorizeShownClaimant() {
+    const signing = pack?.ok ? pack.ownerSigning : readRole("owner")?.ownerSigning;
+    const publicPack = pack?.ok ? pack.publicPack : readRole("owner")?.publicPack;
+    if (!signing || !publicPack) {
+      setError("Seal a pack in this profile first. The signing key stays here and is not in the public pack.");
+      return;
+    }
+    try {
+      const raw = claimant?.publicCard?.publicKeyB64
+        ? claimant.publicCard.publicKeyB64
+        : (() => {
+            const card = JSON.parse(claimantPublicText);
+            return card.publicKeyB64 || card.publicCard?.publicKeyB64;
+          })();
+      if (!raw) {
+        setError("Create a claimant key in this tab, or paste the claimant public card.");
+        return;
+      }
+      const auth = authorizeFromOwner(signing, publicPack, unb64(raw));
+      if (!auth.ok || !auth.auth) {
+        setError(auth.detail ?? "authorization failed");
+        return;
+      }
+      downloadJson("claimant-auth.json", auth.auth);
+      setAuthText(JSON.stringify(auth.auth, null, 2));
+      setProfileNote("Claimant authorization downloaded. It names one public key, this epoch, and this file digest. It has no share and no signing secret. A different key cannot use it.");
+    } catch {
+      setError("Claimant public card was not usable.");
+    }
+  }
+
+  async function reshareGuardian3() {
+    const stored = readRole("owner");
+    const publicPack = pack?.ok ? pack.publicPack : stored?.publicPack;
+    const ownerKey = pack?.ok ? pack.ownerKey : stored?.ownerKey;
+    const ownerSigning = pack?.ok ? pack.ownerSigning : stored?.ownerSigning;
+    if (!publicPack || !ownerKey || !ownerSigning) {
+      setError("Reshare needs the owner key and the owner signing key in this profile.");
+      return;
+    }
+    const replacement = createGuardianIdentity(3);
+    if (!replacement.ok) {
+      setError(replacement.detail ?? "replacement key failed");
+      return;
+    }
+    const result = await revokeGuardianAndReshare(publicPack, ownerKey, ownerSigning, replacement.publicCard);
+    if (!result.ok || !result.publicPack) {
+      setError(result.detail ?? "reshare failed");
+      return;
+    }
+    setPack({ ok: true, publicPack: result.publicPack, ownerKey, ownerSigning });
+    writeRole("owner", { publicPack: result.publicPack, ownerKey, ownerSigning });
+    writeRole("guardian-3", { identity: replacement.identity, publicCard: replacement.publicCard });
+    downloadJson("public-pack.json", result.publicPack);
+    downloadJson("guardian-3-replacement-identity.json", replacement.identity);
+    setIdentities((current) => ({ ...current, 3: replacement }));
+    setProfileNote(`${result.detail} Old releases stay on the previous epoch and do not open.`);
   }
 
   async function openFromReleases() {
@@ -176,6 +244,101 @@ export function RecoveryPage() {
       setProfileNote(opened.ok ? `Opened: ${opened.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : opened.detail);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "release JSON was not usable");
+    }
+  }
+
+  async function settleFromReleases() {
+    const storedClaimant = claimant ?? readRole("claimant");
+    const publicPack = pack?.ok
+      ? pack.publicPack
+      : (() => {
+          try {
+            return JSON.parse(packText);
+          } catch {
+            return null;
+          }
+        })();
+    if (!storedClaimant?.secretKeyB64 || !publicPack) {
+      setError("Settlement needs the claimant secret and the public pack in this profile.");
+      return;
+    }
+    try {
+      const parsed = JSON.parse(releaseText);
+      const releases = Array.isArray(parsed) ? parsed : [parsed];
+      const settled = await settleRecovery(publicPack, releases, unb64(storedClaimant.secretKeyB64));
+      if (!settled.ok || !("receipt" in settled) || !settled.publicPack || !settled.ownerKey || !settled.ownerSigning || !settled.receipt) {
+        setError(settled.detail ?? "settlement failed");
+        return;
+      }
+      setPack({ ok: true, publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
+      writeRole("owner", { publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
+      downloadJson("settled-public-pack.json", settled.publicPack);
+      downloadJson("new-holder-key.json", settled.ownerKey);
+      downloadJson("recovery-receipt.json", settled.receipt);
+      const logged = spentLogFromReleases(releases);
+      if (logged.ok) downloadJson("spent-log.json", logged.log);
+      setProfileNote(`${settled.detail} The new holder key is a separate download. The old envelope, if someone kept it, still opens.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "settlement input was not usable");
+    }
+  }
+
+  function downloadSpentLog() {
+    try {
+      const parsed = JSON.parse(releaseText);
+      const releases = Array.isArray(parsed) ? parsed : [parsed];
+      const logged = spentLogFromReleases(releases);
+      if (!logged.ok || !logged.log) {
+        setError(logged.detail ?? "no spent log");
+        return;
+      }
+      setSpentLogText(JSON.stringify(logged.log, null, 2));
+      downloadJson("spent-log.json", logged.log);
+      setProfileNote("Spent log downloaded. It has nonces, not shares. A guardian who imports it will not issue that nonce again. A guardian who skips it still can.");
+    } catch {
+      setError("Release JSON was not usable.");
+    }
+  }
+
+  function importSpentLog() {
+    const stored = readRole(role);
+    if (!stored?.identity) {
+      setError("Import the log on the guardian profile that holds that guardian's identity.");
+      return;
+    }
+    try {
+      const log = JSON.parse(spentLogText);
+      const applied = applySpentLog(stored.identity, log);
+      if (!applied.ok) {
+        setError(applied.detail ?? "spent log was not usable");
+        return;
+      }
+      writeRole(role, stored);
+      setProfileNote(applied.detail);
+    } catch {
+      setError("Spent log was not JSON.");
+    }
+  }
+
+  function importClaimantKey() {
+    setError("");
+    try {
+      const parsed = JSON.parse(claimantPublicText);
+      if (parsed?.type === "qv-guardian-identity@1" || parsed?.identity?.type === "qv-guardian-identity@1") {
+        setError("That file is a guardian identity. It stays on the guardian profile.");
+        return;
+      }
+      if (!parsed?.secretKeyB64 || !parsed?.publicCard?.publicKeyB64) {
+        setError("This profile needs the claimant key file: the one-time public card and its secret.");
+        return;
+      }
+      const next = { publicCard: parsed.publicCard, secretKeyB64: parsed.secretKeyB64 };
+      writeRole("claimant", next);
+      setClaimant(next);
+      setRole("claimant");
+      setProfileNote("Claimant key imported into this profile. No guardian secret was stored.");
+    } catch {
+      setError("Claimant key file was not JSON.");
     }
   }
 
@@ -243,7 +406,7 @@ export function RecoveryPage() {
       <section className="mt-6 border border-ink p-4">
         <h2 className="font-serif text-2xl">Separate key generation</h2>
         <p className="mt-2 text-sm">
-          Each guardian button creates that guardian's ML-KEM key in this tab and downloads a public card plus an identity file. The owner seals a synthetic file to the three public cards only. Two guardian releases open it. One does not. Doing every step in this tab is still one process. The recorded three-process ceremony is a separate run.
+          Each guardian button creates that guardian's ML-KEM key in this tab and downloads a public card plus an identity file. The owner signs one claimant public key, the epoch, and the file digest. A guardian will not wrap a share to a bare key. Revoking guardian 3 deals a new root at the next epoch. Old releases do not open that epoch. Settlement writes a new holder key and a receipt. The spent log is unsigned and cooperative. Doing every step in this tab is still one process. This is not distributed key generation and not Feldman verifiable secret sharing. The older lattice desk above is a different file and does not open this pack.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {[1, 2, 3].map((index) => (
@@ -257,14 +420,26 @@ export function RecoveryPage() {
           <button type="button" data-testid="new-claimant" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={makeClaimant}>
             New claimant key
           </button>
+          <button type="button" data-testid="authorize-claimant" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={authorizeShownClaimant}>
+            Authorize this claimant
+          </button>
           <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!pack || !claimant} onClick={() => localRelease(1)}>
             Release guardian 1
           </button>
           <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!pack || !claimant} onClick={() => localRelease(2)}>
             Release guardian 2
           </button>
+          <button type="button" data-testid="reshare-guardian-3" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={reshareGuardian3}>
+            Revoke guardian 3 and reshare
+          </button>
           <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={openFromReleases}>
             Open from pasted releases
+          </button>
+          <button type="button" data-testid="settle-recovery" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={settleFromReleases}>
+            Settle into a new holder
+          </button>
+          <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={downloadSpentLog}>
+            Download spent log
           </button>
         </div>
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="releases">
@@ -296,8 +471,10 @@ export function RecoveryPage() {
           <li>On each guardian profile, generate that guardian. Keep the secret. Move only the public JSON.</li>
           <li>On the owner profile, paste the three public cards and seal. Move only public-pack.json.</li>
           <li>On the claimant profile, create a claimant key and move only the public card.</li>
-          <li>On two guardian profiles, paste the pack and the claimant public key, then download a release.</li>
-          <li>On the claimant profile, paste two releases and open. One release must fail.</li>
+          <li>On the owner profile, paste that public card and authorize it. Move only the authorization. It is not a share.</li>
+          <li>On two guardian profiles, paste the pack, the claimant public key, and the authorization, then download a release.</li>
+          <li>On the claimant profile, paste two releases and open. One release must fail. Settle only if this holder should become the new primary. The receipt does not erase a copy of the old pack.</li>
+          <li>Move the spent log to a guardian profile and import it. That guardian will not issue the same nonce again. Skipping the import does not.</li>
         </ol>
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="cards">
           Owner: three guardian public cards as a JSON array
@@ -314,9 +491,23 @@ export function RecoveryPage() {
           Guardian: claimant public card
         </label>
         <textarea id="claimant-public" data-testid="claimant-public" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={claimantPublicText} onChange={(event) => setClaimantPublicText(event.target.value)} />
+        <label className="mt-3 block font-mono text-xs text-muted" htmlFor="claimant-auth">
+          Guardian: owner authorization for this claimant
+        </label>
+        <textarea id="claimant-auth" data-testid="claimant-auth" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={authText} onChange={(event) => setAuthText(event.target.value)} />
+        <label className="mt-3 block font-mono text-xs text-muted" htmlFor="spent-log">
+          Guardian: spent log from the claimant
+        </label>
+        <textarea id="spent-log" data-testid="spent-log" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={spentLogText} onChange={(event) => setSpentLogText(event.target.value)} />
+        <button type="button" data-testid="import-spent-log" className="mt-2 min-h-11 border border-line px-3 font-mono text-xs" onClick={importSpentLog}>
+          Import spent log into this guardian
+        </button>
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" data-testid="release-stored" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={releaseStored}>
             Release this profile's share
+          </button>
+          <button type="button" data-testid="import-claimant" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={importClaimantKey}>
+            Import claimant key into this empty profile
           </button>
           <button type="button" data-testid="open-pasted" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={openPastedPack}>
             Open pasted pack

@@ -3,6 +3,7 @@ import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import {
   assertNoDuplicateKeys,
+  authorizeOnSession,
   canonical,
   compromise,
   corruptShare,
@@ -29,9 +30,9 @@ test("separated guardian keygens open from public cards only", async () => {
   for (const step of report.steps) assert.equal(step.ok, true, `${step.id} ${step.actual}`);
   assert.equal(report.paidPilot, false);
   assert.equal(report.provenIndependentDevices, false);
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "separated-keygen").result, "PASS");
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "real-world-validation").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "separated-keygen").result, "PASS");
+  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation").result, "UNKNOWN");
 });
 
 test("file handoff moves only public cards and releases", async () => {
@@ -40,17 +41,17 @@ test("file handoff moves only public cards and releases", async () => {
   assert.equal(report.paidPilot, false);
   assert.equal(report.provenIndependentDevices, false);
   assert.equal(report.ceremony, "SERIALIZED_HANDOFF_ONE_PROCESS");
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "file-exchange-handoff").result, "PASS");
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "file-exchange-handoff").result, "PASS");
+  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
 });
 
 test("profile kits open with two artifacts and do not claim three devices", async () => {
   const report = await rehearseProfiles("profile-canary");
   for (const step of report.steps) assert.equal(step.ok, true, `${step.id} ${step.actual}`);
   assert.equal(report.provenIndependentDevices, false);
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "real-world-validation").result, "UNKNOWN");
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "profile-artifact-exchange").result, "PASS");
+  assert.equal(report.gates.find((gate) => gate.id === "multi-device-ceremony").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "profile-artifact-exchange").result, "PASS");
 });
 
 test("synthetic continuity rehearsal", async () => {
@@ -58,7 +59,7 @@ test("synthetic continuity rehearsal", async () => {
   assert.equal(report.liveProvider, false);
   assert.equal(report.network, false);
   for (const step of report.steps) assert.equal(step.ok, true, `${step.id} ${step.actual}`);
-  assert.equal(report.gates.find((/** @type {{ id: string, result: string }} */ gate) => gate.id === "real-world-validation").result, "UNKNOWN");
+  assert.equal(report.gates.find((gate) => gate.id === "real-world-validation").result, "UNKNOWN");
   assert.equal(report.bundle.envelope.liveProvider, false);
   assert.equal(report.verified.checks.external_proof_unavailable, true);
   assert.equal(report.bundle.envelope.dualSignature, "SIMULATED_DUAL_SIGNATURE");
@@ -68,16 +69,25 @@ test("one share, a bad share, and a swapped file release fail closed", async () 
   const session = await createSession("file-a");
   const other = await createSession("file-b");
   const claimant = ml_kem768.keygen();
-  const alone = releaseShare(session, 1, claimant.publicKey);
+  const auth = authorizeOnSession(session, claimant.publicKey);
+  assert.equal(auth.ok, true);
+  assert.equal(releaseShare(session, 1, claimant.publicKey).ok, false);
+  const attacker = ml_kem768.keygen();
+  assert.equal(releaseShare(session, 1, attacker.publicKey, auth.auth).ok, false);
+  const alone = releaseShare(session, 1, claimant.publicKey, auth.auth);
   assert.equal((await recoverWithReleases(session, [alone], claimant.secretKey)).ok, false);
-  const second = releaseShare(session, 2, claimant.publicKey);
+  const second = releaseShare(session, 2, claimant.publicKey, auth.auth);
+  const opened = await recoverWithReleases(session, [alone, second], claimant.secretKey);
+  assert.equal(opened.ok, true);
+  assert.equal(opened.plaintext, "file-a");
   const corrupted = corruptShare(second);
   assert.equal((await recoverWithReleases(session, [alone, corrupted], claimant.secretKey)).ok, false);
-  const foreign = releaseShare(other, 2, claimant.publicKey);
+  const foreignAuth = authorizeOnSession(other, claimant.publicKey);
+  const foreign = releaseShare(other, 2, claimant.publicKey, foreignAuth.auth);
   assert.equal((await recoverWithReleases(session, [alone, foreign], claimant.secretKey)).ok, false);
   session.guardians[2].state = "REVOKED";
   currentEnvelope(session).shares[2].state = "REVOKED";
-  assert.equal(releaseShare(session, 3, claimant.publicKey).ok, false);
+  assert.equal(releaseShare(session, 3, claimant.publicKey, auth.auth).ok, false);
 });
 
 test("rotation keeps ciphertext and compromise does not pretend a rewrap is enough", async () => {

@@ -6,6 +6,7 @@ import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { consumeCanonical, sha384Text } from "@/lib/qvitrn/hash";
 import { formatMicroUsd } from "@/lib/qvitrn/royalty";
 import { QuickRun } from "@/components/qvitrn/quick-run";
+import { QuantumBatch } from "@/components/batch/quantum";
 
 export const Route = createFileRoute("/check")({ component: Check });
 
@@ -64,6 +65,7 @@ function Check() {
         {TOPIC_ID} and reports a match. It does not submit a transaction, and it does not see a signature. A match
         means that digest was written. It does not mean quantum hardware ran.
       </p>
+      <QuantumBatch mode="check" />
       <label className="flex flex-col gap-1">
         <span className="font-mono text-xs tracking-widest text-faint uppercase">Document</span>
         <textarea

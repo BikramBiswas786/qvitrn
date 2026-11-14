@@ -24,19 +24,30 @@ function actionGuardDrill() {
   const safe = /** @type {GuardAction} */ (start.actions.find((item) => item.paths[0] === "src/receipt.ts"));
   const denied = dispatch(start, { type: "approve", actionId: secret.id, approverId: "mina-maintainer" });
   const self = dispatch(start, { type: "approve", actionId: safe.id, approverId: "agent-ink" });
+  const approved = dispatch(start, { type: "approve", actionId: safe.id, approverId: "ada-platform" });
+  const checked = dispatch(approved.desk, { type: "check", actionId: safe.id });
+  const bareStage = dispatch(checked.desk, { type: "stage", actionId: safe.id });
   let desk = start;
+  let frostOnly = null;
   /** @type {Command[]} */
   const walk = [
     { type: "approve", actionId: safe.id, approverId: "ada-platform" },
     { type: "check", actionId: safe.id },
+    { type: "quorum", actionId: safe.id },
     { type: "stage", actionId: safe.id },
   ];
   let walkOk = true;
   for (const command of walk) {
+    if (command.type === "stage" && !frostOnly) {
+      frostOnly = structuredClone(desk);
+      const target = frostOnly.actions.find((item) => item.id === safe.id);
+      if (target) target.pq = null;
+    }
     const out = dispatch(desk, command);
     desk = out.desk;
     if (out.result.ok === false) walkOk = false;
   }
+  const frostAlone = frostOnly ? dispatch(frostOnly, { type: "stage", actionId: safe.id }) : { result: { ok: true, detail: "missing" }, desk };
   const staged = /** @type {GuardAction} */ (desk.actions.find((item) => item.id === safe.id));
   const pack = /** @type {Record<string, any>} */ (packageForAction(desk, safe.id));
   const verified = verifyPackage(pack);
@@ -45,7 +56,10 @@ function actionGuardDrill() {
     step("secret-stays-denied", secret.state === "DENIED" && denied.result.ok === false && /** @type {GuardAction} */ (denied.desk.actions.find((item) => item.id === secret.id)).state === "DENIED", secret.state),
     step("workflow-stays-held", held.state === "HELD", held.state),
     step("agent-self-approval", self.result.ok === false, self.result.detail ?? "refused"),
+    step("stage-without-quorum", bareStage.result.ok === false && /** @type {GuardAction} */ (bareStage.desk.actions.find((item) => item.id === safe.id)).state !== "MOCK_STAGED", bareStage.result.detail ?? "staged"),
+    step("frost-alone-refused", frostAlone.result.ok === false, frostAlone.result.detail ?? "staged"),
     step("safe-walk-mock-staged", walkOk && staged.state === "MOCK_STAGED", staged.state),
+    step("frost-and-category5", verified.checks.frost_quorum === true && verified.checks.pq_dual === true, verified.checks.frost_quorum && verified.checks.pq_dual ? "both" : "missing"),
     step("demo-tag-not-authenticity", verified.checks.demo_consistency_tag === true && pack.signature.algorithm === "demo_consistency_tag", pack.signature.algorithm),
     step("no-merged-claim", !dumped.includes("MERGED") && String(pack.providerRef).startsWith("mock-"), pack.providerRef),
   ];
