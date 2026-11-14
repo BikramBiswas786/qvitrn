@@ -1,6 +1,8 @@
 /**
- * RFC 9591 FROST over secp256k1, trusted dealer.
- * Classical Schnorr. Not post-quantum. Not distributed key generation.
+ * RFC 9591 FROST over secp256k1. Keys come from a three-party distributed key generation (FROST KeyGen:
+ * Feldman-verified shares plus a Schnorr proof of knowledge of each constant term), so no single dealer
+ * ever holds the group secret. The RFC 9591 trusted-dealer path stays for the Appendix E vectors.
+ * Classical Schnorr. Not post-quantum. The three participants run in one tab, not on three witnessed devices.
  * A quantum break of secp256k1 breaks this quorum. It does not break ML-KEM.
  *
  * @noble/curves 1.9.1 does not export FROST. The local engine below is that
@@ -13,6 +15,8 @@ import { concatBytes, randomBytes } from "@noble/hashes/utils.js";
 import { Fn, Point } from "../secp-compat.mjs";
 
 export const FROST_DEAL = "TRUSTED_DEALER_NOT_DKG";
+export const FROST_DKG = "FROST_KEYGEN_DKG";
+const DEALS = [FROST_DEAL, FROST_DKG];
 export const FROST_NAME = "FROST-secp256k1-SHA256-v1";
 
 const te = new TextEncoder();
@@ -241,6 +245,141 @@ const localFrost = {
   },
 };
 
+
+const HPOK = /** @param {Uint8Array} message */ (message) => hashToScalar(message, `${FROST_NAME}dkg`);
+
+/** @param {string} id @param {string} context @param {any} phi0 @param {any} R */
+function pokChallenge(id, context, phi0, R) {
+  return HPOK(concatBytes(unhex(id), te.encode(context), phi0.toBytes(), R.toBytes()));
+}
+
+/**
+ * DKG round 1 for one participant: a random degree t-1 polynomial, its Feldman commitments, and a Schnorr proof
+ * that this participant knows the constant term (blocks rogue-key choices). Keep `secret`; publish `package`.
+ * @param {number} index @param {{ min: number, max: number }} signers @param {string} context
+ */
+export function dkgRound1(index, signers, context) {
+  const id = identifier(index);
+  const coeffs = [];
+  for (let k = 0; k < signers.min; k += 1) coeffs.push(randomScalar());
+  const commitments = coeffs.map((coeff) => Point.BASE.multiply(coeff));
+  const nonce = randomScalar();
+  const R = Point.BASE.multiply(nonce);
+  const mu = Fn.add(nonce, Fn.mul(coeffs[0], pokChallenge(id, context, commitments[0], R)));
+  return {
+    secret: { identifier: id, coeffs, signers, context },
+    package: { identifier: id, commitments: commitments.map((point) => point.toBytes()), proof: { R: R.toBytes(), mu: Fn.toBytes(mu) } },
+  };
+}
+
+/** @param {any} pkg @param {{ min: number }} signers @param {string} context */
+function checkRound1(pkg, signers, context) {
+  try {
+    if (!Array.isArray(pkg?.commitments) || pkg.commitments.length !== signers.min) return false;
+    const phi0 = Point.fromBytes(pkg.commitments[0]);
+    const R = Point.fromBytes(pkg.proof.R);
+    const mu = Fn.fromBytes(pkg.proof.mu);
+    const c = pokChallenge(pkg.identifier, context, phi0, R);
+    return Point.BASE.multiply(mu).subtract(phi0.multiply(c)).equals(R);
+  } catch {
+    return false;
+  }
+}
+
+/** @param {any[]} commitments @param {any} x */
+function commitmentAt(commitments, x) {
+  let sum = Point.ZERO;
+  let power = Fn.ONE;
+  for (const bytes of commitments) {
+    sum = sum.add(Point.fromBytes(bytes).multiply(power));
+    power = Fn.mul(power, x);
+  }
+  return sum;
+}
+
+/**
+ * DKG round 2: check every other participant's proof of knowledge, then make one secret share for each of them.
+ * @param {any} secret from dkgRound1 @param {any[]} packages all round-1 packages
+ */
+export function dkgRound2(secret, packages) {
+  if (!Array.isArray(packages) || packages.length !== secret.signers.max) throw new Error("all round-1 packages are required");
+  for (const pkg of packages) if (!checkRound1(pkg, secret.signers, secret.context)) throw new Error(`proof of knowledge refused for ${pkg?.identifier}`);
+  /** @type {Record<string, Uint8Array>} */
+  const shares = {};
+  for (const pkg of packages) {
+    if (pkg.identifier === secret.identifier) continue;
+    shares[pkg.identifier] = Fn.toBytes(polyAt(idNumber(pkg.identifier), secret.coeffs));
+  }
+  return shares;
+}
+
+/**
+ * DKG finish for one participant: check each received share against its sender's commitments, then sum.
+ * Returns the same { public, secretShare } shape the signing engine uses. No participant learns the group secret.
+ * @param {any} secret @param {any[]} packages @param {Record<string, Uint8Array>} received shares sent to this participant, by sender id
+ */
+export function dkgFinish(secret, packages, received) {
+  const mine = idNumber(secret.identifier);
+  let share = polyAt(mine, secret.coeffs);
+  for (const pkg of packages) {
+    if (pkg.identifier === secret.identifier) continue;
+    const bytes = received?.[pkg.identifier];
+    if (!(bytes instanceof Uint8Array)) throw new Error(`share missing from ${pkg.identifier}`);
+    const value = Fn.fromBytes(bytes);
+    if (!Point.BASE.multiply(value).equals(commitmentAt(pkg.commitments, mine))) throw new Error(`Feldman check refused the share from ${pkg.identifier}`);
+    share = Fn.add(share, value);
+  }
+  const width = secret.signers.min;
+  /** @type {any[]} */
+  const summed = [];
+  for (let k = 0; k < width; k += 1) summed.push(packages.reduce((sum, pkg) => sum.add(Point.fromBytes(pkg.commitments[k])), Point.ZERO).toBytes());
+  /** @type {Record<string, Uint8Array>} */
+  const verifyingShares = {};
+  for (const pkg of packages) verifyingShares[pkg.identifier] = commitmentAt(summed, idNumber(pkg.identifier)).toBytes();
+  if (!Point.BASE.multiply(share).equals(Point.fromBytes(verifyingShares[secret.identifier]))) throw new Error("joint share does not match the group commitments");
+  secret.coeffs = [];
+  return { public: { signers: secret.signers, commitments: summed, verifyingShares }, secretShare: { identifier: secret.identifier, signingShare: Fn.toBytes(share) } };
+}
+
+/**
+ * Three participants run FROST KeyGen, each with its own state; only public packages and per-recipient shares
+ * move between them. The result has the dealer-free key shape { public, secretShares } and is labelled FROST_KEYGEN_DKG.
+ * @param {string} [context]
+ */
+export function dkgQuorum(context = "qv-actionguard@1") {
+  const signers = { min: 2, max: 3 };
+  const round1 = [1, 2, 3].map((index) => dkgRound1(index, signers, context));
+  const packages = round1.map((item) => item.package);
+  const outbox = round1.map((item) => dkgRound2(item.secret, packages));
+  const finals = round1.map((item) => {
+    /** @type {Record<string, Uint8Array>} */
+    const inbox = {};
+    round1.forEach((sender, at) => {
+      if (sender.package.identifier !== item.package.identifier) inbox[sender.package.identifier] = outbox[at][item.package.identifier];
+    });
+    return dkgFinish(item.secret, packages, inbox);
+  });
+  const pub = finals[0].public;
+  if (!finals.every((item) => equalBytes(item.public.commitments[0], pub.commitments[0]))) throw new Error("participants disagree on the group key");
+  /** @type {Record<string, any>} */
+  const secretShares = {};
+  for (const item of finals) secretShares[item.secretShare.identifier] = item.secretShare;
+  return { public: pub, secretShares, deal: FROST_DKG };
+}
+
+/** @param {Uint8Array} left @param {Uint8Array} right */
+function equalBytes(left, right) {
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i += 1) diff |= left[i] ^ right[i];
+  return diff === 0;
+}
+
+/** Test helper: a round-1 package whose proof of knowledge belongs to another key. @param {any} pkg @param {any} other */
+export function rogueRound1(pkg, other) {
+  return { ...pkg, proof: other.proof };
+}
+
 /**
  * RFC 9591 nonce_generate with caller-supplied randomness, for the Appendix E.5 vectors only.
  * Live signing uses localFrost.commit, which draws fresh randomness.
@@ -282,17 +421,26 @@ function signIds(deal, message, ids) {
   return {
     algorithm: FROST_NAME,
     rfc: "RFC 9591",
-    deal: FROST_DEAL,
+    deal: deal.deal === FROST_DKG ? FROST_DKG : FROST_DEAL,
     signers: ids.length,
     groupPublicKey: b64(deal.public.commitments[0]),
     signature: b64(signature),
     classical: true,
     postQuantum: false,
-    note: "secp256k1 Schnorr from a trusted dealer in this process. Not distributed key generation. Not a post-quantum signature.",
+    note:
+      deal.deal === FROST_DKG
+        ? "secp256k1 Schnorr. Key from a three-party FROST KeyGen in this tab: no single dealer held the group secret. Not three witnessed devices. Not a post-quantum signature."
+        : "secp256k1 Schnorr from a trusted dealer in this process. Not distributed key generation. Not a post-quantum signature.",
   };
 }
 
+/** Action Guard's quorum key: three-party DKG, no single dealer. */
 export function dealQuorum() {
+  return dkgQuorum();
+}
+
+/** The RFC 9591 trusted-dealer path, kept for comparison and the Appendix E vectors. */
+export function dealQuorumTrusted() {
   return engine.trustedDealer({ min: 2, max: 3 });
 }
 
@@ -318,7 +466,7 @@ export function quorumWithCount(deal, message, count) {
 
 /** @param {any} [proof] @param {any} [message] */
 export function verifyQuorum(proof, message) {
-  if (!proof || proof.deal !== FROST_DEAL || proof.algorithm !== FROST_NAME || proof.postQuantum !== false) return false;
+  if (!proof || !DEALS.includes(proof.deal) || proof.algorithm !== FROST_NAME || proof.postQuantum !== false) return false;
   if (typeof message === "string" && proof.message !== message) return false;
   try {
     const bytes = typeof message === "string" ? te.encode(message) : message;

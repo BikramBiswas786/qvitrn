@@ -1,7 +1,7 @@
 /**
  * Local synthetic ActionGuard core.
  * No network and no live repository write.
- * Mock-stage needs RFC 9591 FROST (secp256k1, trusted dealer) and ML-DSA-87 plus SLH-DSA-SHA2-256f.
+ * Mock-stage needs RFC 9591 FROST (secp256k1, key from a three-party FROST KeyGen, no single dealer) and ML-DSA-87 plus SLH-DSA-SHA2-256f.
  * SHA-384 is from @noble/hashes. demo_consistency_tag is not a production signature.
  */
 import { sha384 as sha384Bytes } from "@noble/hashes/sha2.js";
@@ -172,7 +172,7 @@ export function evidencePackage(result) {
       "does not prove capture completeness",
       "does not prove code correctness",
       "does not prove a deployment was reversed",
-      "FROST quorum is classical secp256k1 from a trusted dealer, not distributed key generation, and not a post-quantum signature",
+      "FROST quorum is classical secp256k1, keyed by a three-party FROST KeyGen run in one tab (no single dealer, not three witnessed devices), and not a post-quantum signature",
       "the category-5 dual signature is one process, not two devices, and not a threshold post-quantum signature",
     ],
   };
@@ -239,7 +239,7 @@ export function verifyPackage(pack, trust) {
     checks,
     lines,
     limits: pack.limits ?? [],
-    note: "demo_consistency_tag is recomputed from the package. It is not an authenticity proof. frost_quorum and pq_dual pass only for keys pinned in the verifier's own trust root; keys carried in the package are refused, and the package digest covers both signatures. frost_quorum is classical secp256k1 from a trusted dealer. pq_dual is ML-DSA-87 and SLH-DSA-SHA2-256f in one process. Neither is distributed key generation, and neither means a repository signed this object.",
+    note: "demo_consistency_tag is recomputed from the package. It is not an authenticity proof. frost_quorum and pq_dual pass only for keys pinned in the verifier's own trust root; keys carried in the package are refused, and the package digest covers both signatures. frost_quorum is classical secp256k1, keyed by a three-party FROST KeyGen in one tab, so no single dealer held the group secret. pq_dual is ML-DSA-87 and SLH-DSA-SHA2-256f in one process. Neither means a repository signed this object.",
   };
 }
 
@@ -456,7 +456,7 @@ function stage(desk, actionId) {
     return {
       ok: false,
       state: action.state,
-      detail: "stage needs a 2-of-3 FROST signature over this patch digest. Trusted dealer, not distributed key generation. No repository was written.",
+      detail: "stage needs a 2-of-3 FROST signature over this patch digest. Key from a three-party FROST KeyGen, no single dealer. No repository was written.",
     };
   }
   if (!action.pq || !trustedPq(action.pq, action.patchDigest, desk.trust)) {
@@ -506,7 +506,7 @@ function bindQuorum(desk, actionId) {
   return {
     ok: true,
     state: action.state,
-    detail: "2-of-3 FROST and a category-5 dual signature over this patch digest. FROST is a trusted dealer, not distributed key generation, and not post-quantum. The dual signature is one process. No repository was written.",
+    detail: "2-of-3 FROST and a category-5 dual signature over this patch digest. FROST is keyed by a three-party KeyGen in this tab (no single dealer) and is not post-quantum. The dual signature is one process. No repository was written.",
   };
 }
 

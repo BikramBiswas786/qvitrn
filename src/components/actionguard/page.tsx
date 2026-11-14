@@ -107,7 +107,7 @@ export function ActionGuardPage() {
       <div className="mt-4 grid gap-3 border border-ink bg-paper p-4 sm:grid-cols-3">
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here: safe path</p>
-          <p className="mt-1 text-sm">Run the walkthrough on src/receipt.ts. It moves from PROPOSED to locally checked, then a trusted-dealer FROST quorum plus one category-5 pair, then MOCK_STAGED. No PR, merge, or commit.</p>
+          <p className="mt-1 text-sm">Run the walkthrough on src/receipt.ts. It moves from PROPOSED to locally checked, then a FROST quorum keyed by a three-party KeyGen (no single dealer) plus one category-5 pair, then MOCK_STAGED. No PR, merge, or commit.</p>
         </div>
         <div>
           <p className="font-mono text-xs tracking-widest text-muted uppercase">What this does not do</p>
@@ -198,7 +198,7 @@ export function ActionGuardPage() {
           <ul className="mt-4 flex flex-col gap-2 text-sm leading-relaxed">
             <li>No live GitHub App, no secrets, no public ledger, no payment. The mock provider never writes to main.</li>
             <li>demo_consistency_tag is recomputed from the package. It is not an authenticity proof or a production signature.</li>
-            <li>FROST is RFC 9591 over secp256k1 from a trusted dealer in this tab. It is not post-quantum and not distributed key generation. A quantum break of secp256k1 breaks that quorum only.</li>
+            <li>FROST is RFC 9591 over secp256k1. Its key comes from a three-party FROST KeyGen in this tab: each participant proves it knows its own constant term and checks every share against Feldman commitments, so no single dealer holds the group secret. The three participants still run in one tab, not on three witnessed devices, and it is not post-quantum. A quantum break of secp256k1 breaks that quorum only.</li>
             <li>The category-5 pair is ML-DSA-87 and SLH-DSA-SHA2-256f, one process, not two devices. FROST without that pair does not mock-stage. Neither writes a repository.</li>
             <li>There is no independent security review and no customer commitment. Zero interviews. Zero paid pilots.</li>
             <li>Real-world validation gate remains UNKNOWN until a real buyer, named operator, signed scope, and independent review exist.</li>
