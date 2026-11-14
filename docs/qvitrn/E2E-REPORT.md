@@ -378,3 +378,23 @@ Nothing in the runs above failed. Open items:
 ## Commits (author BikramBiswas786, noreply)
 
 497cb03, 93bd275, c491331, f140cc1, 072d5d6, cea81dd, c2eb7a1, cc516ba (report and guide), 8ef2480, ee9dc0a, 3ca3682 (PQFaucet, two-wallet mode, ServicePass deprecation), 1a8bd47 (exactly-once fix for a second challenge), 8a0f413 (PQFaucet2, backup desk, seal speed and big batches), b2a3eb5, e80182e and later (drills, e2e reuse, this report).
+
+## 14 Nov 2026 (afternoon): audit fixes H1-H3, M1-M3, M6, attacked on testnet
+
+Commits (all on main, no force-push): `775f2fb` H1-H3, M1, M2, daily cap; `4f28c61` begin limit; `065ffac` legacy-claim resolution, FILECREATE allowlist; `9ede834` mirror-counted read and predicate caps; `01acdc6` typecheck 282 -> 0 (JSDoc and casts, no runtime change); `2aaf074` single h1, sourced pitch market, vault storage notice; `de10f8e` copy wording; `f4a104c` TESTNET_IDS and this report's paused-line fix; `f9aa299` CDN-cached package reads, one URL per id; `f3f1122` burst coalescing for reads; `5968237` journey QV_DESK option.
+
+| Attack run | Result | Evidence |
+|---|---|---|
+| 1 (on 4f28c61) | legacy raw-hash claim bypassed once (probe payment opened 0.0.11453414) -> fixed 065ffac | `/workspace/e2e/nov14/audit-attack/attack.json` |
+| 2 (on 065ffac) | 14/18: all spend attacks held (0 files); known files 404 and per-IP limits not durable -> fixed 9ede834 | `attack2.json` |
+| 3 (on f4a104c) | 22/23 held; the 1 "breach" was a wrong expectation (file A holds attack bytes, 400 is right) | `attack3.json` |
+| 3b (append gate driven directly) | 9/11: H1 413 on every past-size append (incl. 6 parallel), cross-payment 403 x3; prefix-only resume refused 409 (correct); 10 parallel reads of one package cost 2.3 HBAR -> fixed f9aa299 | `attack3b.json` |
+| 3c (on f9aa299) | repeats are CDN HITs, bypass query strings 400; a 12-way cold burst still cost 6.36 HBAR -> fixed f3f1122 (singleFlight + serialized paid reads + unseen count) | `attack3c-run2.log` |
+
+Not yet re-verified live: the cold-burst fix, because the read cap itself is now closed (16 paid reads in the last hour, 34 in 24 h; caps 6 and 30). Unit tests: `scripts/read-flight.test.mjs` (12 parallel -> 1 read; a 20-read burst stops at the cap). Residual: with no durable shared store, each concurrently warm instance can still make reads up to the cap before the mirror lists them.
+
+Regression on the live site (`/workspace/e2e/nov14/final3`): desk-walk 45/45, user-all start 24/24, seal-user PASS (seq 1156, verify.mjs PASS), vault-desk PASS, vault-repeat 8/8, journey 7/9: the paid copy is refused before payment by the 24 h cap (expected; nothing sent) and /recovery does not render (see below).
+
+/recovery regression from commit `5db3629` (another author, 14:53 IST): `src/lib/continuity/lattice.mjs:42-43` reads `secp256k1.Point.Fn` (the @noble/curves v2 API) but package.json pins `@noble/curves ^1.9.1`, where `secp256k1.Point` is undefined, so the module throws on import (`TypeError: Cannot read properties of undefined (reading 'Fn')`), the page never hydrates and `lattice.test.mjs` passes 0. The same commit adds 623 typecheck errors in its new .mjs files (typecheck was 0 at f9aa299). Left to its author.
+
+Operator `0.0.10015230`: about 60.24 HBAR at 15:10 IST (78.10 before the attacks). Not topped up.
