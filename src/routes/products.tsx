@@ -1,106 +1,49 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PRODUCT_SECTIONS, PRODUCTS, START } from "@/components/site/site-map";
+import { HubCard } from "@/components/site/hub-card";
 
-export const Route = createFileRoute("/products")({ component: ProductsPage });
-
-const lines = [
-  {
-    id: "vault",
-    name: "Q-Vault",
-    tag: "Core product",
-    buyer: "Legal teams, regulated industries, and anyone keeping a document for decades",
-    uniqueness: "Your file is locked in your own browser before it goes anywhere: AES-256-GCM, ML-KEM-768 and X25519 together, ML-DSA-65 and SLH-DSA. The ciphertext is inside the .qvault you download. An optional Hedera file holds that ciphertext, not the key.",
-    resistance: "Without the key, reading the host or the ledger does not open the file. That is not a claim that a party who has the key can do nothing, and not a claim that every future attack fails. The paying account is still classical.",
-    price: "Local seal and open: 0. Optional ciphertext copy: 1 HBAR plus a network fee, so the account needs about 1.2 HBAR. Set up sends 0.5 HBAR. No dollar amount is collected.",
-    routes: [{ to: "/vault", label: "Open Vault" }],
-    modules: [] as string[],
-  },
-  {
-    id: "integrity",
-    name: "Lattice stamp and integrity receipt",
-    tag: "Hash on a public topic",
-    buyer: "Compliance, wills, contracts, IP",
-    uniqueness: "Prove every byte of up to 4,096 files with one ML-DSA-65 signature on a public topic. Anyone can check it from the mirror, with no account on this desk, even with this website down. The original file can be sealed on the same page.",
-    resistance: "This is a lattice receipt, in the same job as OpenTimestamps, not a classical notary. The receipt does not contain the file.",
-    price: "1 QVUSD of test credit per stamp or batch. Check and verify: 0. No dollar amount is collected.",
-    routes: [
-      { to: "/seal", label: "Integrity receipt" },
-      { to: "/stamp", label: "Stamp" },
-      { to: "/batch", label: "Batch" },
-      { to: "/check", label: "Check" },
-      { to: "/verify", label: "Verify" },
-    ],
-    modules: ["Witness / full signature storage", "Consume", "Fault"],
-  },
-  {
-    id: "custody",
-    name: "Threshold and multi-party",
-    tag: "Approvals, not a second chain",
-    buyer: "Multi-party deals, custody, DAOs that want a lattice approval today",
-    uniqueness: "Two different constructions. Escrow and threshold escrow collect k independent ML-DSA-65 signatures. /tthreshold is an academic proof of concept that emits one FIPS-204 signature from shares; the Quick run holds every share in one browser tab, and the desk only checks the finished signature. A dual ECDSA and ML-DSA binding, a guard that refuses a classical-only spend, and a payment ladder. The deal file is sealed beside the approval.",
-    resistance: "The approval is a lattice signature. That is not a claim that the share split was enforced on separate devices. A large-scale quantum attacker does not produce the vault key. It can, once such hardware exists at the relevant size, forge the classical account that pays fees.",
-    price: "1 QVUSD of test credit per policy or release on testnet. A per-policy price in dollars is not being collected.",
-    routes: [
-      { to: "/custody", label: "Custody" },
-      { to: "/escrow", label: "Escrow" },
-      { to: "/tescrow", label: "Threshold escrow" },
-      { to: "/tthreshold", label: "Threshold" },
-      { to: "/guard", label: "Guard" },
-      { to: "/migrate", label: "Migrate" },
-      { to: "/ladder", label: "Ladder" },
-    ],
-    modules: ["Custody pack"],
-  },
-  {
-    id: "jobs",
-    name: "AI job receipts",
-    tag: "Prompt, model, output hash",
-    buyer: "Labs and companies that need a paid record of a computation",
-    uniqueness: "Prove exactly which prompt, model and output you produced: the receipt binds all three hashes and is lattice-signed. A batch folds many jobs into one Merkle root. The output file can be sealed beside the receipt.",
-    resistance: "The chain sees the receipt. It does not see the output file unless you seal that file and choose a ciphertext copy.",
-    price: "1 QVUSD of test credit per receipt or batch. No dollar amount is collected.",
-    routes: [
-      { to: "/job", label: "Job" },
-      { to: "/jobbatch", label: "Job batch" },
-      { to: "/rollup", label: "Rollup" },
-      { to: "/build", label: "Caller API" },
-    ],
-    modules: [],
-  },
-] as const;
+export const Route = createFileRoute("/products")({
+  head: () => ({ meta: [{ title: "Products · Q-VITRN" }] }),
+  component: ProductsPage,
+});
 
 function ProductsPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-10 px-4 py-10 sm:px-8">
-      <div>
-        <Link to="/" className="font-mono text-xs tracking-widest text-muted uppercase">
-          Back to the desk
-        </Link>
-        <h1 className="mt-2 font-serif text-5xl">Four products. One promise: your records stay provable.</h1>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
-          Seal the file, prove every byte, approve with lattice signatures, and receipt every AI job. The other desks power these four as modules. The sealed file is the record that matters; a chain copy is optional and never includes the key. Live on Hedera testnet, open for pilot partners. No independent audit yet; mainnet is not deployed.
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:px-8" data-page="products">
+      <header>
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Products · {PRODUCTS.length} tools</p>
+        <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Everything you need to lock, seal and prove a file.</h1>
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed">
+          Start with the Vault to keep a file private, Seal files to prove it never changed, and Verify to check any seal for free. Every paid action costs 1 QVUSD of test credit, and a brand-new wallet gets credit for free on{" "}
+          <Link to="/start" className="underline">Start</Link>.
         </p>
-        <p className="mt-4 border border-ink bg-paper px-3 py-2 font-mono text-xs" data-testid="fee-line">
-          Three different things. Testnet QVUSD is credit, not a dollar. An HBAR network fee is what Hedera charges the account. No commercial service fee is collected. A figure near $0.01 is a sketch, not a price.
-        </p>
-      </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {START.map((s) => (
+            <Link key={s.to} to={s.to} className="rounded-md border border-line px-3 py-2 font-mono text-xs no-underline">
+              {s.name}: {s.price}
+            </Link>
+          ))}
+        </div>
+      </header>
 
-      <section className="border border-ink bg-paper p-6" data-testid="action-guard-card">
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">Separate desk · local synthetic</p>
-        <h2 className="mt-1 font-serif text-2xl">Action Guard</h2>
-        <p className="mt-2 text-sm leading-relaxed">
-          A control desk for one agent-authored change. Policy is deterministic. Approvals bind to the exact patch digest. A one-byte change invalidates the grant. The provider on this page is a mock. It never writes to a live repository.
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          This is not one of the four products above. It has no customers, no independent audit, and no production access. It is not a valuation and not a claim of market size. Recovery on the page is a mock revert pull request.
-        </p>
-        <p className="mt-3">
-          <Link className="border border-ink px-3 py-2 font-mono text-xs" to="/action-guard">
-            Open Action Guard
-          </Link>
-        </p>
-      </section>
+      {PRODUCT_SECTIONS.map((section) => (
+        <section key={section.title} data-testid="product-section">
+          <h2 className="font-serif text-3xl">{section.title}</h2>
+          <p className="mt-1 max-w-2xl text-sm text-mist">{section.blurb}</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {section.items.map((item) => (
+              <HubCard key={item.to} item={item} cta="Open" />
+            ))}
+          </div>
+        </section>
+      ))}
 
-      <section className="border border-ink bg-paper p-6" data-testid="vault-receipt">
+      <p className="rounded-md border border-line-dark px-3 py-2 font-mono text-xs text-mist" data-testid="fee-line">
+        Three different things: QVUSD is test credit, not a dollar. HBAR is what Hedera charges an account for network fees. No commercial service fee is collected on testnet.
+      </p>
+
+      <h2 className="font-serif text-3xl">Proof it works</h2>
+      <section className="rounded-lg border border-line-dark bg-panel p-5" data-testid="vault-receipt">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Paid store, testnet, 10 Nov 2026</p>
         <h2 className="mt-1 font-serif text-2xl">One ciphertext is on Hedera</h2>
         <p className="mt-2 text-sm leading-relaxed">
@@ -139,8 +82,8 @@ function ProductsPage() {
         </p>
       </section>
 
-      <section className="border border-ink bg-paper p-6">
-        <h2 className="font-serif text-2xl">What is actually protected</h2>
+      <section className="rounded-lg border border-line-dark bg-panel p-5">
+        <h2 className="font-serif text-2xl">What is protected, and what is not</h2>
         <ul className="mt-4 flex flex-col gap-2 text-sm leading-relaxed">
           <li>Without the vault key, the ciphertext does not open. AES-256-GCM, ML-KEM-768 and X25519 are both required for vault@2. Breaking only one wrap does not yield the file key.</li>
           <li>ML-DSA-65 and SLH-DSA-SHA2-128s both sign the package. One is lattice (FIPS 204). One is hash-based (FIPS 205).</li>
@@ -155,67 +98,9 @@ function ProductsPage() {
         </ul>
       </section>
 
-      <div className="flex flex-col gap-8">
-        {lines.map((line) => (
-          <article key={line.id} className="ruled bg-paper p-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-serif text-3xl">{line.name}</h2>
-              <span className="font-mono text-xs tracking-widest text-muted uppercase">{line.tag}</span>
-            </div>
-            <p className="mt-2 text-sm text-muted">
-              <strong>Built for:</strong> {line.buyer}
-            </p>
-            <p className="mt-2 text-base leading-relaxed">{line.uniqueness}</p>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              <strong>Resistance:</strong> {line.resistance}
-            </p>
-            <p className="mt-2 font-mono text-sm" data-testid="product-price">{line.price}</p>
-            {line.modules.length ? (
-              <p className="mt-2 text-sm text-muted">Modules, not separate products: {line.modules.join(", ")}.</p>
-            ) : null}
-            <div className="mt-4 flex flex-wrap gap-3">
-              {line.routes.map((r) => (
-                <Link
-                  key={r.to}
-                  to={r.to}
-                  className="border border-ink px-3 py-1 font-mono text-xs hover:bg-ink hover:text-paper"
-                >
-                  {r.label}
-                </Link>
-              ))}
-            </div>
-          </article>
-        ))}
-      </div>
-
-      <section className="border border-line p-6">
-        <h2 className="font-serif text-2xl">Modules that power the four products</h2>
-        <p className="mt-2 text-sm leading-relaxed">
-          Witness, attest, auction, royalty gate, bridge fraud, fault, consume, offer, cage, and the stage pages stay on the desk. They are tools inside the four products above. They are not five more businesses.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          {[
-            ["/segwit", "Witness"],
-            ["/attest", "Attest"],
-            ["/auction2", "Auction"],
-            ["/royalty-gate", "Royalty"],
-            ["/bridge-fraud", "Bridge fraud"],
-            ["/fault", "Fault"],
-            ["/consume", "Consume"],
-            ["/offer", "Offer"],
-            ["/cage", "Cage"],
-            ["/relay", "Relay"],
-          ].map(([to, label]) => (
-            <Link key={to} to={to} className="border border-line px-3 py-1 font-mono text-xs">
-              {label}
-            </Link>
-          ))}
-        </div>
-        <p className="mt-4 text-sm">
-          Nothing on this page is a dollar invoice. Testnet charges are HBAR and QVUSD only.{" "}
-          <Link to="/swap" className="underline">Swap HBAR → QVUSD</Link>.
-        </p>
-      </section>
+      <p className="text-sm">
+        Want to see every mechanism behind these products? <Link to="/demos" className="underline">Open all demos</Link>.
+      </p>
     </main>
   );
 }

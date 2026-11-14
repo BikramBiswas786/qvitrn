@@ -9,7 +9,7 @@ const ROWS: { name: string; makes: string; checks: string; trusts: string; costs
     makes: "One ML-DSA-65 signature over a Merkle root of your files, written to a public Hedera topic.",
     checks: "Anyone, from a public mirror, with verify.mjs or /verify. No account, no call to us.",
     trusts: "The ledger's ordering and the key announced before the seal.",
-    costs: "A seal costs test QVUSD on /seal (2 QVUSD per batch). Checking is free.",
+    costs: "A seal costs 1 QVUSD of test credit per batch on /seal. Checking is free.",
     gives: "A timestamped, public proof that outlives this website.",
   },
   {

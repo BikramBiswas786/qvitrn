@@ -24,6 +24,8 @@ import { Route as CheckRouteImport } from './routes/check'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ConsumeRouteImport } from './routes/consume'
 import { Route as CustodyRouteImport } from './routes/custody'
+import { Route as DemosRouteImport } from './routes/demos'
+import { Route as DeskRouteImport } from './routes/desk'
 import { Route as EscrowRouteImport } from './routes/escrow'
 import { Route as EvidenceRouteImport } from './routes/evidence'
 import { Route as FaultRouteImport } from './routes/fault'
@@ -164,6 +166,16 @@ const ConsumeRoute = ConsumeRouteImport.update({
 const CustodyRoute = CustodyRouteImport.update({
   id: '/custody',
   path: '/custody',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemosRoute = DemosRouteImport.update({
+  id: '/demos',
+  path: '/demos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeskRoute = DeskRouteImport.update({
+  id: '/desk',
+  path: '/desk',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EscrowRoute = EscrowRouteImport.update({
@@ -513,6 +525,8 @@ export interface FileRoutesByFullPath {
   '/compare': typeof CompareRoute
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
+  '/demos': typeof DemosRoute
+  '/desk': typeof DeskRoute
   '/escrow': typeof EscrowRoute
   '/evidence': typeof EvidenceRoute
   '/fault': typeof FaultRoute
@@ -596,6 +610,8 @@ export interface FileRoutesByTo {
   '/compare': typeof CompareRoute
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
+  '/demos': typeof DemosRoute
+  '/desk': typeof DeskRoute
   '/escrow': typeof EscrowRoute
   '/evidence': typeof EvidenceRoute
   '/fault': typeof FaultRoute
@@ -680,6 +696,8 @@ export interface FileRoutesById {
   '/compare': typeof CompareRoute
   '/consume': typeof ConsumeRoute
   '/custody': typeof CustodyRoute
+  '/demos': typeof DemosRoute
+  '/desk': typeof DeskRoute
   '/escrow': typeof EscrowRoute
   '/evidence': typeof EvidenceRoute
   '/fault': typeof FaultRoute
@@ -765,6 +783,8 @@ export interface FileRouteTypes {
     | '/compare'
     | '/consume'
     | '/custody'
+    | '/demos'
+    | '/desk'
     | '/escrow'
     | '/evidence'
     | '/fault'
@@ -848,6 +868,8 @@ export interface FileRouteTypes {
     | '/compare'
     | '/consume'
     | '/custody'
+    | '/demos'
+    | '/desk'
     | '/escrow'
     | '/evidence'
     | '/fault'
@@ -931,6 +953,8 @@ export interface FileRouteTypes {
     | '/compare'
     | '/consume'
     | '/custody'
+    | '/demos'
+    | '/desk'
     | '/escrow'
     | '/evidence'
     | '/fault'
@@ -1015,6 +1039,8 @@ export interface RootRouteChildren {
   CompareRoute: typeof CompareRoute
   ConsumeRoute: typeof ConsumeRoute
   CustodyRoute: typeof CustodyRoute
+  DemosRoute: typeof DemosRoute
+  DeskRoute: typeof DeskRoute
   EscrowRoute: typeof EscrowRoute
   EvidenceRoute: typeof EvidenceRoute
   FaultRoute: typeof FaultRoute
@@ -1188,6 +1214,20 @@ declare module '@tanstack/react-router' {
       path: '/custody'
       fullPath: '/custody'
       preLoaderRoute: typeof CustodyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demos': {
+      id: '/demos'
+      path: '/demos'
+      fullPath: '/demos'
+      preLoaderRoute: typeof DemosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desk': {
+      id: '/desk'
+      path: '/desk'
+      fullPath: '/desk'
+      preLoaderRoute: typeof DeskRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/escrow': {
@@ -1671,6 +1711,8 @@ const rootRouteChildren: RootRouteChildren = {
   CompareRoute: CompareRoute,
   ConsumeRoute: ConsumeRoute,
   CustodyRoute: CustodyRoute,
+  DemosRoute: DemosRoute,
+  DeskRoute: DeskRoute,
   EscrowRoute: EscrowRoute,
   EvidenceRoute: EvidenceRoute,
   FaultRoute: FaultRoute,

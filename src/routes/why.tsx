@@ -11,7 +11,7 @@ const today = [
   },
   {
     name: "Classical timestamp",
-    how: "OpenTimestamps, or a plain HCS document stamp. Hash the file, write the hash.",
+    how: "A public timestamp service, or a plain HCS document stamp. Hash the file, write the hash.",
     limit: "The hash is public. The identity behind it is still a classical key.",
   },
   {
@@ -65,7 +65,7 @@ function Why() {
       </p>
       <h2 className="font-serif text-2xl">Who leaves what they have</h2>
       <p className="text-sm leading-relaxed text-muted">
-        Most people will not leave a production notary, DocuSign, or OpenTimestamps for a testnet desk. The person
+        Most people will not leave a production notary, an e-signature service, or a timestamp service for a testnet desk. The person
         who has a reason is the one who needs the lattice property before the chain has a native key: a developer
         rehearsing the 2027 migration, a researcher who wants a public commitment of a lattice signature, or a
         counterparty who already holds the text and only needs to see that its hash was written. They do not come

@@ -1,9 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Children, isValidElement, type ReactNode } from "react";
+import guideMd from "../../public/guide/USER-GUIDE.md?raw";
+import { DEMOS, PRODUCTS, START } from "@/components/site/site-map";
 
-export const Route = createFileRoute("/guide")({ component: GuidePage });
+export const Route = createFileRoute("/guide")({
+  head: () => ({ meta: [{ title: "Guide · where to do what · Q-VITRN" }] }),
+  component: GuidePage,
+});
 
 /** Rewrite relative screenshot paths so they hit public/guide/screenshots on the live site. */
 function rewriteImgSrc(src?: string): string | undefined {
@@ -13,102 +18,133 @@ function rewriteImgSrc(src?: string): string | undefined {
   return src;
 }
 
+const ANCHORS = new Map<string, string>([...START, ...PRODUCTS, ...DEMOS].map((e) => [e.name, e.guide]));
+
+function textOf(node: ReactNode): string {
+  let out = "";
+  Children.forEach(node, (child) => {
+    if (typeof child === "string" || typeof child === "number") out += String(child);
+    else if (isValidElement<{ children?: ReactNode }>(child)) out += textOf(child.props.children);
+  });
+  return out;
+}
+
+function slug(text: string): string {
+  return ANCHORS.get(text) ?? text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
+const TASKS: { want: string; to: string; where: string; guide: string }[] = [
+  { want: "Get free test credit and a wallet", to: "/start", where: "Get started → Free setup", guide: "start" },
+  { want: "Keep a file private so only I can open it", to: "/vault", where: "Products → Vault", guide: "vault" },
+  { want: "Prove my files never changed", to: "/seal", where: "Products → Seal files", guide: "seal" },
+  { want: "Check a seal someone gave me", to: "/verify", where: "Products → Verify a seal", guide: "verify" },
+  { want: "Stamp a short text, like a clause or an idea", to: "/stamp", where: "Products → Stamp a text", guide: "stamp" },
+  { want: "Check whether a text was stamped", to: "/check", where: "Products → Check a text", guide: "check" },
+  { want: "Record which prompt, model and output I produced", to: "/job", where: "Products → AI job receipt", guide: "job" },
+  { want: "Choose a stronger or double proof", to: "/models", where: "Products → Seal models", guide: "models" },
+  { want: "Put an AI agent's code changes behind a human", to: "/action-guard", where: "Demos → Action Guard", guide: "action-guard" },
+  { want: "Rehearse recovering a lost key", to: "/recovery", where: "Demos → Recovery lab", guide: "recovery" },
+  { want: "Release a payment only with 2 approvals", to: "/escrow", where: "Demos → Escrow", guide: "escrow" },
+  { want: "Top up credit with testnet HBAR", to: "/swap", where: "Get started → Get QVUSD", guide: "swap" },
+  { want: "Call it from my own code", to: "/build", where: "Products → Developer API", guide: "build" },
+  { want: "Try every service in one go", to: "/start", where: "Free setup → Run all 24", guide: "start" },
+];
+
 function GuidePage() {
-  const [md, setMd] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/guide/USER-GUIDE.md")
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Could not load guide (${res.status}).`);
-        return res.text();
-      })
-      .then((text) => {
-        if (!cancelled) setMd(text);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-8">
-      <p className="font-mono text-xs tracking-widest text-muted uppercase">User guide</p>
-      <h1 className="mt-2 font-serif text-4xl">From first click to verified proof: the complete guide</h1>
-      <p className="mt-3 text-base leading-7">
-        Every page, every button, with screenshots from real testnet runs. Start with <Link to="/start" className="underline">Start</Link>, seal a batch on <Link to="/seal" className="underline">Seal</Link>, then prove it yourself on <Link to="/verify" className="underline">Verify</Link>.
-      </p>
-      <p className="mt-3 text-sm leading-6 text-muted">
-        Live copy of <code>docs/qvitrn/USER-GUIDE.md</code> with screenshots from{" "}
-        <code>/guide/screenshots/</code>. Also in the repo under <code>docs/qvitrn/</code>.{" "}
-        <Link to="/" className="underline">
-          Back to the desk
-        </Link>
-        .
+    <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-8" data-page="guide">
+      <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Guide</p>
+      <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Where to do what, and exactly how.</h1>
+      <p className="mt-3 max-w-2xl text-lg leading-relaxed">
+        Find your task below and jump straight to its walkthrough. Every product and every demo has numbered steps, what success looks like, screenshots from live testnet runs, and fixes for the usual problems.
       </p>
 
-      {error ? <p className="mt-6 text-sm text-red-800">{error}</p> : null}
-      {!error && !md ? <p className="mt-6 font-mono text-xs text-muted">Loading guide…</p> : null}
+      <section className="mt-8" data-testid="task-map">
+        <h2 className="font-serif text-3xl">I want to…</h2>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          {TASKS.map((t) => (
+            <li key={t.want + t.to} className="flex flex-col rounded-lg border border-line-dark bg-panel px-3 py-3">
+              <span className="text-base">{t.want}</span>
+              <span className="mt-1 font-mono text-xs text-mist">{t.where}</span>
+              <span className="mt-2 flex gap-4 font-mono text-xs">
+                <Link to={t.to}>Open</Link>
+                <a href={`#${t.guide}`}>Steps ↓</a>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      {md ? (
-        <article className="guide-md mt-8 space-y-4 text-sm leading-6">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              h1: ({ children }) => <h2 className="font-serif text-3xl">{children}</h2>,
-              h2: ({ children }) => (
-                <h2 className="mt-10 border-t border-line pt-6 font-serif text-2xl">{children}</h2>
-              ),
-              h3: ({ children }) => <h3 className="mt-4 font-serif text-xl">{children}</h3>,
-              p: ({ children }) => <p className="text-sm leading-6">{children}</p>,
-              ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
-              ol: ({ children }) => <ol className="list-decimal space-y-1 pl-5">{children}</ol>,
-              li: ({ children }) => <li className="leading-6">{children}</li>,
-              a: ({ href, children }) => (
-                <a href={href} className="underline" target={href?.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
-                  {children}
-                </a>
-              ),
-              code: ({ children }) => (
-                <code className="rounded bg-ink/5 px-1 font-mono text-[0.85em]">{children}</code>
-              ),
-              pre: ({ children }) => (
-                <pre className="overflow-x-auto rounded bg-ink/5 p-3 font-mono text-xs">{children}</pre>
-              ),
-              table: ({ children }) => (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs">{children}</table>
-                </div>
-              ),
-              th: ({ children }) => <th className="border-b border-line px-2 py-1 font-mono">{children}</th>,
-              td: ({ children }) => <td className="border-b border-line/60 px-2 py-1 align-top">{children}</td>,
-              hr: () => <hr className="border-line" />,
-              em: ({ children }) => <em className="italic">{children}</em>,
-              blockquote: ({ children }) => (
-                <blockquote className="border-l-2 border-line pl-3 text-xs leading-5 text-muted">{children}</blockquote>
-              ),
-              img: ({ src, alt }) => (
-                <figure className="my-4 overflow-hidden rounded border border-line bg-paper">
-                  <img
-                    src={rewriteImgSrc(typeof src === "string" ? src : undefined)}
-                    alt={alt ?? ""}
-                    className="h-auto w-full"
-                    loading="lazy"
-                  />
-                  {alt ? <figcaption className="px-3 py-2 font-mono text-[11px] text-muted">{alt}</figcaption> : null}
-                </figure>
-              ),
-              strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-            }}
-          >
-            {md}
-          </ReactMarkdown>
-        </article>
-      ) : null}
+      <nav className="mt-8 rounded-lg border border-line-dark px-4 py-3" aria-label="All walkthroughs" data-testid="guide-index">
+        <p className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">All walkthroughs</p>
+        {[
+          ["Get started", START],
+          ["Products", PRODUCTS],
+          ["Demos", DEMOS],
+        ].map(([label, list]) => (
+          <p key={label as string} className="mt-2 text-sm leading-7">
+            <strong className="mr-2 font-mono text-xs text-copper">{label as string}</strong>
+            {(list as typeof PRODUCTS).map((e, i) => (
+              <span key={e.to}>
+                {i ? " · " : ""}
+                <a href={`#${e.guide}`}>{e.name}</a>
+              </span>
+            ))}
+          </p>
+        ))}
+      </nav>
+
+      <article className="guide-md mt-8 space-y-4 text-sm leading-6">
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={{
+            h1: () => null,
+            h2: ({ children }) => (
+              <h2 id={slug(textOf(children))} className="mt-12 scroll-mt-20 border-t border-line pt-6 font-serif text-3xl">
+                {children}
+              </h2>
+            ),
+            h3: ({ children }) => (
+              <h3 id={slug(textOf(children))} className="mt-10 scroll-mt-20 font-serif text-2xl">
+                {children}
+              </h3>
+            ),
+            // A div, not a p: an image renders a figure, which may not sit inside a p (hydration).
+            p: ({ children }) => <div className="text-base leading-7">{children}</div>,
+            ul: ({ children }) => <ul className="list-disc space-y-1 pl-5 text-base">{children}</ul>,
+            ol: ({ children }) => <ol className="list-decimal space-y-1.5 pl-5 text-base">{children}</ol>,
+            li: ({ children }) => <li className="leading-7">{children}</li>,
+            a: ({ href, children }) => (
+              <a href={href} className="underline" target={href?.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+                {children}
+              </a>
+            ),
+            code: ({ children }) => <code className="rounded bg-panel-2 px-1 font-mono text-[0.85em]">{children}</code>,
+            pre: ({ children }) => <pre className="overflow-x-auto rounded-lg bg-panel p-3 font-mono text-xs">{children}</pre>,
+            table: ({ children }) => (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">{children}</table>
+              </div>
+            ),
+            th: ({ children }) => <th className="border-b border-line px-2 py-1 font-mono">{children}</th>,
+            td: ({ children }) => <td className="border-b border-line/60 px-2 py-1 align-top">{children}</td>,
+            hr: () => <hr className="border-line" />,
+            blockquote: ({ children }) => <blockquote className="rounded-lg border-l-4 border-[#e85d04] bg-panel px-4 py-2 text-sm">{children}</blockquote>,
+            img: ({ src, alt }) => (
+              <figure className="my-4 overflow-hidden rounded-lg border border-line-dark bg-panel">
+                <img src={rewriteImgSrc(typeof src === "string" ? src : undefined)} alt={alt ?? ""} className="h-auto w-full" loading="lazy" />
+                {alt ? <figcaption className="px-3 py-2 font-mono text-[11px] text-muted">{alt}</figcaption> : null}
+              </figure>
+            ),
+            strong: ({ children }) => <strong className="font-semibold text-[#ffb072]">{children}</strong>,
+          }}
+        >
+          {guideMd}
+        </ReactMarkdown>
+      </article>
+      <p className="mt-10 text-sm text-mist">
+        Also in the repository as <code>docs/qvitrn/USER-GUIDE.md</code>. Missing something? Every product page also has a link back here.
+      </p>
     </main>
   );
 }

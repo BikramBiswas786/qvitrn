@@ -1,177 +1,236 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { DEMO_PATHS, DEMO_SECTIONS, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
 
-const product = [
-  { to: "/vault", label: "Vault", note: "Lock the file itself behind post-quantum keys" },
-  { to: "/seal", label: "Integrity receipt", note: "Prove every byte. Only fingerprints leave your computer" },
-  { to: "/verify", label: "Verify", note: "Check any seal from the public ledger. No need to trust us" },
-  { to: "/start", label: "Start", note: "Free testnet setup, three quick steps" },
-  { to: "/products", label: "Products", note: "Every tool on the desk, in one place" },
-  { to: "/swap", label: "Get QVUSD", note: "Test credit for the desk. Not a dollar" },
-] as const;
+type GroupId = "start" | "products" | "demos";
 
-const papers = [
-  { to: "/guide", label: "Guide", note: "Every page, step by step, with screenshots" },
-  { to: "/compare", label: "Compare", note: "Property by property, against typical approaches" },
-  { to: "/papers", label: "Papers", note: "Guidebook and whitepaper" },
-  { href: "/papers/guidebook.pdf", label: "Guidebook", note: "The full how-to, as a PDF" },
-  { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "The science and the evidence, as a PDF" },
-  { href: "/papers/ledger.xlsx", label: "Ledger", note: "Every public record, in one spreadsheet" },
-] as const;
+function groupFor(path: string): GroupId | null {
+  if (path === "/start" || path === "/swap") return "start";
+  if (path === "/products" || PRODUCT_SECTIONS.some((s) => s.items.some((i) => i.to === path))) return "products";
+  if (path === "/demos" || DEMO_SECTIONS.some((s) => s.items.some((i) => i.to === path))) return "demos";
+  return null;
+}
 
-const desk = [
-  { to: "/", label: "Desk" },
-  { to: "/start", label: "Start" },
-  { to: "/stamp", label: "Stamp" },
-  { to: "/batch", label: "Batch" },
-  { to: "/rollup", label: "Rollup" },
-  { to: "/job", label: "Job" },
-  { to: "/relay", label: "Relay" },
-  { to: "/escrow", label: "Escrow" },
-  { to: "/tescrow", label: "Tescrow" },
-  { to: "/tthreshold", label: "T-threshold" },
-  { to: "/ladder", label: "Ladder" },
-  { to: "/custody", label: "Custody" },
-  { to: "/migrate", label: "Migrate" },
-  { to: "/guard", label: "Guard" },
-  { to: "/jobbatch", label: "Job batch" },
-  { to: "/attest", label: "Attest" },
-  { to: "/auction2", label: "Auction2" },
-  { to: "/bridge-fraud", label: "Bridge fraud" },
-  { to: "/royalty-gate", label: "Royalty gate" },
-  { to: "/segwit", label: "Witness" },
-  { to: "/cage", label: "Cage" },
-  { to: "/stages", label: "Stages" },
-  { to: "/fault", label: "Fault" },
-  { to: "/check", label: "Check" },
-  { to: "/consume", label: "Consume" },
-  { to: "/offer", label: "Offer" },
-  { to: "/ready", label: "Readiness" },
-  { to: "/swap", label: "25 Get QVUSD" },
-] as const;
-
-const researchDemo = new Set([
-  "/",
-  "/tthreshold",
-  "/relay",
-  "/auction2",
-  "/bridge-fraud",
-  "/segwit",
-  "/cage",
-  "/stages",
-  "/fault",
-  "/consume",
-  "/offer",
-  "/ready",
-  "/attest",
-  "/build",
-  "/card",
-  "/field",
-  "/method",
-  "/path",
-  "/starstream",
-  "/borrowed",
-  "/timeline",
-  "/why",
-  "/books",
-]);
+function Mark() {
+  return (
+    <Link to="/" className="flex items-center gap-2 no-underline" aria-label="Q-VITRN home">
+      <span className="grid h-8 w-8 place-items-center rounded-md bg-[#e85d04] font-mono text-sm font-medium text-[#1a0d09]">Q</span>
+      <span className="leading-none">
+        <span className="block font-serif text-xl text-[#ffb072]">Q-VITRN</span>
+        <span className="block font-mono text-[10px] tracking-[0.18em] text-mist uppercase">Post-quantum seals</span>
+      </span>
+    </Link>
+  );
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const [open, setOpen] = useState(false);
+  const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: true, demos: false });
+
+  useEffect(() => {
+    setOpen(false);
+    const g = groupFor(path);
+    if (g) setGroups((prev) => (prev[g] ? prev : { ...prev, [g]: true }));
+  }, [path]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   if (path === "/pitch") return <>{children}</>;
-  const isDemo = researchDemo.has(path);
-  const itemClass = (to: string) =>
-    `block rounded-md px-2 py-1 text-[#1a0d09] ${path === to ? "bg-[#9a3412] text-[#fff4ec]" : "hover:bg-[#c2410c]"}`;
+  const isDemo = DEMO_PATHS.has(path);
+  const toggle = (g: GroupId) => setGroups((prev) => ({ ...prev, [g]: !prev[g] }));
+
+  const top = (to: string, label: string, note?: string) => (
+    <Link
+      to={to}
+      data-nav-item={to}
+      className={`block rounded-md px-3 py-2 no-underline ${path === to ? "bg-[#e85d04] text-[#1a0d09]" : "text-foam hover:bg-panel-2"}`}
+    >
+      <span className="font-serif text-lg leading-tight">{label}</span>
+      {note ? <span className={`block font-mono text-[11px] ${path === to ? "text-[#1a0d09]" : "text-mist"}`}>{note}</span> : null}
+    </Link>
+  );
+
+  const sub = (item: Entry) => (
+    <Link
+      key={item.to}
+      to={item.to}
+      data-nav-item={item.to}
+      className={`flex min-h-9 items-center justify-between gap-2 rounded-md py-1.5 pr-2 pl-3 text-sm no-underline ${
+        path === item.to ? "bg-[#e85d04] text-[#1a0d09]" : "text-foam hover:bg-panel-2"
+      }`}
+    >
+      <span>{item.name}</span>
+      {item.badge === "Free" ? <span className={`font-mono text-[10px] uppercase ${path === item.to ? "" : "text-signal"}`}>free</span> : null}
+    </Link>
+  );
+
+  const group = (id: GroupId, label: string, note: string, hub: { to: string; label: string } | null, body: React.ReactNode) => (
+    <div className="rounded-lg border border-line-dark" data-nav-group={id}>
+      <button
+        type="button"
+        aria-expanded={groups[id]}
+        aria-controls={`nav-${id}`}
+        onClick={() => toggle(id)}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left hover:bg-panel-2"
+        data-nav-toggle={id}
+      >
+        <span>
+          <span className="block font-serif text-lg leading-tight text-foam">{label}</span>
+          <span className="block font-mono text-[11px] text-mist">{note}</span>
+        </span>
+        <span aria-hidden className={`font-mono text-lg text-copper transition-transform ${groups[id] ? "rotate-90" : ""}`}>
+          ›
+        </span>
+      </button>
+      {groups[id] ? (
+        <div id={`nav-${id}`} className="flex flex-col gap-0.5 px-1 pb-2">
+          {hub ? (
+            <Link
+              to={hub.to}
+              data-nav-item={hub.to}
+              className={`mb-1 rounded-md px-3 py-1.5 font-mono text-xs no-underline ${path === hub.to ? "bg-[#e85d04] text-[#1a0d09]" : "text-copper hover:bg-panel-2"}`}
+            >
+              {hub.label} →
+            </Link>
+          ) : null}
+          {body}
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
-    <div className="min-h-screen lg:pl-60">
-      <aside className={`fixed inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-[#9a3412] bg-[#e85d04] text-[#1a0d09] ${open ? "flex" : "hidden"} lg:flex`}>
-        <div className="shrink-0 border-b border-[#9a3412] px-4 py-4">
-          <p className="font-mono text-[10px] tracking-[0.22em] uppercase">Q-Vault</p>
-          <p className="mt-1 font-serif text-3xl leading-none">Legal desk</p>
-          <p className="mt-2 font-serif text-sm leading-snug">Seal a copy in seconds. Open the exact same bytes whenever you need them.</p>
-          <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
-            <span className="font-serif text-lg">Download this app</span>
-            <span className="block font-mono text-[11px]">qvitrn-app.zip · offline opener</span>
-          </a>
+    <div className="min-h-screen lg:pl-72">
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line-dark bg-night/95 px-3 backdrop-blur lg:hidden">
+        <Mark />
+        <button
+          type="button"
+          className="min-h-11 rounded-md border border-[#e85d04] px-4 font-mono text-sm text-[#ffb072]"
+          aria-expanded={open}
+          aria-controls="site-drawer"
+          onClick={() => setOpen((v) => !v)}
+          data-testid="menu-button"
+        >
+          {open ? "Close" : "Menu"}
+        </button>
+      </header>
+      {open ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)} /> : null}
+
+      <aside
+        id="site-drawer"
+        className={`fixed inset-y-0 left-0 z-40 w-[86vw] max-w-80 flex-col border-r border-line-dark bg-[#0d1513] lg:flex lg:w-72 ${open ? "flex" : "hidden"}`}
+        data-testid="site-drawer"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-line-dark px-4 py-4">
+          <Mark />
+          <button type="button" className="min-h-11 px-2 font-mono text-xs text-mist lg:hidden" onClick={() => setOpen(false)}>
+            Close
+          </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
-        <nav className="flex flex-col gap-1" data-nav="product">
-          <Link to="/pitch" className={itemClass("/pitch")} onClick={() => setOpen(false)}>
-            <span className="font-serif text-lg">Pitch</span>
-            <span className="block font-mono text-[11px]">Mechanism, sizes, market, twenty-four uses</span>
-          </Link>
-          {product.map((item) => (
-            <Link key={item.to} to={item.to} className={itemClass(item.to)} onClick={() => setOpen(false)}>
-              <span className="font-serif text-lg">{item.label}</span>
-              <span className="block font-mono text-[11px]">{item.note}</span>
-            </Link>
-          ))}
-        </nav>
-        <p className="mt-6 font-mono text-[10px] tracking-[0.18em] uppercase">Action Guard</p>
-        <nav className="mt-2 flex flex-col gap-1">
-          <Link to="/action-guard" className={itemClass("/action-guard")} onClick={() => setOpen(false)}>
-            <span className="font-serif text-lg">Action Guard</span>
-            <span className="block font-mono text-[11px]">Stop an AI agent before it acts. Public test on a mock provider.</span>
-          </Link>
-          <Link to="/recovery" className={itemClass("/recovery")} onClick={() => setOpen(false)}>
-            <span className="font-serif text-lg">Recovery lab</span>
-            <span className="block font-mono text-[11px]">Rehearse key recovery end to end. Synthetic data. Not an audit.</span>
-          </Link>
-          <Link to="/evidence" className={itemClass("/evidence")} onClick={() => setOpen(false)}>
-            <span className="font-serif text-lg">Evidence and gates</span>
-            <span className="block font-mono text-[11px]">Every check that passed, with the gates still open.</span>
-          </Link>
-        </nav>
-        <p className="mt-6 font-mono text-[10px] tracking-[0.18em] uppercase">Demos</p>
-        <nav className="mt-2 flex flex-col gap-1">
-          {papers.map((item) =>
-            "to" in item ? (
-              <Link key={item.label} to={item.to} className={itemClass(item.to)} onClick={() => setOpen(false)}>
-                <span className="font-serif text-lg">{item.label}</span>
-                <span className="block font-mono text-[11px]">{item.note}</span>
-              </Link>
-            ) : (
-              <a key={item.label} href={item.href} className="block rounded-md px-2 py-1 text-[#1a0d09] hover:bg-[#c2410c]" target="_blank" rel="noreferrer">
-                <span className="font-serif text-lg">{item.label}</span>
-                <span className="block font-mono text-[11px]">{item.note}</span>
-              </a>
-            ),
+        <nav className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-4" aria-label="Main">
+          {top("/", "Home")}
+          {group(
+            "start",
+            "Get started",
+            "Free setup in one click",
+            null,
+            START.map((item) => sub(item)),
           )}
+          {group(
+            "products",
+            "Products",
+            "Lock, seal, verify, stamp",
+            { to: "/products", label: "All products" },
+            PRODUCT_SECTIONS.map((s) => (
+              <div key={s.title} className="mt-1">
+                <p className="px-3 pt-1 pb-0.5 font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{s.title}</p>
+                {s.items.map((item) => sub(item))}
+              </div>
+            )),
+          )}
+          {group(
+            "demos",
+            "Demos",
+            "Try every mechanism on testnet",
+            { to: "/demos", label: "All demos on one page" },
+            DEMO_SECTIONS.map((s) => (
+              <div key={s.title} className="mt-1">
+                <p className="px-3 pt-1 pb-0.5 font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{s.title}</p>
+                {s.items.map((item) => sub(item))}
+              </div>
+            )),
+          )}
+          {top("/guide", "Guide", "Where to do what, step by step")}
         </nav>
-        <p className="mt-6 font-mono text-[10px] tracking-[0.18em] uppercase">Desk services</p>
-        <nav className="mt-2 flex flex-col gap-0.5" data-nav="demos">
-          {desk.map((item) => (
-            <Link key={item.to} to={item.to} className={`rounded-md px-2 py-1 font-mono text-sm text-[#1a0d09] ${path === item.to ? "bg-[#9a3412] text-[#fff4ec]" : "hover:bg-[#c2410c]"}`} onClick={() => setOpen(false)}>
-              {item.label}
-              {researchDemo.has(item.to) ? <span className="text-[10px] tracking-widest uppercase"> Demo</span> : null}
-            </Link>
-          ))}
-        </nav>
+        <div className="shrink-0 border-t border-line-dark px-4 py-3">
+          <Link to="/start" className="block rounded-md bg-[#e85d04] px-3 py-2 text-center font-mono text-sm text-[#1a0d09] no-underline">
+            Start free
+          </Link>
+          <p className="mt-2 text-center font-mono text-[10px] text-faint">Hedera testnet · test credit only</p>
         </div>
       </aside>
-      <button type="button" className="fixed top-3 left-3 z-30 min-h-11 rounded-md border border-[#9a3412] bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] lg:hidden" onClick={() => setOpen((value) => !value)}>
-        {open ? "Close" : "Menu"}
-      </button>
-      <div className="min-h-screen">
-        <p className="border-b border-[#9a3412] bg-[#e85d04] py-2 pr-4 pl-24 text-center font-mono text-xs text-[#1a0d09] lg:pl-4" data-testid="onboard-bar">
-          Live on Hedera testnet · open for pilot partners · no audit yet.{" "}
-          <a className="font-serif text-sm text-[#1a0d09] underline" href="/qvitrn-app.zip" download="qvitrn-app.zip">Download this app</a>
-          {" · "}
-          <Link className="text-[#1a0d09] underline" to="/vault">Vault</Link>
-          {" · "}
-          <Link className="text-[#1a0d09] underline" to="/action-guard">Action Guard</Link>
-          {" · "}
-          <Link className="text-[#1a0d09] underline" to="/recovery">Recovery</Link>
+
+      <div className="flex min-h-screen flex-col">
+        <p className="border-b border-[#9a3412] bg-[#e85d04] px-4 py-1.5 text-center font-mono text-[11px] text-[#1a0d09]" data-testid="onboard-bar">
+          Live on Hedera testnet · free test credit · not yet independently audited ·{" "}
+          <Link className="text-[#1a0d09] underline" to="/start">
+            Start free
+          </Link>
         </p>
         {isDemo ? (
           <p className="border-b border-line bg-panel px-4 py-2 text-center font-mono text-xs text-mist" data-testid="demo-banner">
-            Demo service (testnet). The sealed file is the vault: <Link className="text-copper underline" to="/vault">Vault</Link>
-            . The hash receipt is separate: <Link className="text-copper underline" to="/seal">Integrity receipt</Link>
+            Demo on Hedera testnet. Want the real thing for your files?{" "}
+            <Link className="text-copper underline" to="/vault">
+              Vault
+            </Link>{" "}
+            locks the file,{" "}
+            <Link className="text-copper underline" to="/seal">
+              Seal files
+            </Link>{" "}
+            proves it. <Link className="text-copper underline" to="/demos">All demos</Link>
           </p>
         ) : null}
-        {children}
+        <div className="flex-1">{children}</div>
+        <footer className="mt-12 border-t border-line-dark bg-[#0d1513] px-4 py-8 sm:px-8" data-testid="site-footer">
+          <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-4">
+            <div>
+              <Mark />
+              <p className="mt-3 text-sm text-mist">Seal files with NIST post-quantum signatures. Check them from the public ledger, with or without this site.</p>
+            </div>
+            {FOOTER.map((col) => (
+              <div key={col.title}>
+                <p className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">{col.title}</p>
+                <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+                  {col.links.map((l) => (
+                    <li key={l.label}>
+                      {l.to ? (
+                        <Link to={l.to} className="text-foam no-underline hover:text-copper">
+                          {l.label}
+                        </Link>
+                      ) : (
+                        <a href={l.href} className="text-foam no-underline hover:text-copper" target={l.href?.endsWith(".zip") ? undefined : "_blank"} rel="noreferrer">
+                          {l.label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="mx-auto mt-8 max-w-5xl font-mono text-[11px] leading-5 text-faint">
+            Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false.
+          </p>
+        </footer>
       </div>
     </div>
   );

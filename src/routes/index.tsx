@@ -1,81 +1,212 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Desk } from "@/components/qvitrn/desk";
-import { getDesk } from "@/lib/qvitrn/fns";
-import { QuickRun } from "@/components/qvitrn/quick-run";
+import { ModelSelector } from "@/components/models/model-selector";
+import { DEMOS, PRODUCTS } from "@/components/site/site-map";
 
 export const Route = createFileRoute("/")({
-  loader: () => getDesk(),
+  head: () => ({
+    meta: [
+      { title: "Q-VITRN · Seal your files with post-quantum proof" },
+      { name: "description", content: "Lock a file so only you can open it, or prove every byte on a public ledger with an ML-DSA-65 seal. Anyone can verify, even with this site offline. Live on Hedera testnet." },
+    ],
+  }),
   component: Home,
 });
 
 const steps = [
-  ["1", "Keep the original", "Your original stays in your hands. You pick the copy that gets sealed."],
-  ["2", "Lock it post-quantum", "AES-256-GCM locks the bytes, ML-KEM-768 (FIPS 203) wraps the key, and ML-DSA-65 (FIPS 204) signs the package. Done in seconds."],
-  ["3", "Grab a public receipt", "A fingerprint lands on Hedera testnet, ordered and timestamped. Your plaintext is never published."],
-  ["4", "Open the exact bytes, any time", "Your vault key brings back the exact same bytes. Without it, the ciphertext stays shut."],
+  {
+    n: "1",
+    title: "Pick your files",
+    body: "Choose up to 4,096 files. Each one is fingerprinted right here in your browser. The files themselves never leave your computer.",
+  },
+  {
+    n: "2",
+    title: "Seal them",
+    body: "One ML-DSA-65 signature covers every fingerprint, and the receipt lands on the public Hedera ledger with a timestamp nobody can quietly edit.",
+  },
+  {
+    n: "3",
+    title: "Anyone can check",
+    body: "Hand over the seal number. Anyone pastes it into Verify, or runs one small script, and gets PASS or the exact rule that failed.",
+  },
 ] as const;
 
-const audiences = [
-  ["Archives and records", "Show a collection is byte-for-byte what you received, with a check anyone can rerun from the public ledger."],
-  ["Legal and evidence", "Pin a file set to a moment in time. Hand over a receipt the other side checks themselves, with no need to trust you or us."],
-  ["AI-agent safety", "Park risky agent changes until a named human approves the exact digest. Change one byte and the approval is void. Try it in Action Guard."],
+const uses = [
+  ["Schools and students", "Seal a project, a thesis draft or an exam paper the day you hand it in. Show later that not one word changed."],
+  ["Archives and records", "Prove a collection is byte-for-byte what you received, with a check anyone can rerun from the public ledger."],
+  ["Legal and evidence", "Pin a set of files to a moment in time and give the other side a receipt they check themselves."],
+  ["AI teams", "Receipt which prompt, model and output you shipped. Put risky agent changes behind a human approval."],
+] as const;
+
+const trust = [
+  ["ML-DSA-65", "NIST FIPS 204 post-quantum signature on every seal"],
+  ["Public ledger", "Receipts on Hedera, ordered and timestamped"],
+  ["Mirror-only verify", "Check a seal from the public mirror, no account, no call to us"],
+  ["Testnet today", "Free test credit. Not money. Not yet audited"],
 ] as const;
 
 function Home() {
-  const initial = Route.useLoaderData();
+  const vault = PRODUCTS.find((p) => p.to === "/vault")!;
+  const seal = PRODUCTS.find((p) => p.to === "/seal")!;
+  const verify = PRODUCTS.find((p) => p.to === "/verify")!;
   return (
-    <>
-      <div className="mx-auto w-full max-w-3xl px-4 pt-6">
-        <section className="flex flex-col gap-3 border-2 border-ink p-4" data-testid="home-product">
-          <p className="font-mono text-xs tracking-widest text-muted uppercase">Post-quantum file sealing · live on Hedera testnet</p>
-          <h2 className="font-serif text-3xl">Seal it in seconds. Prove it's untouched, any time, from the public ledger.</h2>
-          <p className="text-base">
-            Every byte of every file gets an ML-DSA-65 (NIST FIPS 204) seal, and anyone can check it against the public Hedera mirror, even with this site offline. Q-Vault locks the file itself with post-quantum keys, and the integrity receipt shows it was never changed.
-          </p>
-          <ul className="grid gap-2 text-sm sm:grid-cols-4" data-testid="home-proof">
-            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">4,096 files</strong><br />in one batch, 26.8 s</li>
-            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">~4.3 s</strong><br />Seal to receipt, 5 files</li>
-            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">~$0.009</strong><br />per seal at Hedera's published fees (our estimate)</li>
-            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">Site down?</strong><br />verify.mjs still passes</li>
-          </ul>
-          <p className="text-xs text-muted">
-            Where we are: Hedera testnet, no audit yet, no named users yet, and pilot slots open. Testnet credit is not a dollar. The Hedera key that pays fees is still classical (ECDSA).
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Link className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" to="/vault">
-              Seal a file in the vault
-            </Link>
-            <Link className="border border-ink px-4 py-2 font-mono text-sm" to="/verify">
-              Verify a receipt (free)
-            </Link>
-            <Link className="border border-line px-4 py-2 font-mono text-sm" to="/seal">
-              Seal up to 4,096 files
-            </Link>
-            <Link className="border border-line px-4 py-2 font-mono text-sm" to="/recovery">
-              Try the category-5 lab
-            </Link>
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-14 px-4 py-10 sm:px-8" data-page="home">
+      {/* Hero */}
+      <section className="flex flex-col gap-5" data-testid="home-hero">
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Post-quantum file protection · live on Hedera testnet</p>
+        <h1 className="max-w-3xl font-serif text-4xl leading-[1.05] sm:text-6xl">Prove your files are untouched. Let anyone check.</h1>
+        <p className="max-w-2xl text-lg leading-relaxed text-foam sm:text-xl">
+          Q-VITRN seals your files with a post-quantum signature and writes the receipt to a public ledger. Lock the file so only you can open it, or prove every byte so anyone can check it, with no account and no need to trust us.
+        </p>
+        <div className="flex flex-wrap gap-3" data-testid="home-ctas">
+          <Link to="/seal" className="rounded-md bg-[#e85d04] px-5 py-3 font-mono text-sm text-[#1a0d09] no-underline hover:bg-[#ff7a1a]">
+            Seal a file
+          </Link>
+          <Link to="/verify" className="rounded-md border border-[#e85d04] px-5 py-3 font-mono text-sm text-[#ffb072] no-underline hover:bg-panel-2">
+            Verify a seal (free)
+          </Link>
+          <Link to="/vault" className="rounded-md border border-line px-5 py-3 font-mono text-sm text-foam no-underline hover:bg-panel-2">
+            Lock a file in the Vault
+          </Link>
+        </div>
+        <p className="font-mono text-xs text-mist">
+          New here? <Link to="/start" className="underline">Get free test credit in one click</Link> · <Link to="/guide" className="underline">See where to do what</Link>
+        </p>
+      </section>
+
+      {/* Trust strip */}
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="home-trust">
+        {trust.map(([title, body]) => (
+          <div key={title} className="rounded-lg border border-line-dark bg-panel px-3 py-3">
+            <p className="font-mono text-sm text-[#ffb072]">{title}</p>
+            <p className="mt-1 text-xs leading-snug text-mist">{body}</p>
           </div>
-          <ol className="grid gap-2 sm:grid-cols-2">
-            {steps.map(([n, title, body]) => (
-              <li key={n} className="border border-line px-3 py-3">
-                <p className="font-mono text-xs text-muted">{n}</p>
-                <p className="font-serif text-xl">{title}</p>
-                <p className="mt-1 text-sm">{body}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="grid gap-2 sm:grid-cols-3" data-testid="home-audiences">
-            {audiences.map(([title, body]) => (
-              <div key={title} className="border border-ink px-3 py-3">
-                <p className="font-serif text-lg">{title}</p>
-                <p className="mt-1 text-sm">{body}</p>
+        ))}
+      </section>
+
+      {/* Plain words */}
+      <section className="grid gap-6 sm:grid-cols-[1fr_1.2fr] sm:items-start" data-testid="home-plain">
+        <div>
+          <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">In plain words</p>
+          <h2 className="mt-2 font-serif text-3xl sm:text-4xl">A fingerprint for your file, signed and pinned in public.</h2>
+        </div>
+        <div className="flex flex-col gap-3 text-base leading-relaxed">
+          <p>
+            Every file has a fingerprint: a short code worked out from every single byte. Change one letter and the fingerprint is completely different.
+          </p>
+          <p>
+            Q-VITRN signs that fingerprint with ML-DSA-65, a signature standard NIST published for the post-quantum era, and writes it to Hedera, a public ledger where each entry gets a fixed place and time.
+          </p>
+          <p>
+            Later, anyone can work out the fingerprint again and compare. Same fingerprint, same file. Different, and the check says so. Want the file itself kept private too? The Vault encrypts it so only your key file opens it.
+          </p>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section data-testid="home-steps">
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">How it works</p>
+        <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Three steps. Seconds, not days.</h2>
+        <ol className="mt-5 grid gap-3 sm:grid-cols-3">
+          {steps.map((s) => (
+            <li key={s.n} className="rounded-lg border border-line-dark bg-panel p-4">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#e85d04] font-mono text-sm text-[#1a0d09]">{s.n}</span>
+              <p className="mt-3 font-serif text-2xl text-[#ffb072]">{s.title}</p>
+              <p className="mt-2 text-sm leading-relaxed">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+        <ul className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4" data-testid="home-proof">
+          <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-serif text-xl text-foam">4,096 files</strong><br /><span className="text-mist">in one batch, 26.8 s</span></li>
+          <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-serif text-xl text-foam">~4.3 s</strong><br /><span className="text-mist">seal to receipt, 5 files</span></li>
+          <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-serif text-xl text-foam">0 calls to us</strong><br /><span className="text-mist">to verify a seal</span></li>
+          <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-serif text-xl text-foam">Free</strong><br /><span className="text-mist">to verify and to use the Vault</span></li>
+        </ul>
+        <p className="mt-2 font-mono text-[11px] text-faint">Timings are from recorded testnet runs.</p>
+      </section>
+
+      {/* Main products */}
+      <section data-testid="home-products">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Start with these</p>
+            <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Lock it. Seal it. Verify it.</h2>
+          </div>
+          <Link to="/products" className="font-mono text-sm">All {PRODUCTS.length} products →</Link>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          {[
+            { e: vault, cta: "Lock a file" },
+            { e: seal, cta: "Seal files" },
+            { e: verify, cta: "Verify a seal" },
+          ].map(({ e, cta }) => (
+            <article key={e.to} className="flex flex-col rounded-lg border border-line-dark bg-panel p-4">
+              <p className="font-mono text-[11px] tracking-widest text-signal uppercase">{e.price}</p>
+              <h3 className="mt-1 font-serif text-2xl">{e.name}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed">{e.line}</p>
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <Link to={e.to} className="rounded-md bg-[#e85d04] px-4 py-2 font-mono text-xs text-[#1a0d09] no-underline">{cta}</Link>
+                <Link to="/guide" hash={e.guide} className="font-mono text-xs text-mist">How to</Link>
               </div>
-            ))}
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Uses */}
+      <section data-testid="home-audiences">
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Use it for</p>
+        <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Anything you may need to prove later.</h2>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          {uses.map(([title, body]) => (
+            <div key={title} className="rounded-lg border border-line-dark p-4">
+              <p className="font-serif text-xl text-[#ffb072]">{title}</p>
+              <p className="mt-1 text-sm leading-relaxed">{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Model picker teaser */}
+      <section className="rounded-xl border border-[#9a3412] bg-panel p-5" data-testid="home-models">
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Your proof, your choice</p>
+        <h2 className="mt-2 font-serif text-3xl">Four seal models. Classic is the default.</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed">
+          Classic puts one ML-DSA-65 seal on the public ledger. New signs with a category-5 pair, ML-DSA-87 and SLH-DSA-SHA2-256f. Both gives you one of each. Hybrid binds them into a single receipt that passes only when both halves pass. Your pick is saved in this browser and used on every page that supports it.
+        </p>
+        <ModelSelector where="home" />
+        <Link to="/models" className="mt-3 inline-block font-mono text-sm">Compare the four models →</Link>
+      </section>
+
+      {/* Demos teaser */}
+      <section data-testid="home-demos">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Try it yourself</p>
+            <h2 className="mt-2 font-serif text-3xl sm:text-4xl">{DEMOS.length} live demos, one page.</h2>
           </div>
-        </section>
-        <QuickRun ids={["desk"]} title="See it work: run the desk circuit with your own wallet" />
-      </div>
-      <Desk initial={initial} />
-    </>
+          <Link to="/demos" className="font-mono text-sm">Open all demos →</Link>
+        </div>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist">
+          Escrow that needs two post-quantum approvals, an AI agent guard, guardian recovery, fair draws and more. Each demo works with a brand-new wallet: set up once for free, then press Run.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {DEMOS.slice(0, 2).map((d) => (
+            <Link key={d.to} to={d.to} className="rounded-lg border border-line-dark bg-panel p-4 no-underline hover:border-[#e85d04]">
+              <p className="font-mono text-[11px] tracking-widest text-mist uppercase">{d.badge}</p>
+              <p className="mt-1 font-serif text-2xl text-[#ffb072]">{d.name}</p>
+              <p className="mt-1 text-sm text-foam">{d.line}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Closing CTA */}
+      <section className="flex flex-col items-start gap-3 rounded-xl bg-[#e85d04] p-6 text-[#1a0d09]" data-testid="home-cta">
+        <h2 className="font-serif text-3xl !text-[#1a0d09]">Ready when you are. Setup is one click.</h2>
+        <p className="max-w-xl text-sm">Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card.</p>
+        <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">Start free</Link>
+        <p className="font-mono text-[11px]">Hedera testnet · QVUSD is test credit, not money · no independent audit yet · the fee-paying Hedera key is still classical (ECDSA).</p>
+      </section>
+    </main>
   );
 }

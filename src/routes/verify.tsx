@@ -148,7 +148,7 @@ function VerifyPage() {
               ))}
             </ul>
           ) : null}
-          {report ? <p className={`font-serif text-2xl ${allOk ? "text-green-800" : "text-red-700"}`}>{allOk ? "PASS: every rule holds." : "The seal holds, but a file or proof you added is not covered by it."}</p> : null}
+          {report ? <p className={`font-serif text-2xl ${allOk ? "text-signal" : "text-red-400"}`}>{allOk ? "PASS: every rule holds." : "The seal holds, but a file or proof you added is not covered by it."}</p> : null}
           {failure ? (
             <p className="font-serif text-xl text-red-700">
               FAIL {failure.code}: {failure.detail}
