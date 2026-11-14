@@ -30,7 +30,7 @@ export function PostDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="post-desk">
       <h2 className="font-serif text-2xl">Send, alias, and calendar sync</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        Delivery is an SMTP dialogue on this device, and only if the receiver loaded an alias directory file. A loose card list is refused. This is not a public MX and not DNS. The device key is wiped after the letter opens. The node test also serves the ICS file on 127.0.0.1. This page does not. Not a public calendar host.
+        Delivery is an SMTP listener on 127.0.0.1, and only if the receiver loaded an alias directory file. A name that is not in that file gets 550, and DNS on 127.0.0.1 answers MX only for a name that is in the file. This page does not bind those ports. Not a public MX and not public DNS. The device key is wiped after the letter opens. The node test also serves the ICS file on 127.0.0.1. Not a public calendar host.
       </p>
       <button type="button" data-testid="post-run" className="mt-3 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-40" disabled={busy} onClick={run}>
         {busy ? "Running the post…" : "Run send, sync, and calendar merge"}

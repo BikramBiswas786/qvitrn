@@ -1,0 +1,196 @@
+// @ts-nocheck
+/**
+ * qv-localnet@1
+ * SMTP, DNS, and an OIDC token endpoint bound to 127.0.0.1.
+ * Not a public MX. Not public DNS. Not a public issuer.
+ */
+import dgram from "node:dgram";
+import http from "node:http";
+import net from "node:net";
+import { redeemAuthCode } from "./identity.mjs";
+
+function encodeName(name) {
+  const parts = [];
+  for (const label of name.split(".").filter((item) => item.length > 0)) {
+    parts.push(Buffer.from([label.length]), Buffer.from(label));
+  }
+  parts.push(Buffer.from([0]));
+  return Buffer.concat(parts);
+}
+
+function readName(packet, offset) {
+  const labels = [];
+  let cursor = offset;
+  while (cursor < packet.length && packet[cursor] !== 0) {
+    const size = packet[cursor];
+    if (size > 63) return null;
+    cursor += 1;
+    labels.push(packet.subarray(cursor, cursor + size).toString("utf8"));
+    cursor += size;
+  }
+  return { name: labels.join("."), next: cursor + 1 };
+}
+
+function mxAnswer(query, directory) {
+  const parsed = readName(query, 12);
+  if (!parsed) return null;
+  const id = parsed.name.split(".")[0];
+  const known = directory.cards.some((card) => card.id === id && card.state !== "retired");
+  const header = Buffer.alloc(12);
+  query.copy(header, 0, 0, 2);
+  header.writeUInt16BE(known ? 0x8180 : 0x8183, 2);
+  header.writeUInt16BE(1, 4);
+  header.writeUInt16BE(known ? 1 : 0, 6);
+  const question = query.subarray(12, parsed.next + 4);
+  if (!known) return Buffer.concat([header, question]);
+  const exchange = encodeName("127.0.0.1.mx.qvitrn.local");
+  const answer = Buffer.alloc(12 + exchange.length);
+  answer.writeUInt16BE(0xc00c, 0);
+  answer.writeUInt16BE(15, 2);
+  answer.writeUInt16BE(1, 4);
+  answer.writeUInt32BE(30, 6);
+  answer.writeUInt16BE(2 + exchange.length, 10);
+  answer.writeUInt16BE(10, 12);
+  exchange.copy(answer, 14);
+  return Buffer.concat([header, question, answer]);
+}
+
+function smtpSession(socket, directory) {
+  let state = "ehlo";
+  let pending = "";
+  socket.write("220 qvitrn.local ESMTP\r\n");
+  socket.on("data", (chunk) => {
+    pending += chunk.toString("utf8");
+    let cut;
+    while ((cut = pending.indexOf("\r\n")) >= 0) {
+      const line = pending.slice(0, cut);
+      pending = pending.slice(cut + 2);
+      const upper = line.toUpperCase();
+      if (state === "body") {
+        if (line === ".") {
+          socket.write("250 queued\r\n");
+          state = "quit";
+        }
+        continue;
+      }
+      if (state === "ehlo" && upper.startsWith("EHLO ")) {
+        state = "mail";
+        socket.write("250 qvitrn.local\r\n");
+      } else if (state === "mail" && upper.startsWith("MAIL FROM:")) {
+        state = "rcpt";
+        socket.write("250 ok\r\n");
+      } else if (state === "rcpt" && upper.startsWith("RCPT TO:")) {
+        const id = line.slice(8).trim().replace(/^</, "").replace(/>$/, "").split("@")[0];
+        const card = directory.cards.find((item) => item.id === id && item.state !== "retired");
+        state = "data";
+        socket.write(card ? "250 ok\r\n" : "550 unknown\r\n");
+      } else if (state === "data" && upper === "DATA") {
+        state = "body";
+        socket.write("354 end with .\r\n");
+      } else if (upper === "QUIT") {
+        socket.write("221 bye\r\n");
+        socket.end();
+      } else {
+        socket.write("500 no\r\n");
+      }
+    }
+  });
+}
+
+function readBody(request) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    request.on("data", (chunk) => chunks.push(chunk));
+    request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+  });
+}
+
+export function listenLocal(directory) {
+  if (directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) {
+    return Promise.resolve({ ok: false, detail: "directory file required" });
+  }
+  const smtp = net.createServer((socket) => smtpSession(socket, directory));
+  const dns = dgram.createSocket("udp4");
+  dns.on("message", (query, remote) => {
+    const answer = mxAnswer(query, directory);
+    if (answer) dns.send(answer, remote.port, remote.address);
+  });
+  const web = http.createServer(async (request, response) => {
+    const host = request.headers.host || "127.0.0.1";
+    if (request.method === "GET" && request.url === "/.well-known/openid-configuration") {
+      const issuer = `http://${host}`;
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({
+        issuer,
+        token_endpoint: `${issuer}/token`,
+        response_types_supported: ["code"],
+        grant_types_supported: ["authorization_code"],
+        id_token_signing_alg_values_supported: ["ML-DSA-87"],
+        subject_types_supported: ["public"],
+      }));
+      return;
+    }
+    if (request.method === "POST" && request.url === "/token") {
+      const raw = await readBody(request);
+      const params = new URLSearchParams(raw);
+      const code = params.get("code") || "";
+      const redeemed = redeemAuthCode(code, { type: "qv-verifier@1", id: params.get("verifier") || "" });
+      response.writeHead(redeemed.ok ? 200 : 400, { "content-type": "application/json" });
+      response.end(JSON.stringify(redeemed.ok ? { access_token: redeemed.challenge, token_type: "bearer" } : { error: "invalid_grant" }));
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+  return new Promise((resolve) => {
+    smtp.listen(0, "127.0.0.1", () => {
+      dns.bind(0, "127.0.0.1", () => {
+        web.listen(0, "127.0.0.1", () => {
+          const smtpPort = smtp.address().port;
+          const dnsPort = dns.address().port;
+          const httpPort = web.address().port;
+          resolve({
+            ok: true,
+            smtpPort,
+            dnsPort,
+            httpPort,
+            detail: "SMTP, DNS, and the token endpoint are on 127.0.0.1. Not the public internet.",
+            close() {
+              smtp.close();
+              dns.close();
+              web.close();
+            },
+          });
+        });
+      });
+    });
+  });
+}
+
+export function dnsQuery(name) {
+  const header = Buffer.alloc(12);
+  header.writeUInt16BE(0x1234, 0);
+  header.writeUInt16BE(0x0100, 2);
+  header.writeUInt16BE(1, 4);
+  return Buffer.concat([header, encodeName(name), Buffer.from([0x00, 0x0f, 0x00, 0x01])]);
+}
+
+export function smtpExchange(port, lines) {
+  return new Promise((resolve) => {
+    const socket = net.connect(port, "127.0.0.1");
+    let replies = "";
+    let sent = false;
+    socket.on("data", (chunk) => {
+      replies += chunk.toString("utf8");
+      if (!sent && replies.includes("220 ")) {
+        sent = true;
+        socket.write(`${lines.join("\r\n")}\r\n`);
+      }
+      if (replies.includes("221 bye")) {
+        socket.end();
+        resolve({ ok: true, replies });
+      }
+    });
+    socket.on("error", () => resolve({ ok: false, replies }));
+  });
+}
