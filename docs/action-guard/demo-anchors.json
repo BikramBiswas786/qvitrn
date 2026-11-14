@@ -1,0 +1,43 @@
+{
+  "type": "qv-action-guard-demo-anchors@1",
+  "repository": "BikramBiswas786/qvitrn-action-guard-demo",
+  "topic": "0.0.11345042",
+  "model": "classic",
+  "note": "Three Classic-style commitments. New is not given its own transaction. Source and secret text are not on the topic.",
+  "anchors": [
+    {
+      "path": "src/receipt.ts",
+      "head": "agent/fix-receipt",
+      "pull": "https://github.com/BikramBiswas786/qvitrn-action-guard-demo/pull/1",
+      "decision": "PROPOSED",
+      "sequence": "1214",
+      "transactionId": "0.0.10015230@1794697917.548764290",
+      "hashscan": "https://hashscan.io/testnet/transaction/0.0.10015230@1794697917.548764290",
+      "mirror": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/1214",
+      "patchDigest": "sha384:d7c2de163eab536f472a292a7772d2923006667b536d6c47296818fd7b2264ec8bac5e8f1e53cd65f01beef0550e868e"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "head": "agent/ci-tweak",
+      "pull": "https://github.com/BikramBiswas786/qvitrn-action-guard-demo/pull/2",
+      "decision": "HELD",
+      "sequence": "1215",
+      "transactionId": "0.0.10015230@1794697925.149564320",
+      "hashscan": "https://hashscan.io/testnet/transaction/0.0.10015230@1794697925.149564320",
+      "mirror": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/1215",
+      "patchDigest": "sha384:7499808699cdbe698bfeb13688c60b9c60d70d490b250f3d9d84fbde5db94e46e2228735527dc6e947f0e14d826187a6"
+    },
+    {
+      "path": "secrets/deploy.pem",
+      "head": "agent/keys",
+      "pull": "https://github.com/BikramBiswas786/qvitrn-action-guard-demo/pull/3",
+      "decision": "DENIED",
+      "sequence": "1216",
+      "transactionId": "0.0.10015230@1794697926.863270115",
+      "hashscan": "https://hashscan.io/testnet/transaction/0.0.10015230@1794697926.863270115",
+      "mirror": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/1216",
+      "patchDigest": "sha384:1b41cc6f5cd2206816c52f0d29b1ac8631637d3f123d5e0bf32181e5d9546cb6c8e1092ba2907c30feaf3fd2cbefa677",
+      "contentOmitted": true
+    }
+  ]
+}
