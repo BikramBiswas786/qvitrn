@@ -30,10 +30,11 @@ function ComparePage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-8">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Comparison</p>
-      <h1 className="mt-2 font-serif text-4xl">How Q-VITRN compares with post-quantum chains</h1>
+      <h1 className="mt-2 font-serif text-4xl">Property by property: what you actually get</h1>
       <p className="mt-3 text-sm leading-6 text-muted">
-        A sourced, side-by-side look at what others have shipped, so you can judge for yourself. Q-VITRN runs on Hedera
-        testnet with NIST post-quantum signatures (ML-DSA-65); it is software, not quantum hardware.{" "}
+        Line up the properties that matter (post-quantum seals, operator-free checks, privacy, recovery) against typical
+        approaches, and judge for yourself. Q-VITRN runs on Hedera testnet with NIST post-quantum signatures (ML-DSA-65); it is
+        software, not quantum hardware.{" "}
         <Link to="/guide" className="underline">
           User guide
         </Link>{" "}

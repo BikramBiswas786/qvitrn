@@ -41,7 +41,7 @@ function Why() {
       </p>
       <h2 className="font-serif text-2xl">The problem</h2>
       <p className="text-sm leading-relaxed text-muted">
-        Bitcoin, Ethereum, and Hedera authorize transactions with ECDSA or Ed25519. Those schemes are secure against
+        Most public ledgers, Hedera included, authorize transactions with ECDSA or Ed25519. Those schemes are secure against
         today’s computers. They are not secure against a large-scale quantum attack. Until a chain accepts an ML-DSA
         account key, there is no native place to put a lattice signature. An ML-DSA-65 signature is 3,309 bytes. A
         consensus message stops at 1,024. So the signature cannot ride the topic even if you wanted it to.

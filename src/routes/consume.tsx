@@ -109,8 +109,8 @@ function Consume() {
       <h1 className="font-serif text-4xl">Consume a seal</h1>
       <QuickRun ids={["consume"]} />
       <p className="text-base leading-relaxed text-muted">
-        Starstream treats an output as spent once. Hedera is a log, not a UTXO ledger, so this page writes a second
-        message that names the sequence. The document stays here. The topic stores SHA-384 of{" "}
+        Spend a seal exactly once. Hedera is a log, not a UTXO ledger, so this page writes a second message that
+        names the sequence. The document stays here. The topic stores SHA-384 of{" "}
         <span className="font-mono">q-vitrn/consume@1</span>, the sequence, and the document hash. Gross is{" "}
         {royalty.ok ? `$${formatMicroUsd(royalty.grossMicroUsd)}` : "—"} in testnet QVUSD, token {TOKEN_ID}. Topic{" "}
         {TOPIC_ID}. A second consume is refused if the first is already in the latest messages.

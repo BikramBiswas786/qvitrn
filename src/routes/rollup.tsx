@@ -11,7 +11,7 @@ export const Route = createFileRoute("/rollup")({ component: Rollup });
 const STAGES = [
   ["1", "Gateway", "Hourly caps are live. The operator key is still an environment variable, not a hardware module. Transfers are still minted by the operator."],
   ["2", "Merkle rollup", "This page. Many leaves, one root on the topic. Proofs stay with you."],
-  ["3", "Quantum cloud notary", "The first circuit failed with IBM error 1517. A transpiled circuit is job dbnipo0ou4as73b4ll9g. No counts."],
+  ["3", "Quantum cloud notary", "The first circuit failed with cloud-provider error 1517. A transpiled circuit is job dbnipo0ou4as73b4ll9g. No counts."],
   ["4", "PQC identity", "Live on the desk. ML-DSA-65 is checked before a seal. The signature is not written to the topic."],
   ["5", "Quantum randomness", "Not built. A server random number labeled quantum would be false."],
   ["6", "Privacy matcher", "Commit, reveal, and one uniform price at /api/auction. An ML-DSA-65 commit is accepted. A missing reveal is a plan. Nothing is sent to the topic."],

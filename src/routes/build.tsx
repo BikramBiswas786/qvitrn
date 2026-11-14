@@ -54,7 +54,7 @@ function Build() {
       <p className="text-sm leading-relaxed text-muted">
         This does not run a quantum processor, does not verify a quantum device, and does not produce daily revenue.
         The fee on a job is 150 basis points of an integer you set, floored, and only if the receipt says SUCCESS.
-        Starstream remains a different project: a coroutine language for a zkVM. This is a testnet call.
+        This is a testnet call.
       </p>
       <p className="font-mono text-xs">
         <a className="underline decoration-line underline-offset-4" href="https://hedera.com/blog/post-quantum-cryptography-and-blockchain/">

@@ -5,19 +5,19 @@ export const Route = createFileRoute("/field")({ component: Field });
 const rows = [
   {
     name: "Random-number oracles",
-    who: "API3 QRNG, Qubit, QRiNG",
+    who: "Quantum random-number feeds",
     does: "Feed a contract a number from a quantum device or a quantum-themed source.",
     doesNot: "Sign anything. A random number is not an identity, and it does not seal a document.",
   },
   {
     name: "Native post-quantum chains",
-    who: "QRL, Dilithion, Quantus, NEAR",
+    who: "Chains with post-quantum accounts",
     does: "Put ML-DSA or a hash-based signature on the account itself.",
     doesNot: "Run on Hedera. Hedera’s account key is still ECDSA or Ed25519. A user key of that kind is aimed at 2027.",
   },
   {
     name: "Themed tokens and shields",
-    who: "Quantum-labeled NFTs, shield repos",
+    who: "Quantum-branded tokens and toolkits",
     does: "Name the threat and sell a token or a badge.",
     doesNot: "Fit a 3,309-byte ML-DSA-65 signature into a 1,024-byte consensus message, or let a stranger re-check the hash for free.",
   },

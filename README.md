@@ -130,7 +130,7 @@ Optional wallet payment sign    Pay topic/file fee as operator
 2. **Stamp** one document, or **Batch** several lines. The page builds a hash in the browser.
 3. The desk checks the lattice signature, stores the large signature in a public file, and writes the short record to the topic.
 4. Someone else opens **Check**, pastes the same text, and sees whether that hash is on the topic.
-5. **Consume** marks a seal as used, so the same seal is not treated as fresh forever.
+5. **Consume** marks a seal as used, so the same seal is never treated as fresh twice.
 6. **Stages** shows all ten parts live, each with a signer type on the evidence line.
 7. **Papers** opens the Guidebook and Whitepaper PDFs.
 

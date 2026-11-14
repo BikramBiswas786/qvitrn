@@ -1,4 +1,4 @@
-# Q-VITRN user guide: seal every byte, prove it forever
+# Q-VITRN user guide: seal every byte, prove it from the public ledger
 
 **Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can verify it from the public Hedera mirror, even if our site disappears.** This guide takes you from a fresh browser to a verified seal, then through every page on the desk.
 
@@ -33,7 +33,7 @@ Everything below is written from **your point of view**: what each left-bar page
 
 ## Seal files and Verify (start here)
 
-These two pages are the product: seal in seconds, verify forever. Everything under **Demos** in the sidebar is a testnet demo of the same mechanism. Every demo page carries a Demo label and banner; nothing was removed.
+These two pages are the product: seal in seconds, verify any time from the public mirror (Hedera testnet today). Everything under **Demos** in the sidebar is a testnet demo of the same mechanism. Every demo page carries a Demo label and banner; nothing was removed.
 
 **/seal** (https://qvitrn.vercel.app/seal)
 1. Connect MetaMask and press **Set up this wallet (free)** once.
