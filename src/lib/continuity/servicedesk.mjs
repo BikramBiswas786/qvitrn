@@ -44,9 +44,9 @@ function holdDigest(challenge, stripKey) {
   return bytesToHex(sha512(te.encode(`qv-service-desk@1\nhold\n${challenge}\n${bytesToHex(stripKey)}`)));
 }
 
-export function answerHold(pack, index, secretKeyB64, challenge) {
+export function answerHold(pack, index, secretKeyB64, challenge, trust) {
   if (!/^[0-9a-f]{32}$/.test(challenge)) return fail("hold check refused");
-  const possessed = possessedStripKey(pack, index, secretKeyB64);
+  const possessed = possessedStripKey(pack, index, secretKeyB64, trust);
   if (!possessed.ok) return fail("hold check refused");
   const answer = { type: "qv-hold@1", index, challenge, answer: holdDigest(challenge, possessed.stripKey) };
   if (JSON.stringify(answer).includes("secretKey")) return fail("hold check refused");
@@ -150,20 +150,20 @@ export async function rehearseServiceDesk() {
   const claimant = hybridKeygen();
   const claimantKey = b64(claimant.publicKey);
   const challenge = bytesToHex(randomBytes(16));
-  const held = answerHold(dealt.pack, 1, dealt.helpers[0].secretKey, challenge);
+  const held = answerHold(dealt.pack, 1, dealt.helpers[0].secretKey, challenge, dealt.trust);
   const checked = held.ok ? checkHold(dealt.strips[0].text, challenge, held.answer) : held;
   push("hold-passes", held.ok && checked.ok && !JSON.stringify(held.answer).includes(note), checked.detail ?? held.detail);
-  const wrongHold = answerHold(dealt.pack, 1, dealt.helpers[1].secretKey, challenge);
+  const wrongHold = answerHold(dealt.pack, 1, dealt.helpers[1].secretKey, challenge, dealt.trust);
   push("hold-wrong-key", !wrongHold.ok && wrongHold.detail === "hold check refused", wrongHold.detail);
   const replay = checkHold(dealt.strips[0].text, bytesToHex(randomBytes(16)), held.answer);
   push("hold-replay", !replay.ok && replay.detail === "hold check refused", replay.detail);
 
   const again = await dealSlipDesk(note);
   const stale = again.ok
-    ? await openSlipDesk(again.pack, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey })
+    ? await openSlipDesk(again.pack, { strips: dealt.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey }, again.trust)
     : again;
   const fresh = again.ok
-    ? await openSlipDesk(again.pack, { strips: again.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey })
+    ? await openSlipDesk(again.pack, { strips: again.strips.slice(0, 2).map((item) => item.text), claimantPublicKey: claimantKey }, again.trust)
     : again;
   push("reshare-old-strip", again.ok && !stale.ok, stale.detail ?? "reshare missing");
   push("reshare-same-note", fresh.ok && fresh.note === note, fresh.ok ? "New strips open the same note." : fresh.detail);
@@ -193,7 +193,7 @@ export async function rehearseServiceDesk() {
   const agent = agentPermit(dealt.pack, hybridKeygen().publicKey);
   const agentOpen = agent.ok ? openAsAgent(agent.permit) : agent;
   push("agent-cannot-open", agent.ok && !agentOpen.ok && agentOpen.detail === "agent cannot open" && !JSON.stringify(agent.permit).includes(note), agentOpen.detail ?? "permit missing");
-  const ticket = cutSlipTicket(dealt.pack, 1);
+  const ticket = cutSlipTicket(dealt.pack, 1, dealt.trust);
   push("claim-hides-note", ticket.ok && !JSON.stringify(ticket.ticket).includes(note), "Ticket names the helper. It is not an identity token.");
 
   const ok = steps.every((step) => step.ok);

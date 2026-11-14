@@ -51,7 +51,7 @@ function actionGuardDrill() {
   const frostAlone = frostOnly ? dispatch(frostOnly, { type: "stage", actionId: safe.id }) : { result: { ok: true, detail: "missing" }, desk };
   const staged = /** @type {GuardAction} */ (desk.actions.find((item) => item.id === safe.id));
   const pack = /** @type {Record<string, any>} */ (packageForAction(desk, safe.id));
-  const verified = verifyPackage(pack);
+  const verified = verifyPackage(pack, desk.trust);
   const dumped = JSON.stringify(pack);
   const frostAgrees = frostEnginesAgree();
   const steps = [

@@ -68,10 +68,10 @@ export function CategoryDesks() {
       </p>
       <div className="mt-3 text-sm leading-relaxed" data-testid="still-open">
         <p>
-          <strong>Shipped:</strong> a three-contribution key deal where no single contribution is the file key, run as three separate OS processes in the node test. Recovery takes three separate files: the pad, the epoch beacon, and the epoch witness. Any two stay shut; all three open. The new holder key turns down any earlier epoch.
+          <strong>Shipped:</strong> a three-contribution key deal where no single contribution is the file key, run as three separate OS processes in the node test. Recovery takes three separate files: the pad, the epoch beacon, and the epoch witness. Any two stay shut; all three open. The new holder key turns down any earlier epoch. Signed files now check against your own trust root: Action Guard, the capsule share list, batch seals, the folio, the desk, the slip desk, the credential issuer, and the alias directory all turn down a signing key that the trust root doesn't pin, even when the signature itself is valid.
         </p>
         <p className="mt-2">
-          <strong>Next hardening:</strong> a witnessed three-device ceremony, an independent audit, and pinning every signing key to a ledger record (today each file carries its own public key). Files someone already saved, such as an old pad, beacon, and witness together, still open that old epoch. No software can reach into a copy you've already handed out.
+          <strong>Next hardening:</strong> a witnessed three-device ceremony, an independent audit, pinning the recovery pack and key-deal registries the same way (they still carry their own keys), and announcing trust roots on a ledger record instead of a local file. Files someone already saved, such as an old pad, beacon, and witness together, still open that old epoch. No software can reach into a copy you've already handed out.
         </p>
       </div>
       <div className="mt-4 overflow-x-auto">

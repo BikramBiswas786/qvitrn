@@ -19,6 +19,7 @@ export type GuardAction = {
 };
 
 export type Desk = {
+  trust: Trust;
   banner: string;
   tenant: string;
   now: string;
@@ -66,7 +67,8 @@ export type DispatchResult = {
 export function seedDesk(): Desk;
 export function dispatch(desk: Desk, command: Command): { desk: Desk; result: DispatchResult };
 export function packageForAction(desk: Desk, actionId: string): Record<string, unknown> | null;
-export function verifyPackage(pack: Record<string, unknown>): {
+export type Trust = { root: Record<string, unknown>; ownerFingerprint: string };
+export function verifyPackage(pack: Record<string, unknown>, trust?: Trust | null): {
   checks: Record<string, boolean>;
   limits: string[];
   note: string;

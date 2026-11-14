@@ -54,7 +54,7 @@ export function ActionGuardPage() {
     const done = { ...current, selectedId: proposed.id };
     const evidence = packageForAction(done, proposed.id);
     setDesk(done);
-    setReport(evidence ? verifyPackage(evidence) : null);
+    setReport(evidence ? verifyPackage(evidence, done.trust) : null);
     setNote("Public test finished MOCK_STAGED on the mock provider. No pull request, merge, or commit.");
     setTab("Evidence");
   }
@@ -66,6 +66,16 @@ export function ActionGuardPage() {
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = `actionguard-${selected?.id ?? "receipt"}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadTrust() {
+    const blob = new Blob([JSON.stringify(desk.trust, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "actionguard-trust-root.json";
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -163,9 +173,13 @@ export function ActionGuardPage() {
       {tab === "Evidence" && (
         <section className="mt-6">
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" onClick={() => pack && setReport(verifyPackage(pack))}>Verify this package</button>
+            <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" onClick={() => pack && setReport(verifyPackage(pack, desk.trust))}>Verify this package</button>
             <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={download}>Download JSON</button>
+            <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" onClick={downloadTrust}>Download trust root</button>
           </div>
+          <p className="mt-2 font-mono text-xs text-muted" data-testid="trust-owner">
+            Trust root owner {desk.trust?.ownerFingerprint?.slice(0, 31)}… Only keys pinned here pass. Keys carried inside a package are refused.
+          </p>
           {report && (
             <ul className="mt-4 divide-y divide-line border border-line">
               {Object.entries(report.checks).map(([name, ok]) => (

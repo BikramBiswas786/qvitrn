@@ -10,6 +10,7 @@
  * An authorization code is redeemed once in this process. A saved code string is not enough.
  * The ticket bytes are wiped after accept. Not a public issuer. Not FHE. Not an audit.
  */
+import { createSigner, foreignTrust, pinnedDual } from "../trust/trust.mjs";
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
@@ -146,7 +147,13 @@ export function mergeVerifiers(left, right) {
   };
 }
 
-export function issueCredential(claims) {
+export const ISSUER_PURPOSE = "credential-issuer";
+
+export function createIssuer() {
+  return createSigner(ISSUER_PURPOSE);
+}
+
+export function issueCredential(claims, issuer = createIssuer()) {
   const entries = Object.entries(claims || {}).filter(([key, value]) => typeof key === "string" && typeof value === "string" && key.length > 0 && key.length < 40 && value.length > 0 && value.length < 80);
   if (entries.length < 2 || entries.length > 8) return fail("credential refused");
   entries.sort((a, b) => (a[0] < b[0] ? -1 : 1));
@@ -166,8 +173,7 @@ export function issueCredential(claims) {
     liveTopic: false,
     limits: ["local authorization code", "selective-disclosure token signed with ML-DSA-87", "not a public issuer", "no encrypted computation", "a saved head file does not hold the ticket key"],
   };
-  const dsa = ml_dsa87.keygen();
-  const slh = slh_dsa_sha2_256f.keygen();
+  const { dsa, slh } = issuer;
   const bytes = signedBytes(statement);
   const credential = {
     type: "qv-id@1",
@@ -183,10 +189,10 @@ export function issueCredential(claims) {
       slhDsa: { algorithm: "SLH-DSA-SHA2-256f", publicKey: b64(slh.publicKey), value: b64(slh_dsa_sha2_256f.sign(bytes, slh.secretKey)) },
     },
   };
-  return { ok: true, credential, detail: "Credential issued. The holder key is not the issuer key." };
+  return { ok: true, credential, trust: issuer.trust, detail: "Credential issued. The holder key is not the issuer key." };
 }
 
-function verifyCredential(credential) {
+function verifyCredential(credential, trust) {
   const statement = credential?.statement;
   if (statement?.type !== "qv-id@1" || statement.maySpend !== false || statement.curve !== "none") return fail("credential refused");
   if (!credential.signatures?.mlDsa87 || !credential.signatures?.slhDsa) return fail("both category-5 signatures are required");
@@ -200,6 +206,7 @@ function verifyCredential(credential) {
     return fail("credential refused");
   }
   if (!dsaOk || !slhOk) return fail("credential refused");
+  if (!pinnedDual(trust, ISSUER_PURPOSE, credential.signatures)) return fail("issuer is not pinned in your trust root");
   if (fingerprint(unb64(credential.holderPublic)) !== statement.holder) return fail("credential refused");
   return { ok: true };
 }
@@ -292,8 +299,8 @@ export function redeemAuthCode(code, verifier) {
   return { ok: true, challenge: row.challenge, detail: "Code redeemed once." };
 }
 
-export function present(credential, fields, challenge, verifierId, iat, ticketPk) {
-  const verdict = verifyCredential(credential);
+export function present(credential, fields, challenge, verifierId, iat, ticketPk, trust) {
+  const verdict = verifyCredential(credential, trust);
   if (!verdict.ok) return verdict;
   if (!Array.isArray(fields) || fields.length < 1 || typeof challenge !== "string" || typeof verifierId !== "string" || !Number.isInteger(iat) || typeof ticketPk !== "string") return fail("presentation refused");
   const disclosed = [];
@@ -341,7 +348,7 @@ function publicCredential(credential) {
   return { type: credential.type, statement: credential.statement, holderPublic: credential.holderPublic, signatures: credential.signatures };
 }
 
-export function acceptPresentation(verifier, presentation, now, head) {
+export function acceptPresentation(verifier, presentation, now, head, trust) {
   if (verifier?.type !== "qv-verifier@1" || !presentation || presentation.type !== "qv-present@1") return fail("login refused");
   if (presentation.verifierId !== verifier.id) return fail("wrong verifier");
   if (!Number.isInteger(presentation.iat) || !Number.isInteger(presentation.exp) || !Number.isInteger(now)) return fail("stale login");
@@ -352,7 +359,7 @@ export function acceptPresentation(verifier, presentation, now, head) {
   const ticket = tickets.get(presentation.challenge);
   if (!ticket) return fail("ticket is not in this process");
   const credential = presentation.credential;
-  const signed = verifyCredential(credential);
+  const signed = verifyCredential(credential, trust);
   if (!signed.ok) return signed;
   if (credential.statement.root !== presentation.root || presentation.holder !== credential.holderPublic) return fail("login refused");
   const body = {
@@ -414,21 +421,21 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   if (!issued.ok || !madeA.ok || !madeB.ok) return { ok: false, steps: [{ id: "issue", ok: false, detail: "credential refused" }], ms: 0, status: "Identity failed." };
   const challenged = issueChallenge(madeA.verifier);
   const other = issueChallenge(madeB.verifier);
-  const shown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk) : fail("presentation refused");
+  const shown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk, issued.trust) : fail("presentation refused");
   const priorHead = challenged.ok ? JSON.parse(JSON.stringify(challenged.head)) : null;
   const away = shown.ok ? parkTickets() : () => {};
-  const remote = shown.ok ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, priorHead) : fail("ticket is not in this process");
+  const remote = shown.ok ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, priorHead, issued.trust) : fail("ticket is not in this process");
   away();
-  const accepted = shown.ok && other.ok && remote.ok === false ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, challenged.head) : fail("login refused");
-  const wrong = shown.ok ? acceptPresentation(other.verifier, shown.presentation, now + 1000, other.head) : fail("wrong verifier");
-  const replay = accepted.ok ? acceptPresentation(accepted.verifier, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
+  const accepted = shown.ok && other.ok && remote.ok === false ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, challenged.head, issued.trust) : fail("login refused");
+  const wrong = shown.ok ? acceptPresentation(other.verifier, shown.presentation, now + 1000, other.head, issued.trust) : fail("wrong verifier");
+  const replay = accepted.ok ? acceptPresentation(accepted.verifier, shown.presentation, now + 1000, accepted.head, issued.trust) : fail("login replay refused");
   const staleCopy = challenged.ok ? JSON.parse(JSON.stringify(challenged.verifier)) : null;
-  const clone = shown.ok && staleCopy ? acceptPresentation(staleCopy, shown.presentation, now + 1000) : fail("login refused");
-  const loaded = shown.ok && staleCopy && accepted.ok ? acceptPresentation(staleCopy, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
-  const oldHead = shown.ok && staleCopy && priorHead ? acceptPresentation(staleCopy, shown.presentation, now + 1000, priorHead) : fail("login refused");
-  const expired = shown.ok && staleCopy ? acceptPresentation(JSON.parse(JSON.stringify(staleCopy)), shown.presentation, now + MAX_LIFE + 1, priorHead) : fail("stale login");
+  const clone = shown.ok && staleCopy ? acceptPresentation(staleCopy, shown.presentation, now + 1000, undefined, issued.trust) : fail("login refused");
+  const loaded = shown.ok && staleCopy && accepted.ok ? acceptPresentation(staleCopy, shown.presentation, now + 1000, accepted.head, issued.trust) : fail("login replay refused");
+  const oldHead = shown.ok && staleCopy && priorHead ? acceptPresentation(staleCopy, shown.presentation, now + 1000, priorHead, issued.trust) : fail("login refused");
+  const expired = shown.ok && staleCopy ? acceptPresentation(JSON.parse(JSON.stringify(staleCopy)), shown.presentation, now + MAX_LIFE + 1, priorHead, issued.trust) : fail("stale login");
   const merged = accepted.ok ? mergeVerifiers(staleCopy, accepted.verifier) : fail("verifier refused");
-  const afterMerge = merged.ok && shown.ok ? acceptPresentation(merged.verifier, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
+  const afterMerge = merged.ok && shown.ok ? acceptPresentation(merged.verifier, shown.presentation, now + 1000, accepted.head, issued.trust) : fail("login replay refused");
   const coded = challenged.ok ? issueAuthCode(madeA.verifier, challenged.challenge) : fail("code refused");
   const codeAway = coded.ok ? parkCodes() : () => {};
   const codeRemote = coded.ok ? redeemAuthCode(coded.code, madeA.verifier) : fail("code is not in this process");
@@ -437,7 +444,9 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   const codeAgain = codeOnce.ok ? redeemAuthCode(coded.code, madeA.verifier) : fail("code refused");
   const text = JSON.stringify(shown.ok ? shown.presentation : {});
   const headText = JSON.stringify(priorHead || {});
+  const foreignShown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk, foreignTrust()) : fail("presentation refused");
   const steps = [
+    { id: "unpinned-issuer-refused", ok: foreignShown.ok === false, detail: "An issuer not pinned in your trust root was refused." },
     { id: "hidden-claim", ok: shown.ok === true && !text.includes("hidden-handle") && !text.includes("recovery-desk") && !text.includes(issued.credential.holderSecret), detail: "Neither claim is in the presentation." },
     { id: "login-ok", ok: accepted.ok === true && accepted.claims.desk === "recovery-desk" && accepted.claims.handle == null, detail: "Login accepted." },
     { id: "wrong-verifier", ok: wrong.detail === "wrong verifier", detail: "Wrong verifier." },

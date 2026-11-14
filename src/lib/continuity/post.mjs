@@ -13,7 +13,8 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { canonical } from "./envelope.mjs";
 import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mjs";
-import { deliverSmtp } from "./smtp.mjs";
+import { deliverSmtp, signDirectory } from "./smtp.mjs";
+import { foreignTrust } from "../trust/trust.mjs";
 
 const BUCKET = 512;
 const te = new TextEncoder();
@@ -165,12 +166,13 @@ function verifyLetter(letter, senderCard) {
   return { ok: true, body };
 }
 
-export function hostDirectory(cards) {
+export function hostDirectory(cards, signer) {
   if (!Array.isArray(cards) || cards.length < 1) return fail("alias refused");
   for (const card of cards) {
     if (card?.type !== "qv-alias-card@1" || typeof card.id !== "string") return fail("alias refused");
   }
-  return { ok: true, directory: { type: "qv-alias-directory@1", cards }, detail: "Alias directory file. You decide who is listed." };
+  const signed = signDirectory(cards, signer);
+  return { ok: true, directory: signed.directory, trust: signed.trust, detail: "Signed alias directory file. You decide who is listed." };
 }
 
 export function sendMail(fromAlias, toCard, subject, body, options = {}) {
@@ -309,17 +311,19 @@ export async function rehearsePost() {
   const sent = card.ok ? sendMail(ada.alias, card.card, "quantum-note", "pad-body-qv") : fail("letter refused");
   const hosted = card.ok ? hostDirectory([card.card]) : fail("alias refused");
   const directory = hosted.ok ? JSON.parse(JSON.stringify(hosted.directory)) : null;
-  const skipped = directory ? deliverSmtp(["DATA", "."], directory) : fail("smtp refused");
+  const skipped = directory ? deliverSmtp(["DATA", "."], directory, hosted.trust) : fail("smtp refused");
   const loose = sent.ok && card.ok
     ? deliverSmtp(
         ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"],
         [card.card],
+        hosted.trust,
       )
     : fail("directory file required");
   const dialogue = sent.ok && directory
     ? deliverSmtp(
         ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"],
         directory,
+        hosted.trust,
       )
     : fail("smtp refused");
   const opened = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox) : fail("letter refused");
@@ -349,7 +353,9 @@ export async function rehearsePost() {
   const merged = eventA.ok && eventB.ok ? mergeCalendars([eventA.event], [eventB.event]) : fail("calendar refused");
   const conflict = eventC.ok && eventD.ok ? mergeCalendars([eventC.event], [eventD.event]) : fail("calendar refused");
   const ics = merged.ok ? eventsToIcs(merged.events) : fail("calendar refused");
+  const foreignDirectory = directory ? deliverSmtp(["EHLO qvitrn.local"], directory, foreignTrust()) : fail("smtp refused");
   const steps = [
+    { id: "directory-pinned", ok: foreignDirectory.detail === "directory keys are not pinned in your trust root", detail: "A directory signed by keys not pinned in your trust root was refused." },
     { id: "card-public", ok: card.ok === true && !JSON.stringify(card.card).includes(bo.alias.boxSk), detail: "Public card only." },
     { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && loose.detail === "directory file required" && dialogue.ok === true && opened.ok === true && wiped.detail === "device key is not in this process", detail: "Directory file required. Mail handshake delivered. The device key was wiped." },
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },

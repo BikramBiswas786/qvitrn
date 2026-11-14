@@ -5,12 +5,59 @@
  * The receiver must load a qv-alias-directory@1 file. A loose card list is refused.
  * Runs on this device only; no public mail server or name server.
  */
+import { sha384 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
+import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
+import { canonical } from "./envelope.mjs";
+import { b64, createSigner, pinnedDual, unb64 } from "../trust/trust.mjs";
+
+export const DIRECTORY_PURPOSE = "alias-directory";
+const te = new TextEncoder();
+
+function directoryBytes(cards) {
+  return te.encode(`qv-alias-directory@2|${bytesToHex(sha384(te.encode(canonical({ type: "qv-alias-directory@1", cards }))))}`);
+}
+
+/** The directory host signs the card list with keys pinned in the reader's trust root. */
+export function signDirectory(cards, signer = createSigner(DIRECTORY_PURPOSE)) {
+  const bytes = directoryBytes(cards);
+  return {
+    directory: {
+      type: "qv-alias-directory@1",
+      cards,
+      signatures: {
+        mlDsa87: { algorithm: "ML-DSA-87", publicKey: b64(signer.dsa.publicKey), value: b64(ml_dsa87.sign(bytes, signer.dsa.secretKey)) },
+        slhDsa: { algorithm: "SLH-DSA-SHA2-256f", publicKey: b64(signer.slh.publicKey), value: b64(slh_dsa_sha2_256f.sign(bytes, signer.slh.secretKey)) },
+      },
+    },
+    trust: signer.trust,
+  };
+}
+
+export function verifyDirectory(directory, trust) {
+  if (directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) return fail("directory file required");
+  const sig = directory.signatures;
+  if (!sig?.mlDsa87 || !sig?.slhDsa) return fail("directory is not signed");
+  if (!pinnedDual(trust, DIRECTORY_PURPOSE, sig)) return fail("directory keys are not pinned in your trust root");
+  try {
+    const bytes = directoryBytes(directory.cards);
+    if (!ml_dsa87.verify(unb64(sig.mlDsa87.value), bytes, unb64(sig.mlDsa87.publicKey))) return fail("directory signature refused");
+    if (!slh_dsa_sha2_256f.verify(unb64(sig.slhDsa.value), bytes, unb64(sig.slhDsa.publicKey))) return fail("directory signature refused");
+  } catch {
+    return fail("directory signature refused");
+  }
+  return { ok: true };
+}
+
 function fail(detail) {
   return { ok: false, detail };
 }
 
-export function deliverSmtp(lines, directory) {
+export function deliverSmtp(lines, directory, trust) {
   if (!Array.isArray(lines) || directory?.type !== "qv-alias-directory@1" || !Array.isArray(directory.cards)) return fail("directory file required");
+  const signedDirectory = verifyDirectory(directory, trust);
+  if (!signedDirectory.ok) return signedDirectory;
   const cards = directory.cards;
   let state = "need-ehlo";
   let from = "";

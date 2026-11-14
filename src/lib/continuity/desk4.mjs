@@ -8,6 +8,7 @@
  * A copy that never receives the new head can still accept the old proof.
  * Local files only: no mail server, calendar server, registrar, or hosted sign-in. Separate from vault@2. Not an audit.
  */
+import { createSigner, foreignTrust, pinnedDual } from "../trust/trust.mjs";
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
@@ -91,7 +92,9 @@ function signedBytes(statement) {
   return te.encode(`qv-desk4@1|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
 
-function verifyStatement(statement, signatures) {
+export const DESK4_PURPOSE = "desk4";
+
+function verifyStatement(statement, signatures, trust) {
   if (statement?.type !== DESK_TYPE) return fail("not a qv-desk4@1");
   if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
   if (statement.maySpend !== false) return fail("spend flag is refused");
@@ -106,6 +109,7 @@ function verifyStatement(statement, signatures) {
     return fail(error instanceof Error ? error.message : "unreadable statement");
   }
   const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
+  if (!pinnedDual(trust, DESK4_PURPOSE, signatures)) return fail("signing keys are not pinned in your trust root");
   const cached = verified.get(key);
   if (cached) return cached;
   const bytes = signedBytes(statement);
@@ -170,8 +174,8 @@ function aliasHash(name) {
   return hexHash(`qv-desk4@1\nalias\n${name}`);
 }
 
-export function openMail(pack, secretB64, spent, now) {
-  const checked = verifyStatement(pack?.statement, pack?.signatures);
+export function openMail(pack, secretB64, spent, now, trust) {
+  const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   const mail = pack.mail;
   if (!mail || !Array.isArray(spent)) return fail("mail refused");
@@ -191,8 +195,8 @@ export function signRsvp(event, secretKey, publicKey, expires) {
   return { ok: true, rsvp: { ...body, value: b64(ml_dsa87.sign(te.encode(canonical(body)), secretKey)) }, publicKey };
 }
 
-export function acceptRsvp(pack, eventIndex, rsvp, accepted, now, publicKey) {
-  const checked = verifyStatement(pack?.statement, pack?.signatures);
+export function acceptRsvp(pack, eventIndex, rsvp, accepted, now, publicKey, trust) {
+  const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   const event = pack.events?.[eventIndex];
   if (!event || !rsvp || rsvp.type !== "qv-desk4-rsvp@1" || rsvp.answer !== "yes") return fail("calendar answer refused");
@@ -214,8 +218,8 @@ export function acceptRsvp(pack, eventIndex, rsvp, accepted, now, publicKey) {
   return { ok: true, accepted: [...accepted, slot], detail: "Calendar answer accepted." };
 }
 
-export function dropToAlias(pack, name) {
-  const checked = verifyStatement(pack?.statement, pack?.signatures);
+export function dropToAlias(pack, name, trust) {
+  const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   if (typeof name !== "string" || name.length < 2 || name.length > 32) return fail("alias missing");
   const hash = aliasHash(name);
@@ -236,8 +240,8 @@ export function issueLogin(loginSecret, aliasName, expires) {
   };
 }
 
-export function verifyLogin(pack, proof, spent, now, publicKey) {
-  const checked = verifyStatement(pack?.statement, pack?.signatures);
+export function verifyLogin(pack, proof, spent, now, publicKey, trust) {
+  const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   if (!proof || proof.type !== "qv-desk4-login@1" || !Array.isArray(spent)) return fail("login refused");
   if (!walk(pack.login.leaf, pack.login.proof, pack.statement.root)) return fail("login policy is not in this desk");
@@ -304,8 +308,8 @@ export function issueLoginOnHead(loginSecret, aliasName, expires, head) {
   return { ok: true, proof: { ...body, value: b64(ml_dsa87.sign(te.encode(canonical(body)), loginSecret)) } };
 }
 
-export function verifyLoginOnHead(pack, proof, head, now, publicKey) {
-  const checked = verifyStatement(pack?.statement, pack?.signatures);
+export function verifyLoginOnHead(pack, proof, head, now, publicKey, trust) {
+  const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   if (!proof || proof.type !== "qv-desk4-login@1" || head?.type !== "qv-login-head@1" || !Array.isArray(head.spent)) return fail("login refused");
   if (proof.prev !== head.tip) return fail("login head refused");
@@ -352,7 +356,7 @@ function eventLeaf(when, minutes, sealed, rsvpKey) {
   return hexHash(`qv-desk4@1\nevent\n${when}\n${minutes}\n${sealed.kem}\n${sealed.nonce}\n${sealed.cipher}\n${rsvpKey}`);
 }
 
-export async function dealDesk4(input) {
+export async function dealDesk4(input, signer = createSigner(DESK4_PURPOSE)) {
   const mailSubject = input?.mailSubject;
   const subjects = input?.eventSubjects;
   const names = input?.aliases;
@@ -417,8 +421,7 @@ export async function dealDesk4(input) {
       "not vault@2",
     ],
   };
-  const dsa = ml_dsa87.keygen();
-  const slh = slh_dsa_sha2_256f.keygen();
+  const { dsa, slh } = signer;
   const bytes = signedBytes(statement);
   const signatures = {
     label: "SIMULATED_DUAL_SIGNATURE",
@@ -475,6 +478,7 @@ export async function dealDesk4(input) {
   }
   return {
     ok: true,
+    trust: signer.trust,
     pack,
     leaves: leaves.length,
     signatureChars: JSON.stringify(signatures).length,
@@ -495,26 +499,26 @@ export async function rehearseDesk4(now = Date.now()) {
   const dealt = await dealDesk4({ mailSubject: "board-packet-qv", eventSubjects: subjects, aliases: names, now });
   if (!dealt.ok) return { ok: false, steps: [{ id: "deal", ok: false, detail: dealt.detail }], ms: Date.now() - started, status: "Desk failed." };
   const pack = dealt.pack;
-  const opened = openMail(pack, dealt.mailSecret, [], now);
-  const wrong = openMail(pack, b64(hybridKeygen().secretKey), [], now);
-  const again = opened.ok ? openMail(pack, dealt.mailSecret, opened.spent, now) : fail("mail refused");
-  const stale = openMail(pack, dealt.mailSecret, [], pack.mail.expires + 1);
+  const opened = openMail(pack, dealt.mailSecret, [], now, dealt.trust);
+  const wrong = openMail(pack, b64(hybridKeygen().secretKey), [], now, dealt.trust);
+  const again = opened.ok ? openMail(pack, dealt.mailSecret, opened.spent, now, dealt.trust) : fail("mail refused");
+  const stale = openMail(pack, dealt.mailSecret, [], pack.mail.expires + 1, dealt.trust);
   const eventAad = te.encode(`qv-desk4@1|event|${pack.events[0].when}|${pack.events[0].minutes}|${pack.events[0].rsvpKey}`);
   const eventSubject = openText(dealt.guestSecret, eventAad, pack.events[0].kem, pack.events[0].nonce, pack.events[0].cipher);
   const signed = signRsvp(pack.events[0], dealt.guestSignSecret, dealt.guestSignPublic, now + 60_000);
-  const accepted = signed.ok ? acceptRsvp(pack, 0, signed.rsvp, [], now, signed.publicKey) : fail("calendar answer refused");
+  const accepted = signed.ok ? acceptRsvp(pack, 0, signed.rsvp, [], now, signed.publicKey, dealt.trust) : fail("calendar answer refused");
   const second = signRsvp(pack.events[1], dealt.guestSignSecret, dealt.guestSignPublic, now + 60_000);
-  const conflict = accepted.ok && second.ok ? acceptRsvp(pack, 1, second.rsvp, accepted.accepted, now, second.publicKey) : fail("calendar conflict");
+  const conflict = accepted.ok && second.ok ? acceptRsvp(pack, 1, second.rsvp, accepted.accepted, now, second.publicKey, dealt.trust) : fail("calendar conflict");
   const staleSigned = signRsvp(pack.events[1], dealt.guestSignSecret, dealt.guestSignPublic, now - 1);
-  const staleAnswer = staleSigned.ok ? acceptRsvp(pack, 1, staleSigned.rsvp, [], now, staleSigned.publicKey) : fail("stale calendar answer");
-  const active = dropToAlias(pack, names.active);
-  const retired = dropToAlias(pack, names.retired);
+  const staleAnswer = staleSigned.ok ? acceptRsvp(pack, 1, staleSigned.rsvp, [], now, staleSigned.publicKey, dealt.trust) : fail("stale calendar answer");
+  const active = dropToAlias(pack, names.active, dealt.trust);
+  const retired = dropToAlias(pack, names.retired, dealt.trust);
   const hidden = !JSON.stringify(pack).includes(names.spare) && walk(pack.aliases[1].leaf, pack.aliases[1].proof, pack.statement.root);
   const login = issueLogin(dealt.loginSecret, names.active, now + 60_000);
-  const logged = login.ok ? verifyLogin(pack, login.proof, [], now, dealt.loginPublic) : fail("login refused");
-  const replay = logged.ok ? verifyLogin(pack, login.proof, logged.spent, now, dealt.loginPublic) : fail("login replay refused");
+  const logged = login.ok ? verifyLogin(pack, login.proof, [], now, dealt.loginPublic, dealt.trust) : fail("login refused");
+  const replay = logged.ok ? verifyLogin(pack, login.proof, logged.spent, now, dealt.loginPublic, dealt.trust) : fail("login replay refused");
   const expiredIssue = issueLogin(dealt.loginSecret, names.active, now - 1);
-  const expired = expiredIssue.ok ? verifyLogin(pack, expiredIssue.proof, [], now, dealt.loginPublic) : fail("stale login");
+  const expired = expiredIssue.ok ? verifyLogin(pack, expiredIssue.proof, [], now, dealt.loginPublic, dealt.trust) : fail("stale login");
   const proofText = JSON.stringify(login.ok ? login.proof : {});
   const recipient = hybridKeygen();
   const letter = sealLetter("handoff-note", recipient.publicKey);
@@ -523,12 +527,14 @@ export async function rehearseDesk4(now = Date.now()) {
   const ics = calendarIcs(pack.events);
   const head = emptyHead();
   const headed = issueLoginOnHead(dealt.loginSecret, names.active, now + 60_000, head);
-  const advanced = headed.ok ? verifyLoginOnHead(pack, headed.proof, head, now, dealt.loginPublic) : fail("login refused");
-  const staleHead = advanced.ok ? verifyLoginOnHead(pack, headed.proof, advanced.head, now, dealt.loginPublic) : fail("login head refused");
-  const oldCopy = advanced.ok ? verifyLoginOnHead(pack, headed.proof, head, now, dealt.loginPublic) : fail("login refused");
+  const advanced = headed.ok ? verifyLoginOnHead(pack, headed.proof, head, now, dealt.loginPublic, dealt.trust) : fail("login refused");
+  const staleHead = advanced.ok ? verifyLoginOnHead(pack, headed.proof, advanced.head, now, dealt.loginPublic, dealt.trust) : fail("login head refused");
+  const oldCopy = advanced.ok ? verifyLoginOnHead(pack, headed.proof, head, now, dealt.loginPublic, dealt.trust) : fail("login refused");
   const merged = advanced.ok ? mergeHeads(head, advanced.head) : fail("login head refused");
-  const afterMerge = merged.ok ? verifyLoginOnHead(pack, headed.proof, merged.head, now, dealt.loginPublic) : fail("login head refused");
+  const afterMerge = merged.ok ? verifyLoginOnHead(pack, headed.proof, merged.head, now, dealt.loginPublic, dealt.trust) : fail("login head refused");
+  const foreignMail = openMail(pack, dealt.mailSecret, [], now, foreignTrust());
   const steps = [
+    { id: "unpinned-keys-refused", ok: foreignMail.ok === false, detail: "Keys not pinned in your trust root were refused." },
     { id: "mail-open", ok: opened.ok === true && opened.subject === "board-packet-qv", detail: "Mail opened." },
     { id: "mail-subject-absent", ok: !JSON.stringify(pack).includes("board-packet-qv") && !JSON.stringify(pack).includes(subjects[0]), detail: "Subject absent." },
     { id: "mail-wrong-key", ok: wrong.ok === false, detail: "Wrong key refused." },

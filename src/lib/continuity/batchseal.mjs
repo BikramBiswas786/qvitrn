@@ -9,6 +9,7 @@
  * Does not write the Hedera topic, does not use ML-DSA-65, and does not read vault@2.
  * One process. Not two devices. Not an audit.
  */
+import { createSigner, pinnedDual } from "../trust/trust.mjs";
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -105,6 +106,7 @@ function limits() {
     "the recipient fingerprint is inside the signature",
     "a sealing batch only: no mailbox, share codec, or login",
     "not the paid Hedera stamp and not ML-DSA-65",
+    "both keys must be pinned in the verifier's own trust root; keys carried in the pack are refused",
     "one process, not two devices, not an audit",
     "does not open vault@2",
   ];
@@ -124,7 +126,9 @@ function fail(detail) {
   return { ok: false, detail };
 }
 
-function verifyStatement(statement, signatures) {
+export const BATCH_PURPOSE = "batch-seal";
+
+function verifyStatement(statement, signatures, trust) {
   if (statement?.type !== BATCH_TYPE) return fail("not a qv-batch-seal@2 statement");
   if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
   if (statement.mode !== "public" && statement.mode !== "sealed") return fail("unknown mode");
@@ -145,6 +149,7 @@ function verifyStatement(statement, signatures) {
     return fail(error.message);
   }
   const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
+  if (!pinnedDual(trust, BATCH_PURPOSE, signatures)) return fail("batch keys are not pinned in your trust root");
   const cached = verified.get(key);
   if (cached) return cached;
   let bytes;
@@ -185,21 +190,21 @@ function checkLines(lines) {
   return "";
 }
 
-function finish(statement, leaves, extras, started) {
-  const dsa = ml_dsa87.keygen();
-  const slh = slh_dsa_sha2_256f.keygen();
+function finish(statement, leaves, extras, started, signer) {
+  const { dsa, slh } = signer;
   const signatures = signStatement(statement, { dsaPk: dsa.publicKey, dsaSk: dsa.secretKey, slhPk: slh.publicKey, slhSk: slh.secretKey });
   const pack = { type: BATCH_TYPE, statement, signatures, leaves, ...extras };
   if (JSON.stringify(pack).includes("secretKey")) return fail("secret leaked into the pack");
   return {
     ok: true,
     pack,
+    trust: signer.trust,
     ms: Date.now() - started,
     detail: `One category-5 pair covers ${leaves.length} lines. The topic stamp was not used.`,
   };
 }
 
-export function sealBatch(lines) {
+export function sealBatch(lines, signer = createSigner(BATCH_PURPOSE)) {
   const started = Date.now();
   const problem = checkLines(lines);
   if (problem) return fail(problem);
@@ -219,10 +224,10 @@ export function sealBatch(lines) {
     limits: limits(),
   };
   const packed = leaves.map((leaf, index) => ({ index, leaf, proof: tree.proofs[index] }));
-  return finish(statement, packed, {}, started);
+  return finish(statement, packed, {}, started, signer);
 }
 
-export function sealDispatch(lines) {
+export function sealDispatch(lines, signer = createSigner(BATCH_PURPOSE)) {
   const started = Date.now();
   const problem = checkLines(lines);
   if (problem) return fail(problem);
@@ -260,6 +265,7 @@ export function sealDispatch(lines) {
     packed,
     { recipientPublicKey: b64(recipientKeys.publicKey) },
     started,
+    signer,
   );
   if (!sealed.ok) return sealed;
   const body = JSON.stringify(sealed.pack);
@@ -267,16 +273,17 @@ export function sealDispatch(lines) {
   return {
     ok: true,
     pack: sealed.pack,
+    trust: sealed.trust,
     recipient: { publicKey: b64(recipientKeys.publicKey), secretKey: b64(recipientKeys.secretKey) },
     ms: sealed.ms,
     detail: sealed.detail,
   };
 }
 
-export function verifyLine(pack, text) {
+export function verifyLine(pack, text, trust) {
   if (!pack || pack.type !== BATCH_TYPE) return fail("not a qv-batch-seal@2 pack");
   if (pack.statement?.mode === "sealed") return fail("sealed batch has no plaintext line to show");
-  const checked = verifyStatement(pack.statement, pack.signatures);
+  const checked = verifyStatement(pack.statement, pack.signatures, trust);
   if (!checked.ok) return checked;
   if (!recordsMatch(pack)) return fail("batch records do not match the signature");
   if (typeof text !== "string" || text.length < 1) return fail("line missing");
@@ -288,9 +295,9 @@ export function verifyLine(pack, text) {
   return { ok: true, detail: `Line ${record.index + 1} of ${pack.statement.count} is under the signed root.` };
 }
 
-export function cutTicket(pack, text) {
+export function cutTicket(pack, text, trust) {
   if (pack?.statement?.mode !== "public") return fail("sealed lines use a sealed ticket");
-  const checked = verifyLine(pack, text);
+  const checked = verifyLine(pack, text, trust);
   if (!checked.ok) return checked;
   const leaf = leafHash(text);
   const record = pack.leaves.find((item) => item.leaf === leaf);
@@ -308,10 +315,10 @@ export function cutTicket(pack, text) {
   };
 }
 
-export function verifyTicket(ticket, text) {
+export function verifyTicket(ticket, text, trust) {
   if (ticket?.type !== TICKET_TYPE) return fail("not a qv-batch-ticket@2");
   if (ticket.statement?.mode !== "public") return fail("not a public ticket");
-  const checked = verifyStatement(ticket.statement, ticket.signatures);
+  const checked = verifyStatement(ticket.statement, ticket.signatures, trust);
   if (!checked.ok) return checked;
   if (typeof text !== "string" || leafHash(text) !== ticket.leaf) return fail("that line is not this ticket");
   if (!Number.isInteger(ticket.index) || ticket.index < 0 || ticket.index >= ticket.statement.count) return fail("that line is not this ticket");
@@ -319,8 +326,8 @@ export function verifyTicket(ticket, text) {
   return { ok: true, detail: `Line ${ticket.index + 1} of ${ticket.statement.count} is under the signed root.` };
 }
 
-function openRecord(statement, signatures, recipientPublicKey, record, secretKeyB64) {
-  const checked = verifyStatement(statement, signatures);
+function openRecord(statement, signatures, recipientPublicKey, record, secretKeyB64, trust) {
+  const checked = verifyStatement(statement, signatures, trust);
   if (!checked.ok) return checked;
   let recipientKey;
   try {
@@ -351,16 +358,16 @@ function openRecord(statement, signatures, recipientPublicKey, record, secretKey
   }
 }
 
-export function openSealed(pack, secretKeyB64, index) {
+export function openSealed(pack, secretKeyB64, index, trust) {
   if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
   if (!recordsMatch(pack)) return fail("batch records do not match the signature");
   const record = pack.leaves?.find((item) => item.index === index);
-  return openRecord(pack.statement, pack.signatures, pack.recipientPublicKey, record, secretKeyB64);
+  return openRecord(pack.statement, pack.signatures, pack.recipientPublicKey, record, secretKeyB64, trust);
 }
 
-export function cutSealedTicket(pack, index) {
+export function cutSealedTicket(pack, index, trust) {
   if (!pack || pack.type !== BATCH_TYPE || pack.statement?.mode !== "sealed") return fail("not a sealed batch");
-  const checked = verifyStatement(pack.statement, pack.signatures);
+  const checked = verifyStatement(pack.statement, pack.signatures, trust);
   if (!checked.ok) return checked;
   if (!recordsMatch(pack)) return fail("batch records do not match the signature");
   const record = pack.leaves?.find((item) => item.index === index);
@@ -383,14 +390,14 @@ export function cutSealedTicket(pack, index) {
   };
 }
 
-export function openSealedTicket(ticket, secretKeyB64) {
+export function openSealedTicket(ticket, secretKeyB64, trust) {
   if (ticket?.type !== TICKET_TYPE || ticket.statement?.mode !== "sealed") return fail("not a sealed ticket");
-  return openRecord(ticket.statement, ticket.signatures, ticket.recipientPublicKey, ticket, secretKeyB64);
+  return openRecord(ticket.statement, ticket.signatures, ticket.recipientPublicKey, ticket, secretKeyB64, trust);
 }
 
-export function openWithForeignKey(pack) {
+export function openWithForeignKey(pack, trust) {
   const other = hybridKeygen();
-  const result = openSealed(pack, b64(other.secretKey), 0);
+  const result = openSealed(pack, b64(other.secretKey), 0, trust);
   return { ok: result.ok, detail: result.detail };
 }
 

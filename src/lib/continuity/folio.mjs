@@ -6,6 +6,7 @@
  * A freshness window dies without a network call. The glyph is 64 bits of the SHA-512 root.
  * Not a mailbox, calendar server, hosted drive, identity login, or payment. Not vault@2.
  */
+import { createSigner, foreignTrust, pinnedDual } from "../trust/trust.mjs";
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
@@ -89,7 +90,9 @@ function signedBytes(statement) {
   return te.encode(`qv-folio@1|${bytesToHex(sha512(te.encode(canonical(statement))))}`);
 }
 
-function verifyStatement(statement, signatures) {
+export const FOLIO_PURPOSE = "folio";
+
+function verifyStatement(statement, signatures, trust) {
   if (statement?.type !== FOLIO_TYPE) return fail("not a qv-folio@1");
   if (statement.merkle !== HASH_ID) return fail("hash was downgraded");
   if (statement.maySpend !== false) return fail("spend flag is refused");
@@ -104,6 +107,7 @@ function verifyStatement(statement, signatures) {
     return fail(error instanceof Error ? error.message : "unreadable statement");
   }
   const key = `${stamp}|${signatures.mlDsa87.publicKey}|${signatures.mlDsa87.value}|${signatures.slhDsa.publicKey}|${signatures.slhDsa.value}`;
+  if (!pinnedDual(trust, FOLIO_PURPOSE, signatures)) return fail("signing keys are not pinned in your trust root");
   const cached = verified.get(key);
   if (cached) return cached;
   const bytes = signedBytes(statement);
@@ -145,7 +149,7 @@ export function folioGlyph(root) {
   return rows;
 }
 
-export async function dealFolio(contacts, slot, file) {
+export async function dealFolio(contacts, slot, file, signer = createSigner(FOLIO_PURPOSE)) {
   const started = Date.now();
   if (!Array.isArray(contacts) || contacts.length < 2 || contacts.length > 8) return fail("a folio needs 2 to 8 contacts");
   if (contacts.some((item) => typeof item.name !== "string" || typeof item.handle !== "string" || item.name.length < 1 || item.handle.length < 1)) return fail("contact missing");
@@ -204,8 +208,7 @@ export async function dealFolio(contacts, slot, file) {
       "not vault@2",
     ],
   };
-  const dsa = ml_dsa87.keygen();
-  const slh = slh_dsa_sha2_256f.keygen();
+  const { dsa, slh } = signer;
   const bytes = signedBytes(statement);
   const signatures = {
     label: "SIMULATED_DUAL_SIGNATURE",
@@ -243,6 +246,7 @@ export async function dealFolio(contacts, slot, file) {
   const signatureChars = JSON.stringify(signatures).length;
   return {
     ok: true,
+    trust: signer.trust,
     pack,
     recipientSecret: b64(recipient.secretKey),
     ms: Date.now() - started,
@@ -252,8 +256,8 @@ export async function dealFolio(contacts, slot, file) {
   };
 }
 
-export function verifyFolio(pack) {
-  const checked = verifyStatement(pack?.statement, pack?.signatures);
+export function verifyFolio(pack, trust) {
+  const checked = verifyStatement(pack?.statement, pack?.signatures, trust);
   if (!checked.ok) return checked;
   try {
     if (fingerprint(unb64(pack.recipientPublicKey)) !== pack.statement.recipient) return fail("recipient key does not match the signature");
@@ -292,8 +296,8 @@ export function verifyFolio(pack) {
   return { ok: true, detail: "Folio verified." };
 }
 
-export function revealField(pack, index, field, value) {
-  const checked = verifyFolio(pack);
+export function revealField(pack, index, field, value, trust) {
+  const checked = verifyFolio(pack, trust);
   if (!checked.ok) return checked;
   const card = pack.contacts?.find((item) => item.index === index);
   if (!card || (field !== "name" && field !== "handle")) return fail("that field is not this card");
@@ -304,8 +308,8 @@ export function revealField(pack, index, field, value) {
   return { ok: true, detail: `Showed ${field} on card ${index}. The other field stayed hashed.` };
 }
 
-export function elidedCard(pack, index) {
-  const checked = verifyFolio(pack);
+export function elidedCard(pack, index, trust) {
+  const checked = verifyFolio(pack, trust);
   if (!checked.ok) return checked;
   const card = pack.contacts?.find((item) => item.index === index);
   if (!card) return fail("card missing");
@@ -314,8 +318,8 @@ export function elidedCard(pack, index) {
   return { ok: true, view, detail: "Elided card. Neither field is shown." };
 }
 
-export function openSubject(pack, secretKeyB64) {
-  const checked = verifyFolio(pack);
+export function openSubject(pack, secretKeyB64, trust) {
+  const checked = verifyFolio(pack, trust);
   if (!checked.ok) return checked;
   const slot = pack.slot;
   try {
@@ -372,11 +376,11 @@ export async function rehearseFolio() {
     return { ok: false, steps, ms: Date.now() - started, glyph: [], status: dealt.detail };
   }
   const pack = dealt.pack;
-  const shown = revealField(pack, 0, "name", contacts[0].name);
-  const other = revealField(pack, 0, "name", contacts[1].name);
-  const elided = elidedCard(pack, 1);
-  const opened = openSubject(pack, dealt.recipientSecret);
-  const foreign = openSubject(pack, b64(hybridKeygen().secretKey));
+  const shown = revealField(pack, 0, "name", contacts[0].name, dealt.trust);
+  const other = revealField(pack, 0, "name", contacts[1].name, dealt.trust);
+  const elided = elidedCard(pack, 1, dealt.trust);
+  const opened = openSubject(pack, dealt.recipientSecret, dealt.trust);
+  const foreign = openSubject(pack, b64(hybridKeygen().secretKey), dealt.trust);
   push("pack-hides-fields", !JSON.stringify(pack).includes(contacts[0].name) && !JSON.stringify(pack).includes(subject) && !JSON.stringify(pack).includes(body), "Names, subject, and file bytes are absent.");
   push("reveal-name", shown.ok, shown.detail);
   push("reveal-other-fails", !other.ok, other.detail);
@@ -393,16 +397,17 @@ export async function rehearseFolio() {
   push("stale-window", !stale.ok && stale.detail === "stale window refused", stale.detail);
   const tampered = structuredClone(pack);
   tampered.statement.archive[0].label = "rewritten";
-  const broken = verifyFolio(tampered);
+  const broken = verifyFolio(tampered, dealt.trust);
   push("archive-tamper", !broken.ok, broken.detail);
   const downgraded = structuredClone(pack);
   downgraded.statement.merkle = "SHA-384-sorted-pair";
-  push("sha384-refused", verifyFolio(downgraded).detail === "hash was downgraded", "hash was downgraded");
+  push("sha384-refused", verifyFolio(downgraded, dealt.trust).detail === "hash was downgraded", "hash was downgraded");
   const spend = structuredClone(pack);
   spend.statement.maySpend = true;
-  push("spend-refused", verifyFolio(spend).detail === "spend flag is refused", "spend flag is refused");
+  push("spend-refused", verifyFolio(spend, dealt.trust).detail === "spend flag is refused", "spend flag is refused");
   const glyph = folioGlyph(pack.statement.root);
   push("glyph", glyph.length === 8 && glyph.every((row) => row.length === 8) && glyph.join("").includes("0") && glyph.join("").includes("1"), "8 by 8 mark drawn from the root.");
+  push("unpinned-keys-refused", verifyFolio(pack, foreignTrust()).ok === false, "Keys not pinned in your trust root were refused.");
   push("one-signature", dealt.signatureChars * pack.statement.count > dealt.signatureChars && dealt.separateChars > dealt.signatureChars, `Shared signature ${dealt.signatureChars} characters. Signing each leaf alone would be about ${dealt.separateChars} characters.`);
   const ok = steps.every((step) => step.ok);
   const status = `Folio. ${dealt.detail} Subject absent. Stale window refused. Elided card verifies. Not a calendar. ${Date.now() - started} ms.`;

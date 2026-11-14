@@ -6,6 +6,7 @@
  * The split is shamir-secret-sharing, the package already in this app. That package publishes its own audits; this app has not been audited.
  * One ML-DSA-87 and one SLH-DSA-SHA2-256f cover the share hashes. Not vault@2. Not an audit.
  */
+import { createSigner, foreignTrust, pinnedDual } from "../trust/trust.mjs";
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
@@ -95,7 +96,7 @@ function signedBytes(statement) {
   return te.encode(`qv-capsule@1|${bytesToHex(sha384(te.encode(canonical(statement))))}`);
 }
 
-function verifyCapsule(pack) {
+function verifyCapsule(pack, trust) {
   if (pack?.statement?.type !== CAPSULE_TYPE) return fail("not a qv-capsule@1");
   if (pack.statement.groups?.t !== 2 || pack.statement.members?.t !== 2) return fail("threshold was downgraded");
   if (!pack.signatures?.mlDsa87 || !pack.signatures?.slhDsa) return fail("both category-5 signatures are required");
@@ -109,10 +110,13 @@ function verifyCapsule(pack) {
     return fail("capsule signature refused");
   }
   if (!dsaOk || !slhOk) return fail("capsule signature refused");
+  if (!pinnedDual(trust, CAPSULE_PURPOSE, pack.signatures)) return fail("capsule keys are not pinned in your trust root");
   return { ok: true, detail: "" };
 }
 
-export async function dealCapsule(secret = randomBytes(32)) {
+export const CAPSULE_PURPOSE = "capsule-share-list";
+
+export async function dealCapsule(secret = randomBytes(32), signer = createSigner(CAPSULE_PURPOSE)) {
   if (!(secret instanceof Uint8Array) || (secret.length !== 16 && secret.length !== 32)) return fail("capsule secret must be 16 or 32 bytes");
   const groups = await split(secret, 3, 2);
   const shares = [];
@@ -142,8 +146,7 @@ export async function dealCapsule(secret = randomBytes(32)) {
       "not vault@2",
     ],
   };
-  const dsa = ml_dsa87.keygen();
-  const slh = slh_dsa_sha2_256f.keygen();
+  const { dsa, slh } = signer;
   const bytes = signedBytes(statement);
   const pack = {
     type: CAPSULE_TYPE,
@@ -156,7 +159,7 @@ export async function dealCapsule(secret = randomBytes(32)) {
   const lines = shares.map(lineOf);
   const published = JSON.stringify(pack) + lines.join("\n");
   if (published.includes(b64(secret)) || published.includes("secretKey")) return fail("capsule published the secret");
-  return { ok: true, pack, lines, shares: shares.length };
+  return { ok: true, pack, lines, shares: shares.length, trust: signer.trust };
 }
 
 export function checkShareLine(line) {
@@ -189,8 +192,8 @@ export function inspectLines(lines) {
   };
 }
 
-export async function openCapsule(lines, pack) {
-  const verdict = verifyCapsule(pack);
+export async function openCapsule(lines, pack, trust) {
+  const verdict = verifyCapsule(pack, trust);
   if (!verdict.ok) return verdict;
   const allowed = new Set(pack.statement.shareHashes);
   const parsed = [];
@@ -230,13 +233,13 @@ export async function rehearseCapsule() {
   const secret = randomBytes(32);
   const dealt = await dealCapsule(secret);
   if (!dealt.ok) return { ok: false, steps: [{ id: "deal", ok: false, detail: dealt.detail }], ms: 0, status: "Capsule failed." };
-  const opened = await openCapsule([dealt.lines[0], dealt.lines[1], dealt.lines[3], dealt.lines[4]], dealt.pack);
-  const oneGroup = await openCapsule(dealt.lines.slice(0, 3), dealt.pack);
+  const opened = await openCapsule([dealt.lines[0], dealt.lines[1], dealt.lines[3], dealt.lines[4]], dealt.pack, dealt.trust);
+  const oneGroup = await openCapsule(dealt.lines.slice(0, 3), dealt.pack, dealt.trust);
   const parts = dealt.lines[0].split(" ");
   const word = parts[3];
   const alphabet = "bcdfghjklmnprstv";
   parts[3] = alphabet[(alphabet.indexOf(word[0]) + 1) % alphabet.length] + word.slice(1);
-  const flipped = await openCapsule([parts.join(" "), dealt.lines[1], dealt.lines[3], dealt.lines[4]], dealt.pack);
+  const flipped = await openCapsule([parts.join(" "), dealt.lines[1], dealt.lines[3], dealt.lines[4]], dealt.pack, dealt.trust);
   const checked = checkShareLine(dealt.lines[0]);
   const gap = inspectLines([dealt.lines[0], dealt.lines[1], dealt.lines[3]]);
   const sprayed = spray(te.encode(dealt.lines[0]));
@@ -246,6 +249,7 @@ export async function rehearseCapsule() {
   const frameDroplets = framed.ok ? fromFrames(framed.frames.slice(2)) : fail("drip frames refused");
   const fromFramesOnly = frameDroplets.ok ? collect(frameDroplets.droplets) : { ok: false, bytes: new Uint8Array() };
   const frameLine = fromFramesOnly.ok ? new TextDecoder().decode(fromFramesOnly.bytes) : "";
+  const foreignOpen = await openCapsule([dealt.lines[0], dealt.lines[1], dealt.lines[3], dealt.lines[4]], dealt.pack, foreignTrust());
   const steps = [
     { id: "word-roundtrip", ok: words === true, detail: "256 words round-trip." },
     { id: "checksum-without-secret", ok: checked.ok === true && checked.group === 1 && checked.member === 1, detail: "Checksum held. The secret was not required." },
@@ -255,6 +259,7 @@ export async function rehearseCapsule() {
     { id: "flipped-word-refused", ok: flipped.ok === false, detail: "A flipped word refused." },
     { id: "drip-frames-any-order", ok: lineBack === dealt.lines[0], detail: "The share line came back from the parity frames, in any order." },
     { id: "frames", ok: framed.ok === true && frameLine === dealt.lines[0] && framed.frames.length > 2, detail: "Line recovered even with the first two frames dropped." },
+    { id: "unpinned-keys-refused", ok: foreignOpen.ok === false, detail: "Keys not pinned in your trust root were refused." },
     { id: "secret-absent", ok: !dealt.lines.join("\n").includes(b64(secret)), detail: "The lines do not contain the secret." },
   ];
   const ok = steps.every((step) => step.ok);

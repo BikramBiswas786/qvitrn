@@ -8,6 +8,7 @@ import { sha384 as sha384Bytes } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { dealQuorum, signQuorum, verifyQuorum } from "./frost.mjs";
 import { dealPq, signPq, verifyPq } from "./pq.mjs";
+import { createTrustRoot, isPinned } from "../trust/trust.mjs";
 
 export const STATES = [
   "PROPOSED",
@@ -175,7 +176,9 @@ export function evidencePackage(result) {
       "the category-5 dual signature is one process, not two devices, and not a threshold post-quantum signature",
     ],
   };
-  const packageDigest = `sha384:${sha384(JSON.stringify(body))}`;
+  const frost = result.frost ?? null;
+  const pq = result.pq ?? null;
+  const packageDigest = `sha384:${sha384(JSON.stringify({ ...body, frost, pq }))}`;
   return {
     ...body,
     packageDigest,
@@ -184,20 +187,30 @@ export function evidencePackage(result) {
       keyId: "recomputable-demo-tag",
       value: sha384(`${packageDigest}|demo-consistency-tag`),
     },
-    frost: result.frost ?? null,
-    pq: result.pq ?? null,
+    frost,
+    pq,
   };
 }
 
-export function verifyPackage(pack) {
+/** Keys must be pinned by the verifier's own trust root. Keys carried in the package are never trusted. */
+export function trustedFrost(proof, message, trust) {
+  return verifyQuorum(proof, message) && isPinned(trust, "actionguard-frost", proof?.groupPublicKey);
+}
+
+export function trustedPq(proof, message, trust) {
+  return verifyPq(proof, message) && isPinned(trust, "actionguard-pq-mldsa87", proof?.mlDsa87?.publicKey) && isPinned(trust, "actionguard-pq-slhdsa", proof?.slhDsa?.publicKey);
+}
+
+export function verifyPackage(pack, trust) {
   const { packageDigest, signature, frost, pq, ...body } = pack;
   const checks = {
-    package_integrity: packageDigest === `sha384:${sha384(JSON.stringify(body))}`,
+    package_integrity: packageDigest === `sha384:${sha384(JSON.stringify({ ...body, frost: frost ?? null, pq: pq ?? null }))}`,
     demo_consistency_tag: signature
       ? signature.algorithm === "demo_consistency_tag" && signature.value === sha384(`${packageDigest}|demo-consistency-tag`)
       : false,
-    frost_quorum: verifyQuorum(frost, pack.patchDigest),
-    pq_dual: verifyPq(pq, pack.patchDigest),
+    frost_quorum: trustedFrost(frost, pack.patchDigest, trust),
+    pq_dual: trustedPq(pq, pack.patchDigest, trust),
+    trust_root_pinned: Boolean(trust && isPinned(trust, "actionguard-frost", frost?.groupPublicKey)),
     patch_digest_present: typeof pack.patchDigest === "string" && pack.patchDigest.startsWith("sha384:"),
     policy_recorded: Array.isArray(pack.policyRuleIds) && pack.policyRuleIds.length > 0,
     test_evidence_match: pack.checkResult === "passed" && pack.checkPatchDigest === pack.patchDigest,
@@ -212,6 +225,7 @@ export function verifyPackage(pack) {
     { id: "demo_consistency_tag", status: checks.demo_consistency_tag ? "passed" : "failed" },
     { id: "frost_quorum", status: checks.frost_quorum ? "passed" : "failed" },
     { id: "pq_dual", status: checks.pq_dual ? "passed" : "failed" },
+    { id: "trust_root_pinned", status: checks.trust_root_pinned ? "passed" : "failed" },
     { id: "patch_digest_present", status: checks.patch_digest_present ? "passed" : "failed" },
     { id: "policy_recorded", status: checks.policy_recorded ? "passed" : "failed" },
     { id: "test_evidence_match", status: checks.test_evidence_match ? "passed" : "failed" },
@@ -225,7 +239,7 @@ export function verifyPackage(pack) {
     checks,
     lines,
     limits: pack.limits ?? [],
-    note: "demo_consistency_tag is recomputed from the package. It is not an authenticity proof. frost_quorum is classical secp256k1 from a trusted dealer. pq_dual is ML-DSA-87 and SLH-DSA-SHA2-256f in one process. Neither is distributed key generation, and neither means a repository signed this object.",
+    note: "demo_consistency_tag is recomputed from the package. It is not an authenticity proof. frost_quorum and pq_dual pass only for keys pinned in the verifier's own trust root; keys carried in the package are refused, and the package digest covers both signatures. frost_quorum is classical secp256k1 from a trusted dealer. pq_dual is ML-DSA-87 and SLH-DSA-SHA2-256f in one process. Neither is distributed key generation, and neither means a repository signed this object.",
   };
 }
 
@@ -249,7 +263,17 @@ export function emptyDesk() {
     maintainerId: "mina-maintainer",
   };
   policy.digest = policyDigest(policy);
+  const frostDeal = dealQuorum();
+  const pqKeys = dealPq();
+  const made = createTrustRoot("actionguard", [
+    { purpose: "actionguard-frost", algorithm: "FROST-secp256k1-SHA256", publicKey: frostDeal.public.commitments[0] },
+    { purpose: "actionguard-pq-mldsa87", algorithm: "ML-DSA-87", publicKey: pqKeys.dsa.publicKey },
+    { purpose: "actionguard-pq-slhdsa", algorithm: "SLH-DSA-SHA2-256f", publicKey: pqKeys.slh.publicKey },
+  ]);
   return {
+    frostDeal,
+    pqKeys,
+    trust: made.trust,
     banner: "Interactive simulated repository — no production writes. Synthetic only.",
     tenant: "tenant-local-demo",
     now: "2026-11-12T06:00:00.000Z",
@@ -428,14 +452,14 @@ function stage(desk, actionId) {
     return { ok: false, state: action.state, detail: "provider unavailable; not a success" };
   }
   if (action.state !== "CHECKS_PASSED") return { ok: false, state: action.state, detail: "stage only after matching checks" };
-  if (!action.frost || !verifyQuorum(action.frost, action.patchDigest)) {
+  if (!action.frost || !trustedFrost(action.frost, action.patchDigest, desk.trust)) {
     return {
       ok: false,
       state: action.state,
       detail: "stage needs a 2-of-3 FROST signature over this patch digest. Trusted dealer, not distributed key generation. No repository was written.",
     };
   }
-  if (!action.pq || !verifyPq(action.pq, action.patchDigest)) {
+  if (!action.pq || !trustedPq(action.pq, action.patchDigest, desk.trust)) {
     return {
       ok: false,
       state: action.state,
@@ -475,7 +499,7 @@ function bindQuorum(desk, actionId) {
   if (!desk.pqKeys) desk.pqKeys = dealPq();
   const proof = signQuorum(desk.frostDeal, action.patchDigest);
   const pq = signPq(desk.pqKeys, action.patchDigest);
-  if (!verifyQuorum(proof, action.patchDigest) || !verifyPq(pq, action.patchDigest)) return { ok: false, detail: "quorum did not verify" };
+  if (!trustedFrost(proof, action.patchDigest, desk.trust) || !trustedPq(pq, action.patchDigest, desk.trust)) return { ok: false, detail: "quorum keys are not pinned in this desk's trust root" };
   action.frost = proof;
   action.pq = pq;
   event(desk, action.id, "quorum", "2-of-3 FROST plus category-5 dual signature");

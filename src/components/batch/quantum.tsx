@@ -20,6 +20,7 @@ type BatchResult = {
   pack?: { leaves: { kem?: string }[] };
   recipient?: { secretKey: string };
   ticket?: unknown;
+  trust?: unknown;
 };
 
 function asBatch(value: unknown): BatchResult {
@@ -52,29 +53,29 @@ export function QuantumBatch({ mode = "issue" }: { mode?: "issue" | "check" }) {
       }
       const cost = batchCost(pub.pack);
       const checked = lines.map((line) => {
-        const result = asBatch(verifyLine(pub.pack, line));
+        const result = asBatch(verifyLine(pub.pack, line, pub.trust));
         return { line, ok: result.ok, detail: result.detail };
       });
-      const tampered = asBatch(verifyLine(pub.pack, `${lines[0]} `));
+      const tampered = asBatch(verifyLine(pub.pack, `${lines[0]} `, pub.trust));
       checked.push({
         line: `${lines[0]} (one extra space)`,
         ok: tampered.ok,
         detail: tampered.detail,
       });
-      const ticket = asBatch(cutTicket(pub.pack, lines[0]));
-      const own = asBatch(verifyTicket(ticket.ticket, lines[0]));
-      const other = asBatch(verifyTicket(ticket.ticket, lines[1] ?? ""));
+      const ticket = asBatch(cutTicket(pub.pack, lines[0], pub.trust));
+      const own = asBatch(verifyTicket(ticket.ticket, lines[0], pub.trust));
+      const other = asBatch(verifyTicket(ticket.ticket, lines[1] ?? "", pub.trust));
       const ticketBody = JSON.stringify(ticket.ticket ?? {});
       checked.push({
         line: "public ticket for line 1",
         ok: ticket.ok && own.ok && !other.ok && lines.slice(1).every((line) => line.length >= 8 && !ticketBody.includes(line)),
         detail: ticket.detail,
       });
-      const opened = asBatch(openSealed(hid.pack, hid.recipient.secretKey, 0)) as BatchResult & { plaintext?: string };
-      const refused = asBatch(openWithForeignKey(hid.pack));
+      const opened = asBatch(openSealed(hid.pack, hid.recipient.secretKey, 0, hid.trust)) as BatchResult & { plaintext?: string };
+      const refused = asBatch(openWithForeignKey(hid.pack, hid.trust));
       const packed = JSON.stringify(hid.pack);
       const absent = lines.every((line) => line.length >= 8 && !packed.includes(line));
-      const sealedTicket = asBatch(cutSealedTicket(hid.pack, 0));
+      const sealedTicket = asBatch(cutSealedTicket(hid.pack, 0, hid.trust));
       const omits = Boolean(sealedTicket.ok && sealedTicket.ticket && hid.pack.leaves[1]?.kem && !JSON.stringify(sealedTicket.ticket).includes(hid.pack.leaves[1].kem));
       checked.push({ line: "sealed pack", ok: absent, detail: absent ? "plaintext is absent" : "plaintext leaked" });
       checked.push({
