@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { DEMO_PATHS, DEMO_SECTIONS, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
+import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
 
 type GroupId = "start" | "products" | "demos";
 
@@ -26,7 +26,7 @@ function Mark() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
-  const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: true, demos: false });
+  const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: false, demos: false });
 
   useEffect(() => {
     setOpen(false);
@@ -47,13 +47,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const isDemo = DEMO_PATHS.has(path);
   const toggle = (g: GroupId) => setGroups((prev) => ({ ...prev, [g]: !prev[g] }));
 
-  const top = (to: string, label: string, note?: string) => (
+  const top = (to: string, label: string, note?: string, featured = false) => (
     <Link
       to={to}
       data-nav-item={to}
-      className={`block rounded-md px-3 py-2 no-underline ${path === to ? "bg-[#e85d04] text-[#1a0d09]" : "text-foam hover:bg-panel-2"}`}
+      data-nav-featured={featured ? "true" : undefined}
+      className={`block rounded-lg px-3 py-2 no-underline ${path === to ? "bg-[#e85d04] text-[#1a0d09]" : `text-foam hover:bg-panel-2 ${featured ? "border border-[#9a3412]" : ""}`}`}
     >
-      <span className="font-serif text-lg leading-tight">{label}</span>
+      <span className="font-serif text-lg leading-tight">
+        {label}
+        {featured ? <span className={`ml-2 align-middle font-mono text-[9px] tracking-widest uppercase ${path === to ? "" : "text-copper"}`}>Featured</span> : null}
+      </span>
       {note ? <span className={`block font-mono text-[11px] ${path === to ? "text-[#1a0d09]" : "text-mist"}`}>{note}</span> : null}
     </Link>
   );
@@ -161,6 +165,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             )),
           )}
+          {FEATURED.map((f) => (
+            <div key={f.to}>{top(f.to, f.name, f.menuNote, true)}</div>
+          ))}
           {group(
             "demos",
             "Demos",

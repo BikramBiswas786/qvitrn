@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { DEMO_SECTIONS, DEMOS } from "@/components/site/site-map";
+import { DEMO_SECTIONS, DEMOS, FEATURED } from "@/components/site/site-map";
 import { HubCard } from "@/components/site/hub-card";
 
 export const Route = createFileRoute("/demos")({
@@ -28,9 +28,21 @@ function DemosPage() {
           </li>
         </ol>
         <p className="mt-3 text-sm text-mist">
-          Short on time? <Link to="/start" className="underline">Start</Link> has a Run all button that walks every service in a row. The two featured labs need no wallet at all.
+          Short on time? <Link to="/start" className="underline">Start</Link> has a Run all button that walks every service in a row.
         </p>
       </header>
+
+      <section className="rounded-xl border border-[#9a3412] bg-panel p-4" data-testid="demos-featured">
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Main attractions · no wallet needed</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {FEATURED.map((f) => (
+            <Link key={f.to} to={f.to} className="rounded-lg border border-line-dark p-3 no-underline hover:border-[#e85d04]">
+              <p className="font-serif text-2xl text-[#ffb072]">{f.name} →</p>
+              <p className="mt-1 text-sm text-foam">{f.pitch}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {DEMO_SECTIONS.map((section) => (
         <section key={section.title} data-testid="demo-section">

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ModelSelector } from "@/components/models/model-selector";
-import { DEMOS, PRODUCTS } from "@/components/site/site-map";
+import { DEMOS, FEATURED, PRODUCTS } from "@/components/site/site-map";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -81,6 +81,40 @@ function Home() {
             <p className="mt-1 text-xs leading-snug text-mist">{body}</p>
           </div>
         ))}
+      </section>
+
+      {/* Main attractions */}
+      <section data-testid="home-featured">
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Main attractions · free · no wallet needed</p>
+        <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Two labs you can run right now.</h2>
+        <div className="mt-5 grid gap-4 lg:grid-cols-2">
+          {FEATURED.map((f) => (
+            <article key={f.to} className="flex flex-col rounded-xl border border-[#9a3412] bg-panel p-5" data-featured-card={f.to}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[11px] tracking-widest text-signal uppercase">{f.price}</p>
+                <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px] text-mist">{f.badge}</span>
+              </div>
+              <h3 className="mt-1 font-serif text-3xl">{f.name}</h3>
+              <p className="mt-2 text-lg leading-snug text-foam">{f.pitch}</p>
+              <ul className="mt-3 flex flex-1 flex-col gap-1.5 text-sm leading-relaxed">
+                {f.points.map((pt) => (
+                  <li key={pt} className="flex gap-2">
+                    <span aria-hidden className="text-copper">✓</span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Link to={f.to} className="rounded-md bg-[#e85d04] px-5 py-2.5 font-mono text-sm text-[#1a0d09] no-underline hover:bg-[#ff7a1a]">
+                  Open {f.name}
+                </Link>
+                <Link to="/guide" hash={f.guide} className="font-mono text-xs text-mist">
+                  Step-by-step guide
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
 
       {/* Plain words */}
@@ -187,12 +221,12 @@ function Home() {
           <Link to="/demos" className="font-mono text-sm">Open all demos →</Link>
         </div>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist">
-          Escrow that needs two post-quantum approvals, an AI agent guard, guardian recovery, fair draws and more. Each demo works with a brand-new wallet: set up once for free, then press Run.
+          Escrow that needs two post-quantum approvals, receipts folded into one root, fair draws, block-header attestations and more. Each demo works with a brand-new wallet: set up once for free, then press Run.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {DEMOS.slice(0, 2).map((d) => (
+          {DEMOS.filter((d) => ["/escrow", "/auction2"].includes(d.to)).map((d) => (
             <Link key={d.to} to={d.to} className="rounded-lg border border-line-dark bg-panel p-4 no-underline hover:border-[#e85d04]">
-              <p className="font-mono text-[11px] tracking-widest text-mist uppercase">{d.badge}</p>
+              <p className="font-mono text-[11px] tracking-widest text-mist uppercase">{d.price}</p>
               <p className="mt-1 font-serif text-2xl text-[#ffb072]">{d.name}</p>
               <p className="mt-1 text-sm text-foam">{d.line}</p>
             </Link>

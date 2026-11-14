@@ -257,43 +257,79 @@ The text never leaves your browser. Only its SHA-384 goes on the topic, inside a
 
 **Keep in mind:** a prepared packet is not a receipt. A sequence number appears only after the ledger says SUCCESS.
 
-## Demos
+## Main attractions
 
-Every demo below works with a brand-new wallet. Finish **Free setup** once, open the demo, and press **Run** in the **Run it with your wallet** box. Paid runs cost 1 QVUSD of test credit and are refunded if the service refuses. The other controls on each page let you do the same thing by hand, step by step. The two featured labs need no wallet.
+Two full labs that run entirely in your browser. No wallet, no test credit and no setup needed. Both have their own place in the main menu.
 
 ### Action Guard
 
-**What it's for:** putting an AI coding agent's changes behind a human. The agent proposes, a named person approves the exact bytes, and a one-byte change voids the approval.
-**Who it's for:** teams letting AI agents touch code or CI.
-**Price:** free. Runs on a simulated repository. Nothing is written to a real repository.
+**What it's for:** letting AI coding agents work without letting them ship a secret or quietly rewrite your CI. The agent proposes a change, deterministic policy sorts it, a named human approves the exact bytes, and a one-byte change voids the approval.
+**Who it's for:** engineering leads, security teams and anyone giving an AI agent access to a repository.
+**Price:** free. Runs on a simulated repository with a mock provider. Nothing is written to a real repository.
 
-1. Open **Demos → Action Guard**.
-2. Press **Run the safe synthetic walkthrough**. It takes `src/receipt.ts` from PROPOSED through local checks, a 2-of-3 FROST quorum from a three-party key generation, and one category-5 pair, to MOCK_STAGED.
-3. Click the other changes in the list: `.github/workflows/ci.yml` stays **HELD** until the named maintainer approves that exact digest, and `secrets/deploy.pem` is always **DENIED**.
-4. Use the tabs **Inbox, Detail, Policy, Registry, Timeline, Evidence, Recovery, Limits** to see why each decision was made.
+**The three changes waiting in the inbox**
 
-**What success looks like:** `src/receipt.ts` ends **MOCK_STAGED**, the secret file stays DENIED, and the CI change stays HELD.
+| Change | What the policy does | Why |
+|---|---|---|
+| `src/receipt.ts` | Can go all the way to MOCK_STAGED | An ordinary source change. This is the safe walkthrough. |
+| `.github/workflows/ci.yml` | HELD | CI changes wait for the named maintainer, mina-maintainer, to approve that exact digest. |
+| `secrets/deploy.pem` | DENIED, permanently | No agent and no person can approve a secret file. Remove it from the patch and rotate the credential. |
 
-![Action Guard after the safe walkthrough](screenshots/v2/ok-action-guard.png)
+**Steps**
 
-**Keep in mind:** the provider is a mock. It does not open a pull request, merge or store a token.
+1. Open **Action Guard** in the main menu.
+2. Optional: pick a seal model at the top. **Classic** is the default.
+3. Press **Run the safe synthetic walkthrough**. Watch `src/receipt.ts` move from PROPOSED to locally checked, then collect a 2-of-3 FROST signature keyed by a three-party key generation (no single dealer holds the group secret) plus one ML-DSA-87 and SLH-DSA-SHA2-256f pair over the same digest, and end at **MOCK_STAGED**.
+4. Click `.github/workflows/ci.yml` in the list. It stays **HELD** until the named maintainer approves that exact digest. Change one byte and the approval no longer matches.
+5. Click `secrets/deploy.pem`. It stays **DENIED** whatever anyone does.
+6. Use the tabs to see the reasoning: **Inbox** (all proposals), **Detail** (one change and its digest), **Policy** (the rules), **Registry** (who may approve), **Timeline** (every event in order), **Evidence** (signatures and checks), **Recovery** (the mock revert), **Limits** (what this does not do).
 
-### Recovery lab
+**What success looks like:** the status line reads "Public test finished MOCK_STAGED on the mock provider. No pull request, merge, or commit." The secret stays DENIED and the CI change stays HELD.
 
-**What it's for:** rehearsing what happens if a key is lost, before it is. Guardian recovery, split backups, mail, calendar and login, signed with category-5 keys.
-**Who it's for:** anyone planning how to recover keys or records, and anyone curious how guardian recovery works.
-**Price:** free. Runs in your browser on synthetic data.
+![Action Guard after the safe walkthrough: MOCK_STAGED on the mock provider](screenshots/v2/ok-action-guard.png)
 
-1. Open **Demos → Recovery lab**.
-2. Press **Run the synthetic recovery** for the full guardian recovery with a downloadable report.
-3. Try the other buttons one at a time, for example **Run the lattice rehearsal**, **Run the 3-contribution DKG**, **Run the two-level capsule** and **Run selective disclosure**. Each one prints what it did and what it refused.
-4. Press **Download this run's report** to keep the result. Press **Reset lab state** to start again.
+**Common errors and fixes**
+- **Nothing happens after the button.** The signatures take a few seconds in the browser. Wait for the status line.
+- **A change stays HELD.** That is the control working: it needs the named maintainer's approval of that exact digest.
+- **FROST alone does not stage.** By design, staging also needs the category-5 pair over the same digest.
 
-**What success looks like:** each section shows its steps with a pass result, and the report downloads.
+**Keep in mind:** the provider is a mock. Action Guard here does not open a pull request, merge, store a token or touch a real repository. It has not been independently audited.
 
-![Recovery lab after a synthetic recovery run](screenshots/v2/ok-recovery.png)
+### Recovery Lab
 
-**Keep in mind:** everything runs in one browser on synthetic data. It is a rehearsal, not a customer restore and not an audit. Files someone already saved can still open the epoch they belong to.
+**What it's for:** rehearsing how you would get your records back if a key were lost, before it happens. A full guardian recovery, two-level split backups, sealed letters, calendar, alias and login, all signed with category-5 keys.
+**Who it's for:** anyone planning key recovery for a team or a family, and anyone who wants to see guardian recovery work step by step.
+**Price:** free. Everything runs in your browser on synthetic data. The server never receives the file, the file key or a guardian share.
+
+**Steps**
+
+1. Open **Recovery Lab** in the main menu.
+2. Press **Run the synthetic recovery**. The lab makes a synthetic file, wraps its key for guardians, loses the owner key, and recovers it through the guardians, checking each step.
+3. Read **This run** at the bottom: it lists every step with its result, for example "45 passed, 0 failed".
+4. Press **Download this run's report** to keep the result, and **Download offline bundle** or **Download signer trust root** if you want to re-check it elsewhere.
+5. Try the category-5 desks higher up the page, one button at a time:
+   - **Run drip frames, mail, calendar, alias, and login:** a split backup line rebuilt from whichever frames you still have, plus local mail, calendar and sign-in.
+   - **Run the lattice rehearsal:** the qv-vault@4 note sealed with ML-KEM-1024, P-384 and X25519, recovered from 2 of 3 groups.
+   - **Run the 3-contribution DKG:** a key dealt from three contributions, where every combined share is checked first and a cheating contributor is turned away.
+   - **Run the slip desk, the service desk, the folio and the two-level capsule:** paper strips, helper keys and 2-of-3 groups inside 2-of-3 groups.
+   - **Run send, sync, and calendar merge** and **Run selective disclosure:** letters and logins that reveal only what you choose.
+6. Want to try separate devices? In **Separate key generation**, press **Generate guardian 1, 2 and 3** (each downloads a public card and an identity file), then **Seal to these public cards**.
+7. Press **Reset lab state** to start again. It clears only this tab's lab result.
+
+**What success looks like:** each desk prints its steps with a pass result, and **This run** shows all steps passed.
+
+![Recovery Lab after a synthetic recovery run: every step passed](screenshots/v2/ok-recovery.png)
+
+**Common errors and fixes**
+- **A desk shows a refusal.** Several steps deliberately try a bad share, a wrong key or a copied file and must be refused. Read the line: a refusal there is the check working.
+- **Download buttons are greyed out.** Run the synthetic recovery first.
+- **Results gone after a reload.** Lab results live in the tab. Use **Keep groups on this device** on the Vault page to keep recovery groups under a passphrase.
+
+**Keep in mind:** this is a rehearsal on one device with synthetic data, not a customer restore and not an audit. Files someone already saved, such as an old pad, beacon and witness together, can still open the epoch they belong to.
+
+## Demos
+
+Every demo below works with a brand-new wallet. Finish **Free setup** once, open the demo, and press **Run** in the **Run it with your wallet** box. Paid runs cost 1 QVUSD of test credit and are refunded if the service refuses. The other controls on each page let you do the same thing by hand, step by step.
 
 ### Batch
 

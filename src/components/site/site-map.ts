@@ -55,15 +55,41 @@ export const PRODUCT_SECTIONS: Section[] = [
   },
 ];
 
-export const DEMO_SECTIONS: Section[] = [
+/** The two main attractions: top-level in the menu, featured on the home page. */
+export const FEATURED: (Entry & { menuNote: string; pitch: string; points: string[] })[] = [
   {
-    title: "Featured labs",
-    blurb: "Full, hands-on rehearsals that run in your browser on synthetic data.",
-    items: [
-      { to: "/action-guard", name: "Action Guard", line: "An AI agent proposes a code change, a human approves the exact bytes. Change one byte and the approval is void.", price: "Free", guide: "action-guard", badge: "Simulated repo" },
-      { to: "/recovery", name: "Recovery lab", line: "Lose a key, not your records: rehearse guardian recovery, split backups, mail and login on category-5 keys.", price: "Free", guide: "recovery", badge: "Synthetic data" },
+    to: "/action-guard",
+    name: "Action Guard",
+    menuNote: "A human approves every AI agent change",
+    line: "Your AI agent proposes a code change, a named person approves the exact bytes, and a one-byte change voids the approval.",
+    pitch: "Let AI agents write code without letting them ship secrets or rewrite your CI.",
+    points: [
+      "Secret files are always denied. No agent and no person can approve them.",
+      "CI changes wait for a named maintainer to approve that exact digest.",
+      "Staging needs a 2-of-3 FROST signature from a three-party key generation plus an ML-DSA-87 and SLH-DSA-SHA2-256f pair.",
     ],
+    price: "Free",
+    guide: "action-guard",
+    badge: "Simulated repo",
   },
+  {
+    to: "/recovery",
+    name: "Recovery Lab",
+    menuNote: "Rehearse getting a lost key back",
+    line: "Lose a key, not your records: rehearse guardian recovery, split backups, mail and login on category-5 keys.",
+    pitch: "Find out how you would get your records back before you ever need to.",
+    points: [
+      "A full guardian recovery runs end to end in your browser and gives you a report.",
+      "Backups split two levels deep: 2 of 3 groups, then 2 of 3 inside each group.",
+      "Every desk in the lab signs with ML-DSA-87 and SLH-DSA-SHA2-256f, both NIST category 5.",
+    ],
+    price: "Free",
+    guide: "recovery",
+    badge: "Synthetic data",
+  },
+];
+
+export const DEMO_SECTIONS: Section[] = [
   {
     title: "Proofs and receipts",
     blurb: "Different ways to fold, store and challenge receipts on the ledger.",
@@ -107,6 +133,8 @@ export const DEMO_SECTIONS: Section[] = [
 
 export const PRODUCTS: Entry[] = PRODUCT_SECTIONS.flatMap((s) => s.items);
 export const DEMOS: Entry[] = DEMO_SECTIONS.flatMap((s) => s.items);
+/** Every service with a walkthrough: products, featured labs and demos. */
+export const ALL_SERVICES: Entry[] = [...START, ...PRODUCTS, ...FEATURED, ...DEMOS];
 
 export type FooterLink = { label: string; to?: string; href?: string };
 

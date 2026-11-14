@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Children, isValidElement, type ReactNode } from "react";
 import guideMd from "../../public/guide/USER-GUIDE.md?raw";
-import { DEMOS, PRODUCTS, START } from "@/components/site/site-map";
+import { ALL_SERVICES, DEMOS, FEATURED, PRODUCTS, START } from "@/components/site/site-map";
 
 export const Route = createFileRoute("/guide")({
   head: () => ({ meta: [{ title: "Guide · where to do what · Q-VITRN" }] }),
@@ -18,7 +18,7 @@ function rewriteImgSrc(src?: string): string | undefined {
   return src;
 }
 
-const ANCHORS = new Map<string, string>([...START, ...PRODUCTS, ...DEMOS].map((e) => [e.name, e.guide]));
+const ANCHORS = new Map<string, string>(ALL_SERVICES.map((e) => [e.name, e.guide]));
 
 function textOf(node: ReactNode): string {
   let out = "";
@@ -42,8 +42,8 @@ const TASKS: { want: string; to: string; where: string; guide: string }[] = [
   { want: "Check whether a text was stamped", to: "/check", where: "Products → Check a text", guide: "check" },
   { want: "Record which prompt, model and output I produced", to: "/job", where: "Products → AI job receipt", guide: "job" },
   { want: "Choose a stronger or double proof", to: "/models", where: "Products → Seal models", guide: "models" },
-  { want: "Put an AI agent's code changes behind a human", to: "/action-guard", where: "Demos → Action Guard", guide: "action-guard" },
-  { want: "Rehearse recovering a lost key", to: "/recovery", where: "Demos → Recovery lab", guide: "recovery" },
+  { want: "Put an AI agent's code changes behind a human", to: "/action-guard", where: "Action Guard (main menu)", guide: "action-guard" },
+  { want: "Rehearse recovering a lost key", to: "/recovery", where: "Recovery Lab (main menu)", guide: "recovery" },
   { want: "Release a payment only with 2 approvals", to: "/escrow", where: "Demos → Escrow", guide: "escrow" },
   { want: "Top up credit with testnet HBAR", to: "/swap", where: "Get started → Get QVUSD", guide: "swap" },
   { want: "Call it from my own code", to: "/build", where: "Products → Developer API", guide: "build" },
@@ -80,6 +80,7 @@ function GuidePage() {
         {[
           ["Get started", START],
           ["Products", PRODUCTS],
+          ["Featured", FEATURED],
           ["Demos", DEMOS],
         ].map(([label, list]) => (
           <p key={label as string} className="mt-2 text-sm leading-7">
