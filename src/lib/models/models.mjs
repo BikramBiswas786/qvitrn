@@ -12,6 +12,7 @@ import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { canonical } from "../continuity/envelope.mjs";
 import { b64, createSigner, pinnedDual, unb64 } from "../trust/trust.mjs";
+import { pinLabel } from "../trust/anchor.mjs";
 import { MAIN_TOPIC } from "../../../scripts/seal/seal-core.mjs";
 
 export { MAIN_TOPIC };
@@ -97,7 +98,9 @@ export function verifyCat5(pair, trust, expectedSubject) {
   }
   if (trust) {
     if (!pinnedDual(trust, CAT5_PURPOSE, pair)) return { ok: false, detail: "category-5 keys are not pinned in your trust root", assurance: "none" };
-    return { ok: true, detail: "both category-5 signatures verify under keys pinned in your trust root", assurance: "pinned" };
+    const label = pinLabel(trust);
+    const where = trust.ledger ? `a trust root announced on the ledger at ${trust.ledger.topic}#${trust.ledger.seq}` : "your trust root";
+    return { ok: true, detail: `both category-5 signatures verify under keys pinned in ${where}`, assurance: label };
   }
   return { ok: true, detail: "both category-5 signatures verify; self-consistent only (no trust root given)", assurance: "self-consistent only" };
 }

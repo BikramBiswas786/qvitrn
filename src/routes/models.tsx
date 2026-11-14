@@ -16,7 +16,7 @@ const ROWS: { name: string; makes: string; checks: string; trusts: string; costs
     name: "New",
     makes: "A category-5 pair over a SHA-384 digest: ML-DSA-87 and SLH-DSA-SHA2-256f, two different math families.",
     checks: "Against a trust root the file does not carry. You need the owner fingerprint from the signer.",
-    trusts: "The signer's pinned keys. Without the trust root, a pass is labelled self-consistent only.",
+    trusts: "The signer's pinned keys: ledger-pinned when the trust root is announced on the witness topic, pinned when you got the owner fingerprint another way, self-consistent only with neither.",
     costs: "Free. Runs in this tab. No ledger.",
     gives: "Stronger signature parameters and a hash-based fallback if one lattice scheme ever falls.",
   },
@@ -75,7 +75,7 @@ function ModelsPage() {
         <h2 className="font-serif text-2xl">What none of them claim</h2>
         <ul className="mt-2 list-disc pl-5">
           <li>No model proves which hardware ran, and none uses a quantum random source.</li>
-          <li>The category-5 trust root is a local signed file for now, not a public record on the ledger. Check the owner fingerprint by another path.</li>
+          <li>A category-5 trust root is a signed file. When it is announced on the witness topic 0.0.11384804, a check reads the owner fingerprint from the ledger and says "ledger-pinned". Only that topic's key holders (Q-VITRN desks) can write there, so ledger-pinned means a Q-VITRN desk announced that owner. A trust root that was never announced needs its owner fingerprint by another path.</li>
           <li>The account that pays for a classic seal is still a classical Hedera account.</li>
           <li>Hedera testnet only. Test QVUSD is not money. No independent audit yet.</li>
         </ul>

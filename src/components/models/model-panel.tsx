@@ -3,6 +3,7 @@ import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { classicRef, createCat5Signer, makeCat5, makeHybrid, verifyCat5, verifyClassic, verifyHybrid } from "@/lib/models/models.mjs";
 import { classicFromSequence, mirrorClassicCheck } from "@/lib/models/mirror-check.mjs";
+import { ledgerTrust } from "@/lib/trust/anchor.mjs";
 import { ModelSelector } from "./model-selector";
 import { useModel } from "./use-model";
 
@@ -22,12 +23,22 @@ function parse(text: string): any {
   return JSON.parse(text);
 }
 
-function trustFrom(text: string, fingerprint: string): any {
+/**
+ * The verifier's trust. With a witness-topic anchor sequence, the owner fingerprint is read from the ledger
+ * ("ledger-pinned"). Otherwise the owner fingerprint must come from the signer by another path ("pinned").
+ * No trust-root file at all: undefined, and a pass is "self-consistent only".
+ */
+async function resolveTrust(text: string, fingerprint: string, anchor: string): Promise<any> {
   const loaded = parse(text);
   if (!loaded) return undefined;
-  const root = loaded.root ?? loaded;
+  const root = loaded.trustRoot ?? loaded.root ?? loaded;
+  if (anchor.trim()) {
+    const got = await ledgerTrust(root, { seq: anchor.trim() });
+    if (!got.ok) throw new Error(`Ledger anchor refused: ${got.detail}`);
+    return got.trust;
+  }
   const owner = fingerprint.trim();
-  if (!owner) throw new Error("Paste the owner fingerprint you got from the signer, not the one in the file.");
+  if (!owner) throw new Error("Give the witness-topic anchor sequence, or paste the owner fingerprint you got from the signer (not the one in the file).");
   return { root, ownerFingerprint: owner };
 }
 
@@ -45,6 +56,7 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
   const [pairText, setPairText] = useState("");
   const [trustText, setTrustText] = useState("");
   const [fingerprint, setFingerprint] = useState("");
+  const [anchor, setAnchor] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
   const sequence = seq.trim() || (seal ? String(seal.sequence) : "");
@@ -80,7 +92,7 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
       const pair = parse(pairText);
       if (!pair) return "Paste a qv-cat5 pair first.";
       const d = subjectDigest();
-      const verdict = verifyCat5(pair, trustFrom(trustText, fingerprint), d ? { digest: d } : undefined);
+      const verdict = verifyCat5(pair, await resolveTrust(trustText, fingerprint, anchor), d ? { digest: d } : undefined);
       return `${verdict.ok ? "PASS" : "FAIL"}: ${verdict.detail}`;
     });
 
@@ -110,8 +122,22 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
     run("check-hybrid", async () => {
       const receipt = parse(pairText);
       if (!receipt) return "Paste a qv-hybrid receipt first.";
-      const verdict = await verifyHybrid(receipt, { trust: trustFrom(trustText, fingerprint), checkClassic: mirrorClassicCheck() });
+      const verdict = await verifyHybrid(receipt, { trust: await resolveTrust(trustText, fingerprint, anchor), checkClassic: mirrorClassicCheck() });
       return `${verdict.ok ? "PASS" : "FAIL"} · classic: ${verdict.classic.ok ? "pass" : "fail"} (${verdict.classic.detail}) · category-5: ${verdict.cat5.ok ? "pass" : "fail"} (${verdict.cat5.detail})`;
+    });
+
+  const loadSample = () =>
+    run("sample", async () => {
+      const res = await fetch("/tools/samples/model-sample.json", { cache: "no-store" });
+      if (!res.ok) return `Sample not found (HTTP ${res.status}).`;
+      const sample = await res.json();
+      setText(sample.text);
+      setPairText(JSON.stringify(model === "hybrid" ? sample.hybrid : sample.pair, null, 2));
+      setTrustText(JSON.stringify(sample.trustRoot, null, 2));
+      setAnchor(String(sample.anchor.sequence));
+      setFingerprint("");
+      if (model === "hybrid" || model === "both") setSeq(String(sample.hybrid.classic.ledger.sequence));
+      return `Loaded the published sample. Its trust root is announced at ${sample.anchor.topic}#${sample.anchor.sequence}; press Check to verify it against the ledger.`;
     });
 
   const label = (id: string, idle: string) => (busy === id ? "Working…" : idle);
@@ -126,7 +152,11 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
         <textarea className={box} value={trustText} onChange={(e) => setTrustText(e.target.value)} data-testid={`model-trust-${where}`} />
       </label>
       <label className="mt-2 block font-mono text-xs">
-        Owner fingerprint, from the signer by another path
+        Witness-topic anchor sequence (optional; reads the owner fingerprint from the ledger)
+        <input className="mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs" inputMode="numeric" placeholder="e.g. 1277" value={anchor} onChange={(e) => setAnchor(e.target.value.replace(/[^0-9]/g, ""))} data-testid={`model-anchor-${where}`} />
+      </label>
+      <label className="mt-2 block font-mono text-xs">
+        Or the owner fingerprint, from the signer by another path
         <input className="mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs" value={fingerprint} onChange={(e) => setFingerprint(e.target.value)} data-testid={`model-fp-${where}`} />
       </label>
     </>
@@ -174,6 +204,9 @@ export function ModelPanel({ where, seal, digest }: { where: string; seal?: Seal
             </label>
           )}
           {pairInputs}
+          <div className="mt-2">
+            <button type="button" className={btn} disabled={!!busy} onClick={loadSample}>{label("sample", "Load the published sample")}</button>
+          </div>
           {note && (
             <p className="mt-2 break-words text-sm" data-testid={`model-note-${where}`}>
               {note}
