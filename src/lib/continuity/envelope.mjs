@@ -269,11 +269,44 @@ function registryEntry(keyId, algorithm, publicKey, state) {
   return { keyId, algorithm, publicKey: b64(publicKey), state, fingerprint: fingerprint(publicKey) };
 }
 
+const epochPads = new WeakMap();
+
+/** @param {Uint8Array} left @param {Uint8Array} right */
+function concatBytes(left, right) {
+  const out = new Uint8Array(left.length + right.length);
+  out.set(left, 0);
+  out.set(right, left.length);
+  return out;
+}
+
+/** @param {object} envelope @param {Uint8Array} pad */
+function rememberPad(envelope, pad) {
+  epochPads.set(envelope, pad);
+  return envelope;
+}
+
+/** @param {Uint8Array | string | { padB64?: string } | null | undefined} value @param {object | null | undefined} [envelope] */
+function asPad(value, envelope) {
+  if (value instanceof Uint8Array && value.length === 32) return value;
+  if (typeof value === "string" && value.length > 0) {
+    try {
+      const bytes = unb64(value);
+      if (bytes.length === 32) return bytes;
+    } catch {
+      return null;
+    }
+  }
+  if (value?.padB64) return asPad(value.padB64, null);
+  if (envelope && epochPads.has(envelope)) return epochPads.get(envelope);
+  return null;
+}
+
 async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
   const root = random(32);
+  const pad = random(32);
   const shares = await split(root, 3, 2);
   const recoverySalt = random(32);
-  const recoveryKek = derive(root, recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-root", "AES-KW"]);
+  const recoveryKek = derive(concatBytes(root, pad), recoverySalt, [vaultId, String(epoch), packageDigest, "recovery-root", "AES-KW"]);
   const wrappedDek = wrapKey(recoveryKek, dek);
   const wrappedShares = guardians.map((guardian, index) => {
     const salt = random(32);
@@ -289,7 +322,7 @@ async function recoveryMaterial(dek, vaultId, epoch, packageDigest, guardians) {
       wrappedShare: b64(wrapShare(kek, shares[index])),
     };
   });
-  return { root, recoverySalt, wrappedDek, wrappedShares };
+  return { root, recoverySalt, wrappedDek, wrappedShares, pad, padDigest: digestBytes(pad) };
 }
 
 function primaryWrap(dek, vaultId, epoch, packageDigest, recipient) {
@@ -333,6 +366,7 @@ function publicBody(input) {
       algorithm: "AES-KW",
       salt: b64(input.recoverySalt),
       wrappedDek: b64(input.wrappedDek),
+      padDigest: input.padDigest,
     },
     shares: input.wrappedShares,
     registry: input.registry,
@@ -349,7 +383,7 @@ function publicBody(input) {
       "synthetic file only",
       "one-process dual signature, not two devices",
       "owner deals the recovery root; this is not DKG and not Feldman VSS",
-      "a share release requires an owner-signed claimant authorization",
+      "the recovery unwrap needs a 32-byte epoch pad that is not in this envelope",
       "not an independent audit",
       "not a customer or a paid pilot",
       "vault@2 bytes are not modified",
@@ -357,11 +391,13 @@ function publicBody(input) {
   };
 }
 
-function finishEnvelope(body, signing) {
+function finishEnvelope(body, signing, pad) {
   const digest = digestBytes(utf8(canonical(body)));
   const signed = { ...body, anchor: { ...body.anchor, digest } };
   const signatures = signBody(signed, signing);
-  return { ...signed, signatures, envelopeDigest: digestBytes(utf8(canonical(signed))) };
+  const envelope = { ...signed, signatures, envelopeDigest: digestBytes(utf8(canonical(signed))) };
+  if (pad) rememberPad(envelope, pad);
+  return envelope;
 }
 
 export async function createSession(plaintext = "synthetic-canary-qvitrn") {
@@ -395,10 +431,12 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
+      padDigest: recovery.padDigest,
       registry,
       previousEnvelopeDigest: null,
     }),
     signing,
+    recovery.pad,
   );
   return {
     label: "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER",
@@ -418,6 +456,7 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
     signing,
     registry,
     envelopes: [envelope],
+    epochPad: recovery.pad,
     primaryDisabled: false,
   };
 }
@@ -495,7 +534,7 @@ export function releaseShare(session, index, claimantPublicKey, auth) {
 
 export async function recoverWithReleases(session, releases, claimantSecretKey) {
   const envelope = currentEnvelope(session);
-  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey);
+  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, session.epochPad);
   if (!opened.ok) return opened;
   const matched = session.plaintext == null || opened.plaintext === session.plaintext;
   return {
@@ -528,13 +567,16 @@ export async function rotateRecipient(session) {
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
+      padDigest: recovery.padDigest,
       registry,
       previousEnvelopeDigest: currentEnvelope(session).envelopeDigest,
     }),
     session.signing,
+    recovery.pad,
   );
   session.primarySk = nextKeys.secretKey;
   session.primaryPk = nextKeys.publicKey;
+  session.epochPad = recovery.pad;
   session.registry = registry;
   session.envelopes.push(envelope);
   const unchanged = bytesToHex(before) === bytesToHex(session.ciphertext) && session.packageDigest === beforeDigest;
@@ -567,12 +609,15 @@ export async function compromise(session) {
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
+      padDigest: recovery.padDigest,
       registry: session.registry,
       previousEnvelopeDigest: currentEnvelope(session).envelopeDigest,
     }),
     session.signing,
+    recovery.pad,
   );
   envelope.supersedes = oldDigest;
+  session.epochPad = recovery.pad;
   envelope.compromise = "Rewrap of the old DEK is not a remedy. Old ciphertext copies cannot be recalled.";
   session.envelopes.push(envelope);
   session.primaryDisabled = false;
@@ -683,7 +728,7 @@ function superseded(envelope, successor) {
   return null;
 }
 
-export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor) {
+export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor, epochPad) {
   const blocked = superseded(publicPack?.envelope, successor);
   if (blocked) return blocked;
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
@@ -692,6 +737,7 @@ export async function claimantOpenFromPack(publicPack, releases, claimantSecretK
       plaintext: null,
       packageDigest: publicPack.envelope.packageDigest,
       envelopes: [publicPack.envelope],
+      epochPad: asPad(epochPad, publicPack.envelope),
     },
     releases,
     claimantSecretKey,
@@ -805,13 +851,16 @@ export async function createOwnerPack(plaintext, cards) {
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
+      padDigest: recovery.padDigest,
       registry,
       previousEnvelopeDigest: null,
     }),
     signing,
+    recovery.pad,
   );
   return {
     ok: true,
+    epochPad: { type: "qv-epoch-pad@1", vaultId, epoch: 1, padB64: b64(recovery.pad), note: "Not in the public pack. A copy of the pack without this pad does not recover." },
     publicPack: {
       type: "qv-profile-public@1",
       label: REHEARSAL_LABEL,
@@ -929,7 +978,7 @@ export function applySpentLog(identity, log) {
   };
 }
 
-async function reconstructFromReleases(envelope, releases, claimantSecretKey) {
+async function reconstructFromReleases(envelope, releases, claimantSecretKey, epochPad) {
   const verdict = verifyBundle({ envelope });
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
   if (!Array.isArray(releases) || releases.length < 2 || releases.length > 3 || new Set(releases.map((item) => item?.index)).size < 2) {
@@ -959,7 +1008,9 @@ async function reconstructFromReleases(envelope, releases, claimantSecretKey) {
       }
     }
     const root = await combine(shares);
-    const kek = derive(root, unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
+    const pad = asPad(epochPad, envelope);
+    if (!pad || digestBytes(pad) !== envelope.recoveryWrap?.padDigest) return { ok: false, detail: "epoch pad missing or wrong" };
+    const kek = derive(concatBytes(root, pad), unb64(envelope.recoveryWrap.salt), [envelope.vaultId, String(envelope.epoch), envelope.packageDigest, "recovery-root", "AES-KW"]);
     const dek = unwrapKey(kek, unb64(envelope.recoveryWrap.wrappedDek));
     const plaintext = openFile(dek, unb64(envelope.nonce), unb64(envelope.ciphertext));
     return {
@@ -975,12 +1026,12 @@ async function reconstructFromReleases(envelope, releases, claimantSecretKey) {
   }
 }
 
-export async function settleRecovery(publicPack, releases, claimantSecretKey) {
+export async function settleRecovery(publicPack, releases, claimantSecretKey, epochPad) {
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
   const envelope = publicPack.envelope;
   const prior = verifyBundle({ envelope });
   if (!prior.ok) return { ok: false, detail: prior.detail || "envelope signatures did not verify" };
-  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey);
+  const opened = await reconstructFromReleases(envelope, releases, claimantSecretKey, asPad(epochPad, envelope));
   if (!opened.ok) return opened;
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
     return { ok: false, detail: "plaintext commitment did not match" };
@@ -1020,7 +1071,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey) {
     spentNonce: opened.authNonce,
     claimantFingerprint: opened.claimantFingerprint,
     guardianIndexes,
-    recall: "A kept copy of the previous envelope still opens with the old releases. Settlement does not recall it.",
+    recall: "A public copy of the previous envelope does not open without its epoch pad. Settlement replaces that pad. A saved copy of the old pad still opens the old envelope.",
   };
   const recovery = await recoveryMaterial(opened.dek, envelope.vaultId, epoch, envelope.packageDigest, guardians);
   const next = finishEnvelope(
@@ -1034,12 +1085,14 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey) {
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
+      padDigest: recovery.padDigest,
       registry,
       previousEnvelopeDigest: envelope.envelopeDigest,
       spentAuthorizations: [recoveryReceipt],
       recoveryReceipt,
     }),
     signing,
+    recovery.pad,
   );
   const verdict = verifyBundle({ envelope: next });
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "settled envelope did not verify" };
@@ -1049,7 +1102,7 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey) {
     ceremony: "claimant-settlement",
     note: "New holder key. Same ciphertext and package digest. The dealer of this epoch is whoever opened the shares. Not DKG. Not Feldman VSS.",
   };
-  if (/secretKey|dsaSk|slhSk|dekB64/.test(JSON.stringify(publicPackNext))) {
+  if (/secretKey|dsaSk|slhSk|dekB64|padB64/.test(JSON.stringify(publicPackNext))) {
     return { ok: false, detail: "settlement refused to publish a secret" };
   }
   const receipt = {
@@ -1075,7 +1128,14 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey) {
     },
     ownerSigning: exportOwnerSigning(signing),
     receipt,
-    detail: "Settled. The file digest did not change. Old releases do not open this epoch. A kept copy of the previous envelope still opens.",
+    epochPad: {
+      type: "qv-epoch-pad@1",
+      vaultId: envelope.vaultId,
+      epoch,
+      padB64: b64(recovery.pad),
+      note: "Not in the public pack. Settlement replaces this file. A saved copy of the previous pad still opens the previous envelope.",
+    },
+    detail: "Settled. The file digest did not change. Old releases do not open this epoch. The new epoch pad replaces the previous one. A saved copy of the old pad still opens the old envelope.",
   };
 }
 
@@ -1095,7 +1155,7 @@ export function verifyRecoveryReceipt(receipt, publicPack) {
   if (envelope.previousEnvelopeDigest !== receipt.previousEnvelopeDigest) {
     return { ok: false, detail: "receipt does not point at the previous envelope" };
   }
-  return { ok: true, detail: "receipt matches the signed envelope. It does not recall a kept copy of the previous envelope." };
+  return { ok: true, detail: "receipt matches the signed envelope. It does not burn an epoch pad the holder already saved." };
 }
 
 export function createClaimant() {
@@ -1189,14 +1249,16 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
     const claimantSk = unb64(claimantDevice.secretKeyB64);
     const auth = authorizeFromOwner(owner.ownerSigning, owner.publicPack, claimantPk);
     const wireAuth = publicHandoff(auth.auth);
+    const pad = owner.epochPad;
     const pair12 = [1, 2].map((index) => publicHandoff(releaseFromIdentity(devices[index].identity, wirePack, claimantPk, wireAuth)));
-    const alone = await claimantOpenFromPack(wirePack, [pair12[0]], claimantSk);
-    const opened = await claimantOpenFromPack(wirePack, pair12, claimantSk);
+    const bare = await claimantOpenFromPack(wirePack, pair12, claimantSk);
+    const alone = await claimantOpenFromPack(wirePack, [pair12[0]], claimantSk, undefined, pad);
+    const opened = await claimantOpenFromPack(wirePack, pair12, claimantSk, undefined, pad);
     const other = createClaimant();
     const otherPk = unb64(other.publicCard.publicKeyB64);
     const otherAuth = publicHandoff(authorizeFromOwner(owner.ownerSigning, owner.publicPack, otherPk).auth);
     const pair23 = [2, 3].map((index) => publicHandoff(releaseFromIdentity(devices[index].identity, wirePack, otherPk, otherAuth)));
-    const opened23 = await claimantOpenFromPack(wirePack, pair23, unb64(other.secretKeyB64));
+    const opened23 = await claimantOpenFromPack(wirePack, pair23, unb64(other.secretKeyB64), undefined, pad);
     const primary = openPackWithOwnerKey(wirePack, owner.ownerKey);
     const ownerKeyOnWire = JSON.stringify(wirePack).includes(owner.ownerKey.secretKeyB64);
     const signingOnWire = JSON.stringify(wirePack).includes(owner.ownerSigning.dsaSkB64);
@@ -1205,6 +1267,7 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
       { id: "handoff-owner-key-stays", expected: "local", actual: ownerKeyOnWire ? "on-wire" : "local", ok: ownerKeyOnWire === false, network: false },
       { id: "handoff-signing-key-stays", expected: "local", actual: signingOnWire ? "on-wire" : "local", ok: signingOnWire === false, network: false },
       { id: "handoff-primary-open", expected: "open", actual: primary.ok ? "open" : primary.detail, ok: primary.ok === true, network: false },
+      { id: "handoff-pad-required", expected: "fail", actual: bare.ok ? "opened" : bare.detail, ok: bare.ok === false && bare.detail === "epoch pad missing or wrong", network: false },
       { id: "handoff-one-release", expected: "fail", actual: alone.ok ? "opened" : "fail", ok: alone.ok === false, network: false },
       { id: "handoff-pair-1-2", expected: "open", actual: opened.ok ? "open" : opened.detail, ok: opened.ok === true && opened.plaintext === plaintext, network: false },
       { id: "handoff-pair-2-3", expected: "open", actual: opened23.ok ? "open" : opened23.detail, ok: opened23.ok === true && opened23.plaintext === plaintext, network: false },
@@ -1236,7 +1299,7 @@ export async function rehearseFileExchange(plaintext = "file-exchange-canary") {
 
 function publicHandoff(value) {
   const text = JSON.stringify(value);
-  if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey|dsaSk|slhSk|ownerSigning/.test(text)) throw new Error("a secret crossed the handoff");
+  if (/secretKey|secretKeyB64|primarySk|dekB64|ownerKey|dsaSk|slhSk|ownerSigning|padB64/.test(text)) throw new Error("a secret crossed the handoff");
   return JSON.parse(text);
 }
 
@@ -1320,12 +1383,15 @@ export async function revokeAndReshare(session, index) {
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
+      padDigest: recovery.padDigest,
       registry,
       previousEnvelopeDigest: previous.envelopeDigest,
     }),
     session.signing,
+    recovery.pad,
   );
   session.epoch = epoch;
+  session.epochPad = recovery.pad;
   session.guardians = guardians;
   session.registry = registry;
   session.envelopes.push(envelope);
@@ -1390,10 +1456,12 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
       recoverySalt: recovery.recoverySalt,
       wrappedDek: recovery.wrappedDek,
       wrappedShares: recovery.wrappedShares,
+      padDigest: recovery.padDigest,
       registry,
       previousEnvelopeDigest: envelope.envelopeDigest,
     }),
     signing,
+    recovery.pad,
   );
   const verdict = verifyBundle({ envelope: next });
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "reshared envelope did not verify" };
@@ -1403,7 +1471,7 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     ceremony: "owner-dealt-reshare",
     note: "Owner dealt a new recovery root. Same ciphertext and package digest. Not DKG. Not Feldman VSS. Old releases are for the previous epoch.",
   };
-  if (/secretKey|dsaSk|slhSk|dekB64/.test(JSON.stringify(publicPackNext))) {
+  if (/secretKey|dsaSk|slhSk|dekB64|padB64/.test(JSON.stringify(publicPackNext))) {
     return { ok: false, detail: "reshare refused to publish a secret" };
   }
   return {
@@ -1414,7 +1482,14 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     revokedIndex: replacement.index,
     epoch,
     publicPack: publicPackNext,
-    detail: "Owner dealt a new 2-of-3 root at the next epoch. The file digest did not change. This is not distributed key generation and not Feldman VSS. Releases from the previous epoch do not open.",
+    epochPad: {
+      type: "qv-epoch-pad@1",
+      vaultId: envelope.vaultId,
+      epoch,
+      padB64: b64(recovery.pad),
+      note: "Not in the public pack. The previous epoch pad does not open this epoch.",
+    },
+    detail: "Owner dealt a new 2-of-3 root at the next epoch. The file digest did not change. This is not distributed key generation and not Feldman VSS. Releases from the previous epoch do not open. The epoch pad was replaced.",
   };
 }
 

@@ -17,13 +17,21 @@ function downloadJson(name: string, value: unknown) {
   URL.revokeObjectURL(url);
 }
 
+type HeldPack = {
+  ok: true;
+  publicPack: any;
+  ownerKey: any;
+  ownerSigning: any;
+  epochPad?: { padB64?: string; vaultId?: string; epoch?: number; type?: string; note?: string };
+};
+
 export function RecoveryPage() {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [profileNote, setProfileNote] = useState("No guardian keys yet. Generate each one, then move only the public card.");
   const [identities, setIdentities] = useState<Record<number, Identity>>({});
-  const [pack, setPack] = useState<Awaited<ReturnType<typeof createOwnerPack>> | null>(null);
+  const [pack, setPack] = useState<HeldPack | null>(null);
   const [claimant, setClaimant] = useState<ReturnType<typeof createClaimant> | null>(null);
   const [releaseText, setReleaseText] = useState("");
   const [cardsText, setCardsText] = useState("");
@@ -31,6 +39,7 @@ export function RecoveryPage() {
   const [claimantPublicText, setClaimantPublicText] = useState("");
   const [authText, setAuthText] = useState("");
   const [spentLogText, setSpentLogText] = useState("");
+  const [padText, setPadText] = useState("");
   const [role, setRole] = useState<Role>("guardian-1");
   const [recorded, setRecorded] = useState<{ gates?: { id: string; result: string; evidence: string }[] } | null>(null);
   const lost = legacyLostKey();
@@ -70,10 +79,11 @@ export function RecoveryPage() {
       setError(owner.detail ?? "owner pack failed");
       return;
     }
-    setPack(owner);
+    setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad });
     writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
+    rememberPad(owner.epochPad);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
-    setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. The owner key stayed in this browser. Guardian secrets were not in those cards." : opened.detail);
+    setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. The epoch pad was stored apart from the public pack. Guardian secrets were not in those cards." : opened.detail);
   }
 
   function saveGuardian(index: number) {
@@ -98,11 +108,12 @@ export function RecoveryPage() {
       setError(owner.detail ?? "owner pack failed");
       return;
     }
-    setPack(owner);
+    setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad });
     writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
+    rememberPad(owner.epochPad);
     downloadJson("public-pack.json", owner.publicPack);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
-    setProfileNote(opened.ok ? "Owner key opened the synthetic file. Ciphertext is in the public pack. The owner signing key stayed in this browser. Guardian secrets are not in the pack." : opened.detail);
+    setProfileNote(opened.ok ? "Owner key opened the synthetic file. public-pack.json has no epoch pad. epoch-pad.json is the separate file a copied envelope needs." : opened.detail);
   }
 
   function makeClaimant() {
@@ -145,8 +156,9 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack));
-      setProfileNote(opened.ok ? `Opened: ${opened.plaintext}.` : opened.detail);
+      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack), padFor(importedPack?.envelope));
+      const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
+      setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}.` : (openedText.detail ?? "open failed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "pasted pack or releases were not usable");
     }
@@ -222,9 +234,10 @@ export function RecoveryPage() {
       setError(result.detail ?? "reshare failed");
       return;
     }
-    setPack({ ok: true, publicPack: result.publicPack, ownerKey, ownerSigning });
+    setPack({ ok: true, publicPack: result.publicPack, ownerKey, ownerSigning, epochPad: result.epochPad });
     writeRole("owner", { publicPack: result.publicPack, ownerKey, ownerSigning });
     writeRole("guardian-3", { identity: replacement.identity, publicCard: replacement.publicCard });
+    rememberPad(result.epochPad);
     downloadJson("public-pack.json", result.publicPack);
     downloadJson("guardian-3-replacement-identity.json", replacement.identity);
     setIdentities((current) => ({ ...current, 3: replacement }));
@@ -240,8 +253,9 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack));
-      setProfileNote(opened.ok ? `Opened: ${opened.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : opened.detail);
+      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack), padFor(pack.publicPack?.envelope));
+      const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
+      setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : (openedText.detail ?? "open failed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "release JSON was not usable");
     }
@@ -265,20 +279,21 @@ export function RecoveryPage() {
     try {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
-      const settled = await settleRecovery(publicPack, releases, unb64(storedClaimant.secretKeyB64));
+      const settled = await settleRecovery(publicPack, releases, unb64(storedClaimant.secretKeyB64), padFor(publicPack.envelope));
       if (!settled.ok || !("receipt" in settled) || !settled.publicPack || !settled.ownerKey || !settled.ownerSigning || !settled.receipt) {
         setError(settled.detail ?? "settlement failed");
         return;
       }
-      setPack({ ok: true, publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
+      setPack({ ok: true, publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning, epochPad: settled.epochPad });
       writeRole("owner", { publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
       writeRole("successor", settled.publicPack);
+      rememberPad(settled.epochPad);
       downloadJson("settled-public-pack.json", settled.publicPack);
       downloadJson("new-holder-key.json", settled.ownerKey);
       downloadJson("recovery-receipt.json", settled.receipt);
       const logged = spentLogFromReleases(releases);
       if (logged.ok) downloadJson("spent-log.json", logged.log);
-      setProfileNote(`${settled.detail} This profile will refuse the previous envelope while the settled pack is stored. A copy opened where that successor is absent still decrypts.`);
+      setProfileNote(`${settled.detail} The new epoch pad replaced the stored one. A pad file already saved can still open the envelope it belongs to.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "settlement input was not usable");
     }
@@ -408,7 +423,7 @@ export function RecoveryPage() {
       <section className="mt-6 border border-ink p-4">
         <h2 className="font-serif text-2xl">Separate key generation</h2>
         <p className="mt-2 text-sm">
-          Each guardian button creates that guardian's ML-KEM key in this tab and downloads a public card plus an identity file. The owner signs one claimant public key, the epoch, and the file digest. A guardian will not wrap a share to a bare key. Revoking guardian 3 deals a new root at the next epoch. Old releases do not open that epoch. Settlement writes a new holder key and a receipt. The spent log is unsigned and cooperative. Doing every step in this tab is still one process. This is not distributed key generation and not Feldman verifiable secret sharing. The older lattice desk above is a different file and does not open this pack.
+          Each guardian button creates that guardian's ML-KEM key in this tab and downloads a public card plus an identity file. The owner signs one claimant public key, the epoch, and the file digest. A guardian will not wrap a share to a bare key. Revoking guardian 3 deals a new root at the next epoch and replaces the epoch pad. Old releases do not open that epoch. Settlement writes a new holder key, a new epoch pad, and a receipt. The spent log is unsigned and cooperative. Doing every step in this tab is still one process. This is not distributed key generation and not Feldman verifiable secret sharing. The older lattice desk above is a different file and does not open this pack.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {[1, 2, 3].map((index) => (
@@ -471,11 +486,11 @@ export function RecoveryPage() {
         </div>
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
           <li>On each guardian profile, generate that guardian. Keep the secret. Move only the public JSON.</li>
-          <li>On the owner profile, paste the three public cards and seal. Move only public-pack.json.</li>
+          <li>On the owner profile, paste the three public cards and seal. Move public-pack.json. Keep epoch-pad.json apart from it.</li>
           <li>On the claimant profile, create a claimant key and move only the public card.</li>
           <li>On the owner profile, paste that public card and authorize it. Move only the authorization. It is not a share.</li>
           <li>On two guardian profiles, paste the pack, the claimant public key, and the authorization, then download a release.</li>
-          <li>On the claimant profile, paste two releases and open. One release must fail. Settle only if this holder should become the new primary. The receipt does not erase a copy of the old pack.</li>
+          <li>On the claimant profile, paste two releases and the epoch pad, then open. One release must fail. Settlement downloads a new pad. A pad file already saved can still open its own envelope.</li>
           <li>Move the spent log to a guardian profile and import it. That guardian will not issue the same nonce again. Skipping the import does not.</li>
         </ol>
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="cards">
@@ -497,6 +512,10 @@ export function RecoveryPage() {
           Guardian: owner authorization for this claimant
         </label>
         <textarea id="claimant-auth" data-testid="claimant-auth" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={authText} onChange={(event) => setAuthText(event.target.value)} />
+        <label className="mt-3 block font-mono text-xs text-muted" htmlFor="epoch-pad">
+          Epoch pad JSON. Not part of the public pack. Required to open a copied envelope.
+        </label>
+        <textarea id="epoch-pad" data-testid="epoch-pad" className="mt-1 min-h-16 w-full border border-line bg-paper p-2 font-mono text-xs" value={padText} onChange={(event) => setPadText(event.target.value)} />
         <label className="mt-3 block font-mono text-xs text-muted" htmlFor="spent-log">
           Guardian: spent log from the claimant
         </label>
@@ -555,10 +574,33 @@ export function RecoveryPage() {
 type Role = "guardian-1" | "guardian-2" | "guardian-3" | "owner" | "claimant";
 const ROLES: Role[] = ["guardian-1", "guardian-2", "guardian-3", "owner", "claimant"];
 
-function successorFor(imported: { envelope?: { envelopeDigest?: string } } | null) {
+function successorFor(imported: { envelope?: { envelopeDigest?: string } } | null | undefined) {
   const current = readRole("successor") as { envelope?: { previousEnvelopeDigest?: string } } | null;
   if (!current?.envelope?.previousEnvelopeDigest || !imported?.envelope?.envelopeDigest) return undefined;
   return current.envelope.previousEnvelopeDigest === imported.envelope.envelopeDigest ? current : undefined;
+}
+
+function rememberPad(file: { padB64?: string } | undefined) {
+  if (!file?.padB64) return;
+  writeRole("epoch-pad", file);
+  downloadJson("epoch-pad.json", file);
+}
+
+function padFor(envelope?: { vaultId?: string; epoch?: number }) {
+  let parsed: { vaultId?: string; epoch?: number; padB64?: string } | null = null;
+  const field = (document.getElementById("epoch-pad") as HTMLTextAreaElement | null)?.value ?? "";
+  if (field.trim()) {
+    try {
+      parsed = JSON.parse(field);
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!parsed?.padB64) parsed = readRole("epoch-pad");
+  if (!parsed?.padB64) return undefined;
+  if (envelope?.vaultId && parsed.vaultId && parsed.vaultId !== envelope.vaultId) return undefined;
+  if (envelope?.epoch != null && parsed.epoch != null && parsed.epoch !== envelope.epoch) return undefined;
+  return parsed;
 }
 
 function readRole(role: string) {
@@ -580,7 +622,7 @@ function writeRole(role: string, value: unknown) {
 
 function clearRoles() {
   try {
-    for (const role of [...ROLES, "successor"]) localStorage.removeItem(`qv-rehearsal:v1:${role}`);
+    for (const role of [...ROLES, "successor", "epoch-pad"]) localStorage.removeItem(`qv-rehearsal:v1:${role}`);
   } catch {
     /* nothing stored */
   }

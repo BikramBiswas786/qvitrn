@@ -65,11 +65,11 @@ const rows = [
     note: "One ML-DSA-87 and one SLH-DSA-SHA2-256f over a SHA-512 list. The same local seal is on Batch, Stamp, and Check. It does not replace the ML-DSA-65 topic stamp.",
   },
   {
-    name: "Slip, service, and folio desks",
+    name: "Local mailbox, calendar, alias, login",
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "Paper is an unwrap key, not a share. A release opens only against the signed pack. A hold check is not the share. A contact field can be shown without the other field. Not a mailbox, calendar, hosted alias, or identity login.",
+    note: "One category-5 pair covers a sealed mailbox, a calendar that refuses overlap, a hashed alias, and an ML-DSA-87 login. Not SMTP, not a calendar server, not DNS, not OIDC. The paid topic stamp stays ML-DSA-65.",
   },
   {
     name: "Claimant binding and lattice note",

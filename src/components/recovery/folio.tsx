@@ -42,7 +42,7 @@ export function FolioDesk() {
     <section className="mt-6 border border-line bg-paper p-4" data-testid="folio-desk">
       <h2 className="font-serif text-2xl">Folio</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        Their groupware jobs in one object. Contacts, a sealed time slot, a file digest, and an archive, under one ML-DSA-87 and one SLH-DSA-SHA2-256f. A freshness window replaces the daily ping. This is not a mailbox, a calendar server, a hosted drive, or an identity login.
+        Their groupware jobs in one object. Contacts, a sealed time slot, a file digest, and an archive, under one ML-DSA-87 and one SLH-DSA-SHA2-256f. A freshness window replaces the daily ping. The mailbox, calendar, alias, and login are the next desk.
       </p>
       <ul className="mt-3 grid gap-2">
         {compared.map(([name, ahead, here]) => (

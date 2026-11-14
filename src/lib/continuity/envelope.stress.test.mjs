@@ -168,13 +168,15 @@ test("owner-dealt reshare kills old releases and keeps the file digest", async (
   const stale = await claimantOpenFromPack(deal.publicPack, [left, right], sk);
   assert.equal(stale.ok, false);
   const next = ticketFor({ ...owner, publicPack: deal.publicPack }, pk);
-  const rebound = await claimantOpenFromPack(
-    deal.publicPack,
-    [releaseTo(made[0].identity, { ...owner, publicPack: deal.publicPack }, pk, next), releaseTo(made[1].identity, { ...owner, publicPack: deal.publicPack }, pk, next)],
-    sk,
-  );
+  const nextLeft = releaseTo(made[0].identity, { ...owner, publicPack: deal.publicPack }, pk, next);
+  const nextRight = releaseTo(made[1].identity, { ...owner, publicPack: deal.publicPack }, pk, next);
+  const rebound = await claimantOpenFromPack(deal.publicPack, [nextLeft, nextRight], sk);
   assert.equal(rebound.ok, true, rebound.detail);
   assert.equal(rebound.plaintext, "reshare-pack");
+  const clonedDeal = JSON.parse(JSON.stringify(deal.publicPack));
+  assert.equal(JSON.stringify(deal.publicPack).includes("padB64"), false);
+  assert.equal((await claimantOpenFromPack(clonedDeal, [nextLeft, nextRight], sk)).detail, "epoch pad missing or wrong");
+  assert.equal((await claimantOpenFromPack(clonedDeal, [nextLeft, nextRight], sk, undefined, deal.epochPad)).plaintext, "reshare-pack");
   const retired = releaseFromIdentity(made[2].identity, deal.publicPack, pk, next);
   assert.equal(retired.ok, false);
   const session = await createSession("reshare-session");
@@ -208,6 +210,16 @@ test("settlement receipt keeps the digest, kills old releases on the new epoch, 
   const still = await claimantOpenFromPack(owner.publicPack, [left, right], sk);
   assert.equal(still.ok, true);
   assert.equal(still.plaintext, "settle-canary");
+  const copied = JSON.parse(JSON.stringify(owner.publicPack));
+  const bare = await claimantOpenFromPack(copied, [left, right], sk);
+  assert.equal(bare.ok, false);
+  assert.equal(bare.detail, "epoch pad missing or wrong");
+  const withPad = await claimantOpenFromPack(copied, [left, right], sk, undefined, owner.epochPad);
+  assert.equal(withPad.ok, true);
+  assert.equal(withPad.plaintext, "settle-canary");
+  const wrongPad = await claimantOpenFromPack(copied, [left, right], sk, undefined, new Uint8Array(32));
+  assert.equal(wrongPad.ok, false);
+  assert.equal(openPackWithOwnerKey(copied, owner.ownerKey).ok, true);
   const refused = await claimantOpenFromPack(owner.publicPack, [left, right], sk, settled.publicPack);
   assert.equal(refused.ok, false);
   assert.equal(refused.detail, "this envelope was superseded. The successor is the current pack.");
@@ -219,14 +231,15 @@ test("settlement receipt keeps the digest, kills old releases on the new epoch, 
   assert.equal(holder.ok, true, holder.detail);
   assert.equal(holder.plaintext, "settle-canary");
   const nextAuth = ticketFor({ ...owner, ownerSigning: settled.ownerSigning, publicPack: settled.publicPack }, pk);
-  const rebound = await claimantOpenFromPack(
-    settled.publicPack,
-    [
-      releaseTo(made[0].identity, { ...owner, publicPack: settled.publicPack }, pk, nextAuth),
-      releaseTo(made[2].identity, { ...owner, publicPack: settled.publicPack }, pk, nextAuth),
-    ],
-    sk,
-  );
+  const nextLeft = releaseTo(made[0].identity, { ...owner, publicPack: settled.publicPack }, pk, nextAuth);
+  const nextRight = releaseTo(made[2].identity, { ...owner, publicPack: settled.publicPack }, pk, nextAuth);
+  const settledCopy = JSON.parse(JSON.stringify(settled.publicPack));
+  assert.equal(JSON.stringify(settled.publicPack).includes("padB64"), false);
+  assert.equal(settled.epochPad?.type, "qv-epoch-pad@1");
+  assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk)).detail, "epoch pad missing or wrong");
+  assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk, undefined, owner.epochPad)).ok, false);
+  assert.equal((await claimantOpenFromPack(settledCopy, [nextLeft, nextRight], sk, undefined, settled.epochPad)).plaintext, "settle-canary");
+  const rebound = await claimantOpenFromPack(settled.publicPack, [nextLeft, nextRight], sk);
   assert.equal(rebound.ok, true, rebound.detail);
 });
 
