@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { dispatch, packageForAction, seedDesk, verifyPackage, type Command, type Desk } from "@/lib/actionguard/core.mjs";
 import { ModelPanel } from "@/components/models/model-panel";
 import { LiveRepository } from "@/components/actionguard/live";
+import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
+import { noticeId } from "@/lib/actionguard/notices.mjs";
 
 const TABS = ["Inbox", "Detail", "Policy", "Registry", "Timeline", "Evidence", "Recovery", "Limits"] as const;
 type Tab = (typeof TABS)[number];
@@ -14,6 +16,23 @@ export function ActionGuardPage() {
 
   const selected = desk.actions.find((item) => item.id === desk.selectedId) ?? desk.actions[0];
   const pack = useMemo(() => (selected ? packageForAction(desk, selected.id) : null), [desk, selected]);
+
+  useEffect(() => {
+    for (const action of desk.actions) {
+      if (action.state !== "HELD") continue;
+      publishDeskNotice("", {
+        id: noticeId("synthetic", action.repository, action.paths[0], action.patchDigest),
+        at: "2026-11-15T00:00:00.000Z",
+        decision: "HELD",
+        path: action.paths[0],
+        repository: action.repository,
+        branch: action.branch,
+        digest: action.patchDigest,
+        where: "this browser",
+        detail: "A workflow change is held for you on this desk. It is not sent to other people, and showing it here does not approve it.",
+      });
+    }
+  }, [desk]);
 
   function run(command: Command, nextTab?: Tab) {
     const out = dispatch(desk, command);
@@ -110,6 +129,31 @@ export function ActionGuardPage() {
         </article>
       </div>
       <LiveRepository />
+      <DeskNotices account="" />
+      <section className="mt-6 border border-line bg-paper p-4" data-testid="four-models">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Four models on the synthetic paths</p>
+        <h2 className="mt-1 font-serif text-2xl">New verifies. Classic was not submitted.</h2>
+        <ul className="mt-3 divide-y divide-line border border-line font-mono text-xs">
+          <li className="flex justify-between gap-3 px-3 py-2"><span>src/receipt.ts · agent/fix-receipt</span><span>MOCK_STAGED</span></li>
+          <li className="flex justify-between gap-3 px-3 py-2"><span>.github/workflows/ci.yml · agent/ci-tweak</span><span>HELD</span></li>
+          <li className="flex justify-between gap-3 px-3 py-2"><span>secrets/deploy.pem · agent/keys</span><span>DENIED</span></li>
+        </ul>
+        <dl className="mt-3 grid gap-1 text-sm sm:grid-cols-[8rem_1fr]">
+          <dt className="font-mono text-xs text-muted">Classic</dt>
+          <dd>Not submitted. No Hedera transaction id. Topic would be 0.0.11345042.</dd>
+          <dt className="font-mono text-xs text-muted">New</dt>
+          <dd>Category-5 pair verifies for each path. No ledger.</dd>
+          <dt className="font-mono text-xs text-muted">Both</dt>
+          <dd>Does not pass. The classic half is missing.</dd>
+          <dt className="font-mono text-xs text-muted">Hybrid</dt>
+          <dd>Not minted. It needs a classic ledger reference for the same digest.</dd>
+        </dl>
+        <p className="mt-3 text-sm">
+          The signed file is{" "}
+          <a className="underline" href="https://github.com/BikramBiswas786/qvitrn/blob/main/docs/action-guard/four-models.json">docs/action-guard/four-models.json</a>.
+          A missing transaction is left blank on purpose.
+        </p>
+      </section>
       <h2 className="mt-8 font-serif text-2xl">Synthetic demo</h2>
       <ModelPanel where="action-guard" />
       <div className="mt-4 flex flex-wrap gap-2">

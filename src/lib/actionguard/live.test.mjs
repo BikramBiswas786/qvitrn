@@ -249,3 +249,21 @@ test("public evaluation refuses a bad name and a private 404 without calling a t
   assert.match(payload.detail, /not public/);
   assert.equal(urls.some((url) => url.includes("Authorization") || url.includes("token")), false);
 });
+
+test("the GitHub App manifest does not request workflows", async () => {
+  const response = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
+    method: "POST",
+    headers: { origin: "https://qvitrn.vercel.app", "content-type": "application/json" },
+    body: JSON.stringify({ op: "connect-start" }),
+  }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.manifest.default_permissions.workflows, undefined);
+  assert.deepEqual(body.manifest.default_permissions, {
+    metadata: "read",
+    contents: "read",
+    pull_requests: "read",
+    checks: "write",
+  });
+  assert.equal(body.permissions.some((line) => /workflow/i.test(line) && /write|read/.test(line) && line.startsWith("Workflows")), false);
+});

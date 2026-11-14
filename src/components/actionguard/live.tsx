@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
+import { noticeId } from "@/lib/actionguard/notices.mjs";
 
 type Repo = { owner: string; name: string; visibility: "public" | "private"; defaultBranch: string };
 type Branch = { name: string; sha: string };
@@ -61,6 +63,23 @@ async function post(body: unknown) {
   const payload = (await response.json()) as { ok?: boolean; detail?: string } & Record<string, unknown>;
   if (!response.ok || payload.ok === false) throw new Error(payload.detail || `HTTP ${response.status}`);
   return payload;
+}
+
+function noteHeld(account: string, item: Evidence) {
+  if (item.decision !== "HELD") return;
+  for (const file of item.files.filter((entry) => entry.kind === "workflow")) {
+    publishDeskNotice(account, {
+      id: noticeId("github", `${item.owner}/${item.repository}`, file.path, item.patchDigest),
+      at: new Date().toISOString(),
+      decision: "HELD",
+      path: file.path,
+      repository: `${item.owner}/${item.repository}`,
+      branch: item.headCommitSha,
+      digest: item.patchDigest,
+      where: account ? `github:${account}` : "this browser",
+      detail: "Held for you on this desk. Another GitHub account does not see this notice. It is not an approval.",
+    });
+  }
 }
 
 export function LiveRepository() {
@@ -167,7 +186,9 @@ export function LiveRepository() {
   async function evaluateConnected() {
     await run("evaluate", async () => {
       const body = await post({ op: "evaluate", ...target() });
-      setEvidence(body.evidence as Evidence);
+      const next = body.evidence as Evidence;
+      setEvidence(next);
+      noteHeld(status?.account || "", next);
       setNote("Read-only evaluation finished. No check was published.");
     });
   }
@@ -182,7 +203,9 @@ export function LiveRepository() {
         head,
         previous: evidence,
       });
-      setEvidence(body.evidence as Evidence);
+      const next = body.evidence as Evidence;
+      setEvidence(next);
+      noteHeld("", next);
       setNote("Public read finished. No token was used. No check was published.");
     });
   }
@@ -218,7 +241,7 @@ export function LiveRepository() {
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Connect a repository</p>
       <h2 className="mt-1 font-serif text-2xl">GitHub, public or private. Read-only until you publish a check.</h2>
       <p className="mt-2 text-sm">
-        Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.account || "not connected"}. Mode: read-only
+        Action Guard reads repositories you control. Public and private both work. Workflow files are read through contents, not a workflows permission. A check is published only when you ask. Secrets, administration, and deployments are not requested. Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.account || "not connected"}. Mode: read-only
         {evidence?.providerState === "GITHUB_CHECKED" ? ", check published" : ""}. External writes:{" "}
         {evidence?.providerState === "GITHUB_CHECKED" ? "one check run" : "disabled"}. Automatic merge: off. Automatic deployment: off.
       </p>
@@ -251,8 +274,9 @@ export function LiveRepository() {
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Permissions requested: metadata read, contents read (including workflow files), pull requests read, checks write. Secrets: none. Administration: none.
+        Permissions requested: contents read (workflow files included), pull requests read, checks write, metadata read. Secrets: none. Administration: none. Deployments: none.
       </p>
+      {status?.connected && status.account ? <DeskNotices account={status.account} /> : null}
       {!!repos.length && (
         <label className="mt-3 block font-mono text-xs">
           Repository

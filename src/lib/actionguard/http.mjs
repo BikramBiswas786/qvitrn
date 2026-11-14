@@ -233,7 +233,15 @@ async function handleOp(request, body, fetchImpl) {
       ok: true,
       action: `https://github.com/settings/apps/new?state=${encodeURIComponent(state)}`,
       manifest: manifestFor(origin, state),
-      permissions: ["Contents: read (including workflow files)", "Pull requests: read", "Checks: write", "Secrets: none", "Administration: none"],
+      permissions: [
+        "Contents: read — includes workflow-file inspection",
+        "Pull requests: read",
+        "Checks: write — only when you publish a result",
+        "Metadata: read",
+        "Secrets: none",
+        "Administration: none",
+        "Deployments: none",
+      ],
     }, 200, [cookie]);
   }
   if (body.op === "disconnect") {
