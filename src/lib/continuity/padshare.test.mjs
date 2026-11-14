@@ -32,7 +32,7 @@ test("one pad share does not open a copied envelope and the pad alone does not e
   assert.equal(padOnly.detail, "epoch beacon missing or wrong");
   const beaconOnly = await claimantOpenFromPack(copied, [left, right], sk, undefined, undefined, owner.epochBeacon);
   assert.equal(beaconOnly.detail, "epoch pad missing or wrong");
-  const two = await claimantOpenFromPack(copied, [left, right], sk, undefined, owner.padShares.slice(0, 2), owner.beaconShares.slice(0, 2));
+  const two = await claimantOpenFromPack(copied, [left, right], sk, undefined, owner.padShares.slice(0, 2), owner.beaconShares.slice(0, 2), owner.witnessShares.slice(0, 2));
   assert.equal(two.ok, true, two.detail);
   assert.equal(two.plaintext, "pad-share-canary");
 });
@@ -47,7 +47,7 @@ test("the new holder key refuses the earlier epoch and a saved pad does not open
   const auth = authorizeFromOwner(owner.ownerSigning, owner.publicPack, pk);
   const left = releaseFromIdentity(made[0].identity, owner.publicPack, pk, auth.auth);
   const right = releaseFromIdentity(made[1].identity, owner.publicPack, pk, auth.auth);
-  const settled = await settleRecovery(owner.publicPack, [left, right], sk, owner.padShares.slice(0, 2), owner.beaconShares.slice(0, 2));
+  const settled = await settleRecovery(owner.publicPack, [left, right], sk, owner.padShares.slice(0, 2), owner.beaconShares.slice(0, 2), owner.witnessShares.slice(0, 2));
   assert.equal(settled.ok, true, settled.detail);
   assert.equal(settled.ownerKey.minEpoch, 2);
   const refused = openPackWithOwnerKey(owner.publicPack, settled.ownerKey);
@@ -57,7 +57,9 @@ test("the new holder key refuses the earlier epoch and a saved pad does not open
   const oldPad = await claimantOpenFromPack(JSON.parse(JSON.stringify(owner.publicPack)), [left, right], sk, undefined, owner.epochPad);
   assert.equal(oldPad.detail, "epoch beacon missing or wrong");
   const oldBoth = await claimantOpenFromPack(JSON.parse(JSON.stringify(owner.publicPack)), [left, right], sk, undefined, owner.epochPad, owner.epochBeacon);
-  assert.equal(oldBoth.plaintext, "epoch-floor-canary");
+  assert.equal(oldBoth.detail, "epoch witness missing or wrong");
+  const oldThree = await claimantOpenFromPack(JSON.parse(JSON.stringify(owner.publicPack)), [left, right], sk, undefined, owner.epochPad, owner.epochBeacon, owner.epochWitness);
+  assert.equal(oldThree.plaintext, "epoch-floor-canary");
   const newWithOld = await claimantOpenFromPack(JSON.parse(JSON.stringify(settled.publicPack)), [left, right], sk, undefined, owner.epochPad, owner.epochBeacon);
   assert.equal(newWithOld.ok, false);
 });

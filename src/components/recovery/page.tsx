@@ -83,6 +83,7 @@ export function RecoveryPage() {
     writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
     rememberShares(owner.padShares);
     rememberBeacon(owner.beaconShares);
+    rememberWitness(owner.witnessShares);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
     setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. Three pad shares were stored apart from the public pack. One share does not open a copied envelope." : opened.detail);
   }
@@ -113,6 +114,7 @@ export function RecoveryPage() {
     writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
     rememberShares(owner.padShares);
     rememberBeacon(owner.beaconShares);
+    rememberWitness(owner.witnessShares);
     downloadJson("public-pack.json", owner.publicPack);
     const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
     setProfileNote(opened.ok ? "Owner key opened the synthetic file. public-pack.json has no pad and no beacon. Pad shares and beacon shares were downloaded. The pad file alone does not open a copied envelope." : opened.detail);
@@ -158,7 +160,7 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack), padFor(importedPack?.envelope), beaconFor(importedPack?.envelope));
+      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack), padFor(importedPack?.envelope), beaconFor(importedPack?.envelope), witnessFor(importedPack?.envelope));
       const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
       setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}.` : (openedText.detail ?? "open failed"));
     } catch (cause) {
@@ -241,6 +243,7 @@ export function RecoveryPage() {
     writeRole("guardian-3", { identity: replacement.identity, publicCard: replacement.publicCard });
     rememberShares(result.padShares);
     rememberBeacon(result.beaconShares);
+    rememberWitness(result.witnessShares);
     downloadJson("public-pack.json", result.publicPack);
     downloadJson("guardian-3-replacement-identity.json", replacement.identity);
     setIdentities((current) => ({ ...current, 3: replacement }));
@@ -256,7 +259,7 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack), padFor(pack.publicPack?.envelope), beaconFor(pack.publicPack?.envelope));
+      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack), padFor(pack.publicPack?.envelope), beaconFor(pack.publicPack?.envelope), witnessFor(pack.publicPack?.envelope));
       const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
       setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : (openedText.detail ?? "open failed"));
     } catch (cause) {
@@ -292,6 +295,7 @@ export function RecoveryPage() {
       writeRole("successor", settled.publicPack);
       rememberShares(settled.padShares);
       rememberBeacon(settled.beaconShares);
+      rememberWitness(settled.witnessShares);
       downloadJson("settled-public-pack.json", settled.publicPack);
       downloadJson("new-holder-key.json", settled.ownerKey);
       downloadJson("recovery-receipt.json", settled.receipt);
@@ -584,6 +588,18 @@ function successorFor(imported: { envelope?: { envelopeDigest?: string } } | nul
   return current.envelope.previousEnvelopeDigest === imported.envelope.envelopeDigest ? current : undefined;
 }
 
+function rememberWitness(files: { shareB64?: string }[] | undefined) {
+  if (!Array.isArray(files) || files.length < 2) return;
+  writeRole("witness-shares", files);
+  files.forEach((file, index) => downloadJson(`witness-share-${index + 1}.json`, file));
+}
+
+function witnessFor(envelope?: { vaultId?: string; epoch?: number }) {
+  const stored = readRole("witness-shares");
+  if (!Array.isArray(stored)) return undefined;
+  const matched = stored.filter((item) => (!envelope?.vaultId || item.vaultId === envelope.vaultId) && (envelope?.epoch == null || item.epoch === envelope.epoch));
+  return matched.length >= 2 ? matched : undefined;
+}
 function rememberBeacon(files: { shareB64?: string }[] | undefined) {
   if (!Array.isArray(files) || files.length < 2) return;
   writeRole("beacon-shares", files);

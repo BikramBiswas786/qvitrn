@@ -1,7 +1,7 @@
 // @ts-nocheck
 /**
  * One run of the local technical desk: fountain, two-level capsule, mailbox, calendar, alias book, and verifier-bound login.
- * Not an audit. Not SMTP. Not UR. Not three witnessed devices.
+ * Not an audit. Not a public MX. Not UR. Not three witnessed devices.
  */
 import { rehearseCapsule } from "./capsule.mjs";
 import { stressFountain } from "./fountain.mjs";
@@ -27,7 +27,7 @@ export async function rehearseAll() {
     steps,
     ms,
     status: ok
-      ? `Fountain, capsule, mailbox, calendar, alias book, and login passed in ${ms} ms. A saved pad does not open without its beacon. Not UR. Not SMTP. Not an audit.`
+      ? `Fountain, capsule, mailbox, calendar, alias book, and login passed in ${ms} ms. A saved pad and beacon do not open without the witness. Not UR. Not a public MX. Not an audit.`
       : `Desk failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

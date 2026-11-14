@@ -5,7 +5,7 @@
  * A letter is sealed to the alias key, the inbox file, and a device key.
  * The device key stays in this process. It is not in either file.
  * Those two files do not open the letter. A memory image of this process still can.
- * Not SMTP, not DNS, not a calendar server, not vault@2.
+ * Not a public MX, not DNS, not a calendar server, not vault@2.
  */
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
@@ -13,6 +13,7 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { canonical } from "./envelope.mjs";
 import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mjs";
+import { deliverSmtp } from "./smtp.mjs";
 
 const BUCKET = 512;
 const te = new TextEncoder();
@@ -296,7 +297,14 @@ export async function rehearsePost() {
   const card = publishAlias(bo.alias);
   const sender = publishAlias(ada.alias);
   const sent = card.ok ? sendMail(ada.alias, card.card, "quantum-note", "pad-body-qv") : fail("letter refused");
-  const opened = sent.ok ? receiveMail(bo.alias, sent.letter, sender.card, bo.inbox) : fail("letter refused");
+  const skipped = deliverSmtp(["DATA", "."], [card.card]);
+  const dialogue = sent.ok && card.ok
+    ? deliverSmtp(
+        ["EHLO qvitrn.local", `MAIL FROM:<${ada.alias.id}@qvitrn.local>`, `RCPT TO:<${bo.alias.id}@qvitrn.local>`, "DATA", JSON.stringify(sent.letter), ".", "QUIT"],
+        [card.card],
+      )
+    : fail("smtp refused");
+  const opened = dialogue.ok ? receiveMail(bo.alias, dialogue.letter, sender.card, bo.inbox) : fail("letter refused");
   const wrong = sent.ok ? receiveMail(ada.alias, sent.letter, sender.card, ada.inbox) : fail("letter refused");
   const away = sent.ok ? parkDevices() : () => {};
   const savedOpen = sent.ok ? receiveMail(saved, sent.letter, sender.card) : fail("letter refused");
@@ -324,7 +332,7 @@ export async function rehearsePost() {
   const ics = merged.ok ? eventsToIcs(merged.events) : fail("calendar refused");
   const steps = [
     { id: "card-public", ok: card.ok === true && !JSON.stringify(card.card).includes(bo.alias.boxSk), detail: "Public card only." },
-    { id: "letter-opened", ok: opened.ok === true && opened.body === "pad-body-qv" && opened.subject === "quantum-note", detail: "Letter opened." },
+    { id: "smtp-dialogue", ok: skipped.detail === "smtp refused" && dialogue.ok === true && opened.ok === true, detail: "SMTP dialogue delivered the letter. A skipped dialogue did not." },
     { id: "letter-private", ok: sent.ok === true && !JSON.stringify(sent.letter).includes("quantum-note") && !JSON.stringify(sent.letter).includes("pad-body-qv"), detail: "Subject absent from the file." },
     { id: "wrong-alias", ok: wrong.ok === false, detail: "Wrong alias refused." },
     { id: "alias-retired", ok: after.detail === "alias retired", detail: "Alias retired." },
@@ -343,7 +351,7 @@ export async function rehearsePost() {
     steps,
     ms,
     status: ok
-      ? `Letter opened. Saved files refused. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. Not SMTP. Not DNS.`
+      ? `SMTP dialogue delivered the letter. Saved files refused. Alias retired. Mailbox synced. Calendar merged. ${ms} ms. Not a public MX. Not DNS.`
       : `Post failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }
