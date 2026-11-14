@@ -241,6 +241,31 @@ const localFrost = {
   },
 };
 
+/**
+ * RFC 9591 nonce_generate with caller-supplied randomness, for the Appendix E.5 vectors only.
+ * Live signing uses localFrost.commit, which draws fresh randomness.
+ * @param {Uint8Array} randomness 32 bytes
+ * @param {Uint8Array} signingShare serialized secret share
+ */
+function nonceFromRandomness(randomness, signingShare) {
+  return H3(concatBytes(randomness, signingShare));
+}
+
+/**
+ * Hooks for the RFC 9591 test vectors: the local engine, nonce derivation, and binding factors.
+ * Not used by the app.
+ */
+export const rfc9591 = {
+  engine: localFrost,
+  nonceFromRandomness,
+  /** @param {Uint8Array} groupKey @param {any[]} commitmentList @param {Uint8Array} message */
+  bindingFactors(groupKey, commitmentList, message) {
+    return groupCommitment(Point.fromBytes(groupKey), commitmentList, message).factors;
+  },
+  identifier,
+  nobleFrost: () => /** @type {any} */ (curves).secp256k1_FROST ?? null,
+};
+
 const nobleFrost = /** @type {any} */ (curves).secp256k1_FROST ?? null; // only in @noble/curves 2.x
 const engine = nobleFrost ?? localFrost;
 
