@@ -15,6 +15,7 @@ import { Route as AttestRouteImport } from './routes/attest'
 import { Route as Auction2RouteImport } from './routes/auction2'
 import { Route as BatchRouteImport } from './routes/batch'
 import { Route as BooksRouteImport } from './routes/books'
+import { Route as BorrowedRouteImport } from './routes/borrowed'
 import { Route as BridgeFraudRouteImport } from './routes/bridge-fraud'
 import { Route as BuildRouteImport } from './routes/build'
 import { Route as CageRouteImport } from './routes/cage'
@@ -117,6 +118,11 @@ const BatchRoute = BatchRouteImport.update({
 const BooksRoute = BooksRouteImport.update({
   id: '/books',
   path: '/books',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BorrowedRoute = BorrowedRouteImport.update({
+  id: '/borrowed',
+  path: '/borrowed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BridgeFraudRoute = BridgeFraudRouteImport.update({
@@ -492,6 +498,7 @@ export interface FileRoutesByFullPath {
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
+  '/borrowed': typeof BorrowedRoute
   '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
   '/cage': typeof CageRoute
@@ -573,6 +580,7 @@ export interface FileRoutesByTo {
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
+  '/borrowed': typeof BorrowedRoute
   '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
   '/cage': typeof CageRoute
@@ -655,6 +663,7 @@ export interface FileRoutesById {
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
   '/books': typeof BooksRoute
+  '/borrowed': typeof BorrowedRoute
   '/bridge-fraud': typeof BridgeFraudRoute
   '/build': typeof BuildRoute
   '/cage': typeof CageRoute
@@ -738,6 +747,7 @@ export interface FileRouteTypes {
     | '/auction2'
     | '/batch'
     | '/books'
+    | '/borrowed'
     | '/bridge-fraud'
     | '/build'
     | '/cage'
@@ -819,6 +829,7 @@ export interface FileRouteTypes {
     | '/auction2'
     | '/batch'
     | '/books'
+    | '/borrowed'
     | '/bridge-fraud'
     | '/build'
     | '/cage'
@@ -900,6 +911,7 @@ export interface FileRouteTypes {
     | '/auction2'
     | '/batch'
     | '/books'
+    | '/borrowed'
     | '/bridge-fraud'
     | '/build'
     | '/cage'
@@ -982,6 +994,7 @@ export interface RootRouteChildren {
   Auction2Route: typeof Auction2Route
   BatchRoute: typeof BatchRoute
   BooksRoute: typeof BooksRoute
+  BorrowedRoute: typeof BorrowedRoute
   BridgeFraudRoute: typeof BridgeFraudRoute
   BuildRoute: typeof BuildRoute
   CageRoute: typeof CageRoute
@@ -1099,6 +1112,13 @@ declare module '@tanstack/react-router' {
       path: '/books'
       fullPath: '/books'
       preLoaderRoute: typeof BooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/borrowed': {
+      id: '/borrowed'
+      path: '/borrowed'
+      fullPath: '/borrowed'
+      preLoaderRoute: typeof BorrowedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bridge-fraud': {
@@ -1622,6 +1642,7 @@ const rootRouteChildren: RootRouteChildren = {
   Auction2Route: Auction2Route,
   BatchRoute: BatchRoute,
   BooksRoute: BooksRoute,
+  BorrowedRoute: BorrowedRoute,
   BridgeFraudRoute: BridgeFraudRoute,
   BuildRoute: BuildRoute,
   CageRoute: CageRoute,

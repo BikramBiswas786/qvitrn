@@ -70,6 +70,7 @@ const researchDemo = new Set([
   "/method",
   "/path",
   "/starstream",
+  "/borrowed",
   "/timeline",
   "/why",
   "/books",

@@ -144,7 +144,7 @@ A successful stamp shows a **sequence number**. If settlement says **no token wa
 | --- | --- | --- |
 | 1 Gateway | **live** | External signer process landed sequence **44**. Signer type: desk-held external signer. Stamp route does not mint. Caveat: some Vercel routes still need the operator key for file-create. |
 | 2 Rollup | **live** | Many hashes fold into one root. A proof shows one hash was in the set. |
-| 3 Notary | **live** | A real IBM `ibm_fez` job returned counts **53 / 45 / 2**. The page does **not** claim this proves the chip. `provesHardware` is **false**. |
+| 3 Notary | **live** | A real cloud quantum-hardware job returned counts **53 / 45 / 2**. The page does **not** claim this proves the chip. `provesHardware` is **false**. |
 | 4 Identity | **live** | A lattice public key is tied to an asset id. The secret key is never accepted. |
 | 5 Beacon | **live** | A public **drand** pulse is hashed onto the topic. It is **not** quantum randomness. `qrng` is **false**. |
 | 6 Auction | **live** | `0.0.11353344` sent 1 QVUSD to `0.0.10728892`. Signer type: outside key. A missed reveal still does not take tokens. |

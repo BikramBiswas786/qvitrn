@@ -16,16 +16,7 @@ const rows = [
   ["Token create", TOKEN_CREATE_TX],
 ];
 
-const sources = [
-  ["Starstream", "https://starstream.nightstream.dev/"],
-  ["Code", "https://github.com/LFDT-Nightstream/Starstream"],
-  ["High-level talk", "https://www.youtube.com/watch?v=zzk-hVfNW1A"],
-  ["Lower-level talk", "https://www.youtube.com/watch?v=qjoSF7EV0BQ"],
-  ["Neo folding", "https://eprint.iacr.org/2025/294"],
-  ["Par", "https://faiface.github.io/par-lang/"],
-  ["Effekt", "https://effekt-lang.org/"],
-  ["Sway", "https://fuellabs.github.io/sway/"],
-];
+const sources = [["Published research on lattice folding (IACR ePrint 2025/294)", "https://eprint.iacr.org/2025/294"]];
 
 function Method() {
   return (
@@ -55,17 +46,18 @@ function Method() {
       <h2 className="font-serif text-2xl">The circuit</h2>
       <p className="text-sm leading-relaxed text-muted">
         Four programs run as a statevector on the machine you are using: a Bell pair, Deutsch’s one-query bit, a GHZ
-        parity, and one layer of QAOA on a triangle. The local Bell tape is 500000 ppm on 00 and on 11. The ibm_fez
+        parity, and one layer of QAOA on a triangle. The local Bell tape is 500000 ppm on 00 and on 11. The cloud-hardware
         tape, sequence 29, is 53, 45, and 2 counts on 00, 11, and 10. They are not the same result. The ceiling is
         three qubits. The operator runs the same gates and refuses the anchor if the probability tape differs. That
         is a check, not a quantum processor, and not blind quantum computing.
       </p>
       <h2 className="font-serif text-2xl">A different machine</h2>
       <p className="text-sm leading-relaxed text-muted">
-        Starstream, from the Nightstream working group, is a coroutine language aimed at a zkVM. Its shape is UTXO,
-        and it wants lattice folding (Neo) so a program can update private state and fold the proof. That is not this
-        desk. Q-VITRN does not execute Starstream, does not produce a Nightstream proof, and does not treat a folding
-        scheme as an HCS message. The lattice here is only ML-DSA-65, checked before the anchor.
+        Published research describes coroutine-based languages for zero-knowledge virtual machines: UTXO-shaped
+        programs that update private state and fold the proof with lattice folding. We borrowed ideas from that work
+        (see <Link to="/borrowed" className="underline">Ideas we borrowed</Link>), but this desk is a different machine.
+        It runs no such language, produces no folded proof, and never treats a folding scheme as an HCS message. The
+        lattice here is ML-DSA-65, checked before the anchor.
       </p>
       <ul className="flex flex-col gap-2 font-mono text-xs">
         {sources.map(([label, href]) => (

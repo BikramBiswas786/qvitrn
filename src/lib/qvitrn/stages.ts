@@ -224,7 +224,7 @@ export function runStages(): StageReport[] {
       stage: 3,
       name: "QPU notary",
       status: "live",
-      detail: "Job dbnipo0ou4as73b4ll9g completed on ibm_fez. 100 shots: 53 on 00, 45 on 11, 2 on 10. Sequence 28 hashes only those counts. Sequence 29 hashes the binding file. Total variation from an ideal Bell state is 0.05. Bit 0 is the rightmost count character. provesHardware is false. Signer type: desk-held operator (topic fee).",
+      detail: "Job dbnipo0ou4as73b4ll9g completed on a cloud quantum backend. 100 shots: 53 on 00, 45 on 11, 2 on 10. Sequence 28 hashes only those counts. Sequence 29 hashes the binding file. Total variation from an ideal Bell state is 0.05. Bit 0 is the rightmost count character. provesHardware is false. Signer type: desk-held operator (topic fee).",
       output: { ops: qasm.ok ? qasm.ops : 0, provesHardware: notary.provesHardware },
     },
     {
@@ -259,7 +259,7 @@ export function runStages(): StageReport[] {
       stage: 8,
       name: "Protocol sandbox",
       status: "live",
-      detail: "Live as simulator-vs-hardware comparison recorded. Sequence 22 is the local Bell tape (500000 ppm on 00 and 11). Sequence 29 is ibm_fez (53/45/2). Bit 0 is rightmost. New binding public/papers/stage8-binding.json; Sequence 45 anchors it (tx 0.0.10015230@1794101225.417060211). TVD(sim, hardware)=0.05. provesHardware false. Signer type: desk-held external signer (topic).",
+      detail: "Live as simulator-vs-hardware comparison recorded. Sequence 22 is the local Bell tape (500000 ppm on 00 and 11). Sequence 29 is the cloud-hardware run (53/45/2). Bit 0 is rightmost. New binding public/papers/stage8-binding.json; Sequence 45 anchors it (tx 0.0.10015230@1794101225.417060211). TVD(sim, hardware)=0.05. provesHardware false. Signer type: desk-held external signer (topic).",
       output: { outcome: bell.outcome, record: lab.slice(0, 16), tvd: "0.05", provesHardware: false },
     },
     {

@@ -427,7 +427,7 @@ export function Desk({ initial }: { initial: DeskData }) {
             Consume
           </Link>
           .{" "}
-          <Link to="/starstream" className="underline decoration-line underline-offset-4">
+          <Link to="/borrowed" className="underline decoration-line underline-offset-4">
             Ideas we borrowed
           </Link>
           .{" "}
