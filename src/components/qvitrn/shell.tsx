@@ -2,21 +2,21 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 
 const product = [
-  { to: "/vault", label: "Vault", note: "The file for a legal or forensics desk" },
-  { to: "/seal", label: "Integrity receipt", note: "Hash only. The file stays on your computer" },
-  { to: "/verify", label: "Verify", note: "Mirror only, no Q-VITRN API" },
-  { to: "/start", label: "Start", note: "Public onboarding. One faucet, then a service" },
-  { to: "/products", label: "Products", note: "The other lines, under the vault" },
-  { to: "/swap", label: "Get QVUSD", note: "Test credit. Not a dollar" },
+  { to: "/vault", label: "Vault", note: "Lock the file itself with post-quantum keys" },
+  { to: "/seal", label: "Integrity receipt", note: "Prove every byte. Files never leave your computer" },
+  { to: "/verify", label: "Verify", note: "Check any seal from the public ledger. No trust in us" },
+  { to: "/start", label: "Start", note: "Free testnet setup in three steps" },
+  { to: "/products", label: "Products", note: "Everything the desk can do" },
+  { to: "/swap", label: "Get QVUSD", note: "Test credit for the desk. Not a dollar" },
 ] as const;
 
 const papers = [
-  { to: "/guide", label: "Guide", note: "User guide with screenshots" },
-  { to: "/compare", label: "Compare", note: "Q-VITRN vs other PQ chains" },
-  { to: "/papers", label: "Papers", note: "Guidebook and whitepaper only" },
-  { href: "/papers/guidebook.pdf", label: "Guidebook", note: "Full how-to for every page" },
-  { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "Long scientific explanation" },
-  { href: "/papers/ledger.xlsx", label: "Ledger", note: "The topic, copied into a sheet" },
+  { to: "/guide", label: "Guide", note: "Every page, step by step, with screenshots" },
+  { to: "/compare", label: "Compare", note: "How Q-VITRN stacks up against other PQ projects" },
+  { to: "/papers", label: "Papers", note: "Guidebook and whitepaper" },
+  { href: "/papers/guidebook.pdf", label: "Guidebook", note: "The full how-to, as a PDF" },
+  { href: "/papers/whitepaper.pdf", label: "Whitepaper", note: "The science and the evidence, as a PDF" },
+  { href: "/papers/ledger.xlsx", label: "Ledger", note: "Every public record, in one spreadsheet" },
 ] as const;
 
 const desk = [
@@ -89,7 +89,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="shrink-0 border-b border-[#9a3412] px-4 py-4">
           <p className="font-mono text-[10px] tracking-[0.22em] uppercase">Q-Vault</p>
           <p className="mt-1 font-serif text-3xl leading-none">Legal desk</p>
-          <p className="mt-2 font-serif text-sm leading-snug">Seal a copy. Open the same bytes later.</p>
+          <p className="mt-2 font-serif text-sm leading-snug">Seal a copy today. Open the exact same bytes years from now.</p>
           <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
             <span className="font-serif text-lg">Download this app</span>
             <span className="block font-mono text-[11px]">qvitrn-app.zip · offline opener</span>
@@ -112,15 +112,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav className="mt-2 flex flex-col gap-1">
           <Link to="/action-guard" className={itemClass("/action-guard")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Action Guard</span>
-            <span className="block font-mono text-[11px]">Public test on a mock provider. Does not write this repo.</span>
+            <span className="block font-mono text-[11px]">Stop an AI agent before it acts. Public test on a mock provider.</span>
           </Link>
           <Link to="/recovery" className={itemClass("/recovery")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Recovery lab</span>
-            <span className="block font-mono text-[11px]">Synthetic recovery, plus local category-5 desks. Not sold. Not an audit.</span>
+            <span className="block font-mono text-[11px]">Rehearse key recovery end to end. Synthetic data. Not an audit.</span>
           </Link>
           <Link to="/evidence" className={itemClass("/evidence")} onClick={() => setOpen(false)}>
             <span className="font-serif text-lg">Evidence and gates</span>
-            <span className="block font-mono text-[11px]">What passed in a local run. Audit and a three-device ceremony stay unknown.</span>
+            <span className="block font-mono text-[11px]">Every check that passed, with the gates still open.</span>
           </Link>
         </nav>
         <p className="mt-6 font-mono text-[10px] tracking-[0.18em] uppercase">Demos</p>
@@ -155,7 +155,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </button>
       <div className="min-h-screen">
         <p className="border-b border-[#9a3412] bg-[#e85d04] py-2 pr-4 pl-24 text-center font-mono text-xs text-[#1a0d09] lg:pl-4" data-testid="onboard-bar">
-          Testnet. No audit. No named user.{" "}
+          Live on Hedera testnet · open for pilot partners · no audit yet.{" "}
           <a className="font-serif text-sm text-[#1a0d09] underline" href="/qvitrn-app.zip" download="qvitrn-app.zip">Download this app</a>
           {" · "}
           <Link className="text-[#1a0d09] underline" to="/vault">Vault</Link>

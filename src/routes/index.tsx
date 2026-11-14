@@ -9,10 +9,16 @@ export const Route = createFileRoute("/")({
 });
 
 const steps = [
-  ["1", "Keep the original", "The file stays offline. Only a non-sensitive copy is sealed."],
-  ["2", "Wrap the key", "AES-256-GCM seals the bytes. ML-KEM-768 wraps the key. ML-DSA-65 signs the package."],
-  ["3", "Leave a receipt", "The integrity receipt is a hash on Hedera testnet. The file is not on the topic."],
-  ["4", "Open the same bytes", "The vault key opens the copy later. Without that key, the ciphertext does not open."],
+  ["1", "Keep the original", "Your original never leaves your hands. Only the copy you choose is sealed."],
+  ["2", "Lock it post-quantum", "AES-256-GCM seals the bytes. ML-KEM-768 (FIPS 203) wraps the key. ML-DSA-65 (FIPS 204) signs the package."],
+  ["3", "Get a public receipt", "A fingerprint lands on Hedera testnet, ordered and timestamped. The file itself is never published."],
+  ["4", "Open the same bytes, later", "Your vault key opens the exact same bytes years from now. Without that key, the ciphertext stays shut."],
+] as const;
+
+const audiences = [
+  ["Archives and records", "Prove a collection is byte-for-byte what you received, with a check anyone can repeat from the public ledger."],
+  ["Legal and evidence", "Fix a file set at a moment in time. Hand over a receipt the other side can verify without trusting you or us."],
+  ["AI-agent safety", "Hold risky agent changes until a named human approves the exact digest. Change one byte and the approval is void. Try it in Action Guard."],
 ] as const;
 
 function Home() {
@@ -21,20 +27,29 @@ function Home() {
     <>
       <div className="mx-auto w-full max-w-3xl px-4 pt-6">
         <section className="flex flex-col gap-3 border-2 border-ink p-4" data-testid="home-product">
-          <p className="font-mono text-xs tracking-widest text-muted uppercase">Legal and forensics</p>
-          <h2 className="font-serif text-3xl">A sealed file that still opens to the same bytes</h2>
-          <p className="text-sm">
-            Q-Vault is the product. A desk seals a copy now, and the same copy opens later. No audit. No named user. Testnet credit is not a dollar. The paying Hedera key is still classical.
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Post-quantum file sealing · live on Hedera testnet</p>
+          <h2 className="font-serif text-3xl">Seal a file today. Prove it is untouched years from now.</h2>
+          <p className="text-base">
+            Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can verify it from the public Hedera mirror, even if our site disappears. Q-Vault keeps the file itself locked with post-quantum keys; the integrity receipt proves it was never changed.
+          </p>
+          <ul className="grid gap-2 text-sm sm:grid-cols-4" data-testid="home-proof">
+            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">4,096 files</strong><br />in one batch, 26.8 s</li>
+            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">~4.3 s</strong><br />Seal to receipt, 5 files</li>
+            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">~$0.009</strong><br />per seal at Hedera's published fees (our estimate)</li>
+            <li className="border border-line px-3 py-2"><strong className="font-serif text-lg">Site down?</strong><br />verify.mjs still passes</li>
+          </ul>
+          <p className="text-xs text-muted">
+            Status, plainly: testnet only, no audit yet, no named users yet, open for pilot partners. Testnet credit is not a dollar. The Hedera key that pays fees is still classical (ECDSA).
           </p>
           <div className="flex flex-wrap gap-2">
             <Link className="border border-ink bg-ink px-4 py-2 font-mono text-sm text-paper" to="/vault">
-              Open the vault
+              Seal a file in the vault
             </Link>
             <Link className="border border-ink px-4 py-2 font-mono text-sm" to="/verify">
-              Verify a receipt
+              Verify a receipt (free)
             </Link>
             <Link className="border border-line px-4 py-2 font-mono text-sm" to="/seal">
-              Integrity receipt
+              Seal up to 4,096 files
             </Link>
             <Link className="border border-line px-4 py-2 font-mono text-sm" to="/recovery">
               Category-5 desks
@@ -49,8 +64,16 @@ function Home() {
               </li>
             ))}
           </ol>
+          <div className="grid gap-2 sm:grid-cols-3" data-testid="home-audiences">
+            {audiences.map(([title, body]) => (
+              <div key={title} className="border border-ink px-3 py-3">
+                <p className="font-serif text-lg">{title}</p>
+                <p className="mt-1 text-sm">{body}</p>
+              </div>
+            ))}
+          </div>
         </section>
-        <QuickRun ids={["desk"]} title="Run the desk circuit with your wallet" />
+        <QuickRun ids={["desk"]} title="See it work: run the desk circuit with your own wallet" />
       </div>
       <Desk initial={initial} />
     </>

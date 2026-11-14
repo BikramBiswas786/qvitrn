@@ -95,9 +95,12 @@ function VerifyPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="verify">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · mirror only</p>
-        <h1 className="mt-1 font-serif text-4xl">Verify a seal</h1>
+        <h1 className="mt-1 font-serif text-4xl">Verify a seal. Trust the ledger, not us.</h1>
+        <p className="mt-3 text-lg leading-relaxed">
+          Paste a sequence number and get a straight answer: PASS, or the exact rule that failed. No account, no sign-in, no Q-VITRN server in the loop.
+        </p>
         <p className="mt-2 text-sm">
-          Two inputs, a mirror and a main-topic sequence. This page runs the same rules as <a className="underline" href="/tools/verify.mjs" download>verify.mjs</a> in your
+          Two inputs: a mirror and a main-topic sequence. This page runs the same rules as <a className="underline" href="/tools/verify.mjs" download>verify.mjs</a> in your
           browser and asks only the Hedera mirror (allowed: {MIRROR_ALLOWLIST.join(", ")}). It calls no Q-VITRN API. It checks that the key was announced in earlier
           sequences, that every witness chunk is on the mirror, that no leaf is empty, that the leaf list rebuilds the root, and that the ML-DSA-65 signature
           verifies. Files you add are hashed here in full and matched against the leaf list. <a className="underline" href="/tools/SEAL-SPEC.md">Spec</a> ·{" "}
@@ -155,11 +158,11 @@ function VerifyPage() {
         </section>
       ) : null}
       <section className="flex flex-col gap-1 text-sm">
-        <h2 className="font-serif text-xl">Without this website</h2>
+        <h2 className="font-serif text-xl">Works even if this website disappears</h2>
         <pre className="overflow-x-auto border border-line p-2 font-mono text-xs">{`curl -O https://qvitrn.vercel.app/tools/verify.mjs   # once; keep your own copy
 npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0
 node verify.mjs ${DEFAULT_MIRROR} ${seq || "694"}`}</pre>
-        <p className="text-muted">Exit 0 only if every rule passes. The script throws before contacting any host that is not an allowlisted mirror.</p>
+        <p className="text-muted">Keep your own copy and your proof outlives us: it was re-run with this website blocked and still passed. Exit 0 only if every rule passes. The script throws before contacting any host that is not an allowlisted mirror.</p>
       </section>
     </main>
   );

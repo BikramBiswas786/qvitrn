@@ -100,7 +100,7 @@ function SwapPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Testnet</p>
-        <h1 className="mt-2 font-serif text-4xl">Swap HBAR for QVUSD</h1>
+        <h1 className="mt-2 font-serif text-4xl">Swap HBAR for QVUSD in one transaction</h1>
         <p className="mt-2 text-sm text-muted">Testnet credit for the desk services. Visible on every product page.</p>
         <p className="mt-4 text-lg leading-relaxed">
           A judge or a developer who already has testnet HBAR can buy the test token here. {paper.qvusdPerHbar} QVUSD per 1 HBAR.

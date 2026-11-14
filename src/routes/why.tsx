@@ -32,9 +32,10 @@ function Why() {
       <Link to="/" className="font-mono text-xs tracking-widest text-muted uppercase">
         Back to the desk
       </Link>
-      <h1 className="font-serif text-4xl">Why this desk</h1>
+      <h1 className="font-serif text-4xl">Why post-quantum seals, and why now</h1>
       <p className="text-base leading-relaxed text-muted">
-        This is not quantum hardware, and it is not the first thing called a quantum dApp. The word that fits is
+        Records signed today with ECDSA or RSA may need to hold up for decades. Q-VITRN seals them now with a NIST
+        post-quantum signature, on a public ledger anyone can re-read. It is software, not quantum hardware: the word that fits is
         post-quantum. The signature is ML-DSA-65, a lattice scheme standardized by NIST. The ledger is Hedera
         Consensus Service. The circuit on the home page is a three-qubit check on an ordinary machine.
       </p>

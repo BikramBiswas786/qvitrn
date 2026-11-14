@@ -358,10 +358,11 @@ export function RecoveryPage() {
       <p className="font-mono text-xs tracking-widest text-seal uppercase">
         Browser-run cryptographic rehearsal on synthetic data — one device until each guardian generates a key elsewhere — no customer restore
       </p>
-      <h1 className="mt-2 font-serif text-4xl">Recovery readiness lab</h1>
+      <h1 className="mt-2 font-serif text-4xl">Lose a key, not your records: rehearse recovery before you need it.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug">
-        SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER. Crypto runs in this browser. The server does not receive the file, the DEK, or a guardian share.
+        Run a full guardian recovery end to end and walk away with a report. All crypto runs in this browser: the server never receives the file, the DEK, or a guardian share.
       </p>
+      <p className="mt-2 max-w-2xl font-mono text-xs">SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER.</p>
       <p className="mt-3 font-mono text-xs">
         Rehearsal tenant: rehearsal-testnet-local. Live provider: none. Paid pilot: no.{" "}
         <Link to="/action-guard" className="underline decoration-line underline-offset-4">

@@ -474,12 +474,15 @@ function VaultPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="vault">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@2 · Hedera testnet</p>
-        <h1 className="mt-1 font-serif text-4xl">Vault</h1>
+        <h1 className="mt-1 font-serif text-4xl">Lock the file itself. Open the exact same bytes years from now.</h1>
+        <p className="mt-3 text-lg leading-relaxed">
+          Your file is encrypted in this browser with AES-256-GCM, its key wrapped by ML-KEM-768 and X25519 together, and the package signed by ML-DSA-65 and SLH-DSA. Without your key file, nobody opens it: not the host, not the ledger, not us.
+        </p>
         <p role="note" data-notice="testnet-browser-storage" className="mt-3 rounded-md border-2 border-ink px-3 py-2 text-sm">
           <strong>Testnet only: keys are kept in this browser's storage.</strong> The vault keys, including the secret halves, and the last package are saved in this browser's local storage so a reload does not lose them. Anyone with access to this browser profile can read them. Use test files only, download vault-keys.json, and press "Forget secrets in this browser" when you are done.
         </p>
         <p className="mt-2 text-sm text-muted">
-          Full-file hybrid seal. Ciphertext stays in the .qvault you download.{" "}
+          Full-file hybrid seal, free to seal and open locally. The ciphertext stays in the .qvault you download, and the offline opener works with no website.{" "}
           <Link to="/products" className="underline">
             All product lines
           </Link>

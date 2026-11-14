@@ -7,6 +7,7 @@ import { SEAL_MAX_FILES, SEAL_PRICE_QVUSD } from "@/lib/qvitrn/seal-request";
 import { ONBOARD_TOPIC_ID } from "@/lib/qvitrn/onboard-core.mjs";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { FileVault } from "@/components/qvitrn/file-vault";
+import { MATERIAL_TOPIC_ID, LEGACY_MATERIAL_TOPIC_ID } from "@/lib/qvitrn/constants";
 
 export const Route = createFileRoute("/seal")({ component: SealPage });
 
@@ -76,35 +77,39 @@ function SealPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="seal">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · Hedera testnet</p>
-        <h1 className="mt-1 font-serif text-4xl">Seal files</h1>
+        <h1 className="mt-1 font-serif text-4xl">Seal every byte. Let anyone prove it, even if this site is gone.</h1>
+        <p className="mt-3 text-lg leading-relaxed">
+          Up to {SEAL_MAX_FILES} files, one ML-DSA-65 (NIST FIPS 204) signature, one public receipt on Hedera. Change a single byte of any file and the check fails. Anyone can verify from the public Hedera mirror, with no account and no call to us.
+        </p>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3" data-testid="seal-proof-points">
+          <li className="border border-line px-3 py-2"><strong className="font-serif text-xl">~4.3 s</strong><br />from Seal to receipt for 5 files (recorded testnet run)</li>
+          <li className="border border-line px-3 py-2"><strong className="font-serif text-xl">4,096 files</strong><br />in one batch, sealed in 26.8 s (recorded testnet run)</li>
+          <li className="border border-line px-3 py-2"><strong className="font-serif text-xl">0 calls to us</strong><br />to verify: verify.mjs passed with this website blocked</li>
+        </ul>
         <ProductStrip
           line="Integrity receipt · batch"
-          price={`${SEAL_PRICE_QVUSD} QVUSD of test credit per batch, up to ${SEAL_MAX_FILES} files. Refunded once if the seal refuses. Check is free.`}
-          settles="Only SHA-384 leaves leave this browser. The full ML-DSA-65 signature stays in the witness you can re-read. There is no dollar invoice. Mainnet, when it exists, is HBAR from your account for the network messages plus a published service fee. No mainnet topic exists."
-          limit="A hash receipt is not the file. If the original must remain sealed after this site is gone, seal it in the vault as well. The paying account is still ECDSA."
+          price={`${SEAL_PRICE_QVUSD} QVUSD of test credit per batch, up to ${SEAL_MAX_FILES} files. Refunded once if the seal refuses. Checking is always free.`}
+          settles="Your files never leave this browser: only SHA-384 leaves are sent. The full ML-DSA-65 signature sits in a public witness anyone can re-read. No dollar invoice on testnet. On mainnet (planned, not live) you would pay HBAR from your own account for the network messages plus a published service fee."
+          limit="A receipt proves the bytes; it is not a copy of them. If the original itself must stay sealed after this site is gone, put it in the vault too. The Hedera account that pays the fee still signs with ECDSA."
           links={[
             { to: "/vault", label: "Seal the file itself" },
             { to: "/verify", label: "Verify from the mirror" },
             { to: "/products", label: "Products" },
           ]}
         />
-        <p className="mt-2 text-sm text-muted">Integrity product: public hash receipt. For full private ciphertext use <Link to="/vault" className="underline">Q-Vault</Link>. See <Link to="/products" className="underline">all products</Link>.</p>
+        <p className="mt-2 text-sm text-muted">Need the file itself locked, not just proven? Use <Link to="/vault" className="underline">Q-Vault</Link> for private post-quantum ciphertext. See <Link to="/products" className="underline">all products</Link>.</p>
         <p className="mt-2 text-sm">
-          This page does not put the file in a lock. It writes a hash of every byte, and the file stays on your computer. There is nothing here to open. If you need the file itself sealed, so you can hand the ciphertext to someone and open it later with a post-quantum key, use the{" "}
-          <Link className="underline" to="/vault">
-            vault
-          </Link>
-          .
+          <strong>Built for records that must stand up later:</strong> archives proving a collection is unchanged, legal and evidence teams fixing a file set at a moment in time, and AI teams proving which model output or dataset they shipped. This page never takes custody of your files. It writes a fingerprint of every byte, and the files stay on your computer.
         </p>
         <p className="mt-2 text-sm">
-          One batch, one ML-DSA-65 signature over the Merkle root. Each file's leaf is SHA-384 over the domain, its length and <strong>every byte</strong>; no
-          byte range is left out, and an empty file cannot be sealed. Your public key is announced first on the material topic 0.0.11381220; the signature
-          chunks and the leaf list (each leaf with its declared length) follow there; one commitment under 1,024 bytes goes on the main topic 0.0.11345042. Anyone can check it later from the mirror alone with <Link className="underline" to="/verify">Verify</Link> or{" "}
-          <a className="underline" href="/tools/verify.mjs" download>verify.mjs</a>, without this website. Format: <a className="underline" href="/tools/SEAL-SPEC.md">SEAL-SPEC.md</a>.
+          <strong>How it works.</strong> One batch, one ML-DSA-65 signature over the Merkle root. Each file's leaf is SHA-384 over the domain, its length and <strong>every byte</strong>: no
+          byte range is skipped, and an empty file cannot be sealed. Your public key is announced first on the witness topic {MATERIAL_TOPIC_ID}; the signature
+          chunks and the leaf list (each leaf with its declared length) follow there; one commitment under 1,024 bytes goes on the main topic 0.0.11345042. Seals already on {LEGACY_MATERIAL_TOPIC_ID} still verify. Check any seal from the mirror alone with <Link className="underline" to="/verify">Verify</Link> or{" "}
+          <a className="underline" href="/tools/verify.mjs" download>verify.mjs</a>, no website needed. Open format: <a className="underline" href="/tools/SEAL-SPEC.md">SEAL-SPEC.md</a>.
         </p>
         <p className="mt-2 text-sm text-muted">
-          Files never leave this browser; only their leaves are sent. Price: {SEAL_PRICE_QVUSD} QVUSD of test credit per batch of up to {SEAL_MAX_FILES} files,
-          checked before any charge and refunded once if the seal still refuses. The seal is ML-DSA-65; the Hedera account that pays for the
+          Price: {SEAL_PRICE_QVUSD} QVUSD of test credit per batch of up to {SEAL_MAX_FILES} files,
+          checked before any charge and refunded once if the seal still refuses. Live on Hedera testnet. The seal is ML-DSA-65; the Hedera account that pays for the
           messages still signs with ECDSA, because Hedera has no post-quantum account key type yet.
         </p>
       </header>

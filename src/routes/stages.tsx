@@ -25,7 +25,7 @@ function Stages() {
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-16">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Ten stages</p>
-        <h1 className="mt-2 font-serif text-4xl">What runs</h1>
+        <h1 className="mt-2 font-serif text-4xl">Ten stages, all live on testnet, all checkable</h1>
         <p className="mt-3 text-sm leading-6">
           Each row is a function in this repository. All ten are live under the owner rule of 8 November 2026; each detail
           line states the signer type. Topic 0.0.11345042. provesHardware and qrng stay false. Open the linked desk page

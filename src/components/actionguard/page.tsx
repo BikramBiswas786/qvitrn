@@ -81,9 +81,9 @@ export function ActionGuardPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 pt-20 pb-16 lg:px-8 lg:pt-12">
       <p className="font-mono text-xs tracking-widest text-seal uppercase">{desk.banner}</p>
-      <h1 className="mt-2 font-serif text-4xl">Action Guard</h1>
+      <h1 className="mt-2 font-serif text-4xl">Action Guard: your AI agent proposes, a human decides.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
-        Interactive simulated repository. Policy is deterministic. Approval binds one patch digest. Mock-stage also needs a 2-of-3 FROST signature and ML-DSA-87 plus SLH-DSA-SHA2-256f over that same digest. FROST alone does not stage. No production writes.
+        Stop an agent from shipping a secret or rewriting your CI. Deterministic policy, approval bound to one exact patch digest, and a one-byte change voids the grant. Mock-stage also needs a 2-of-3 FROST signature and ML-DSA-87 plus SLH-DSA-SHA2-256f over that same digest; FROST alone does not stage. Try it live on a simulated repository: no production writes.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper" onClick={executeTestRun}>

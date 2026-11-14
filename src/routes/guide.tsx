@@ -38,7 +38,10 @@ function GuidePage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-8">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">User guide</p>
-      <h1 className="mt-2 font-serif text-4xl">How to use every desk page</h1>
+      <h1 className="mt-2 font-serif text-4xl">From first click to verified proof: the complete guide</h1>
+      <p className="mt-3 text-base leading-7">
+        Every page, every button, with screenshots from real testnet runs. Start with <Link to="/start" className="underline">Start</Link>, seal a batch on <Link to="/seal" className="underline">Seal</Link>, then prove it yourself on <Link to="/verify" className="underline">Verify</Link>.
+      </p>
       <p className="mt-3 text-sm leading-6 text-muted">
         Live copy of <code>docs/qvitrn/USER-GUIDE.md</code> with screenshots from{" "}
         <code>/guide/screenshots/</code>. Also in the repo under <code>docs/qvitrn/</code>.{" "}

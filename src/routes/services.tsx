@@ -86,7 +86,7 @@ function Services() {
       <Link to="/" className="font-mono text-xs tracking-widest text-muted uppercase">
         Back to the desk
       </Link>
-      <h1 className="font-serif text-4xl">What is for service</h1>
+      <h1 className="font-serif text-4xl">Issue a seal for 1 QVUSD. Anyone checks it free.</h1>
       <p className="text-base leading-relaxed text-muted">
         You pay 1 QVUSD of test credit to issue a seal. Anyone can check it free. Nothing on this page is a dollar invoice.
         The operator pays the testnet network fee and stops when the reserve falls under 5 ℏ or the topic is busy. Token{" "}

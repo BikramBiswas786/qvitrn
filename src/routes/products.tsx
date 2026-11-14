@@ -8,7 +8,7 @@ const lines = [
     name: "Q-Vault",
     tag: "Core product",
     buyer: "Legal teams, regulated industries, and anyone keeping a document for decades",
-    uniqueness: "The file is sealed in the browser: AES-256-GCM, ML-KEM-768 and X25519 together, ML-DSA-65 and SLH-DSA. The ciphertext is inside the .qvault you download. An optional Hedera file holds that ciphertext, not the key.",
+    uniqueness: "Your file is locked in your own browser before it goes anywhere: AES-256-GCM, ML-KEM-768 and X25519 together, ML-DSA-65 and SLH-DSA. The ciphertext is inside the .qvault you download. An optional Hedera file holds that ciphertext, not the key.",
     resistance: "Without the key, reading the host or the ledger does not open the file. That is not a claim that a party who has the key can do nothing, and not a claim that every future attack fails. The paying account is still classical.",
     price: "Local seal and open: 0. Optional ciphertext copy: 1 HBAR plus a network fee, so the account needs about 1.2 HBAR. Set up sends 0.5 HBAR. No dollar amount is collected.",
     routes: [{ to: "/vault", label: "Open Vault" }],
@@ -19,7 +19,7 @@ const lines = [
     name: "Lattice stamp and integrity receipt",
     tag: "Hash on a public topic",
     buyer: "Compliance, wills, contracts, IP",
-    uniqueness: "A file hash plus an ML-DSA-65 signature on a public topic. You keep the signature. Anyone can check it from the mirror, with no account on this desk. The original file can be sealed on the same page.",
+    uniqueness: "Prove every byte of up to 4,096 files with one ML-DSA-65 signature on a public topic. Anyone can check it from the mirror, with no account on this desk, even with this website down. The original file can be sealed on the same page.",
     resistance: "This is a lattice receipt, in the same job as OpenTimestamps, not a classical notary. The receipt does not contain the file.",
     price: "1 QVUSD of test credit per stamp or batch. Check and verify: 0. No dollar amount is collected.",
     routes: [
@@ -55,7 +55,7 @@ const lines = [
     name: "AI job receipts",
     tag: "Prompt, model, output hash",
     buyer: "Labs and companies that need a paid record of a computation",
-    uniqueness: "The receipt binds the prompt, the model, and the output hash, and it is lattice-signed. A batch folds many jobs into one Merkle root. The output file can be sealed beside the receipt.",
+    uniqueness: "Prove exactly which prompt, model and output you produced: the receipt binds all three hashes and is lattice-signed. A batch folds many jobs into one Merkle root. The output file can be sealed beside the receipt.",
     resistance: "The chain sees the receipt. It does not see the output file unless you seal that file and choose a ciphertext copy.",
     price: "1 QVUSD of test credit per receipt or batch. No dollar amount is collected.",
     routes: [
@@ -75,9 +75,9 @@ function ProductsPage() {
         <Link to="/" className="font-mono text-xs tracking-widest text-muted uppercase">
           Back to the desk
         </Link>
-        <h1 className="mt-2 font-serif text-5xl">Products</h1>
+        <h1 className="mt-2 font-serif text-5xl">Four products. One promise: your records stay provable.</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
-          Four products. The other desks stay as modules inside them, not as separate businesses. The sealed file is the record that matters. A chain copy is optional and never includes the key. There is no independent audit. Mainnet is not deployed.
+          Seal the file, prove every byte, approve with lattice signatures, and receipt every AI job. The other desks power these four as modules. The sealed file is the record that matters; a chain copy is optional and never includes the key. Live on Hedera testnet, open for pilot partners. No independent audit yet; mainnet is not deployed.
         </p>
         <p className="mt-4 border border-ink bg-paper px-3 py-2 font-mono text-xs" data-testid="fee-line">
           Three different things. Testnet QVUSD is credit, not a dollar. An HBAR network fee is what Hedera charges the account. No commercial service fee is collected. A figure near $0.01 is a sketch, not a price.
@@ -163,7 +163,7 @@ function ProductsPage() {
               <span className="font-mono text-xs tracking-widest text-muted uppercase">{line.tag}</span>
             </div>
             <p className="mt-2 text-sm text-muted">
-              <strong>Buyer:</strong> {line.buyer}
+              <strong>Built for:</strong> {line.buyer}
             </p>
             <p className="mt-2 text-base leading-relaxed">{line.uniqueness}</p>
             <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -189,7 +189,7 @@ function ProductsPage() {
       </div>
 
       <section className="border border-line p-6">
-        <h2 className="font-serif text-2xl">Modules, until a buyer asks for a company</h2>
+        <h2 className="font-serif text-2xl">Modules that power the four products</h2>
         <p className="mt-2 text-sm leading-relaxed">
           Witness, attest, auction, royalty gate, bridge fraud, fault, consume, offer, cage, and the stage pages stay on the desk. They are tools inside the four products above. They are not five more businesses.
         </p>

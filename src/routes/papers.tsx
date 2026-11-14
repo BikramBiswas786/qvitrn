@@ -6,12 +6,12 @@ const docs = [
   {
     title: "Guidebook",
     file: "/papers/guidebook.pdf",
-    note: "A long, plain-language manual for every page and button: stamp, batch, rollup, check, consume, stages, fault, readiness, and a full testing walkthrough. Explains what the desk is doing, why a public log matters, and why blockchains need a lattice seal.",
+    note: "Go from zero to a verified seal. A plain-language manual for every page and button: stamp, batch, rollup, check, consume, stages, fault, readiness, and a full testing walkthrough. Explains what the desk is doing, why a public log matters, and why blockchains need a lattice seal.",
   },
   {
     title: "Whitepaper",
     file: "/papers/whitepaper.pdf",
-    note: "The scientific companion for students and developers: hashes, SHA-384, Merkle trees, classical signatures, Shor and Grover, lattices and ML-DSA (FIPS 204), Hedera HCS/HTS, all ten stages with evidence, threat model, limits, and references. About one hundred pages.",
+    note: "Why the seal holds, with the evidence. The scientific companion for evaluators, students and developers: hashes, SHA-384, Merkle trees, classical signatures, Shor and Grover, lattices and ML-DSA (FIPS 204), Hedera HCS/HTS, all ten stages with evidence, threat model, limits, and references. About one hundred pages.",
   },
 ];
 
@@ -21,10 +21,9 @@ function Papers() {
       <Link to="/" className="font-mono text-xs tracking-widest text-muted uppercase">
         Back to the desk
       </Link>
-      <h1 className="font-serif text-4xl">Papers</h1>
+      <h1 className="font-serif text-4xl">The full story, in two papers</h1>
       <p className="text-base leading-relaxed text-muted">
-        Two documents. They describe the desk as it is. They are not a prospectus. The roadmap brochure is not listed
-        here.
+        Everything you need to evaluate Q-VITRN: the hands-on guidebook and the evidence-backed whitepaper. Both describe the desk exactly as it runs today on Hedera testnet, with every claim tied to a public record. They are not a prospectus.
       </p>
       <ul className="flex flex-col gap-3">
         {docs.map((doc) => (

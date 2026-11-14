@@ -159,7 +159,7 @@ export function PitchDeck() {
       <div className="lg:grid lg:grid-cols-[240px_1fr]">
         <aside className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col overflow-y-auto border-r border-[#9a3412] bg-[#e85d04] px-4 py-5 text-[#1a0d09] lg:static lg:h-screen ${open ? "flex" : "hidden"} lg:!flex`}>
           <p className="font-mono text-xs tracking-widest uppercase">Q-VITRN pitch</p>
-          <p className="mt-1 font-serif text-3xl leading-tight">The whole desk</p>
+          <p className="mt-1 font-serif text-3xl leading-tight">Proof that outlasts us</p>
           <a href="/qvitrn-app.zip" download="qvitrn-app.zip" className="mt-3 block rounded-md bg-[#1a0d09] px-3 py-2 text-center text-[#ffd7b8]">
             <span className="font-serif text-lg">Download this app</span>
             <span className="block font-mono text-[11px]">qvitrn-app.zip</span>
@@ -222,11 +222,25 @@ function Brief() {
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">One sentence</p>
       <h1 className="mt-3 max-w-3xl font-serif text-4xl leading-tight sm:text-5xl">
-        Seal the file. Keep the key. Sign twice. Rotate without moving the digest.
+        Records that outlive today's cryptography, and anyone can check them.
       </h1>
       <p className="mt-5 max-w-2xl text-lg leading-relaxed text-mist">
-        Q-VITRN is a public desk on Hedera testnet. It encrypts a file in the browser, wraps the AES key twice, signs the package with a lattice scheme and a hash-based scheme, and keeps a detached sidecar so a later key rotation does not rewrite the original fingerprint.
+        Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can verify it from the public Hedera mirror, even if our site disappears. The vault goes further: it encrypts the file in the browser, wraps the key twice (ML-KEM-768 plus X25519), signs with a lattice scheme and a hash-based scheme, and rotates keys without touching the anchored fingerprint.
       </p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-4">
+        {[
+          ["4,096 files", "sealed in one batch in 26.8 s"],
+          ["~4.3 s", "from Seal to receipt for 5 files"],
+          ["~$0.009", "per seal at Hedera's published fees (our estimate)"],
+          ["Site down", "verify.mjs still passes from the mirror alone"],
+        ].map(([n, label]) => (
+          <div key={n} className="rounded-md border border-copper bg-panel-2 p-3">
+            <p className="font-serif text-3xl text-copper">{n}</p>
+            <p className="mt-1 text-xs leading-relaxed text-mist">{label}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 font-mono text-[11px] text-mist">Recorded Hedera testnet runs, November 2026.</p>
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         {[
           ["File key", "vault-keys.json opens the .qvault. The ciphertext alone does not."],
@@ -248,7 +262,7 @@ function Mechanism({ step, setStep }: { step: number; setStep: (n: number) => vo
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Vault flow</p>
-      <h1 className="mt-2 font-serif text-4xl">Six steps from file to open</h1>
+      <h1 className="mt-2 font-serif text-4xl">Six steps from file to proof, and back to the file</h1>
       <div className="mt-6 grid gap-2 sm:grid-cols-6">
         {steps.map((item, index) => (
           <button
@@ -287,7 +301,7 @@ function MathPanel() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Construction</p>
-      <h1 className="mt-2 font-serif text-4xl">What is computed</h1>
+      <h1 className="mt-2 font-serif text-4xl">Open math, standard algorithms, nothing hidden</h1>
       <pre className="mt-5 overflow-x-auto rounded-md border border-line-dark bg-panel p-4 font-mono text-xs leading-relaxed text-foam">
 {`K  ← AES-256 key, generated in the browser
 C  ← AES-GCM(K, file)
@@ -328,7 +342,7 @@ function Continuity() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Key rotation</p>
-      <h1 className="mt-2 font-serif text-4xl">The digest stays. The sidecar moves.</h1>
+      <h1 className="mt-2 font-serif text-4xl">Rotate the key. The proof never moves.</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-mist">
         A lost file key makes an anchored package unreadable, because the ledger stores a fingerprint, not the key. The continuity envelope rewraps access while the original package bytes stay put. The public pack carries a commitment. Opening checks that commitment and fails closed on a mismatch.
       </p>
@@ -364,7 +378,7 @@ function Guard() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Before a write</p>
-      <h1 className="mt-2 font-serif text-4xl">Policy is a function of the bytes</h1>
+      <h1 className="mt-2 font-serif text-4xl">An AI agent cannot sneak a byte past the approval</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-mist">
         Action Guard takes one proposal. The decision is deny, hold, or grant. A grant is bound to the digest that was approved. Change one byte and the grant is dead. In this build the provider stages locally. The rules themselves do not depend on a model.
       </p>
@@ -406,7 +420,7 @@ function Uses({
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">{uses.length} on the desk</p>
-      <h1 className="mt-2 font-serif text-4xl">What each piece does</h1>
+      <h1 className="mt-2 font-serif text-4xl">Every building block, working on testnet today</h1>
       <div className="mt-5 flex flex-wrap gap-2">
         {groups.map((group) => (
           <button
@@ -438,7 +452,7 @@ function Market() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Who already sells the pieces</p>
-      <h1 className="mt-2 font-serif text-4xl">Three markets, one desk</h1>
+      <h1 className="mt-2 font-serif text-4xl">Three established categories. One desk at the overlap.</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-mist">
         The categories are not empty. Custody, notarization, and agent control each have published products; each name below links the public page it is drawn from. The desk sits on the overlap: a file the host cannot open, a fingerprint that stays checkable, and a hold before a write.
       </p>
@@ -481,7 +495,7 @@ function Technology() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Stack</p>
-      <h1 className="mt-2 font-serif text-4xl">The algorithms in use</h1>
+      <h1 className="mt-2 font-serif text-4xl">Built on NIST standards: FIPS 203, 204 and 205</h1>
       <ul className="mt-6 divide-y divide-line-dark rounded-md border border-line-dark">
         {rows.map(([name, detail]) => (
           <li key={name} className="grid gap-1 bg-panel px-4 py-3 sm:grid-cols-[180px_1fr]">
@@ -498,13 +512,13 @@ function Opportunity() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Where it fits</p>
-      <h1 className="mt-2 font-serif text-4xl">The wedge is the file key</h1>
+      <h1 className="mt-2 font-serif text-4xl">Where the value is: proof that lasts, and a key you cannot lose</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-mist">
-        A buyer who already anchors hashes still has a problem when the person who can open the file loses the key, or when one signature scheme is the only assumption on the package. The desk answers both: dual signatures on the same bytes, and a sidecar that rotates the file key without editing the anchored digest.
+        Teams that already anchor hashes still face two hard problems: the person who can open the file loses the key, or a single signature scheme is the only thing standing behind the package. The desk solves both: dual signatures on the same bytes, and a sidecar that rotates the file key without editing the anchored digest.
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         {[
-          ["Legal and forensics copies", "Hash a non-sensitive copy, keep the original offline, check the digest later against the topic."],
+          ["Archives, legal and forensics", "Seal up to 4,096 files in one batch, keep the originals offline, and let anyone re-check every byte against the public topic."],
           ["Agent change control", "A deterministic deny and hold before any write, bound to the exact bytes that were approved."],
           ["Long-lived packages", "SLH-DSA remains checkable if the lattice assumption weakens. The size cost is explicit in the chart."],
           ["Key continuity", "Rotation is a new wrap, not a new file. Recovery is two of three shares, created while the file can still be opened."],
@@ -529,7 +543,7 @@ function Future() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Next</p>
-      <h1 className="mt-2 font-serif text-4xl">What comes after this desk</h1>
+      <h1 className="mt-2 font-serif text-4xl">The road from testnet to production</h1>
       <ol className="mt-6 flex flex-col gap-3">
         {items.map(([title, body], index) => (
           <li key={title} className="grid gap-3 rounded-md border border-line-dark bg-panel p-4 sm:grid-cols-[48px_1fr]">
@@ -549,12 +563,12 @@ function Stage() {
   return (
     <section>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Where it stands</p>
-      <h1 className="mt-2 font-serif text-4xl">Public, testnet, working</h1>
+      <h1 className="mt-2 font-serif text-4xl">Live, public and working today on Hedera testnet</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-mist">
-        You can seal a file, check a stamp, walk Action Guard, and recover a synthetic file with two of three shares. Topic 0.0.11345042 and token 0.0.11345194 are Hedera testnet. A stamp is one cent of test credit. The operator pays the consensus fee in testnet HBAR.
+        Try every piece yourself, right now: seal a file, verify a seal from the mirror, walk Action Guard, and recover a synthetic file with two of three shares. Topic 0.0.11345042 and token 0.0.11345194 are Hedera testnet. A stamp is one cent of test credit. The operator pays the consensus fee in testnet HBAR.
       </p>
       <p className="mt-4 max-w-2xl leading-relaxed">
-        There is no independent audit and no paid pilot. The paying account is still classical. Test credit is not a dollar. The three-profile handoff is three browser stores on one machine.
+        Open for pilot partners. Where it stands, plainly: there is no independent audit and no paid pilot yet. The paying account is still classical. Test credit is not a dollar. The three-profile handoff is three browser stores on one machine.
       </p>
       <p className="mt-6 font-serif text-2xl leading-snug">
         Without the vault key, the ciphertext does not open, even if the host and the ledger are fully read.

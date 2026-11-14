@@ -159,10 +159,10 @@ export function Desk({ initial }: { initial: DeskData }) {
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Hedera testnet</p>
           <h1 className="mt-1 font-serif text-4xl leading-none">Q-VITRN</h1>
           <p className="mt-2 max-w-md text-base text-muted">
-            A lattice signature, checked, then a SHA-384 on the topic. Not a quantum processor.
+            Post-quantum signatures, verified and anchored on a public ledger anyone can re-read. ML-DSA-65 signs; Hedera keeps the record. Not a quantum processor.
           </p>
           <a href="/start" className="mt-3 inline-block font-mono text-sm underline">
-            New here? Go to /start: connect, press Set up (free HBAR, QVUSD and credit), then run any service for 1 QVUSD.
+            New here? Start free: connect, press Set up (free testnet HBAR, QVUSD and credit), then run any service for 1 QVUSD →
           </a>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-ink sm:text-right">
