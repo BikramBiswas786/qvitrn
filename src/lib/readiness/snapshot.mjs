@@ -136,6 +136,7 @@ export async function snapshot() {
     passed: steps.filter((item) => item.ok).length,
     failed: steps.filter((item) => !item.ok).length,
     bundle: continuity.bundle,
+    bundleTrustRoot: continuity.session?.trust ? { type: "qv-envelope-trust@1", root: continuity.session.trust.root, ownerFingerprint: continuity.session.trust.ownerFingerprint, note: "Public. Check the owner fingerprint against one you got from the owner by another path; a fingerprint read from this file proves nothing." } : null,
     ceremony: separated.ceremony,
   };
 }

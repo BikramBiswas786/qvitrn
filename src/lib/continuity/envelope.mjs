@@ -13,10 +13,28 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { slh_dsa_sha2_128f } from "@noble/post-quantum/slh-dsa.js";
 import { combine, split } from "shamir-secret-sharing";
+import { createTrustRoot, isPinned, shortOwner } from "../trust/trust.mjs";
 
 export const ENVELOPE_TYPE = "qv-key-continuity@1";
 export const SLH_ID = "SLH-DSA-SHA2-128f";
 export const DSA_ID = "ML-DSA-65";
+export const ENVELOPE_PURPOSE = "recovery-envelope";
+const SELF_CONSISTENT = "self-consistent only: the signing keys came with this file and no pinned record was checked";
+
+/** Pin the envelope signing keys in a trust root the envelope does not carry. */
+function pinEnvelopeSigner(signing) {
+  return createTrustRoot("recovery envelope signer", [
+    { purpose: `${ENVELOPE_PURPOSE}/${DSA_ID}`, algorithm: DSA_ID, publicKey: signing.dsaPk },
+    { purpose: `${ENVELOPE_PURPOSE}/${SLH_ID}`, algorithm: SLH_ID, publicKey: signing.slhPk },
+  ]).trust;
+}
+
+function signerPinned(signatures, registry, trust) {
+  const dsaKey = registry.find((item) => item.keyId === signatures?.mlDsa65?.keyId);
+  const slhKey = registry.find((item) => item.keyId === signatures?.slhDsa?.keyId);
+  if (!dsaKey || !slhKey) return false;
+  return isPinned(trust, `${ENVELOPE_PURPOSE}/${DSA_ID}`, unb64(dsaKey.publicKey)) && isPinned(trust, `${ENVELOPE_PURPOSE}/${SLH_ID}`, unb64(slhKey.publicKey));
+}
 const ALLOWED_SIGNATURES = [DSA_ID, SLH_ID];
 
 const te = new TextEncoder();
@@ -602,6 +620,7 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
     primaryPk: primary.publicKey,
     guardians,
     signing,
+    trust: pinEnvelopeSigner(signing),
     registry,
     envelopes: [envelope],
     epochPad: recovery.pad,
@@ -806,30 +825,42 @@ export function toPublicBundle(session) {
   };
 }
 
-export function verifyBundle(bundle) {
+/**
+ * Check an envelope. With `trust` (a trust root the file does not carry), both signing keys must be pinned there.
+ * Without it the pass is labelled "self-consistent only": the keys came with the file.
+ */
+export function verifyBundle(bundle, trust) {
   const envelope = bundle?.envelope ?? bundle;
-  if (!envelope || envelope.type !== ENVELOPE_TYPE) return { ok: false, checks: { package_integrity: false }, detail: "not a continuity envelope" };
+  if (!envelope || envelope.type !== ENVELOPE_TYPE) return { ok: false, checks: { package_integrity: false }, detail: "not a continuity envelope", assurance: "none" };
   const { signatures, envelopeDigest, supersedes, compromise: compromiseNote, ...body } = envelope;
   let canonicalBody = "";
   try {
     canonicalBody = canonical(body);
     assertNoDuplicateKeys(canonicalBody);
   } catch (error) {
-    return { ok: false, checks: { package_integrity: false }, detail: error.message };
+    return { ok: false, checks: { package_integrity: false }, detail: error.message, assurance: "none" };
   }
   const pre = { ...body, anchor: { ...body.anchor, digest: null } };
   const signature = verifySignatures(body, signatures, body.registry ?? []);
+  const pinned = trust ? signerPinned(signatures, body.registry ?? [], trust) : false;
   const checks = {
     package_integrity: envelopeDigest === digestBytes(utf8(canonicalBody)) && body.anchor?.digest === digestBytes(utf8(canonical(pre))),
     both_signatures: signature.ok,
+    signer_pinned: pinned,
     live_provider_off: body.liveProvider === false,
     external_proof_unavailable: body.externalProof === "unavailable",
     synthetic_only: body.environment === "synthetic",
   };
+  const ok = Boolean(checks.package_integrity && checks.both_signatures && (!trust || pinned));
+  let detail = signature.ok ? "both demo signatures matched the canonical envelope" : signature.detail;
+  if (signature.ok && trust && !pinned) detail = "envelope signing keys are not pinned in your trust root";
+  else if (signature.ok && trust) detail = `${detail}; signing keys pinned to trust root ${shortOwner(trust)}`;
+  else if (signature.ok) detail = `${detail}; ${SELF_CONSISTENT}`;
   return {
-    ok: Boolean(checks.package_integrity && checks.both_signatures),
+    ok,
     checks,
-    detail: signature.ok ? "both demo signatures matched the canonical envelope" : signature.detail,
+    assurance: !ok ? "none" : trust ? "pinned" : "self-consistent only",
+    detail,
     limits: body.limits ?? [],
     ignored: { supersedes, compromiseNote },
   };
@@ -890,10 +921,12 @@ function superseded(envelope, successor) {
   return null;
 }
 
-export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor, epochPad, epochBeacon, epochWitness) {
+export async function claimantOpenFromPack(publicPack, releases, claimantSecretKey, successor, epochPad, epochBeacon, epochWitness, trust) {
   const blocked = superseded(publicPack?.envelope, successor);
   if (blocked) return blocked;
   if (!publicPack || publicPack.type !== "qv-profile-public@1") return { ok: false, detail: "not a public profile pack" };
+  const verdict = verifyBundle({ envelope: publicPack.envelope }, trust);
+  if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
   const opened = await recoverWithReleases(
     {
       plaintext: null,
@@ -910,7 +943,7 @@ export async function claimantOpenFromPack(publicPack, releases, claimantSecretK
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
     return { ok: false, detail: "plaintext commitment did not match" };
   }
-  return { ...opened, ok: true };
+  return { ...opened, ok: true, assurance: verdict.assurance };
 }
 
 export async function rehearseProfiles(plaintext = "synthetic-canary-qvitrn") {
@@ -1062,17 +1095,18 @@ export async function createOwnerPack(plaintext, cards) {
       warning: "Owner device only. This is not a guardian key.",
     },
     ownerSigning: exportOwnerSigning(signing),
+    trust: pinEnvelopeSigner(signing),
   };
 }
 
-export function openPackWithOwnerKey(publicPack, ownerKey, successor) {
+export function openPackWithOwnerKey(publicPack, ownerKey, successor, trust) {
   if (!publicPack?.envelope || !ownerKey?.secretKeyB64) return { ok: false, detail: "pack or owner key missing" };
   if (Number.isInteger(ownerKey.minEpoch) && publicPack.envelope.epoch < ownerKey.minEpoch) {
     return { ok: false, detail: "this owner key refuses an earlier epoch" };
   }
   const blocked = superseded(publicPack.envelope, successor);
   if (blocked) return blocked;
-  const verdict = verifyBundle({ envelope: publicPack.envelope });
+  const verdict = verifyBundle({ envelope: publicPack.envelope }, trust);
   if (!verdict.ok) return { ok: false, detail: verdict.detail || "envelope signatures did not verify" };
   const opened = openWithPrimary({
     primaryDisabled: false,
@@ -1086,7 +1120,7 @@ export function openPackWithOwnerKey(publicPack, ownerKey, successor) {
   if (publicPack.plaintextCommitment && commitmentOf(opened.plaintext) !== publicPack.plaintextCommitment) {
     return { ok: false, detail: "plaintext commitment did not match" };
   }
-  return { ...opened, ok: true };
+  return { ...opened, ok: true, assurance: verdict.assurance };
 }
 
 export function releaseFromIdentity(identity, publicPack, claimantPublicKey, auth) {
@@ -1787,9 +1821,15 @@ export async function rehearse(plaintext = "synthetic-canary-qvitrn") {
   steps.push({ id: "legacy-without-wrap", expected: "impossible", actual: lost.recoverable ? "claimed" : "impossible", ok: lost.recoverable === false, network: false });
   const bundle = toPublicBundle(session);
   const verified = verifyBundle(bundle);
-  steps.push({ id: "offline-bundle", expected: "verify", actual: verified.ok ? "verify" : verified.detail, ok: verified.ok === true, network: false });
+  steps.push({ id: "offline-bundle", expected: "verify", actual: verified.ok ? "verify" : verified.detail, ok: verified.ok === true && verified.assurance === "self-consistent only", network: false });
+  const pinnedCheck = verifyBundle(bundle, session.trust);
+  steps.push({ id: "offline-bundle-pinned", expected: "pinned", actual: pinnedCheck.ok ? pinnedCheck.assurance : pinnedCheck.detail, ok: pinnedCheck.ok === true && pinnedCheck.assurance === "pinned", network: false });
+  const swapped = resignWithOwnKeys(bundle.envelope);
+  const swapSelf = verifyBundle({ envelope: swapped });
+  const swapPinned = verifyBundle({ envelope: swapped }, session.trust);
+  steps.push({ id: "carried-key-swap-refused", expected: "fail", actual: swapPinned.ok ? "verified" : swapPinned.detail, ok: swapSelf.ok === true && swapSelf.assurance === "self-consistent only" && swapPinned.ok === false, network: false });
   const gates = [
-    { id: "artifact-integrity", result: verified.ok ? "PASS" : "FAIL", evidence: "verifyBundle" },
+    { id: "artifact-integrity", result: verified.ok && pinnedCheck.assurance === "pinned" && swapPinned.ok === false ? "PASS" : "FAIL", evidence: "verifyBundle with the signer pinned in a trust root the file does not carry; a re-signed copy with swapped carried keys is refused" },
     { id: "key-continuity", result: steps.filter((step) => ["primary-open", "one-share", "pair-1-2", "pair-1-3", "pair-2-3", "substituted-claimant", "missing-auth"].includes(step.id)).every((step) => step.ok) ? "PASS" : "FAIL", evidence: "rehearse pairs; a release without authorization fails; an authorization does not wrap a different claimant key" },
     { id: "owner-dealt-reshare", result: steps.filter((step) => ["reshare-old-release-fails", "reshare-new-pair"].includes(step.id)).every((step) => step.ok) ? "PASS" : "FAIL", evidence: "owner dealt a new recovery root at the next epoch. Old releases fail. Not DKG. Not Feldman VSS." },
     { id: "rotation", result: rotated.ciphertextUnchanged && broken.ok ? "PASS" : "FAIL", evidence: "rotateRecipient + compromise" },
@@ -1797,6 +1837,19 @@ export async function rehearse(plaintext = "synthetic-canary-qvitrn") {
     { id: "real-world-validation", result: "UNKNOWN", evidence: "no buyer, no paid pilot, no independent review" },
   ];
   return { session, steps, gates, bundle, verified, liveProvider: false, network: false };
+}
+
+/** Attack helper: re-sign an envelope with fresh keys and swap them into the carried registry. */
+export function resignWithOwnKeys(envelope) {
+  const { signatures, envelopeDigest, supersedes, compromise: note, ...body } = envelope;
+  const dsa = ml_dsa65.keygen();
+  const slh = slh_dsa_sha2_128f.keygen();
+  const signing = { dsaId: signatures.mlDsa65.keyId, dsaPk: dsa.publicKey, dsaSk: dsa.secretKey, slhId: signatures.slhDsa.keyId, slhPk: slh.publicKey, slhSk: slh.secretKey };
+  const registry = body.registry.map((item) => (item.keyId === signing.dsaId ? registryEntry(signing.dsaId, DSA_ID, dsa.publicKey, item.state) : item.keyId === signing.slhId ? registryEntry(signing.slhId, SLH_ID, slh.publicKey, item.state) : item));
+  const next = { ...body, registry, anchor: { ...body.anchor, digest: null } };
+  const digest = digestBytes(utf8(canonical(next)));
+  const signed = { ...next, anchor: { ...next.anchor, digest } };
+  return { ...signed, signatures: signBody(signed, signing), envelopeDigest: digestBytes(utf8(canonical(signed))) };
 }
 
 export function corruptShare(release) {

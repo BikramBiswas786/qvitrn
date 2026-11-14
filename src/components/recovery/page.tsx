@@ -23,7 +23,14 @@ type HeldPack = {
   ownerKey: any;
   ownerSigning: any;
   epochPad?: { padB64?: string; vaultId?: string; epoch?: number; type?: string; note?: string };
+  trust?: any;
 };
+
+function signerNote(assurance?: string) {
+  return assurance === "pinned"
+    ? "Signer check: the envelope keys are pinned in a trust root the pack does not carry."
+    : "Signer check: self-consistent only. The envelope keys came with the pack, and no pinned record was checked.";
+}
 
 export function RecoveryPage() {
   const [busy, setBusy] = useState(false);
@@ -79,13 +86,13 @@ export function RecoveryPage() {
       setError(owner.detail ?? "owner pack failed");
       return;
     }
-    setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad });
-    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
+    setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad, trust: owner.trust });
+    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, trust: owner.trust });
     rememberShares(owner.padShares);
     rememberBeacon(owner.beaconShares);
     rememberWitness(owner.witnessShares);
-    const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
-    setProfileNote(opened.ok ? "Owner key opened the file from imported public cards. Three pad shares were stored apart from the public pack. One share does not open a copied envelope." : opened.detail);
+    const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey, undefined, owner.trust);
+    setProfileNote(opened.ok ? `Owner key opened the file from imported public cards. Three pad shares were stored apart from the public pack. One share does not open a copied envelope. ${signerNote(opened.assurance)}` : opened.detail);
   }
 
   function saveGuardian(index: number) {
@@ -110,14 +117,14 @@ export function RecoveryPage() {
       setError(owner.detail ?? "owner pack failed");
       return;
     }
-    setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad });
-    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning });
+    setPack({ ok: true, publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, epochPad: owner.epochPad, trust: owner.trust });
+    writeRole("owner", { publicPack: owner.publicPack, ownerKey: owner.ownerKey, ownerSigning: owner.ownerSigning, trust: owner.trust });
     rememberShares(owner.padShares);
     rememberBeacon(owner.beaconShares);
     rememberWitness(owner.witnessShares);
     downloadJson("public-pack.json", owner.publicPack);
-    const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey);
-    setProfileNote(opened.ok ? "Owner key opened the synthetic file. public-pack.json has no pad and no beacon. Pad shares and beacon shares were downloaded. The pad file alone does not open a copied envelope." : opened.detail);
+    const opened = openPackWithOwnerKey(owner.publicPack, owner.ownerKey, undefined, owner.trust);
+    setProfileNote(opened.ok ? `Owner key opened the synthetic file. public-pack.json has no pad and no beacon. Pad shares and beacon shares were downloaded. The pad file alone does not open a copied envelope. ${signerNote(opened.assurance)}` : opened.detail);
   }
 
   function makeClaimant() {
@@ -160,9 +167,9 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack), padFor(importedPack?.envelope), beaconFor(importedPack?.envelope), witnessFor(importedPack?.envelope));
-      const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
-      setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}.` : (openedText.detail ?? "open failed"));
+      const opened = await claimantOpenFromPack(importedPack, releases, unb64(stored.secretKeyB64), successorFor(importedPack), padFor(importedPack?.envelope), beaconFor(importedPack?.envelope), witnessFor(importedPack?.envelope), readRole("owner")?.trust ?? undefined);
+      const openedText = opened as { ok: boolean; plaintext?: string; detail?: string; assurance?: string };
+      setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}. ${signerNote(openedText.assurance)}` : (openedText.detail ?? "open failed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "pasted pack or releases were not usable");
     }
@@ -224,6 +231,7 @@ export function RecoveryPage() {
     const publicPack = pack?.ok ? pack.publicPack : stored?.publicPack;
     const ownerKey = pack?.ok ? pack.ownerKey : stored?.ownerKey;
     const ownerSigning = pack?.ok ? pack.ownerSigning : stored?.ownerSigning;
+    const trust = pack?.ok ? pack.trust : stored?.trust;
     if (!publicPack || !ownerKey || !ownerSigning) {
       setError("Reshare needs the owner key and the owner signing key in this profile.");
       return;
@@ -238,8 +246,8 @@ export function RecoveryPage() {
       setError(result.detail ?? "reshare failed");
       return;
     }
-    setPack({ ok: true, publicPack: result.publicPack, ownerKey, ownerSigning, epochPad: result.epochPad });
-    writeRole("owner", { publicPack: result.publicPack, ownerKey, ownerSigning });
+    setPack({ ok: true, publicPack: result.publicPack, ownerKey, ownerSigning, epochPad: result.epochPad, trust });
+    writeRole("owner", { publicPack: result.publicPack, ownerKey, ownerSigning, trust });
     writeRole("guardian-3", { identity: replacement.identity, publicCard: replacement.publicCard });
     rememberShares(result.padShares);
     rememberBeacon(result.beaconShares);
@@ -259,9 +267,9 @@ export function RecoveryPage() {
       const parsed = JSON.parse(releaseText);
       const releases = Array.isArray(parsed) ? parsed : [parsed];
       const { claimantOpenFromPack } = await import("@/lib/continuity/envelope.mjs");
-      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack), padFor(pack.publicPack?.envelope), beaconFor(pack.publicPack?.envelope), witnessFor(pack.publicPack?.envelope));
-      const openedText = opened as { ok: boolean; plaintext?: string; detail?: string };
-      setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}. Synthetic rehearsal. Independent devices: not proven.` : (openedText.detail ?? "open failed"));
+      const opened = await claimantOpenFromPack(pack.publicPack, releases, unb64(claimant.secretKeyB64), successorFor(pack.publicPack), padFor(pack.publicPack?.envelope), beaconFor(pack.publicPack?.envelope), witnessFor(pack.publicPack?.envelope), pack.trust);
+      const openedText = opened as { ok: boolean; plaintext?: string; detail?: string; assurance?: string };
+      setProfileNote(openedText.ok ? `Opened: ${openedText.plaintext}. Synthetic rehearsal. Independent devices: not proven. ${signerNote(openedText.assurance)}` : (openedText.detail ?? "open failed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "release JSON was not usable");
     }
@@ -301,7 +309,7 @@ export function RecoveryPage() {
       downloadJson("recovery-receipt.json", settled.receipt);
       const logged = spentLogFromReleases(releases);
       if (logged.ok) downloadJson("spent-log.json", logged.log);
-      setProfileNote(`${settled.detail} The stored pad shares were replaced. Two saved shares from the old epoch still open that old envelope. One does not.`);
+      setProfileNote(`${settled.detail} The stored pad shares were replaced. Two saved shares from the old epoch still open that old envelope. One does not. The settled pack is signed by keys made during settlement, so its signer check is self-consistent only until a new owner pins them.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "settlement input was not usable");
     }
@@ -371,6 +379,11 @@ export function RecoveryPage() {
     downloadJson("qv-key-continuity-bundle.json", report.bundle);
   }
 
+  function downloadTrustRoot() {
+    if (!report?.bundleTrustRoot) return;
+    downloadJson("trust-root.json", report.bundleTrustRoot);
+  }
+
   function downloadReport() {
     if (!report) return;
     const { bundle: _bundle, ...body } = report;
@@ -405,6 +418,9 @@ export function RecoveryPage() {
         </button>
         <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!report} onClick={downloadBundle}>
           Download offline bundle
+        </button>
+        <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!report?.bundleTrustRoot} onClick={downloadTrustRoot}>
+          Download signer trust root
         </button>
         <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!report} onClick={downloadReport}>
           Download this run's report
@@ -571,7 +587,7 @@ export function RecoveryPage() {
             ))}
           </ul>
           <p className="mt-3 text-sm text-muted">
-            What leaves this browser: the page assets, and a file only if you download one. This crypto does not call a Q-VITRN API. Offline check, with the site closed: node src/lib/continuity/verify-bundle.mjs qv-key-continuity-bundle.json
+            What leaves this browser: the page assets, and a file only if you download one. This crypto does not call a Q-VITRN API. Offline check, with the site closed: node src/lib/continuity/verify-bundle.mjs qv-key-continuity-bundle.json. That check alone is self-consistent only, because the signing keys come with the file. Add the owner's trust root and the owner fingerprint you got from the owner: node src/lib/continuity/verify-bundle.mjs qv-key-continuity-bundle.json trust-root.json &lt;owner-fingerprint&gt;
           </p>
         </section>
       )}
