@@ -3,16 +3,18 @@
  * qv-id@1
  * Selective disclosure under ML-DSA-87 and SLH-DSA-SHA2-256f.
  * A presentation names one verifier and one challenge that verifier issued.
- * A different verifier refuses it. Accept also needs the login head file.
- * A verifier object copied without that file refuses, even inside 60 seconds.
- * A head file saved before the spend can still accept until it is replaced or the proof is 60 seconds old.
- * Not OIDC, not SD-JWT, not FHE, not an audit.
+ * A different verifier refuses it. Accept needs the head file and a ticket key.
+ * That ticket key is not in the verifier and not in the head file.
+ * A saved head cannot read the claims. This process can, once.
+ * A memory image of this process still can. Not OIDC, not SD-JWT, not FHE, not an audit.
  */
+import { gcm } from "@noble/ciphers/aes.js";
 import { sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_256f } from "@noble/post-quantum/slh-dsa.js";
 import { canonical } from "./envelope.mjs";
+import { hybridDecapsulate, hybridEncapsulate, hybridKeygen } from "./hybrid3.mjs";
 
 const MAX_LIFE = 60_000;
 const te = new TextEncoder();
@@ -88,10 +90,20 @@ function signedBytes(statement) {
 }
 
 const directory = new Map();
+const tickets = new Map();
 
 function slot(id) {
   if (!directory.has(id)) directory.set(id, { issued: new Set(), spent: new Set() });
   return directory.get(id);
+}
+
+export function parkTickets() {
+  const saved = new Map(tickets);
+  tickets.clear();
+  return () => {
+    for (const [key, value] of saved) if (!tickets.has(key)) tickets.set(key, value);
+    saved.clear();
+  };
 }
 
 export function createVerifier(id = bytesToHex(randomBytes(8))) {
@@ -108,10 +120,12 @@ function headOf(id) {
 export function issueChallenge(verifier) {
   if (verifier?.type !== "qv-verifier@1" || !Array.isArray(verifier.issued) || !Array.isArray(verifier.spent)) return fail("verifier refused");
   const challenge = bytesToHex(randomBytes(16));
+  const ticket = hybridKeygen();
   const book = slot(verifier.id);
   book.issued.add(challenge);
+  tickets.set(challenge, ticket.secretKey);
   const head = headOf(verifier.id);
-  return { ok: true, challenge, verifier: { ...verifier, issued: [...book.issued] }, head };
+  return { ok: true, challenge, ticketPk: b64(ticket.publicKey), verifier: { ...verifier, issued: [...book.issued] }, head };
 }
 
 export function mergeVerifiers(left, right) {
@@ -147,7 +161,7 @@ export function issueCredential(claims) {
     maySpend: false,
     curve: "none",
     liveTopic: false,
-    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "the verifier object is not enough; the head file is required"],
+    limits: ["not OIDC", "not SD-JWT", "not FHE", "a different verifier refuses the proof", "a saved head file does not hold the ticket key"],
   };
   const dsa = ml_dsa87.keygen();
   const slh = slh_dsa_sha2_256f.keygen();
@@ -186,15 +200,28 @@ function verifyCredential(credential) {
   return { ok: true };
 }
 
-export function present(credential, fields, challenge, verifierId, iat) {
+export function present(credential, fields, challenge, verifierId, iat, ticketPk) {
   const verdict = verifyCredential(credential);
   if (!verdict.ok) return verdict;
-  if (!Array.isArray(fields) || fields.length < 1 || typeof challenge !== "string" || typeof verifierId !== "string" || !Number.isInteger(iat)) return fail("presentation refused");
+  if (!Array.isArray(fields) || fields.length < 1 || typeof challenge !== "string" || typeof verifierId !== "string" || !Number.isInteger(iat) || typeof ticketPk !== "string") return fail("presentation refused");
   const disclosed = [];
   for (const key of fields) {
     const index = Object.keys(credential.claims).sort().indexOf(key);
     if (index < 0 || credential.claims[key] == null) return fail("presentation refused");
     disclosed.push({ key, value: credential.claims[key], salt: credential.salts[index], proof: credential.proofs[index] });
+  }
+  let kem;
+  let sealNonce;
+  let cipher;
+  try {
+    const enc = hybridEncapsulate(unb64(ticketPk));
+    sealNonce = randomBytes(12);
+    const aad = te.encode(`qv-present@1|${challenge}|${verifierId}`);
+    kem = b64(enc.cipherText);
+    cipher = b64(gcm(enc.sharedSecret, sealNonce, aad).encrypt(te.encode(JSON.stringify(disclosed))));
+    sealNonce = b64(sealNonce);
+  } catch {
+    return fail("presentation refused");
   }
   const body = {
     type: "qv-present@1",
@@ -204,14 +231,16 @@ export function present(credential, fields, challenge, verifierId, iat) {
     iat,
     exp: iat + MAX_LIFE,
     nonce: bytesToHex(randomBytes(16)),
-    disclosed,
+    kem,
+    sealNonce,
+    cipher,
     holder: credential.holderPublic,
   };
   const presentation = { ...body, credential: publicCredential(credential), value: b64(ml_dsa87.sign(te.encode(canonical(body)), unb64(credential.holderSecret))) };
-  const hidden = Object.keys(credential.claims).filter((key) => !fields.includes(key));
   const text = JSON.stringify(presentation);
-  if (hidden.some((key) => text.includes(credential.claims[key]))) return fail("presentation leaked a hidden claim");
-  return { ok: true, presentation, detail: "Presentation binds one verifier and expires in 60 seconds." };
+  const leaked = Object.values(credential.claims).some((value) => text.includes(value));
+  if (leaked || text.includes(credential.holderSecret)) return fail("presentation leaked a claim");
+  return { ok: true, presentation, detail: "Claims are sealed to the ticket key. The head file does not hold that key." };
 }
 
 function publicCredential(credential) {
@@ -226,6 +255,8 @@ export function acceptPresentation(verifier, presentation, now, head) {
   if (head?.type !== "qv-login-head@1" || head.id !== verifier.id || !Array.isArray(head.issued) || !Array.isArray(head.spent)) return fail("head file required");
   if (!head.issued.includes(presentation.challenge)) return fail("challenge was not issued here");
   if (head.spent.includes(presentation.nonce)) return fail("login replay refused");
+  const ticket = tickets.get(presentation.challenge);
+  if (!ticket) return fail("ticket is not in this process");
   const credential = presentation.credential;
   const signed = verifyCredential(credential);
   if (!signed.ok) return signed;
@@ -238,7 +269,9 @@ export function acceptPresentation(verifier, presentation, now, head) {
     iat: presentation.iat,
     exp: presentation.exp,
     nonce: presentation.nonce,
-    disclosed: presentation.disclosed,
+    kem: presentation.kem,
+    sealNonce: presentation.sealNonce,
+    cipher: presentation.cipher,
     holder: presentation.holder,
   };
   let holderOk = false;
@@ -248,18 +281,27 @@ export function acceptPresentation(verifier, presentation, now, head) {
     holderOk = false;
   }
   if (!holderOk) return fail("login refused");
-  if (!Array.isArray(presentation.disclosed) || presentation.disclosed.length < 1) return fail("login refused");
-  for (const item of presentation.disclosed) {
+  let disclosed;
+  try {
+    const shared = hybridDecapsulate(unb64(presentation.kem), ticket);
+    const aad = te.encode(`qv-present@1|${presentation.challenge}|${presentation.verifierId}`);
+    disclosed = JSON.parse(new TextDecoder().decode(gcm(shared, unb64(presentation.sealNonce), aad).decrypt(unb64(presentation.cipher))));
+  } catch {
+    return fail("ticket is not in this process");
+  }
+  if (!Array.isArray(disclosed) || disclosed.length < 1) return fail("login refused");
+  for (const item of disclosed) {
     if (!item || typeof item.key !== "string" || typeof item.value !== "string" || typeof item.salt !== "string") return fail("login refused");
     if (!walk(leafHash(item.key, item.value, item.salt), item.proof, presentation.root)) return fail("login refused");
   }
+  tickets.delete(presentation.challenge);
   const book = slot(verifier.id);
   book.spent.add(presentation.nonce);
   book.seq = (head.seq || 0) + 1;
   const nextHead = headOf(verifier.id);
   return {
     ok: true,
-    claims: Object.fromEntries(presentation.disclosed.map((item) => [item.key, item.value])),
+    claims: Object.fromEntries(disclosed.map((item) => [item.key, item.value])),
     verifier: { ...verifier, spent: [...new Set([...verifier.spent, ...nextHead.spent])] },
     head: nextHead,
     detail: "Login accepted.",
@@ -274,9 +316,12 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   if (!issued.ok || !madeA.ok || !madeB.ok) return { ok: false, steps: [{ id: "issue", ok: false, detail: "credential refused" }], ms: 0, status: "Identity failed." };
   const challenged = issueChallenge(madeA.verifier);
   const other = issueChallenge(madeB.verifier);
-  const shown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now) : fail("presentation refused");
+  const shown = challenged.ok ? present(issued.credential, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk) : fail("presentation refused");
   const priorHead = challenged.ok ? JSON.parse(JSON.stringify(challenged.head)) : null;
-  const accepted = shown.ok && other.ok ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, challenged.head) : fail("login refused");
+  const away = shown.ok ? parkTickets() : () => {};
+  const remote = shown.ok ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, priorHead) : fail("ticket is not in this process");
+  away();
+  const accepted = shown.ok && other.ok && remote.ok === false ? acceptPresentation(challenged.verifier, shown.presentation, now + 1000, challenged.head) : fail("login refused");
   const wrong = shown.ok ? acceptPresentation(other.verifier, shown.presentation, now + 1000, other.head) : fail("wrong verifier");
   const replay = accepted.ok ? acceptPresentation(accepted.verifier, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
   const staleCopy = challenged.ok ? JSON.parse(JSON.stringify(challenged.verifier)) : null;
@@ -287,14 +332,15 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   const merged = accepted.ok ? mergeVerifiers(staleCopy, accepted.verifier) : fail("verifier refused");
   const afterMerge = merged.ok && shown.ok ? acceptPresentation(merged.verifier, shown.presentation, now + 1000, accepted.head) : fail("login replay refused");
   const text = JSON.stringify(shown.ok ? shown.presentation : {});
+  const headText = JSON.stringify(priorHead || {});
   const steps = [
-    { id: "hidden-claim", ok: shown.ok === true && !text.includes("hidden-handle") && text.includes("recovery-desk") && !text.includes(issued.credential.holderSecret), detail: "Hidden claim stayed hidden." },
+    { id: "hidden-claim", ok: shown.ok === true && !text.includes("hidden-handle") && !text.includes("recovery-desk") && !text.includes(issued.credential.holderSecret), detail: "Neither claim is in the presentation." },
     { id: "login-ok", ok: accepted.ok === true && accepted.claims.desk === "recovery-desk" && accepted.claims.handle == null, detail: "Login accepted." },
     { id: "wrong-verifier", ok: wrong.detail === "wrong verifier", detail: "Wrong verifier." },
     { id: "login-replay", ok: replay.detail === "login replay refused", detail: "Login replay refused." },
     { id: "stale-copy-inside-window", ok: clone.detail === "head file required", detail: "A verifier copy without the head file was refused." },
     { id: "loaded-head-refused", ok: loaded.detail === "login replay refused", detail: "The same copy refused the proof once it loaded the updated head." },
-    { id: "prespend-head", ok: oldHead.ok === true, detail: "A head file saved before the spend still accepts inside 60 seconds." },
+    { id: "saved-head", ok: remote.detail === "ticket is not in this process" && oldHead.detail === "ticket is not in this process" && !headText.includes("secret"), detail: "A saved head cannot read the claims. The ticket key is not in that file." },
     { id: "stale-copy-after-window", ok: expired.detail === "stale login", detail: "That copy refuses the proof after 60 seconds." },
     { id: "merged-verifier", ok: merged.ok === true && afterMerge.detail === "login replay refused", detail: "Verifier files merged." },
   ];
@@ -304,6 +350,6 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     ok,
     steps,
     ms,
-    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Head file required. Updated head refused the copy. Verifier files merged. ${ms} ms. Not OIDC. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
+    status: ok ? `Hidden claim stayed hidden. Wrong verifier. Saved head refused. Verifier files merged. ${ms} ms. Not OIDC. Not FHE.` : `Identity failed. ${steps.filter((step) => !step.ok).map((step) => step.id).join(", ")}`,
   };
 }

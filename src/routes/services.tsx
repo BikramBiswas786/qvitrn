@@ -69,7 +69,7 @@ const rows = [
     where: "Recovery",
     to: "/recovery" as const,
     price: "Not sold",
-    note: "Local send needs an alias card and a separate inbox file. Fountain frames are not UR. Login needs a head file. A pad does not open without its beacon. Not SMTP, not DNS, not OIDC, not an audit. The paid topic stamp stays ML-DSA-65.",
+    note: "A saved login head cannot read the claim. A saved alias file plus inbox file cannot open a letter. Fountain frames are not UR. A pad does not open without its beacon. Not SMTP, not DNS, not OIDC, not an audit. The paid topic stamp stays ML-DSA-65.",
   },
   {
     name: "Claimant binding and lattice note",
