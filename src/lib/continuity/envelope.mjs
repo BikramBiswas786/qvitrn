@@ -39,12 +39,17 @@ function pinEnvelopeSigner(signing) {
   ]).trust;
 }
 
-/** @param {any} [signatures] @param {any} [registry] @param {any} [trust] */
-function signerPinned(signatures, registry, trust) {
+/**
+ * 0 = not pinned; "direct" = the signing keys are pinned in the trust root; a number = reached through that many handovers.
+ * @param {any} [signatures] @param {any} [registry] @param {any} [trust] @param {any} [body]
+ * @returns {0 | "direct" | number}
+ */
+function signerPinned(signatures, registry, trust, body) {
   const dsaKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures?.mlDsa65?.keyId);
   const slhKey = registry.find(/** @param {any} [item] */ (item) => item.keyId === signatures?.slhDsa?.keyId);
-  if (!dsaKey || !slhKey) return false;
-  return isPinned(trust, `${ENVELOPE_PURPOSE}/${DSA_ID}`, unb64(dsaKey.publicKey)) && isPinned(trust, `${ENVELOPE_PURPOSE}/${SLH_ID}`, unb64(slhKey.publicKey));
+  if (!dsaKey || !slhKey) return 0;
+  if (isPinned(trust, `${ENVELOPE_PURPOSE}/${DSA_ID}`, unb64(dsaKey.publicKey)) && isPinned(trust, `${ENVELOPE_PURPOSE}/${SLH_ID}`, unb64(slhKey.publicKey))) return "direct";
+  return chainPinned(body?.lineage, body?.vaultId, unb64(dsaKey.publicKey), unb64(slhKey.publicKey), trust);
 }
 const ALLOWED_SIGNATURES = [DSA_ID, SLH_ID];
 
@@ -86,6 +91,90 @@ function hex(bytes) {
 function digestBytes(value) {
   const bytes = typeof value === "string" ? utf8(value) : value;
   return `sha384:${hex(sha384(bytes))}`;
+}
+
+export const HANDOVER_TYPE = "qv-handover@1";
+
+/** What a signer signs to name the next epoch's signer. @param {string} vaultId @param {number} epoch @param {Uint8Array} dsaPk @param {Uint8Array} slhPk */
+function handoverBytes(vaultId, epoch, dsaPk, slhPk) {
+  return utf8(`${HANDOVER_TYPE}|${vaultId}|${epoch}|${digestBytes(dsaPk)}|${digestBytes(slhPk)}`);
+}
+
+/** Key that seals the successor's secret keys: only someone holding the file key (owner, or a recovered claimant) can open it. @param {Uint8Array} dek @param {string} vaultId @param {number} epoch */
+function successorKey(dek, vaultId, epoch) {
+  return hkdf(sha384, dek, utf8(HANDOVER_TYPE), utf8(`successor|${vaultId}|${epoch}`), 32);
+}
+
+/**
+ * Make the next epoch's signing keys now. The current (pinned) signer signs a handover naming them; their
+ * secret keys are sealed under the file key. A settlement opens them and signs with keys the owner's
+ * trust root reaches through the handover chain.
+ * @param {Uint8Array} dek @param {string} vaultId @param {number} epoch @param {any} signing
+ */
+function makeSuccessor(dek, vaultId, epoch, signing) {
+  const dsa = ml_dsa65.keygen();
+  const slh = slh_dsa_sha2_128f.keygen();
+  const secret = new Uint8Array(dsa.secretKey.length + slh.secretKey.length);
+  secret.set(dsa.secretKey, 0);
+  secret.set(slh.secretKey, dsa.secretKey.length);
+  const nonce = random(12);
+  const sealed = gcm(successorKey(dek, vaultId, epoch), nonce, utf8(HANDOVER_TYPE)).encrypt(secret);
+  secret.fill(0);
+  const message = handoverBytes(vaultId, epoch, dsa.publicKey, slh.publicKey);
+  return {
+    type: HANDOVER_TYPE,
+    epoch,
+    signer: { dsaPk: b64(signing.dsaPk), slhPk: b64(signing.slhPk) },
+    next: { dsaPk: b64(dsa.publicKey), slhPk: b64(slh.publicKey) },
+    signatures: { mlDsa65: b64(ml_dsa65.sign(message, signing.dsaSk)), slhDsa: b64(slh_dsa_sha2_128f.sign(message, signing.slhSk)) },
+    sealed: { nonce: b64(nonce), cipher: b64(sealed) },
+  };
+}
+
+/** Open the successor's secret keys with the file key. @param {any} envelope @param {Uint8Array} dek */
+function openSuccessor(envelope, dek) {
+  const s = envelope?.successor;
+  if (!s || s.type !== HANDOVER_TYPE) return null;
+  try {
+    const secret = gcm(successorKey(dek, envelope.vaultId, s.epoch), unb64(s.sealed.nonce), utf8(HANDOVER_TYPE)).decrypt(unb64(s.sealed.cipher));
+    const dsaSk = secret.slice(0, 4032);
+    const slhSk = secret.slice(4032);
+    const epoch = envelope.epoch + 1;
+    return { dsaId: `dsa-e${epoch}`, dsaPk: unb64(s.next.dsaPk), dsaSk, slhId: `slh-e${epoch}`, slhPk: unb64(s.next.slhPk), slhSk };
+  } catch {
+    return null;
+  }
+}
+
+/** The public part of a handover, as carried in a later envelope's lineage. @param {any} s */
+function handoverPublic(s) {
+  return { type: HANDOVER_TYPE, epoch: s.epoch, signer: s.signer, next: s.next, signatures: s.signatures };
+}
+
+/**
+ * Walk the handover chain: the first signer must be pinned in the trust root, each handover must be signed by
+ * its signer over the next keys, and the last named keys must be the keys that signed this envelope.
+ * @param {any} lineage @param {string} vaultId @param {Uint8Array} dsaPk @param {Uint8Array} slhPk @param {any} trust
+ */
+function chainPinned(lineage, vaultId, dsaPk, slhPk, trust) {
+  if (!Array.isArray(lineage) || !lineage.length) return 0;
+  const first = lineage[0];
+  try {
+    if (!isPinned(trust, `${ENVELOPE_PURPOSE}/${DSA_ID}`, unb64(first.signer.dsaPk)) || !isPinned(trust, `${ENVELOPE_PURPOSE}/${SLH_ID}`, unb64(first.signer.slhPk))) return 0;
+    for (let i = 0; i < lineage.length; i += 1) {
+      const h = lineage[i];
+      if (h?.type !== HANDOVER_TYPE) return 0;
+      if (i > 0 && (h.signer.dsaPk !== lineage[i - 1].next.dsaPk || h.signer.slhPk !== lineage[i - 1].next.slhPk || h.epoch <= lineage[i - 1].epoch)) return 0;
+      const message = handoverBytes(vaultId, h.epoch, unb64(h.next.dsaPk), unb64(h.next.slhPk));
+      if (!ml_dsa65.verify(unb64(h.signatures.mlDsa65), message, unb64(h.signer.dsaPk))) return 0;
+      if (!slh_dsa_sha2_128f.verify(unb64(h.signatures.slhDsa), message, unb64(h.signer.slhPk))) return 0;
+    }
+    const last = lineage[lineage.length - 1];
+    if (last.next.dsaPk !== b64(dsaPk) || last.next.slhPk !== b64(slhPk)) return 0;
+  } catch {
+    return 0;
+  }
+  return lineage.length;
 }
 
 /**
@@ -587,6 +676,7 @@ function publicBody(input) {
     previousEnvelopeDigest: input.previousEnvelopeDigest,
     spentAuthorizations: input.spentAuthorizations ?? [],
     recoveryReceipt: input.recoveryReceipt ?? null,
+    ...(input.lineage ? { lineage: input.lineage } : {}),
     anchor: {
       mode: "local-synthetic",
       digest: null,
@@ -606,8 +696,9 @@ function publicBody(input) {
   };
 }
 
-/** @param {any} [body] @param {any} [signing] @param {any} [pad] @param {any} [beacon] @param {any} [witness] */
-function finishEnvelope(body, signing, pad, beacon, witness) {
+/** @param {any} [body] @param {any} [signing] @param {any} [pad] @param {any} [beacon] @param {any} [witness] @param {Uint8Array} [dek] */
+function finishEnvelope(body, signing, pad, beacon, witness, dek) {
+  if (dek) body = { ...body, successor: makeSuccessor(dek, body.vaultId, body.epoch, signing) };
   const digest = digestBytes(utf8(canonical(body)));
   const signed = { ...body, anchor: { ...body.anchor, digest } };
   const signatures = signBody(signed, signing);
@@ -659,6 +750,7 @@ export async function createSession(plaintext = "synthetic-canary-qvitrn") {
     recovery.pad,
     recovery.beacon,
     recovery.witness,
+    dek,
   );
   return {
     label: "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER",
@@ -808,6 +900,7 @@ export async function rotateRecipient(session) {
     recovery.pad,
     recovery.beacon,
     recovery.witness,
+    session.dek,
   );
   session.primarySk = nextKeys.secretKey;
   session.primaryPk = nextKeys.publicKey;
@@ -857,6 +950,7 @@ export async function compromise(session) {
     recovery.pad,
     recovery.beacon,
     recovery.witness,
+    dek,
   );
   envelope.supersedes = oldDigest;
   session.epochPad = recovery.pad;
@@ -909,7 +1003,8 @@ export function verifyBundle(bundle, trust) {
   }
   const pre = { ...body, anchor: { ...body.anchor, digest: null } };
   const signature = verifySignatures(body, signatures, body.registry ?? []);
-  const pinned = trust ? signerPinned(signatures, body.registry ?? [], trust) : false;
+  const pinnedBy = trust ? signerPinned(signatures, body.registry ?? [], trust, body) : 0;
+  const pinned = Boolean(pinnedBy);
   const checks = {
     package_integrity: envelopeDigest === digestBytes(utf8(canonicalBody)) && body.anchor?.digest === digestBytes(utf8(canonical(pre))),
     both_signatures: signature.ok,
@@ -921,7 +1016,7 @@ export function verifyBundle(bundle, trust) {
   const ok = Boolean(checks.package_integrity && checks.both_signatures && (!trust || pinned));
   let detail = signature.ok ? "both demo signatures matched the canonical envelope" : signature.detail;
   if (signature.ok && trust && !pinned) detail = "envelope signing keys are not pinned in your trust root";
-  else if (signature.ok && trust) detail = `${detail}; signing keys pinned to trust root ${shortOwner(trust)}`;
+  else if (signature.ok && trust) detail = pinnedBy === "direct" ? `${detail}; signing keys pinned to trust root ${shortOwner(trust)}` : `${detail}; signing keys reached from trust root ${shortOwner(trust)} through ${pinnedBy} signed handover${pinnedBy === 1 ? "" : "s"}`;
   else if (signature.ok) detail = `${detail}; ${SELF_CONSISTENT}`;
   return {
     ok,
@@ -1132,6 +1227,7 @@ export async function createOwnerPack(plaintext, cards) {
     recovery.pad,
     recovery.beacon,
     recovery.witness,
+    dek,
   );
   const padShares = padShareFiles(vaultId, 1, recovery.padShares);
   const beaconShares = beaconShareFiles(vaultId, 1, recovery.beaconShares);
@@ -1347,15 +1443,18 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
   if (guardians.length !== 3) return refuse("settlement needs three active guardian public keys");
   const epoch = envelope.epoch + 1;
   const primary = ml_kem768.keygen();
-  const dsa = ml_dsa65.keygen();
-  const slh = slh_dsa_sha2_128f.keygen();
-  const signing = {
+  // Sign the new epoch with the successor keys the previous (pinned) signer named and sealed under the file key.
+  // Packs made before handovers existed have no successor: fresh keys, and the pass stays self-consistent only.
+  const handed = openSuccessor(envelope, opened.dek);
+  const lineage = handed ? [...(Array.isArray(envelope.lineage) ? envelope.lineage : []), handoverPublic(envelope.successor)] : undefined;
+  const fresh = handed ? null : { dsa: ml_dsa65.keygen(), slh: slh_dsa_sha2_128f.keygen() };
+  const signing = handed ?? {
     dsaId: `dsa-e${epoch}`,
-    dsaPk: dsa.publicKey,
-    dsaSk: dsa.secretKey,
+    dsaPk: /** @type {any} */ (fresh).dsa.publicKey,
+    dsaSk: /** @type {any} */ (fresh).dsa.secretKey,
     slhId: `slh-e${epoch}`,
-    slhPk: slh.publicKey,
-    slhSk: slh.secretKey,
+    slhPk: /** @type {any} */ (fresh).slh.publicKey,
+    slhSk: /** @type {any} */ (fresh).slh.secretKey,
   };
   const recipient = { id: `holder-e${epoch}`, publicKey: primary.publicKey, fingerprint: fingerprint(primary.publicKey) };
   const registry = (envelope.registry || []).map(/** @param {any} [item] */ (item) => {
@@ -1394,11 +1493,13 @@ export async function settleRecovery(publicPack, releases, claimantSecretKey, ep
       previousEnvelopeDigest: envelope.envelopeDigest,
       spentAuthorizations: [recoveryReceipt],
       recoveryReceipt,
+      lineage,
     }),
     signing,
     recovery.pad,
     recovery.beacon,
     recovery.witness,
+    opened.dek,
   );
   const verdict = verifyBundle({ envelope: next });
   if (!verdict.ok) return refuse(verdict.detail || "settled envelope did not verify");
@@ -1720,6 +1821,7 @@ export async function revokeAndReshare(session, index) {
     recovery.pad,
     recovery.beacon,
     recovery.witness,
+    session.dek,
   );
   session.epoch = epoch;
   session.epochPad = recovery.pad;
@@ -1800,6 +1902,7 @@ export async function revokeGuardianAndReshare(publicPack, ownerKey, ownerSignin
     recovery.pad,
     recovery.beacon,
     recovery.witness,
+    dek,
   );
   const verdict = verifyBundle({ envelope: next });
   if (!verdict.ok) return refuse(verdict.detail || "reshared envelope did not verify");

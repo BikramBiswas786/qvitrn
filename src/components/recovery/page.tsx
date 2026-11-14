@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CategoryDesks } from "@/components/recovery/desks";
-import { applySpentLog, authorizeFromOwner, createClaimant, createGuardianIdentity, createOwnerPack, legacyLostKey, openPackWithOwnerKey, releaseFromIdentity, revokeGuardianAndReshare, settleRecovery, spentLogFromReleases } from "@/lib/continuity/envelope.mjs";
+import { applySpentLog, authorizeFromOwner, createClaimant, createGuardianIdentity, createOwnerPack, legacyLostKey, openPackWithOwnerKey, releaseFromIdentity, revokeGuardianAndReshare, settleRecovery, spentLogFromReleases, verifyBundle } from "@/lib/continuity/envelope.mjs";
 import { snapshot } from "@/lib/readiness/snapshot.mjs";
 import { ModelPanel } from "@/components/models/model-panel";
 
@@ -299,7 +299,9 @@ export function RecoveryPage() {
         setError(settled.detail ?? "settlement failed");
         return;
       }
-      setPack({ ok: true, publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning, epochPad: settled.epochPad });
+      const ownerTrust = pack?.trust;
+      const signer = ownerTrust ? verifyBundle({ envelope: settled.publicPack.envelope }, ownerTrust) : null;
+      setPack({ ok: true, publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning, epochPad: settled.epochPad, trust: ownerTrust });
       writeRole("owner", { publicPack: settled.publicPack, ownerKey: settled.ownerKey, ownerSigning: settled.ownerSigning });
       writeRole("successor", settled.publicPack);
       rememberShares(settled.padShares);
@@ -310,7 +312,7 @@ export function RecoveryPage() {
       downloadJson("recovery-receipt.json", settled.receipt);
       const logged = spentLogFromReleases(releases);
       if (logged.ok) downloadJson("spent-log.json", logged.log);
-      setProfileNote(`${settled.detail} The stored pad shares were replaced. Two saved shares from the old epoch still open that old envelope. One does not. The settled pack is signed by keys made during settlement, so its signer check is self-consistent only until a new owner pins them.`);
+      setProfileNote(`${settled.detail} The stored pad shares were replaced. Two saved shares from the old epoch still open that old envelope. One does not. ${signer?.ok ? `Signer check: ${signer.detail}.` : "The settled pack is signed by the successor keys the previous signer named and sealed under the file key; with the owner's trust root its signer check is pinned through a signed handover."}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "settlement input was not usable");
     }
