@@ -2,12 +2,15 @@
 /**
  * qv-localnet@1
  * SMTP, DNS, and an OIDC token endpoint bound to 127.0.0.1.
+ * The token endpoint needs client_secret_basic and an S256 PKCE verifier, and returns an ML-DSA-87 ID token
+ * whose key is published at /jwks and pinned in the issuer's trust root.
  * Not a public MX. Not public DNS. Not a public issuer.
  */
 import dgram from "node:dgram";
 import http from "node:http";
 import net from "node:net";
-import { redeemAuthCode } from "./identity.mjs";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createIdIssuer, redeemAuthCode, signIdToken } from "./identity.mjs";
 import { verifyCard } from "./aliascard.mjs";
 import { verifyDirectory } from "./smtp.mjs";
 
@@ -137,6 +140,20 @@ export function listenLocal(directory, trust, options = {}) {
   }
   const signed = verifyDirectory(directory, trust);
   if (!signed.ok) return Promise.resolve(signed);
+  const issuerKeys = options.issuer ?? createIdIssuer();
+  const clients = options.clients ?? { "qv-local-client": randomBytes(24).toString("base64url") };
+  const digest = (text) => createHash("sha256").update(String(text)).digest();
+  const clientOk = (header) => {
+    if (typeof header !== "string" || !header.startsWith("Basic ")) return null;
+    const raw = Buffer.from(header.slice(6), "base64").toString("utf8");
+    const cut = raw.indexOf(":");
+    if (cut < 1) return null;
+    const id = decodeURIComponent(raw.slice(0, cut));
+    const secret = decodeURIComponent(raw.slice(cut + 1));
+    const known = Object.prototype.hasOwnProperty.call(clients, id) ? clients[id] : null;
+    const same = timingSafeEqual(digest(secret), digest(known ?? randomBytes(24).toString("hex")));
+    return known && same ? id : null;
+  };
   const smtp = net.createServer((socket) => smtpSession(socket, directory));
   const dns = dgram.createSocket("udp4");
   dns.on("message", (query, remote) => {
@@ -151,20 +168,45 @@ export function listenLocal(directory, trust, options = {}) {
       response.end(JSON.stringify({
         issuer,
         token_endpoint: `${issuer}/token`,
+        jwks_uri: `${issuer}/jwks`,
         response_types_supported: ["code"],
         grant_types_supported: ["authorization_code"],
+        token_endpoint_auth_methods_supported: ["client_secret_basic"],
+        code_challenge_methods_supported: ["S256"],
         id_token_signing_alg_values_supported: ["ML-DSA-87"],
         subject_types_supported: ["public"],
       }));
       return;
     }
+    if (request.method === "GET" && request.url === "/jwks") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(issuerKeys.jwks));
+      return;
+    }
     if (request.method === "POST" && request.url === "/token") {
       const raw = await readBody(request);
+      const clientId = clientOk(request.headers.authorization);
+      if (!clientId) {
+        response.writeHead(401, { "content-type": "application/json", "www-authenticate": 'Basic realm="qvitrn.local"' });
+        response.end(JSON.stringify({ error: "invalid_client" }));
+        return;
+      }
       const params = new URLSearchParams(raw);
-      const code = params.get("code") || "";
-      const redeemed = redeemAuthCode(code, { type: "qv-verifier@1", id: params.get("verifier") || "" });
-      response.writeHead(redeemed.ok ? 200 : 400, { "content-type": "application/json" });
-      response.end(JSON.stringify(redeemed.ok ? { access_token: redeemed.challenge, token_type: "bearer" } : { error: "invalid_grant" }));
+      if (params.get("grant_type") !== "authorization_code") {
+        response.writeHead(400, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: "unsupported_grant_type" }));
+        return;
+      }
+      const redeemed = redeemAuthCode(params.get("code") || "", { type: "qv-verifier@1", id: params.get("verifier") || "" }, { clientId, codeVerifier: params.get("code_verifier") || "" });
+      if (!redeemed.ok) {
+        response.writeHead(400, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: "invalid_grant", error_description: redeemed.detail }));
+        return;
+      }
+      const iat = Math.floor(Date.now() / 1000);
+      const idToken = signIdToken(issuerKeys, { iss: `http://${host}`, aud: clientId, sub: redeemed.verifierId, iat, exp: iat + 300 });
+      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      response.end(JSON.stringify({ access_token: redeemed.challenge, token_type: "Bearer", expires_in: 300, id_token: idToken }));
       return;
     }
     response.writeHead(404);
@@ -182,6 +224,8 @@ export function listenLocal(directory, trust, options = {}) {
             smtpPort,
             dnsPort,
             httpPort,
+            issuerTrust: issuerKeys.trust,
+            clients,
             detail: "Mail, name lookup, and sign-in endpoints are on 127.0.0.1. Not the public internet.",
             close() {
               smtp.close();

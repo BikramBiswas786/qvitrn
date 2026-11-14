@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import dgram from "node:dgram";
 import test from "node:test";
-import { createVerifier, issueAuthCode } from "./identity.mjs";
+import { createVerifier, issueAuthCode, pkcePair, verifyIdToken } from "./identity.mjs";
 import { dnsLabelOf, dnsQuery, listenLocal, smtpExchange } from "./localnet.mjs";
 import { createAlias, hostDirectory, publishAlias } from "./post.mjs";
 
@@ -59,20 +59,34 @@ test("localhost SMTP, DNS, and the token endpoint answer only this directory", a
     const doc = await discovery.json();
     assert.equal(doc.issuer, `http://127.0.0.1:${bound.httpPort}`);
     assert.deepEqual(doc.id_token_signing_alg_values_supported, ["ML-DSA-87"]);
+    assert.deepEqual(doc.code_challenge_methods_supported, ["S256"]);
+    assert.deepEqual(doc.token_endpoint_auth_methods_supported, ["client_secret_basic"]);
+    const base = `http://127.0.0.1:${bound.httpPort}`;
+    const [clientId, secret] = Object.entries(bound.clients)[0];
+    const basic = (id, pass) => `Basic ${Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(pass)}`).toString("base64")}`;
+    const post = (auth, fields) => fetch(`${base}/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...(auth ? { authorization: auth } : {}) }, body: new URLSearchParams(fields) });
     const verifier = createVerifier("verifier-local");
-    const coded = issueAuthCode(verifier.verifier, "challenge-local");
-    const first = await fetch(`http://127.0.0.1:${bound.httpPort}/token`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ code: coded.code, verifier: verifier.verifier.id }),
-    });
+    const pkce = pkcePair();
+    const coded = issueAuthCode(verifier.verifier, "challenge-local", { clientId, codeChallenge: pkce.codeChallenge });
+    const fields = { grant_type: "authorization_code", code: coded.code, verifier: verifier.verifier.id, code_verifier: pkce.codeVerifier };
+    assert.equal((await post(null, fields)).status, 401, "no client auth");
+    assert.equal((await post(basic(clientId, "wrong-secret"), fields)).status, 401, "wrong client secret");
+    const first = await post(basic(clientId, secret), fields);
     assert.equal(first.status, 200);
-    const again = await fetch(`http://127.0.0.1:${bound.httpPort}/token`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ code: coded.code, verifier: verifier.verifier.id }),
-    });
+    const tokens = await first.json();
+    const jwks = await (await fetch(`${base}/jwks`)).json();
+    const checked = verifyIdToken(tokens.id_token, jwks, bound.issuerTrust, { iss: base, aud: clientId });
+    assert.equal(checked.ok, true, checked.detail);
+    const parts = tokens.id_token.split(".");
+    const tampered = `${parts[0]}.${Buffer.from(JSON.stringify({ ...checked.claims, sub: "admin" })).toString("base64url")}.${parts[2]}`;
+    assert.equal(verifyIdToken(tampered, jwks, bound.issuerTrust, { iss: base, aud: clientId }).ok, false);
+    const again = await post(basic(clientId, secret), fields);
     assert.equal(again.status, 400);
+    const pkce2 = pkcePair();
+    const coded2 = issueAuthCode(verifier.verifier, "challenge-local-2", { clientId, codeChallenge: pkce2.codeChallenge });
+    const wrongPkce = await post(basic(clientId, secret), { ...fields, code: coded2.code, code_verifier: pkcePair().codeVerifier });
+    assert.equal(wrongPkce.status, 400);
+    assert.equal((await wrongPkce.json()).error_description, "PKCE check refused");
     assert.match(bound.detail, /Not the public internet/);
   } finally {
     bound.close();

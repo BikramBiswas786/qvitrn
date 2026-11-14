@@ -10,7 +10,7 @@
  * An authorization code is redeemed once in this process. A saved code string is not enough.
  * The ticket bytes are wiped after accept. Not a public issuer. Not FHE. Not an audit.
  */
-import { createSigner, foreignTrust, pinnedDual } from "../trust/trust.mjs";
+import { createSigner, foreignTrust, isPinned, pinnedDual } from "../trust/trust.mjs";
 import { gcm } from "@noble/ciphers/aes.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
@@ -293,11 +293,26 @@ function readSd(compact, publicKey, root, holder) {
   return disclosed.length > 0 ? disclosed : null;
 }
 
-export function issueAuthCode(verifier, challenge) {
+const tx = new TextEncoder();
+const b64url = (bytes) => b64urlBytes(bytes);
+
+/** RFC 7636 S256: a fresh code verifier and its challenge. */
+export function pkcePair() {
+  const codeVerifier = b64url(randomBytes(32));
+  return { codeVerifier, codeChallenge: b64url(sha256(tx.encode(codeVerifier))), method: "S256" };
+}
+
+/**
+ * Issue a one-time authorization code bound to a client id and an S256 PKCE challenge.
+ * @param {{ clientId: string, codeChallenge: string, method?: string }} client
+ */
+export function issueAuthCode(verifier, challenge, client) {
   if (verifier?.type !== "qv-verifier@1" || typeof challenge !== "string") return fail("code refused");
+  if (typeof client?.clientId !== "string" || client.clientId.length < 3) return fail("client id required");
+  if ((client.method ?? "S256") !== "S256" || typeof client.codeChallenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(client.codeChallenge)) return fail("S256 code challenge required");
   const code = bytesToHex(randomBytes(16));
-  codes.set(code, { verifierId: verifier.id, challenge });
-  return { ok: true, code, detail: "Authorization code. It is not in the head file." };
+  codes.set(code, { verifierId: verifier.id, challenge, clientId: client.clientId, codeChallenge: client.codeChallenge });
+  return { ok: true, code, detail: "Authorization code bound to one client and one PKCE challenge. It is not in the head file." };
 }
 
 export function parkCodes() {
@@ -309,12 +324,74 @@ export function parkCodes() {
   };
 }
 
-export function redeemAuthCode(code, verifier) {
+/**
+ * Redeem a code once. The code is burned on the first attempt, right or wrong.
+ * @param {{ clientId: string, codeVerifier: string }} proof
+ */
+export function redeemAuthCode(code, verifier, proof) {
   if (typeof code !== "string" || verifier?.type !== "qv-verifier@1") return fail("code refused");
   const row = codes.get(code);
   if (!row || row.verifierId !== verifier.id) return fail("code is not in this process");
   codes.delete(code);
-  return { ok: true, challenge: row.challenge, detail: "Code redeemed once." };
+  if (proof?.clientId !== row.clientId) return fail("client refused");
+  if (typeof proof?.codeVerifier !== "string" || !/^[A-Za-z0-9._~-]{43,128}$/.test(proof.codeVerifier) || b64url(sha256(tx.encode(proof.codeVerifier))) !== row.codeChallenge) return fail("PKCE check refused");
+  return { ok: true, challenge: row.challenge, clientId: row.clientId, verifierId: row.verifierId, detail: "Code redeemed once." };
+}
+
+export const ID_TOKEN_PURPOSE = "oidc-issuer";
+
+/** A local sign-in issuer whose ML-DSA-87 ID-token key is pinned in its own trust root. */
+export function createIdIssuer() {
+  const signer = createSigner(ID_TOKEN_PURPOSE);
+  const kid = bytesToHex(sha256(signer.dsa.publicKey)).slice(0, 16);
+  return { signer, kid, trust: signer.trust, jwks: { keys: [{ kty: "AKP", alg: "ML-DSA-87", use: "sig", kid, pub: b64url(signer.dsa.publicKey) }] } };
+}
+
+/** Compact JWS with alg ML-DSA-87. */
+export function signIdToken(issuer, claims) {
+  const header = b64url(tx.encode(JSON.stringify({ alg: "ML-DSA-87", typ: "JWT", kid: issuer.kid })));
+  const payload = b64url(tx.encode(JSON.stringify(claims)));
+  const input = `${header}.${payload}`;
+  return `${input}.${b64url(ml_dsa87.sign(tx.encode(input), issuer.signer.dsa.secretKey))}`;
+}
+
+/**
+ * Check an ID token against a JWKS whose key is pinned in `trust`, plus issuer, audience, and time.
+ * @param {{ iss: string, aud: string, now?: number }} expect
+ */
+export function verifyIdToken(token, jwks, trust, expect) {
+  if (typeof token !== "string") return fail("id token refused");
+  const parts = token.split(".");
+  if (parts.length !== 3) return fail("id token refused");
+  let header;
+  let claims;
+  try {
+    header = JSON.parse(new TextDecoder().decode(unb64url(parts[0])));
+    claims = JSON.parse(new TextDecoder().decode(unb64url(parts[1])));
+  } catch {
+    return fail("id token refused");
+  }
+  if (header?.alg !== "ML-DSA-87") return fail("id token algorithm refused");
+  const jwk = jwks?.keys?.find((key) => key.kid === header.kid && key.alg === "ML-DSA-87" && key.kty === "AKP");
+  if (!jwk) return fail("id token key not found");
+  let pk;
+  try {
+    pk = unb64url(jwk.pub);
+  } catch {
+    return fail("id token key not found");
+  }
+  if (!isPinned(trust, `${ID_TOKEN_PURPOSE}/ML-DSA-87`, pk)) return fail("id token key is not pinned in your trust root");
+  let signed = false;
+  try {
+    signed = ml_dsa87.verify(unb64url(parts[2]), tx.encode(`${parts[0]}.${parts[1]}`), pk);
+  } catch {
+    signed = false;
+  }
+  if (!signed) return fail("id token signature refused");
+  const now = Math.floor((expect?.now ?? Date.now()) / 1000);
+  if (claims.iss !== expect?.iss || claims.aud !== expect?.aud) return fail("id token issuer or audience refused");
+  if (!Number.isInteger(claims.exp) || claims.exp < now || !Number.isInteger(claims.iat) || claims.iat > now + 60) return fail("id token expired");
+  return { ok: true, claims };
 }
 
 /**
@@ -461,12 +538,26 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
   const expired = shown.ok && staleCopy ? acceptPresentation(JSON.parse(JSON.stringify(staleCopy)), shown.presentation, now + MAX_LIFE + 1, priorHead, issued.trust) : fail("stale login");
   const merged = accepted.ok ? mergeVerifiers(staleCopy, accepted.verifier) : fail("verifier refused");
   const afterMerge = merged.ok && shown.ok ? acceptPresentation(merged.verifier, shown.presentation, now + 1000, accepted.head, issued.trust) : fail("login replay refused");
-  const coded = challenged.ok ? issueAuthCode(madeA.verifier, challenged.challenge) : fail("code refused");
+  const pkce = pkcePair();
+  const client = { clientId: "qv-local-client", codeChallenge: pkce.codeChallenge };
+  const proof = { clientId: "qv-local-client", codeVerifier: pkce.codeVerifier };
+  const noPkce = challenged.ok ? issueAuthCode(madeA.verifier, challenged.challenge, { clientId: "qv-local-client" }) : fail("S256 code challenge required");
+  const coded = challenged.ok ? issueAuthCode(madeA.verifier, challenged.challenge, client) : fail("code refused");
   const codeAway = coded.ok ? parkCodes() : () => {};
-  const codeRemote = coded.ok ? redeemAuthCode(coded.code, madeA.verifier) : fail("code is not in this process");
+  const codeRemote = coded.ok ? redeemAuthCode(coded.code, madeA.verifier, proof) : fail("code is not in this process");
   codeAway();
-  const codeOnce = coded.ok && codeRemote.ok === false ? redeemAuthCode(coded.code, madeA.verifier) : fail("code refused");
-  const codeAgain = codeOnce.ok ? redeemAuthCode(coded.code, madeA.verifier) : fail("code refused");
+  const codeOnce = coded.ok && codeRemote.ok === false ? redeemAuthCode(coded.code, madeA.verifier, proof) : fail("code refused");
+  const codeAgain = codeOnce.ok ? redeemAuthCode(coded.code, madeA.verifier, proof) : fail("code refused");
+  const stolen = challenged.ok ? issueAuthCode(madeA.verifier, challenged.challenge, client) : fail("code refused");
+  const stolenTry = stolen.ok ? redeemAuthCode(stolen.code, madeA.verifier, { clientId: "qv-local-client", codeVerifier: pkcePair().codeVerifier }) : fail("PKCE check refused");
+  const stolenRetry = stolen.ok ? redeemAuthCode(stolen.code, madeA.verifier, proof) : fail("code is not in this process");
+  const otherClient = challenged.ok ? issueAuthCode(madeA.verifier, challenged.challenge, client) : fail("code refused");
+  const otherTry = otherClient.ok ? redeemAuthCode(otherClient.code, madeA.verifier, { clientId: "someone-else", codeVerifier: pkce.codeVerifier }) : fail("client refused");
+  const idIssuer = createIdIssuer();
+  const idToken = signIdToken(idIssuer, { iss: "http://127.0.0.1", aud: "qv-local-client", sub: madeA.verifier.id, iat: Math.floor(now / 1000), exp: Math.floor(now / 1000) + 300 });
+  const idOk = verifyIdToken(idToken, idIssuer.jwks, idIssuer.trust, { iss: "http://127.0.0.1", aud: "qv-local-client", now });
+  const strangerIssuer = createIdIssuer();
+  const idForged = verifyIdToken(signIdToken(strangerIssuer, { iss: "http://127.0.0.1", aud: "qv-local-client", sub: "x", iat: Math.floor(now / 1000), exp: Math.floor(now / 1000) + 300 }), strangerIssuer.jwks, idIssuer.trust, { iss: "http://127.0.0.1", aud: "qv-local-client", now });
   const text = JSON.stringify(shown.ok ? shown.presentation : {});
   const headText = JSON.stringify(priorHead || {});
   const foreignShown = challenged.ok ? present(wallet, ["desk"], challenged.challenge, madeA.verifier.id, now, challenged.ticketPk, foreignTrust()) : fail("presentation refused");
@@ -482,6 +573,8 @@ export async function rehearseIdentity(now = 1_700_000_000_000) {
     { id: "saved-head", ok: remote.detail === "ticket is not in this process" && oldHead.detail === "ticket is not in this process" && !headText.includes("secret"), detail: "A saved head cannot read the claims. The ticket key is not in that file." },
     { id: "stale-copy-after-window", ok: expired.detail === "stale login", detail: "That copy refuses the proof after 60 seconds." },
     { id: "auth-code", ok: codeRemote.detail === "code is not in this process" && codeOnce.detail === "Code redeemed once." && codeAgain.detail === "code is not in this process", detail: "A saved code was refused until this process redeemed it once." },
+    { id: "pkce-and-client", ok: noPkce.detail === "S256 code challenge required" && stolenTry.detail === "PKCE check refused" && stolenRetry.detail === "code is not in this process" && otherTry.detail === "client refused", detail: "A code needs an S256 challenge. A wrong code verifier or another client is refused, and the code is burned on that first try." },
+    { id: "id-token-pinned", ok: idOk.ok === true && idForged.detail === "id token key is not pinned in your trust root", detail: "The ID token is signed with ML-DSA-87. A token from an issuer your trust root doesn't pin is refused." },
     { id: "merged-verifier", ok: merged.ok === true && afterMerge.detail === "login replay refused", detail: "Verifier files merged." },
   ];
   const ok = steps.every((step) => step.ok);
