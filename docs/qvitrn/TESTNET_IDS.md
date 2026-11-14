@@ -52,7 +52,7 @@ PQFAUCET_ASSOCIATE_TX=0xe30144175c5262e5708ba3fa97ff11daa258f827874423031e10e3ed
 PQFAUCET_DESK=0.0.10015230                # only caller of claim()
 PQFAUCET_GUARDIANS=0.0.10015230,0.0.11353312,0.0.11353344   # any 1 pauses; 2 of 3 for everything else
 PQFAUCET_SUPERSEDED=0.0.11382663,0.0.11382682               # test deploys, emptied by 2-of-3 withdraws
-PQFAUCET_GATE_EVM=0x2fe108246ebff690629837415473e39294914e61 # PQSpendGate 0.0.11380194 real EVM address (long-zero is refused by HTS)
+PQFAUCET_GATE_EVM=0x2fe108246ebff690629837415473e39294914e61 # HISTORICAL: PQSpendGate v1 0.0.11380194, RETIRED 14 Nov 2026; current gate is v2 below
 ```
 
 | Item | Value |
@@ -77,3 +77,19 @@ PQFAUCET2_GUARDIANS=0.0.10015230,0.0.11353312,0.0.11353344
 PQFAUCET_V1=0.0.11382694                  # paused, 0 HBAR / 0 QVUSD (migrated to v2)
 HEDERA_BACKUP_DESK_ID=0.0.11383399        # Vercel env; HEDERA_BACKUP_DESK_KEY is a sensitive env var
 ```
+
+## Current as of 14 Nov 2026: gate v2, side and witness topics, swap; v1 retired
+
+All checked on the testnet mirror on 14 Nov 2026 (topics: `admin_key` null, not deleted; contracts: not deleted). No private keys.
+
+```text
+PQSPENDGATE2_CONTRACT=0.0.11384074          # CURRENT spend gate, EVM 0x276c25d2a7aa3c6c95c8d86027da8f1d854f28da, deploy tx 0x53d749d4d2193bc52c44b0290815cfed3775ac9bead8171a1d392d2c67fe99b7 (docs/qvitrn/gate-v2/deployed.json)
+PQSPENDGATE2_LIMITS=maxPerSpend 5, maxPerDay 60; treasury PQFaucet2 0.0.11383404
+SIDE_TOPIC_ID=0.0.11384090                  # CURRENT side topic (onboard, spend), no admin key, submit key 1 of [operator, backup desk]; tx 0.0.10015230@1794246933.435347144
+WITNESS_TOPIC_ID=0.0.11384804               # CURRENT seal witness (MATERIAL_TOPIC_ID in src/lib/qvitrn/constants.ts), memo q-vitrn/witness@1, no admin key
+LEGACY_MATERIAL_TOPIC_ID=0.0.11381220       # earlier witness topic; seals on it still verify; its admin key (2 of 3) cannot be removed
+HBAR_QVUSD_SWAP_CONTRACT=0.0.11389755       # HbarQvusdSwap (contracts/HbarQvusdSwap.sol), EVM 0x8b9c956C0e55a11A3219A7067802DA3eCf827993, fixed rate, not an AMM (public/papers/hbar-swap.json)
+PQSPENDGATE_V1=0.0.11380194                 # RETIRED 14 Nov 2026 12:30-12:42 IST: totalCredit 0, QVUSD 0, credit() needs backing so it cannot hold credit again (docs/qvitrn/gate-v2/V1-RETIRED.md)
+```
+
+Older records (evidence JSON under `docs/qvitrn/seal-runs/` and `docs/qvitrn/final-round/`) name gate `0.0.11380194` and side topic `0.0.11380093`: they are what the site returned at the time and are kept as recorded.

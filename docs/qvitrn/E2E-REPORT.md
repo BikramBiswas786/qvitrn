@@ -35,7 +35,7 @@ Gate: PQSpendGate2 `0.0.11384074` is the live gate. The old PQSpendGate v1 `0.0.
 
 ### Open (owner)
 
-- Operator `0.0.10015230` holds about 79 HBAR, so the paid vault copy is paused by its reserve until a refill. Most of the drop was FILEAPPEND fees from paid copies (305 HBAR across 48 appends in this round's E2E).
+- Operator `0.0.10015230` holds about 79 HBAR. The paid vault copy is not paused outright: it is refused, before payment, only above a size. The largest copy the desk will open is the size whose append fees still leave `VAULT_RESERVE_HBAR` (60) on the operator (`maxOpenBytes` from `GET /api/vault?copy=<bytes>`; 8,192 bytes at about 77 HBAR on 14 Nov 14:45 IST), and the daily cap of 4 copies per 24 h also applies. (Corrected 14 Nov: an earlier version of this line said the copy was paused.) Most of the drop was FILEAPPEND fees from paid copies (305 HBAR across 48 appends in this round's E2E).
 - The paid copy is still subsidised about 50:1 on testnet. Pricing it by size, or shrinking the package, is an owner decision.
 
 ## Result in one table
