@@ -16,7 +16,7 @@ const STATE_COOKIE = "ag_state";
 const DESK_COOKIE = "ag_desk";
 const COOKIE_PATH = "/api/action-guard";
 
-function tokenCookieName(deskId: string) {
+function tokenCookieName(deskId) {
   if (!deskId) return "ag_gh";
   const safe = deskId.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
   return `ag_gh_${safe}`;
