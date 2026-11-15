@@ -271,6 +271,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         {evidence?.providerState === "GITHUB_CHECKED" ? "one check run" : "disabled"}. Automatic merge: off. Automatic deployment: off.
       </p>
       <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p>
+      {busy ? <p className="mt-1 font-mono text-xs text-seal">Working: {busy}</p> : null}
       {status && !status.encryptedCookie && (
         <p className="mt-2 text-sm">
           This deployment has no ACTION_GUARD_COOKIE_KEY. The installation token sits in an httpOnly cookie and is not encrypted. Set that variable before anyone else uses this site. Tokens are not written into the page.
@@ -400,6 +401,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           <p className="font-serif text-2xl" data-testid="action-guard-decision">Decision: {evidence.decision}</p>
           {evidence.providerState === "GITHUB_CHECKED" && <p className="mt-1 font-mono text-xs">Provider state: GITHUB_CHECKED. This is not a merge.</p>}
           <p className="mt-2 text-sm">{evidence.explanation}</p>
+          <p className="mt-2 text-sm text-seal">
+            AI risk note: Secret paths and workflow writes are refused or held before any human is asked. An agent cannot approve its own change. Full patch text for secrets is never collected. Category-5 seals bind the decision so a later quantum computer cannot rewrite the record. This desk does not run the agent; it only decides on what the agent already proposed.
+          </p>
           {evidence.previous && (
             <p className="mt-2 text-sm">
               Previous result is {evidence.previous.decision}: {evidence.previous.reasonCodes.join(", ")}. It is not reused.

@@ -4,6 +4,7 @@ import { LiveRepository } from "@/components/actionguard/live";
 import { DeskLogin } from "@/components/actionguard/desk-login";
 import { OPEN_KEY, PENDING_KEY, createDesk, readDesk, unlockDesk, writeDesk } from "@/lib/actionguard/gate.mjs";
 import { approveReview, rememberEvidence, toCsv, toMarkdown, toWordHtml } from "@/lib/actionguard/lead.mjs";
+import { runFourModels } from "@/lib/actionguard/four-models.mjs";
 
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
 
@@ -212,8 +213,44 @@ export function RepositoryDeskPage() {
             ))}
           </ul>
           <LiveRepository deskId={session.deskId} onEvidence={(evidence) => void fileEvidence(evidence)} />
+          <FourModelsSection />
         </section>
       ) : null}
     </main>
+  );
+}
+
+function FourModelsSection() {
+  const [runs, setRuns] = useState<any>(null);
+  useEffect(() => {
+    try {
+      setRuns(runFourModels());
+    } catch {
+      setRuns(null);
+    }
+  }, []);
+  if (!runs) return null;
+  return (
+    <section className="mt-8 border border-ink bg-paper p-4">
+      <p className="font-mono text-xs tracking-widest text-seal uppercase">Four models · category-5</p>
+      <h2 className="mt-1 font-serif text-2xl">Classic, New, Both, Hybrid. On this desk only.</h2>
+      <p className="mt-2 text-sm">
+        New is a local ML-DSA-87 + SLH-DSA-SHA2-256f pair. Classic is not submitted from this page (no invented transaction). Both and Hybrid do not pass until a real classic seal exists for the same digest. Held approvals stay on this desk.
+      </p>
+      <ul className="mt-4 divide-y divide-line border border-line">
+        {runs.runs.map((run: any) => (
+          <li key={run.subject.path} className="px-3 py-3">
+            <p className="font-serif text-lg">{run.subject.path}</p>
+            <p className="font-mono text-xs text-muted">{run.subject.decision} · {run.subject.digest.slice(0, 16)}…</p>
+            <dl className="mt-2 grid gap-1 font-mono text-xs sm:grid-cols-2">
+              <div><dt className="text-muted">Classic</dt><dd>{run.models.classic.detail}</dd></div>
+              <div><dt className="text-muted">New</dt><dd>{run.models.new.ok ? "Verifies locally" : run.models.new.detail}</dd></div>
+              <div><dt className="text-muted">Both</dt><dd>{run.models.both.detail}</dd></div>
+              <div><dt className="text-muted">Hybrid</dt><dd>{run.models.hybrid.detail}</dd></div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

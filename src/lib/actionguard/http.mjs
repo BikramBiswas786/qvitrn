@@ -13,9 +13,14 @@ import { normalizeRepo } from "./lead.mjs";
 
 const APP_COOKIE = "ag_app";
 const STATE_COOKIE = "ag_state";
-const TOKEN_COOKIE = "ag_gh";
 const DESK_COOKIE = "ag_desk";
 const COOKIE_PATH = "/api/action-guard";
+
+function tokenCookieName(deskId: string) {
+  if (!deskId) return "ag_gh";
+  const safe = deskId.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
+  return `ag_gh_${safe}`;
+}
 const ACTION_GUARD_TOPIC_ID = process.env.ACTION_GUARD_TOPIC_ID || "0.0.11345042";
 const seenDeliveries = new Set();
 const anchorHits = new Map();
@@ -59,10 +64,12 @@ function sameOrigin(request) {
   }
 }
 
-function sessionOf(request) {
-  const raw = readCookie(request.headers.get("cookie") ?? "", TOKEN_COOKIE);
+function sessionOf(request, deskId = "") {
+  const name = tokenCookieName(deskId);
+  const raw = readCookie(request.headers.get("cookie") ?? "", name);
   const payload = openPayload(raw);
   if (!payload?.token || !payload.exp || payload.exp <= Date.now()) return null;
+  if (deskId && payload.deskId && payload.deskId !== deskId) return null;
   return payload;
 }
 
@@ -201,7 +208,7 @@ async function handleGet(request, url, fetchImpl) {
     });
     const maxAge = Math.max(60, Math.floor((exp - Date.now()) / 1000) - 60);
     const cookies = [
-      cookieHeader(TOKEN_COOKIE, sealed, { maxAge, path: COOKIE_PATH, secure }),
+      cookieHeader(tokenCookieName(bound), sealed, { maxAge, path: COOKIE_PATH, secure }),
       cookieHeader(APP_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(DESK_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
     ];
@@ -224,8 +231,9 @@ async function handleOp(request, body, fetchImpl) {
   const secure = publicOrigin(request).startsWith("https:");
   const origin = publicOrigin(request);
   if (body.op === "status") {
-    const session = sessionOf(request);
-    const mine = sessionMatches(session, body);
+    const asked = askedDesk(body);
+    const session = sessionOf(request, asked);
+    const mine = Boolean(session && (!asked || session.deskId === asked));
     return json({
       ok: true,
       connected: mine,
@@ -240,7 +248,7 @@ async function handleOp(request, body, fetchImpl) {
       automaticMerge: false,
       automaticDeployment: false,
       detail: mine
-        ? "GitHub is connected for this repository desk only. The token is not in the page."
+        ? "GitHub is connected for this repository desk only. The token is not in the page. It stays until you disconnect this desk or the installation token expires."
         : "No repository is connected on this desk.",
     });
   }
@@ -268,18 +276,25 @@ async function handleOp(request, body, fetchImpl) {
     }, 200, cookies);
   }
   if (body.op === "disconnect") {
-    const session = sessionOf(request);
-    if (session && !sessionMatches(session, body)) {
+    const asked = askedDesk(body);
+    const session = sessionOf(request, asked);
+    if (session && asked && session.deskId !== asked) {
       return json({ ok: false, detail: "Nothing was disconnected on this desk." }, 403);
     }
-    const cookies = [TOKEN_COOKIE, APP_COOKIE, STATE_COOKIE, DESK_COOKIE].map((name) => cookieHeader(name, "", { maxAge: 0, path: COOKIE_PATH, secure }));
+    const cookies = [
+      cookieHeader(tokenCookieName(asked || session?.deskId || ""), "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(APP_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(STATE_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(DESK_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
+    ];
     return json({ ok: true, connected: false, detail: "Disconnected on this desk. GitHub may still list the app until you delete it." }, 200, cookies);
   }
   if (body.op === "evaluate-public") return json({ ok: true, evidence: await evaluatePublic(body, fetchImpl) });
   if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl)) });
   if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
-  const session = sessionOf(request);
-  if (!session || !sessionMatches(session, body)) {
+  const asked = askedDesk(body);
+  const session = sessionOf(request, asked);
+  if (!session || (asked && session.deskId !== asked)) {
     return json({ ok: false, connected: false, account: "", detail: "Connect GitHub on this repository desk first. No token was sent from the page." }, 401);
   }
   const provider = createGitHubProvider(session.token, fetchImpl);

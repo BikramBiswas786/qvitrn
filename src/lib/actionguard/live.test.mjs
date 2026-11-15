@@ -322,7 +322,7 @@ test("a GitHub connection sealed to one repository is invisible to another", asy
   const headers = {
     origin: "https://qvitrn.vercel.app",
     "content-type": "application/json",
-    cookie: `ag_gh=${sealed}`,
+    cookie: `ag_gh_ada_ledger=${sealed}`,
   };
   const ask = (deskId) => handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
     method: "POST",
