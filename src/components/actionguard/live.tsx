@@ -435,6 +435,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         Opt in to write this desk’s decisions to the public Hedera ledger. Off by default. Private repos stay private until you check this.
       </label>
       {busy ? <p className="mt-1 font-mono text-xs text-seal">Working: {busy}</p> : null}
+      {note ? <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p> : null}
       {status && !status.encryptedCookie && (
         <p className="mt-2 text-sm">
           This deployment has no ACTION_GUARD_COOKIE_KEY. The installation token sits in an httpOnly cookie and is not encrypted. Set that variable before anyone else uses this site. Tokens are not written into the page.
