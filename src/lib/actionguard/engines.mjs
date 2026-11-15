@@ -487,11 +487,12 @@ function deskDraft(reports, consensus) {
     }
     if (flags.length === 6) break;
   }
-  const who = held.map((report) => report.name);
-  const paragraph = who.length
-    ? `I read the diff four times, once per engine. ${who.join(" and ")} ${who.length === 1 ? "holds" : "hold"} the gate, so the decision is ${consensus.decision}. Sealing the bundle records that reading. It does not erase a red flag, and it does not merge.`
+  const names = held.map((report) => report.name);
+  const who = names.length <= 1 ? (names[0] || "") : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
+  const paragraph = names.length
+    ? `I read the diff four times, once per engine. ${who} ${names.length === 1 ? "holds" : "hold"} the gate, so the decision is ${consensus.decision}. Sealing the bundle records that reading. It does not erase a red flag, and it does not merge.`
     : "I read the diff four times, once per engine. None of them held the gate. That means these patterns did not fire. It is not a proof the repository is safe, and it is not a merge.";
-  const points = flags.length ? flags : ["No high or critical pattern in this diff."];
+  const points = flags.length ? [...flags] : ["No high or critical pattern in this diff."];
   points.push("What this is not: a hardware enclave, a Z3 proof, a quarantined model, or a Firecracker run. Those are not in this desk.");
   return { paragraph, points };
 }
