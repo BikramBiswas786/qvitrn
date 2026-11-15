@@ -45,7 +45,7 @@ In the repository settings, require the check `Q-VITRN Action Guard` before merg
 - No draft pull request button yet.
 - Webhooks are refused unless `ACTION_GUARD_WEBHOOK_SECRET` is set, and even then they only acknowledge the event. They do not re-evaluate, because installation tokens are not stored on the server. Run the evaluation again after a new commit.
 - No independent security audit.
-- ML-DSA-87, SLH-DSA-SHA2-256f, and FROST stay on the synthetic desk. The GitHub check does not claim they ran.
+- ML-DSA-87 and SLH-DSA-SHA2-256f sign every archive record (category 5). FROST stays on the synthetic desk. The GitHub check does not claim a FROST quorum ran.
 - `unsafe-inline` remains in the site CSP because the framework emits inline scripts. `form-action` allows `https://github.com` so the app-creation form can post there.
 
 ## Troubleshooting
@@ -54,3 +54,23 @@ In the repository settings, require the check `Q-VITRN Action Guard` before merg
 - **Connect GitHub first.** The installation cookie expired. Connect again.
 - **GitHub truncated the file list at 300.** The decision is FAILED on purpose.
 - **State did not match.** Start Connect GitHub again from this site. Do not reuse an old GitHub tab.
+
+## Quantum resistance and years-long archive
+
+Each archive record is signed with a category-5 dual signature:
+
+- **ML-DSA-87** (NIST FIPS 204)
+- **SLH-DSA-SHA2-256f** (NIST FIPS 205)
+
+Category 5 is the highest NIST post-quantum security level. The signatures authenticate the record subject (desk, repository, commits, digest, decision, paths). The patch text is never included in the record and never written to the Hedera topic.
+
+There is **no zero-knowledge proof**. A ZK proof would hide the decision or the paths. This design keeps the decision so a company can look it up. What is hidden is the patch text itself — it stays on GitHub and is not collected for secret paths.
+
+**Storage**
+
+- Hedera HCS topic is the ordered, immutable log. One message per commit (or one Merkle root covering a day).
+- When `DATABASE_URL` is set, a Postgres table indexes the records for this account. That is the years-long lookup store.
+- 100 commits/day is about 36 500 records/year. This volume is trivial for HCS. Full patches are not stored.
+- Records are isolated by desk (`github:login` or `public:owner/repo`). Another account does not see them.
+
+Testnet is not a forever vault. The same record schema works on mainnet.

@@ -95,7 +95,8 @@ export function LiveRepository() {
   const [publicOwner, setPublicOwner] = useState("BikramBiswas786");
   const [publicRepo, setPublicRepo] = useState("qvitrn-action-guard-demo");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
-  const [busy, setBusy] = useState("");
+  const [archive, setArchive] = useState<{ decision: string; repository: string; sequence: string; headCommit: string }[]>([]);
+  const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is per account, not a shared list.");
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -229,6 +230,17 @@ export function LiveRepository() {
     });
   }
 
+  async function loadArchive() {
+    await run("archive", async () => {
+      const body = status?.connected
+        ? await post({ op: "archive", owner: selected?.owner, repo: selected?.name })
+        : await post({ op: "archive-public", owner: publicOwner.trim(), repo: publicRepo.trim() });
+      const rows = (body.records ?? []) as { decision: string; repository: string; sequence: string; headCommit: string }[];
+      setArchive(rows);
+      setArchiveNote(String(body.capacity || body.quantum || "Loaded."));
+    });
+  }
+
   function download() {
     if (!evidence) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2)], { type: "application/json" }));
@@ -350,7 +362,29 @@ export function LiveRepository() {
         <button type="button" className={btn} disabled={!evidence} onClick={download}>
           Download evidence JSON
         </button>
+        <button type="button" className={btn} disabled={!!busy || (!status?.connected && !(publicOwner && publicRepo))} onClick={loadArchive}>
+          {busy === "archive" ? "Loading archive…" : "Load this account's archive"}
+        </button>
       </div>
+      <section className="mt-4 border border-ink bg-paper p-3" data-testid="action-guard-archive">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
+        <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
+        <p className="mt-2 text-sm">
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored and never written to the chain — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. Hedera HCS is the ordered log. A database (when DATABASE_URL is set) is the years-long index. 100 commits a day is about 36 500 records a year; one Merkle root can cover a day in a single topic message.
+        </p>
+        <p className="mt-2 text-sm">{archiveNote}</p>
+        {archive.length === 0 ? (
+          <p className="mt-2 text-sm">No archived commits loaded for this account.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line border border-line">
+            {archive.map((row) => (
+              <li key={`${row.sequence}-${row.headCommit}`} className="px-3 py-2 font-mono text-xs">
+                <span>{row.decision}</span> · {row.repository} · #{row.sequence}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {evidence && (
         <div className="mt-4" data-testid="action-guard-evidence">
           <p className="font-serif text-2xl" data-testid="action-guard-decision">Decision: {evidence.decision}</p>
@@ -370,8 +404,8 @@ export function LiveRepository() {
             <dt className="font-mono text-xs text-muted">Policy</dt><dd>{evidence.policyId}@{evidence.policyVersion}</dd>
             <dt className="font-mono text-xs text-muted">Trust root</dt><dd>{evidence.trustRootFingerprint ?? "not attached"}</dd>
             <dt className="font-mono text-xs text-muted">FROST</dt><dd>{evidence.frostStatus}</dd>
-            <dt className="font-mono text-xs text-muted">ML-DSA-87</dt><dd>{evidence.mlDsa87Status}</dd>
-            <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus}</dd>
+            <dt className="font-mono text-xs text-muted">ML-DSA-87</dt><dd>{evidence.mlDsa87Status} · category 5</dd>
+            <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus} · category 5</dd>
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
             <dt className="font-mono text-xs text-muted">Hedera proof</dt>

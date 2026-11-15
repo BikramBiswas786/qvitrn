@@ -8,6 +8,7 @@ import { SignJWT } from "jose";
 import { buildEvidence, checkRunPayload, evidenceDigestOf, patchDigestOf, staleReasons } from "./live.mjs";
 import { createGitHubProvider, safeName, safeRef } from "./github.mjs";
 import { cookieHeader, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
+import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
 
 const APP_COOKIE = "ag_app";
 const STATE_COOKIE = "ag_state";
@@ -251,6 +252,7 @@ async function handleOp(request, body, fetchImpl) {
   }
   if (body.op === "evaluate-public") return json({ ok: true, evidence: await evaluatePublic(body, fetchImpl) });
   if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl)) });
+  if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
   const session = sessionOf(request);
   if (!session) return json({ ok: false, detail: "Connect GitHub first. No token was sent from the page." }, 401);
   const provider = createGitHubProvider(session.token, fetchImpl);
@@ -259,7 +261,8 @@ async function handleOp(request, body, fetchImpl) {
   if (body.op === "pulls") return json({ ok: true, pulls: await provider.getPullRequests(body.owner, body.repo) });
   if (body.op === "evaluate") return json({ ok: true, evidence: await evaluateConnected(provider, body) });
   if (body.op === "publish-check") return json({ ok: true, ...(await publish(provider, body)) });
-  if (body.op === "anchor-evidence") return json({ ok: true, ...(await anchorEvidence(provider, body)) });
+  if (body.op === "anchor-evidence") return json({ ok: true, ...(await anchorEvidence(provider, body, session)) });
+  if (body.op === "archive") return json({ ok: true, ...(await listAccountArchive(session, body, fetchImpl)) });
   return json({ ok: false, detail: "Unknown operation." }, 400);
 }
 
@@ -326,17 +329,19 @@ async function publish(provider, body) {
   };
 }
 
-async function anchorEvidence(provider, body) {
+async function anchorEvidence(provider, body, session) {
   const evidence = await evaluateConnected(provider, body);
-  return writeAnchor(evidence);
+  const anchored = await writeAnchor(evidence, deskIdForArchive(session?.login, evidence.owner, evidence.repository));
+  return anchored;
 }
 
 /** Classic-style commitment only. New stays local. Source and secret text are not in the note. */
-export function anchorNote(evidence) {
+export function anchorNote(evidence, deskId = "") {
   const paths = evidence.files.map((file) => file.path);
   return {
     v: "qv-action-guard-anchor@1",
     model: "classic",
+    deskId,
     evidenceDigest: evidenceDigestOf(evidence),
     repository: `${evidence.owner}/${evidence.repository}`,
     pullRequest: evidence.pullRequestNumber,
@@ -351,43 +356,124 @@ export function anchorNote(evidence) {
     createdAt: evidence.createdAt,
     chain: "hedera-testnet",
     topic: ACTION_GUARD_TOPIC_ID,
+    zeroKnowledge: false,
   };
 }
 
-async function writeAnchor(evidence) {
+async function writeAnchor(evidence, deskId = "") {
   const { anchorTopic } = await import("../qvitrn/onboard.server");
-  const note = anchorNote(evidence);
+  const note = anchorNote(evidence, deskId);
   const encoded = JSON.stringify(note);
   if (Buffer.byteLength(encoded, "utf8") > 1024) throw new Error("Action Guard anchor record exceeds the Hedera topic message limit.");
   const anchored = await anchorTopic(ACTION_GUARD_TOPIC_ID, note);
-  return {
-    evidence: {
-      ...evidence,
-      externalWrites: "hedera-hcs-anchor",
-      chainAnchor: {
-        schema: note.v,
-        model: "classic",
-        topicId: ACTION_GUARD_TOPIC_ID,
-        sequence: anchored.sequence,
-        transactionId: anchored.tx,
-        transactionUrl: `https://hashscan.io/testnet/transaction/${encodeURIComponent(anchored.tx)}`,
-        mirrorUrl: `https://testnet.mirrornode.hedera.com/api/v1/topics/${ACTION_GUARD_TOPIC_ID}/messages/${anchored.sequence}`,
-        evidenceDigest: note.evidenceDigest,
-        patchDigest: note.patchDigest,
-        baseCommit: note.baseCommit,
-        headCommit: note.headCommit,
-        decision: note.decision,
-        createdAt: note.createdAt,
-      },
+  const withChain = {
+    ...evidence,
+    externalWrites: "hedera-hcs-anchor",
+    chainAnchor: {
+      schema: note.v,
+      model: "classic",
+      topicId: ACTION_GUARD_TOPIC_ID,
+      sequence: anchored.sequence,
+      transactionId: anchored.tx,
+      transactionUrl: `https://hashscan.io/testnet/transaction/${encodeURIComponent(anchored.tx)}`,
+      mirrorUrl: `https://testnet.mirrornode.hedera.com/api/v1/topics/${ACTION_GUARD_TOPIC_ID}/messages/${anchored.sequence}`,
+      evidenceDigest: note.evidenceDigest,
+      patchDigest: note.patchDigest,
+      baseCommit: note.baseCommit,
+      headCommit: note.headCommit,
+      decision: note.decision,
+      createdAt: note.createdAt,
     },
+  };
+  const record = makeArchiveRecord(withChain, deskId || deskIdForArchive("", evidence.owner, evidence.repository));
+  const saved = await saveRecord(record);
+  return {
+    evidence: withChain,
     anchor: { topicId: ACTION_GUARD_TOPIC_ID, sequence: anchored.sequence, transactionId: anchored.tx },
+    archive: { id: record.id, deskId: record.deskId, quantum: record.quantum, stored: saved },
+  };
+}
+
+async function saveRecord(record) {
+  try {
+    const { saveArchiveRecord } = await import("./archive.server.mjs");
+    return await saveArchiveRecord(record);
+  } catch (error) {
+    return { stored: false, where: "hedera-topic-only", detail: error instanceof Error ? error.message : "archive index unavailable" };
+  }
+}
+
+async function listTopic(fetchImpl, limit) {
+  const url = `https://testnet.mirrornode.hedera.com/api/v1/topics/${ACTION_GUARD_TOPIC_ID}/messages?limit=${limit}&order=desc`;
+  const response = await fetchImpl(url);
+  if (!response.ok) return [];
+  const body = await response.json();
+  const out = [];
+  for (const message of body.messages ?? []) {
+    try {
+      const raw = Buffer.from(message.message, "base64").toString("utf8");
+      const note = JSON.parse(raw);
+      if (note?.v !== "qv-action-guard-anchor@1") continue;
+      out.push({
+        sequence: String(message.sequence_number),
+        consensusTimestamp: message.consensus_timestamp,
+        deskId: note.deskId || "",
+        repository: note.repository,
+        decision: note.decision,
+        patchDigest: note.patchDigest,
+        headCommit: note.headCommit,
+        transactionId: message.chunk_info?.initial_transaction_id
+          ? `${message.chunk_info.initial_transaction_id.account_id}@${message.chunk_info.initial_transaction_id.transaction_valid_start}`
+          : "",
+        zeroKnowledge: false,
+      });
+    } catch {
+      /* not an Action Guard note */
+    }
+  }
+  return out;
+}
+
+async function listPublicArchive(body, fetchImpl) {
+  const owner = safeName(body.owner, "Owner");
+  const repo = safeName(body.repo, "Repository");
+  const rows = await listTopic(fetchImpl, 50);
+  return {
+    deskId: `public:${owner}/${repo}`,
+    where: "hedera-topic",
+    zeroKnowledge: false,
+    capacity: "One commit is one topic message. 100 a day is about 36 500 a year. A Merkle root can cover a day. Full patches are not stored. Category-5 signatures authenticate each record.",
+    records: rows.filter((row) => row.repository === `${owner}/${repo}`),
+  };
+}
+
+async function listAccountArchive(session, body, fetchImpl) {
+  const deskId = deskIdForArchive(session.login, body.owner || "", body.repo || "");
+  const topic = await listTopic(fetchImpl, 50);
+  let database = [];
+  try {
+    const { listArchiveRecords } = await import("./archive.server.mjs");
+    database = await listArchiveRecords(deskId, 50);
+  } catch {
+    database = [];
+  }
+  const mine = topic.filter((row) => row.deskId === deskId || (body.repo && row.repository === `${body.owner}/${body.repo}`));
+  return {
+    deskId,
+    where: database.length ? "database+hedera-topic" : "hedera-topic",
+    databaseConfigured: database.length > 0,
+    zeroKnowledge: false,
+    quantum: "Category-5 dual signature (ML-DSA-87 + SLH-DSA-SHA2-256f, NIST FIPS 204/205) over the record subject. Patch text is never included. Not a zero-knowledge proof.",
+    capacity: "100 commits/day ≈ 36 500 records/year. Hedera HCS is the ordered log; a database (DATABASE_URL) is the years-long index. One Merkle root can cover a day in a single topic message. Full patches are not stored.",
+    records: mine,
+    stored: database.map((row) => ({ id: row.id, deskId: row.deskId, decision: row.subject.decision, repository: row.subject.repository, headCommit: row.subject.headCommit })),
   };
 }
 
 async function anchorPublic(request, body, fetchImpl) {
   if (!allowPublicAnchor(request)) throw Object.assign(new Error("Public Hedera anchors are limited to 6 per hour from this address."), { status: 429 });
   const evidence = await evaluatePublic(body, fetchImpl);
-  return writeAnchor(evidence);
+  return writeAnchor(evidence, deskIdForArchive("", evidence.owner, evidence.repository));
 }
 
 function allowPublicAnchor(request) {
