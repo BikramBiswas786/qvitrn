@@ -146,6 +146,20 @@ export function createGitHubProvider(token, fetchImpl = fetch) {
         }),
       };
     },
+    async getCommit(owner, repo, ref) {
+      safeName(owner, "Owner");
+      safeName(repo, "Repository");
+      const body = await call(`/repos/${owner}/${repo}/commits/${encodeURIComponent(safeRef(ref))}`);
+      return { sha: body.sha ?? "", parentSha: body.parents?.[0]?.sha ?? "" };
+    },
+    async createReview(owner, repo, pullNumber, payload) {
+      safeName(owner, "Owner");
+      safeName(repo, "Repository");
+      const number = Number(pullNumber);
+      if (!Number.isInteger(number) || number < 1) throw Object.assign(new Error("Pull request number is missing."), { status: 400 });
+      const body = await call(`/repos/${owner}/${repo}/pulls/${number}/reviews`, { method: "POST", body: payload });
+      return { id: body.id, url: body.html_url ?? "", state: body.state ?? payload.event };
+    },
     async createCheckRun(owner, repo, payload) {
       safeName(owner, "Owner");
       safeName(repo, "Repository");

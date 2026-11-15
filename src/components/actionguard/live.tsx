@@ -40,6 +40,9 @@ type Evidence = {
   };
   previous?: { decision: string; reasonCodes: string[]; patchDigest: string; headCommitSha: string };
   limits: string[];
+  threats?: { id: string; severity: string; path: string; detail: string }[];
+  model?: string;
+  approvalKind?: string;
 };
 
 type Status = {
@@ -53,6 +56,12 @@ type Status = {
 
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
 const field = "mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs";
+const MODELS = [
+  ["classic", "Classic", "Write the decision to Hedera. No category-5 pair on this click."],
+  ["new", "New", "Category-5 pair in this browser. Hedera is not written."],
+  ["both", "Both", "Category-5 pair here, and the same digest on Hedera."],
+  ["hybrid", "Hybrid", "Hedera record first. The category-5 pair then names that record."],
+] as const;
 
 async function post(body: unknown) {
   const response = await fetch("/api/action-guard", {
@@ -98,6 +107,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [archive, setArchive] = useState<{ decision: string; repository: string; sequence: string; headCommit: string }[]>([]);
   const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is for this repository desk, not a shared list.");
   const [busy, setBusy] = useState("");
+  const [model, setModel] = useState<(typeof MODELS)[number][0]>("classic");
+  const [pqNote, setPqNote] = useState("");
+  const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -108,7 +120,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   useEffect(() => {
     if (!deskId) return;
     call({ op: "status" })
-      .then((body) => setStatus(body as Status))
+      .then((body) => {
+        const next = body as Status;
+        setStatus(next);
+        if (next.connected) setNote(next.detail || `GitHub stays connected for ${deskId}.`);
+      })
       .catch((error: Error) => setNote(error.message));
     // deskId is the only input. call closes over it for this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,12 +247,28 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function anchor() {
     await run("anchor", async () => {
+      if (model === "new") {
+        const connected = Boolean(status?.connected && selected);
+        const body = await call(connected
+          ? { op: "evaluate", ...target() }
+          : { op: "evaluate-public", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
+        const next = body.evidence as Evidence;
+        setEvidence(next);
+        onEvidence?.(next);
+        await signLocal(next);
+        setNote("New model: Hedera was not written. The category-5 pair is in this browser only.");
+        return;
+      }
       const connected = Boolean(status?.connected && selected);
       const body = await call(connected
-        ? { op: "anchor-evidence", ...target(), previous: null }
-        : { op: "anchor-public", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
-      setEvidence(body.evidence as Evidence);
-      setNote("Classic-style commitment written to Hedera. New stays local. No source or secret text was written.");
+        ? { op: "anchor-evidence", model, ...target(), previous: null }
+        : { op: "anchor-public", model, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
+      const next = body.evidence as Evidence;
+      setEvidence(next);
+      onEvidence?.(next);
+      if (model === "both" || model === "hybrid") await signLocal(next);
+      else setPqNote("Classic: Hedera holds this decision. No category-5 pair was made.");
+      setNote("Report indexed on Hedera. Source text was not written. Category-5 signatures, when made, stay in this browser.");
     });
   }
 
@@ -248,6 +280,64 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const rows = (body.records ?? []) as { decision: string; repository: string; sequence: string; headCommit: string }[];
       setArchive(rows);
       setArchiveNote(String(body.capacity || body.quantum || "Loaded."));
+    });
+  }
+
+  async function loadPublicRefs() {
+    await run("public-refs", async () => {
+      const body = await call({ op: "public-refs", owner: publicOwner.trim(), repo: publicRepo.trim() });
+      const list = (body.branches as Branch[]) ?? [];
+      setPublicBranches(list);
+      const fallback = String(body.defaultBranch || list[0]?.name || "main");
+      setBase(fallback);
+      const other = list.find((item) => item.name !== fallback)?.name || "";
+      setHead(other);
+      setNote(list.length
+        ? `${list.length} branches on this public repository. Base is ${fallback}. Pick a head, or leave Head empty to read the latest commit.`
+        : "No branches returned.");
+    });
+  }
+
+  async function signLocal(next: Evidence) {
+    setPqNote("Signing ML-DSA-87 and SLH-DSA-SHA2-256f in this browser. This takes a few seconds. Nothing is signed until you press a button.");
+    const { createCat5Signer, makeCat5, verifyCat5 } = await import("@/lib/models/models.mjs");
+    const signer = createCat5Signer();
+    const subject = {
+      patchDigest: next.patchDigest,
+      decision: next.decision,
+      repository: `${next.owner}/${next.repository}`,
+      head: next.headCommitSha,
+      hedera: next.chainAnchor ? `${next.chainAnchor.topicId}#${next.chainAnchor.sequence}` : "",
+    };
+    const pair = makeCat5(signer, subject);
+    const checked = verifyCat5(pair, signer.trust, subject);
+    setPqNote(checked.ok
+      ? `Category-5 pair verifies in this browser. ${checked.detail} The signatures are not put on the Hedera message.`
+      : `Category-5 pair refused. ${checked.detail}`);
+  }
+
+  async function approve(kind: "commit" | "pull-request" | "merge-allowed") {
+    await run(kind, async () => {
+      const connected = Boolean(status?.connected && selected);
+      const payload = connected
+        ? { op: "approve-report", kind, model, ...target() }
+        : {
+            op: "approve-report",
+            kind,
+            model,
+            owner: publicOwner.trim(),
+            repo: publicRepo.trim(),
+            base: base || "main",
+            head,
+            pullNumber: pullNumber ? Number(pullNumber) : null,
+          };
+      const body = await call(payload);
+      const next = body.evidence as Evidence;
+      setEvidence(next);
+      onEvidence?.(next);
+      if (model === "classic") setPqNote("Classic: Hedera holds the decision and the digests. No category-5 pair was made for this click.");
+      else await signLocal(next);
+      setNote(String(body.detail || "Report filed on this desk."));
     });
   }
 
@@ -264,12 +354,24 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   return (
     <section className="mt-6 border border-ink bg-paper p-4" data-testid="action-guard-live">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">This desk only</p>
-      <h2 className="mt-1 font-serif text-2xl">GitHub for {deskId || "this repository"}. Read-only until you publish a check.</h2>
+      <h2 className="mt-1 font-serif text-2xl">GitHub for {deskId || "this repository"}.</h2>
       <p className="mt-2 text-sm">
-        The connection is sealed to this repository desk. Another desk, and the public Action Guard page, do not see the account. Public and private repositories both work after you connect here. Workflow files are read through contents, not a workflows permission. A check is published only when you ask. Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.connected ? status.account || "connected" : "not connected on this desk"}. Mode: read-only
-        {evidence?.providerState === "GITHUB_CHECKED" ? ", check published" : ""}. External writes:{" "}
-        {evidence?.providerState === "GITHUB_CHECKED" ? "one check run" : "disabled"}. Automatic merge: off. Automatic deployment: off.
+        This connection belongs to this desk only. Refreshing, or unlocking the same desk again, does not disconnect it. Press Disconnect to drop it. Another desk cannot see the account. A check or a pull-request review is posted only when you press that button. This app does not merge and does not deploy.
+        Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.connected ? status.account || "connected" : "not connected on this desk"}.
       </p>
+      <fieldset className="mt-4 border border-ink px-3 py-3" data-testid="desk-model">
+        <legend className="px-1 font-mono text-xs">Model on this desk</legend>
+        <div className="flex flex-wrap gap-3">
+          {MODELS.map(([id, name]) => (
+            <label key={id} className="flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
+              <input type="radio" name="desk-model" value={id} checked={model === id} onChange={() => { setModel(id); setPqNote(""); }} />
+              {name}
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-sm" data-testid="desk-model-active">Active: {MODELS.find((item) => item[0] === model)?.[1]}. {MODELS.find((item) => item[0] === model)?.[2]}</p>
+        {pqNote ? <p className="mt-2 text-sm">{pqNote}</p> : null}
+      </fieldset>
       <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p>
       {busy ? <p className="mt-1 font-mono text-xs text-seal">Working: {busy}</p> : null}
       {status && !status.encryptedCookie && (
@@ -293,14 +395,17 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
             setStatus((current) => (current ? { ...current, connected: false, account: "" } : current));
             setRepos([]);
             setEvidence(null);
-            setNote("Disconnected in this browser.");
+            setNote("Disconnected on this desk only. Another desk is unchanged.");
           })}
         >
           Disconnect
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Permissions requested: contents read (workflow files included), pull requests read, checks write, metadata read. Secrets: none. Administration: none. Deployments: none.
+        Permissions: contents read, pull requests write (a review only when you press Approve), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
+      </p>
+      <p className="mt-2 text-sm">
+        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk. Secret patch text is dropped before it is hashed. Hedera receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures.
       </p>
       {status?.connected && status.account ? <DeskNotices account={status.account} /> : null}
       {!!repos.length && (
@@ -349,34 +454,68 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         </label>
       )}
       <div className="mt-4 grid gap-2 border border-line p-3">
-        <p className="font-mono text-xs text-muted">Public repository, no token. Type the owner and name yourself. Nothing here is shared with another desk.</p>
+        <p className="font-mono text-xs text-muted">Public repository, no token. Owner and name are enough. Load branches if you want a head to choose. Nothing here is shared with another desk.</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="font-mono text-xs">Owner<input className={field} value={publicOwner} onChange={(event) => setPublicOwner(event.target.value)} /></label>
-          <label className="font-mono text-xs">Repository<input className={field} value={publicRepo} onChange={(event) => setPublicRepo(event.target.value)} /></label>
+          <label className="font-mono text-xs">Owner<input className={field} value={publicOwner} onChange={(event) => setPublicOwner(event.target.value)} data-testid="action-guard-public-owner" /></label>
+          <label className="font-mono text-xs">Repository<input className={field} value={publicRepo} onChange={(event) => setPublicRepo(event.target.value)} data-testid="action-guard-public-repo" /></label>
           <label className="font-mono text-xs">Base<input className={field} value={base} onChange={(event) => setBase(event.target.value)} /></label>
-          <label className="font-mono text-xs">Head<input className={field} value={head} onChange={(event) => setHead(event.target.value)} /></label>
+          <label className="font-mono text-xs">Head<input className={field} value={head} onChange={(event) => setHead(event.target.value)} placeholder="blank = latest commit" /></label>
         </div>
+        <button type="button" className={btn} disabled={!!busy || !publicOwner.trim() || !publicRepo.trim()} onClick={loadPublicRefs}>
+          {busy === "public-refs" ? "Loading branches…" : "Load public branches"}
+        </button>
+        {!!publicBranches.length && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="font-mono text-xs">
+              Public base
+              <select className={field} value={base} onChange={(event) => setBase(event.target.value)}>
+                {publicBranches.map((item) => <option key={`pb-${item.name}`} value={item.name}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className="font-mono text-xs">
+              Public head
+              <select className={field} value={head} onChange={(event) => setHead(event.target.value)}>
+                <option value="">Latest commit on the base</option>
+                {publicBranches.map((item) => <option key={`ph-${item.name}`} value={item.name}>{item.name}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !selected || !base || !head} onClick={evaluateConnected} data-testid="action-guard-evaluate">
-          Run read-only evaluation
+          {busy === "evaluate" ? "Reading…" : "Run read-only evaluation"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !publicOwner || !publicRepo || !base || !head} onClick={evaluatePublic}>
-          Read public repository
+        <button type="button" className={btn} disabled={!!busy || !publicOwner.trim() || !publicRepo.trim()} onClick={evaluatePublic} data-testid="action-guard-public">
+          {busy === "public" ? "Reading…" : "Read public repository"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !evidence || !selected || evidence.providerState === "GITHUB_CHECKED" || !status?.connected} onClick={publish} data-testid="action-guard-publish">
-          Publish GitHub check
+        <button type="button" className={btn} disabled={!!busy || !status?.connected || !selected || !base || !head} onClick={publish} data-testid="action-guard-publish">
+          {busy === "publish" ? "Publishing…" : "Publish GitHub check"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !base || !head || !!evidence?.chainAnchor || !(selected && status?.connected) && !(publicOwner && publicRepo)} onClick={anchor} data-testid="action-guard-anchor">
+        <button type="button" className={btn} disabled={!!busy || (!selected && !(publicOwner.trim() && publicRepo.trim()))} onClick={anchor} data-testid="action-guard-anchor">
           {busy === "anchor" ? "Anchoring on Hedera…" : "Anchor evidence on Hedera"}
         </button>
         <button type="button" className={btn} disabled={!evidence} onClick={download}>
           Download evidence JSON
         </button>
-        <button type="button" className={btn} disabled={!!busy || (!status?.connected && !(publicOwner && publicRepo))} onClick={loadArchive}>
+        <button type="button" className={btn} disabled={!!busy || (!status?.connected && !(publicOwner.trim() && publicRepo.trim()))} onClick={loadArchive}>
           {busy === "archive" ? "Loading archive…" : "Load this desk's archive"}
         </button>
       </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("commit")}>
+          {busy === "commit" ? "Filing commit report…" : "Approve commit"}
+        </button>
+        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("pull-request")}>
+          {busy === "pull-request" ? "Filing pull request report…" : "Approve pull request"}
+        </button>
+        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("merge-allowed")}>
+          {busy === "merge-allowed" ? "Recording allowance…" : "Allow merge — record on chain"}
+        </button>
+      </div>
+      <p className="mt-2 font-mono text-xs text-muted">
+        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. Approve commit writes the report to Hedera and publishes a check. Approve pull request posts a GitHub review when a pull request is selected. Allow merge records the allowance on chain and does not press GitHub’s merge button. A secret path and a critical finding refuse the allowance.
+      </p>
       <section className="mt-4 border border-ink bg-paper p-3" data-testid="action-guard-archive">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
@@ -401,8 +540,18 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           <p className="font-serif text-2xl" data-testid="action-guard-decision">Decision: {evidence.decision}</p>
           {evidence.providerState === "GITHUB_CHECKED" && <p className="mt-1 font-mono text-xs">Provider state: GITHUB_CHECKED. This is not a merge.</p>}
           <p className="mt-2 text-sm">{evidence.explanation}</p>
-          <p className="mt-2 text-sm text-seal">
-            AI risk note: Secret paths and workflow writes are refused or held before any human is asked. An agent cannot approve its own change. Full patch text for secrets is never collected. Category-5 seals bind the decision so a later quantum computer cannot rewrite the record. This desk does not run the agent; it only decides on what the agent already proposed.
+          {!!evidence.threats?.length && (
+            <ul className="mt-3 divide-y divide-line border border-line">
+              {evidence.threats.map((item) => (
+                <li key={`${item.id}-${item.path}`} className="px-3 py-2 text-sm">
+                  <span className="font-mono text-xs text-seal">{item.severity} · {item.id}</span>
+                  <span className="mt-1 block">{item.path}: {item.detail}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-sm">
+            Secret paths are denied before a person is asked. Critical findings (remote model code, pickle loads, pull_request_target, curl piped to a shell) are held. An agent cannot approve itself. Category-5 signatures stay in this browser. The chain record is the index a company can look up.
           </p>
           {evidence.previous && (
             <p className="mt-2 text-sm">

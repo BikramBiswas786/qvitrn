@@ -13,6 +13,32 @@ export const PATCH_TYPE = "qv-action-guard-patch@1";
 export const EVIDENCE_TYPE = "qv-action-guard-evidence@1";
 export const CHECK_NAME = "Q-VITRN Action Guard";
 
+const THREAT_RULES = [
+  { id: "HF_TRUST_REMOTE_CODE", severity: "critical", re: /trust_remote_code\s*=\s*True/, detail: "Hugging Face trust_remote_code executes code shipped with the model." },
+  { id: "HF_PICKLE", severity: "critical", re: /torch\.load\s*\(|pickle\.loads?\s*\(|joblib\.load\s*\(/, detail: "Unpickling a model file can execute code when it is opened." },
+  { id: "HF_FROM_PRETRAINED", severity: "high", re: /from_pretrained\s*\(|snapshot_download\s*\(|huggingface\.co/, detail: "Weights are pulled from Hugging Face. Pin a revision and do not trust remote code." },
+  { id: "PROMPT_INJECTION", severity: "high", re: /ignore (all |any )?(previous|prior) instructions|exfiltrat(e|ion)/i, detail: "The diff contains prompt-injection or exfiltration language." },
+  { id: "CURL_BASH", severity: "critical", re: /curl[^\n]{0,120}\|\s*(ba)?sh|wget[^\n]{0,120}\|\s*(ba)?sh/i, detail: "A remote script is piped into a shell." },
+  { id: "WORKFLOW_PULL_REQUEST_TARGET", severity: "critical", re: /pull_request_target/, detail: "pull_request_target can expose secrets to code from a fork." },
+  { id: "WORKFLOW_SECRETS", severity: "high", re: /secrets\.[A-Z0-9_]+/, detail: "A workflow names a repository secret." },
+  { id: "INSTALL_HOOK", severity: "high", re: /"(preinstall|postinstall|prepare)"\s*:/, detail: "An install hook runs when someone installs the package." },
+];
+
+/** Findings from patch text. Secret patches are already omitted and are not scanned. */
+export function analyzeThreats(files) {
+  const findings = [];
+  for (const file of files ?? []) {
+    if (file.contentOmitted) continue;
+    const patch = String(file.patch ?? "");
+    if (!patch) continue;
+    const path = String(file.path ?? file.filename ?? "");
+    for (const rule of THREAT_RULES) {
+      if (rule.re.test(patch)) findings.push({ id: rule.id, severity: rule.severity, path, detail: rule.detail });
+    }
+  }
+  return findings;
+}
+
 const SECRET_EXT = [".pem", ".key", ".p12", ".pfx"];
 
 /** @param {string} path */
@@ -100,11 +126,22 @@ export function evidenceDigestOf(value) {
 export function decidePolicy(files) {
   const rows = redactFiles(files);
   const secrets = rows.filter((file) => file.kind === "secret");
+  const threats = analyzeThreats(rows);
   if (secrets.length) {
     return {
       decision: "DENIED",
       reasonCodes: ["SECRET_PATH_PROHIBITED"],
       explanation: `Prohibited secret path: ${secrets.map((file) => file.path).join(", ")}. The patch text was not collected.`,
+      threats,
+    };
+  }
+  const critical = threats.filter((item) => item.severity === "critical");
+  if (critical.length) {
+    return {
+      decision: "HELD",
+      reasonCodes: ["AI_THREAT_CRITICAL", ...new Set(critical.map((item) => item.id))],
+      explanation: critical.map((item) => `${item.path}: ${item.detail}`).join(" "),
+      threats,
     };
   }
   const workflows = rows.filter((file) => file.kind === "workflow");
@@ -113,6 +150,16 @@ export function decidePolicy(files) {
       decision: "HELD",
       reasonCodes: ["WORKFLOW_REQUIRES_MAINTAINER"],
       explanation: `${workflows.map((file) => file.path).join(", ")} requires named maintainer approval. This result does not grant it.`,
+      threats,
+    };
+  }
+  const high = threats.filter((item) => item.severity === "high");
+  if (high.length) {
+    return {
+      decision: "HELD",
+      reasonCodes: ["AI_THREAT_HIGH", ...new Set(high.map((item) => item.id))],
+      explanation: high.map((item) => `${item.path}: ${item.detail}`).join(" "),
+      threats,
     };
   }
   if (!rows.length) {
@@ -120,13 +167,15 @@ export function decidePolicy(files) {
       decision: "FAILED",
       reasonCodes: ["PROVIDER_UNAVAILABLE"],
       explanation: "No changed files were returned for this base and head. Nothing was approved.",
+      threats,
     };
   }
   return {
     decision: "PROPOSED",
     reasonCodes: ["POLICY_ALLOW"],
     explanation:
-      "Ordinary paths. Policy does not deny them. This is not PASSED: no FROST quorum and no category-5 signatures are attached to this result.",
+      "Ordinary paths. No secret path, no critical model-supply-chain finding, and no workflow hold. This is not a merge.",
+    threats,
   };
 }
 
@@ -163,6 +212,7 @@ export function buildEvidence(input) {
     decision: verdict.decision,
     reasonCodes: verdict.reasonCodes,
     explanation: verdict.explanation,
+    threats: verdict.threats ?? [],
     files: files.map((file) => ({
       path: file.path,
       status: file.status,
@@ -270,6 +320,7 @@ export function conclusionFor(decision) {
 
 /** @param {any} evidence */
 export function checkTitle(evidence) {
+  if (evidence.reasonCodes?.includes("AI_THREAT_CRITICAL")) return "HELD — critical AI or model-supply-chain finding";
   if (evidence.decision === "HELD") {
     const path = evidence.files.find((file) => file.kind === "workflow")?.path;
     return path ? `HELD — ${path} requires named maintainer approval` : "HELD — a required approval is missing";

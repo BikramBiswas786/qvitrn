@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import {
+  analyzeThreats,
   applyEvidence,
   buildEvidence,
   canonicalPatch,
@@ -51,6 +52,18 @@ test("secret paths are denied and their patch text is not hashed", () => {
   assert.equal(patchDigestOf(hashed), patchDigestOf(other));
   const changedSha = canonicalPatch({ ...base, files: [{ path: "secrets/deploy.pem", status: "modified", blobSha: "def", patch: "REAL" }] });
   assert.notEqual(patchDigestOf(hashed), patchDigestOf(changedSha));
+});
+
+test("critical model-supply-chain diffs are held and secret text is still omitted", () => {
+  const held = decidePolicy([file("train.py", "model = AutoModel.from_pretrained(repo, trust_remote_code=True)\n")]);
+  assert.equal(held.decision, "HELD");
+  assert.ok(held.reasonCodes.includes("AI_THREAT_CRITICAL"));
+  assert.ok(held.reasonCodes.includes("HF_TRUST_REMOTE_CODE"));
+  const high = analyzeThreats([file("pkg.json", '{ "scripts": { "postinstall": "node x.js" } }\n')]);
+  assert.equal(high[0].id, "INSTALL_HOOK");
+  const evidence = buildEvidence({ ...base, files: [file("secrets/deploy.pem", "REAL KEY")] });
+  assert.equal(evidence.decision, "DENIED");
+  assert.equal(JSON.stringify(evidence.threats).includes("REAL"), false);
 });
 
 test("workflow is held, ordinary is proposed, one byte changes the digest", () => {
@@ -214,7 +227,7 @@ test("GitHub App manifest uses only valid least-privilege permissions", async ()
   assert.deepEqual(payload.manifest.default_permissions, {
     metadata: "read",
     contents: "read",
-    pull_requests: "read",
+    pull_requests: "write",
     checks: "write",
   });
   assert.equal("workflows" in payload.manifest.default_permissions, false);
@@ -262,7 +275,7 @@ test("the GitHub App manifest does not request workflows", async () => {
   assert.deepEqual(body.manifest.default_permissions, {
     metadata: "read",
     contents: "read",
-    pull_requests: "read",
+    pull_requests: "write",
     checks: "write",
   });
   assert.equal(body.permissions.some((line) => /workflow/i.test(line) && /write|read/.test(line) && line.startsWith("Workflows")), false);

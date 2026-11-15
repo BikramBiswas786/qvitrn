@@ -18,8 +18,13 @@ const COOKIE_PATH = "/api/action-guard";
 
 function tokenCookieName(deskId) {
   if (!deskId) return "ag_gh";
-  const safe = deskId.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
+  const safe = String(deskId).replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
   return `ag_gh_${safe}`;
+}
+
+function appCookieName(deskId) {
+  const safe = String(deskId || "none").replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
+  return `ag_app_${safe}`;
 }
 const ACTION_GUARD_TOPIC_ID = process.env.ACTION_GUARD_TOPIC_ID || "0.0.11345042";
 const seenDeliveries = new Set();
@@ -96,7 +101,7 @@ function manifestFor(origin, state) {
     default_permissions: {
       metadata: "read",
       contents: "read",
-      pull_requests: "read",
+      pull_requests: "write",
       checks: "write",
     },
     default_events: [],
@@ -199,16 +204,27 @@ async function handleGet(request, url, fetchImpl) {
     const installationBody = await info.json().catch(() => ({}));
     const exp = Date.parse(tokenBody.expires_at ?? "") || Date.now() + 50 * 60 * 1000;
     const bound = normalizeRepo(decodeURIComponent(readCookie(request.headers.get("cookie") ?? "", DESK_COOKIE) || ""));
+    if (!bound) return text("Connect GitHub from the open repository desk. This install was not bound to one repository.", 400);
+    const login = installationBody.account?.login ?? "";
     const sealed = sealPayload({
       token: tokenBody.token,
       exp,
-      login: installationBody.account?.login ?? "",
+      login,
       installationId: Number(installation),
+      deskId: bound,
+    });
+    const appRecord = sealPayload({
+      id: app.id,
+      slug: app.slug,
+      pem: app.pem,
+      installationId: Number(installation),
+      login,
       deskId: bound,
     });
     const maxAge = Math.max(60, Math.floor((exp - Date.now()) / 1000) - 60);
     const cookies = [
       cookieHeader(tokenCookieName(bound), sealed, { maxAge, path: COOKIE_PATH, secure }),
+      cookieHeader(appCookieName(bound), appRecord, { maxAge: 30 * 24 * 60 * 60, path: COOKIE_PATH, secure }),
       cookieHeader(APP_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(DESK_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
     ];
@@ -226,31 +242,74 @@ function sessionMatches(session, body) {
   return Boolean(session && asked && session.deskId === asked);
 }
 
+/**
+ * The installation token lasts about an hour. The app key for this desk lasts 30 days.
+ * A refresh mints a new token without asking the person to disconnect.
+ * @param {Request} request @param {string} asked @param {typeof fetch} fetchImpl
+ */
+async function ensureSession(request, asked, fetchImpl) {
+  const current = sessionOf(request, asked);
+  if (current) return { session: current, cookies: [] };
+  if (!asked) return { session: null, cookies: [] };
+  const saved = openPayload(readCookie(request.headers.get("cookie") ?? "", appCookieName(asked)));
+  if (!saved?.pem || !saved?.id || !saved?.installationId || saved.deskId !== asked) return { session: null, cookies: [] };
+  const secure = publicOrigin(request).startsWith("https:");
+  try {
+    const jwt = await appJwt(saved.id, saved.pem);
+    const minted = await fetchImpl(`https://api.github.com/app/installations/${encodeURIComponent(saved.installationId)}/access_tokens`, {
+      method: "POST",
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${jwt}`,
+        "user-agent": "qvitrn-action-guard",
+      },
+    });
+    const tokenBody = await minted.json().catch(() => null);
+    if (!minted.ok || !tokenBody?.token) return { session: null, cookies: [] };
+    const exp = Date.parse(tokenBody.expires_at ?? "") || Date.now() + 50 * 60 * 1000;
+    const session = {
+      token: tokenBody.token,
+      exp,
+      login: saved.login ?? "",
+      installationId: Number(saved.installationId),
+      deskId: asked,
+    };
+    const maxAge = Math.max(60, Math.floor((exp - Date.now()) / 1000) - 30);
+    return {
+      session,
+      cookies: [cookieHeader(tokenCookieName(asked), sealPayload(session), { maxAge, path: COOKIE_PATH, secure })],
+    };
+  } catch {
+    return { session: null, cookies: [] };
+  }
+}
+
 /** @param {Request} request @param {any} body @param {typeof fetch} fetchImpl */
 async function handleOp(request, body, fetchImpl) {
   const secure = publicOrigin(request).startsWith("https:");
   const origin = publicOrigin(request);
   if (body.op === "status") {
     const asked = askedDesk(body);
-    const session = sessionOf(request, asked);
-    const mine = Boolean(session && (!asked || session.deskId === asked));
+    const held = await ensureSession(request, asked, fetchImpl);
+    const mine = Boolean(held.session);
     return json({
       ok: true,
       connected: mine,
       provider: mine ? "github" : "none",
-      account: mine ? session.login ?? "" : "",
-      deskId: mine ? session.deskId : "",
+      account: mine ? held.session.login ?? "" : "",
+      deskId: mine ? held.session.deskId : "",
       tokenStorage: tokenStorageMode(),
       encryptedCookie: tokenStorageMode() === "aes-256-gcm",
-      permissions: ["metadata:read", "contents:read", "pull_requests:read", "checks:write"],
+      permissions: ["metadata:read", "contents:read", "pull_requests:write", "checks:write"],
       secrets: "not requested",
-      externalWrites: "check-run-only",
+      externalWrites: "check-or-review-only",
       automaticMerge: false,
       automaticDeployment: false,
+      persists: mine ? "until this desk disconnects, or for 30 days" : "not connected",
       detail: mine
-        ? "GitHub is connected for this repository desk only. The token is not in the page. It stays until you disconnect this desk or the installation token expires."
+        ? "GitHub stays on this desk until you press Disconnect. A new installation token is minted from this desk's app key when the hour-long token expires. Another desk cannot read it."
         : "No repository is connected on this desk.",
-    });
+    }, 200, held.cookies);
   }
   if (body.op === "connect-start") {
     const state = newState();
@@ -266,12 +325,13 @@ async function handleOp(request, body, fetchImpl) {
       manifest: manifestFor(origin, state),
       permissions: [
         "Contents: read (including workflow files)",
-        "Pull requests: read",
+        "Pull requests: write — a review is posted only when you press Approve",
         "Checks: write — only when you publish a result",
         "Metadata: read",
         "Secrets: none",
         "Administration: none",
         "Deployments: none",
+        "Merge: not requested",
       ],
     }, 200, cookies);
   }
@@ -283,36 +343,38 @@ async function handleOp(request, body, fetchImpl) {
     }
     const cookies = [
       cookieHeader(tokenCookieName(asked || session?.deskId || ""), "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(appCookieName(asked || session?.deskId || ""), "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(APP_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(STATE_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(DESK_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
     ];
-    return json({ ok: true, connected: false, detail: "Disconnected on this desk. GitHub may still list the app until you delete it." }, 200, cookies);
+    return json({ ok: true, connected: false, detail: "Disconnected on this desk only. Another desk is unchanged. GitHub may still list the app until you delete it." }, 200, cookies);
   }
   if (body.op === "evaluate-public") return json({ ok: true, evidence: await evaluatePublic(body, fetchImpl) });
+  if (body.op === "public-refs") return json({ ok: true, ...(await publicRefs(body, fetchImpl)) });
   if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl)) });
   if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
+  if (body.op === "approve-report") return approveReport(request, body, fetchImpl);
   const asked = askedDesk(body);
-  const session = sessionOf(request, asked);
-  if (!session || (asked && session.deskId !== asked)) {
-    return json({ ok: false, connected: false, account: "", detail: "Connect GitHub on this repository desk first. No token was sent from the page." }, 401);
+  const held = await ensureSession(request, asked, fetchImpl);
+  if (!held.session || (asked && held.session.deskId !== asked)) {
+    return json({ ok: false, connected: false, account: "", detail: "Connect GitHub on this repository desk first. No token was sent from the page." }, 401, held.cookies);
   }
+  const session = held.session;
   const provider = createGitHubProvider(session.token, fetchImpl);
-  if (body.op === "repos") return json({ ok: true, account: session.login, repositories: await provider.listRepositories() });
-  if (body.op === "branches") return json({ ok: true, branches: await provider.getBranches(body.owner, body.repo) });
-  if (body.op === "pulls") return json({ ok: true, pulls: await provider.getPullRequests(body.owner, body.repo) });
-  if (body.op === "evaluate") return json({ ok: true, evidence: await evaluateConnected(provider, body) });
-  if (body.op === "publish-check") return json({ ok: true, ...(await publish(provider, body)) });
-  if (body.op === "anchor-evidence") return json({ ok: true, ...(await anchorEvidence(provider, body, session)) });
-  if (body.op === "archive") return json({ ok: true, ...(await listAccountArchive(session, body, fetchImpl)) });
-  return json({ ok: false, detail: "Unknown operation." }, 400);
+  if (body.op === "repos") return json({ ok: true, account: session.login, repositories: await provider.listRepositories() }, 200, held.cookies);
+  if (body.op === "branches") return json({ ok: true, branches: await provider.getBranches(body.owner, body.repo) }, 200, held.cookies);
+  if (body.op === "pulls") return json({ ok: true, pulls: await provider.getPullRequests(body.owner, body.repo) }, 200, held.cookies);
+  if (body.op === "evaluate") return json({ ok: true, evidence: await evaluateConnected(provider, body) }, 200, held.cookies);
+  if (body.op === "publish-check") return json({ ok: true, ...(await publish(provider, body)) }, 200, held.cookies);
+  if (body.op === "anchor-evidence") return json({ ok: true, ...(await anchorEvidence(provider, body, session)) }, 200, held.cookies);
+  if (body.op === "archive") return json({ ok: true, ...(await listAccountArchive(session, body, fetchImpl)) }, 200, held.cookies);
+  return json({ ok: false, detail: "Unknown operation." }, 400, held.cookies);
 }
 
 async function evaluatePublic(body, fetchImpl) {
   const owner = safeName(body.owner, "Owner");
   const repo = safeName(body.repo, "Repository");
-  safeRef(body.base);
-  safeRef(body.head);
   const provider = createGitHubProvider(null, fetchImpl);
   let meta;
   try {
@@ -326,7 +388,25 @@ async function evaluatePublic(body, fetchImpl) {
   if (meta.private) {
     throw Object.assign(new Error("This repository is private. Connect GitHub. It was not read."), { status: 404 });
   }
-  return finishEvidence(provider, { ...body, owner, repo, visibility: "public", providerName: "public-github" });
+  let base = body.base ? safeRef(String(body.base)) : meta.defaultBranch || "main";
+  let head = body.head ? safeRef(String(body.head)) : "";
+  if (!head || head === base) {
+    const commit = await provider.getCommit(owner, repo, head || base);
+    if (!commit.parentSha) throw Object.assign(new Error("That commit has no parent, so there is no diff to read."), { status: 422 });
+    base = commit.parentSha;
+    head = commit.sha;
+  }
+  return finishEvidence(provider, { ...body, owner, repo, base, head, visibility: "public", providerName: "public-github" });
+}
+
+async function publicRefs(body, fetchImpl) {
+  const owner = safeName(body.owner, "Owner");
+  const repo = safeName(body.repo, "Repository");
+  const provider = createGitHubProvider(null, fetchImpl);
+  const meta = await provider.getRepository(owner, repo);
+  if (meta.private) throw Object.assign(new Error("This repository is private. Connect GitHub on this desk."), { status: 404 });
+  const branches = await provider.getBranches(owner, repo);
+  return { defaultBranch: meta.defaultBranch, branches };
 }
 
 async function evaluateConnected(provider, body) {
@@ -373,16 +453,20 @@ async function publish(provider, body) {
 
 async function anchorEvidence(provider, body, session) {
   const evidence = await evaluateConnected(provider, body);
-  const anchored = await writeAnchor(evidence, deskIdForArchive(session?.login, evidence.owner, evidence.repository));
+  const anchored = await writeAnchor(evidence, deskIdForArchive(session?.login, evidence.owner, evidence.repository), { model: body.model, kind: "evaluate" });
   return anchored;
 }
 
-/** Classic-style commitment only. New stays local. Source and secret text are not in the note. */
-export function anchorNote(evidence, deskId = "") {
-  const paths = evidence.files.map((file) => file.path);
+/** Classic-style commitment. Source text and category-5 signatures are not in the note. */
+export function anchorNote(evidence, deskId = "", extra = {}) {
+  const paths = (evidence.files ?? []).map((file) => file.path);
+  const threats = Array.isArray(evidence.threats) ? evidence.threats : [];
+  const model = ["classic", "new", "both", "hybrid"].includes(extra.model) ? extra.model : "classic";
+  const kind = ["evaluate", "commit", "pull-request", "merge-allowed"].includes(extra.kind) ? extra.kind : "evaluate";
   return {
     v: "qv-action-guard-anchor@1",
-    model: "classic",
+    model,
+    kind,
     deskId,
     evidenceDigest: evidenceDigestOf(evidence),
     repository: `${evidence.owner}/${evidence.repository}`,
@@ -391,29 +475,33 @@ export function anchorNote(evidence, deskId = "") {
     headCommit: evidence.headCommitSha,
     patchDigest: evidence.patchDigest,
     decision: evidence.decision,
-    reasons: evidence.reasonCodes,
+    reasons: (evidence.reasonCodes ?? []).slice(0, 4),
     policy: `${evidence.policyId}@${evidence.policyVersion}`,
     changedFileCount: paths.length,
-    changedPathsDigest: patchDigestOf(paths),
-    createdAt: evidence.createdAt,
-    chain: "hedera-testnet",
+    threats: threats.length,
+    critical: threats.filter((item) => item.severity === "critical").length,
+    pq: "local",
+    at: evidence.createdAt,
     topic: ACTION_GUARD_TOPIC_ID,
-    zeroKnowledge: false,
+    merge: false,
   };
 }
 
-async function writeAnchor(evidence, deskId = "") {
+async function writeAnchor(evidence, deskId = "", extra = {}) {
   const { anchorTopic } = await import("../qvitrn/onboard.server");
-  const note = anchorNote(evidence, deskId);
+  const note = anchorNote(evidence, deskId, extra);
   const encoded = JSON.stringify(note);
   if (Buffer.byteLength(encoded, "utf8") > 1024) throw new Error("Action Guard anchor record exceeds the Hedera topic message limit.");
   const anchored = await anchorTopic(ACTION_GUARD_TOPIC_ID, note);
   const withChain = {
     ...evidence,
+    model: note.model,
+    approvalKind: note.kind,
     externalWrites: "hedera-hcs-anchor",
     chainAnchor: {
       schema: note.v,
-      model: "classic",
+      model: note.model,
+      kind: note.kind,
       topicId: ACTION_GUARD_TOPIC_ID,
       sequence: anchored.sequence,
       transactionId: anchored.tx,
@@ -424,7 +512,12 @@ async function writeAnchor(evidence, deskId = "") {
       baseCommit: note.baseCommit,
       headCommit: note.headCommit,
       decision: note.decision,
-      createdAt: note.createdAt,
+      reasons: note.reasons,
+      threatCount: note.threats,
+      criticalCount: note.critical,
+      pq: note.pq,
+      merge: false,
+      createdAt: note.at,
     },
   };
   const record = makeArchiveRecord(withChain, deskId || deskIdForArchive("", evidence.owner, evidence.repository));
@@ -515,7 +608,87 @@ async function listAccountArchive(session, body, fetchImpl) {
 async function anchorPublic(request, body, fetchImpl) {
   if (!allowPublicAnchor(request)) throw Object.assign(new Error("Public Hedera anchors are limited to 6 per hour from this address."), { status: 429 });
   const evidence = await evaluatePublic(body, fetchImpl);
-  return writeAnchor(evidence, deskIdForArchive("", evidence.owner, evidence.repository));
+  return writeAnchor(evidence, deskIdForArchive("", evidence.owner, evidence.repository), { model: body.model, kind: "evaluate" });
+}
+
+function reviewText(evidence, kind) {
+  const chain = evidence.chainAnchor;
+  return [
+    "Q-VITRN Action Guard",
+    `Kind: ${kind}`,
+    `Decision: ${evidence.decision}`,
+    `Patch: ${evidence.patchDigest}`,
+    `Threats: ${(evidence.threats ?? []).length}`,
+    chain ? `Hedera testnet ${chain.topicId} #${chain.sequence}` : "No chain record",
+    chain?.transactionUrl || "",
+    "This review does not merge the pull request. Source text is not in this comment.",
+  ].filter(Boolean).join("\n");
+}
+
+async function approveReport(request, body, fetchImpl) {
+  const kind = body.kind === "pull-request" || body.kind === "merge-allowed" ? body.kind : "commit";
+  const model = ["classic", "new", "both", "hybrid"].includes(body.model) ? body.model : "classic";
+  const asked = askedDesk(body);
+  const held = await ensureSession(request, asked, fetchImpl);
+  const evidence = held.session && body.owner && body.repo
+    ? await evaluateConnected(createGitHubProvider(held.session.token, fetchImpl), body)
+    : await evaluatePublic(body, fetchImpl);
+  const critical = (evidence.threats || []).filter((item) => item.severity === "critical");
+  if (evidence.decision === "DENIED") {
+    return json({ ok: false, evidence, detail: "Denied. A secret path cannot be approved, and it is not written to the chain as an approval." }, 400, held.cookies);
+  }
+  if (kind === "merge-allowed" && (critical.length || evidence.decision === "HELD")) {
+    return json({ ok: false, evidence, detail: "Merge allowance refused. Clear the hold or the critical finding first. Nothing was merged." }, 400, held.cookies);
+  }
+  if (model === "new") {
+    return json({
+      ok: true,
+      evidence: { ...evidence, model, approvalKind: kind },
+      detail: "New model: Hedera was not written. The category-5 pair is made in this browser over the patch digest. It is not a merge.",
+    }, 200, held.cookies);
+  }
+  const deskId = asked || deskIdForArchive(held.session?.login || "", evidence.owner, evidence.repository);
+  const anchored = await writeAnchor(evidence, deskId, { model, kind });
+  let reviewDetail = "Report is on the Hedera topic. GitHub was not written.";
+  let githubReview = null;
+  if (held.session && kind === "commit") {
+    try {
+      const provider = createGitHubProvider(held.session.token, fetchImpl);
+      const check = await provider.createCheckRun(evidence.owner, evidence.repository, checkRunPayload(anchored.evidence));
+      githubReview = check;
+      reviewDetail = `GitHub check ${check.id} published for this commit. Nothing was merged.`;
+    } catch (error) {
+      reviewDetail = `Chain record written. GitHub check was not published: ${error instanceof Error ? error.message : "refused"}.`;
+    }
+  } else if (held.session && evidence.pullRequestNumber) {
+    try {
+      const provider = createGitHubProvider(held.session.token, fetchImpl);
+      const event = kind === "merge-allowed" ? "APPROVE" : "COMMENT";
+      const review = await provider.createReview(evidence.owner, evidence.repository, evidence.pullRequestNumber, {
+        commit_id: evidence.headCommitSha,
+        event,
+        body: reviewText(anchored.evidence, kind),
+      });
+      githubReview = review;
+      reviewDetail = `GitHub review ${review.id} posted (${event}). This app does not merge.`;
+    } catch (error) {
+      reviewDetail = `Chain record written. GitHub review was not posted: ${error instanceof Error ? error.message : "refused"}. Connect again on this desk so the app can request pull request write.`;
+    }
+  } else if (kind !== "commit") {
+    reviewDetail = "Chain record written. No pull request was selected, so no GitHub review was posted.";
+  }
+  const chain = anchored.evidence.chainAnchor;
+  const detail = [
+    reviewDetail,
+    chain ? `Topic ${chain.topicId} #${chain.sequence}. ${chain.transactionUrl}` : "",
+    `Decision ${evidence.decision}. Threats ${(evidence.threats || []).length}. Critical ${critical.length}.`,
+    "The topic message holds the decision, digests, threat counts, and approval kind. Source text and the category-5 signatures stay off the topic.",
+  ].filter(Boolean).join(" ");
+  return json({
+    ok: true,
+    evidence: { ...anchored.evidence, model, approvalKind: kind, githubReview },
+    detail,
+  }, 200, held.cookies);
 }
 
 function allowPublicAnchor(request) {
