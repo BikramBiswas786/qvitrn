@@ -97,6 +97,7 @@ export function LiveRepository() {
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [archive, setArchive] = useState<{ decision: string; repository: string; sequence: string; headCommit: string }[]>([]);
   const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is per account, not a shared list.");
+  const [busy, setBusy] = useState("");
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
