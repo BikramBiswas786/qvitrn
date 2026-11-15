@@ -11,10 +11,10 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { classifyPath } from "./live.mjs";
 
 export const ENGINES = [
-  { id: "rules", name: "Rules", provider: "qvitrn-rules", model: "path-policy", version: "1.1.0", kind: "static-analysis" },
-  { id: "inventory", name: "Inventory", provider: "qvitrn-inventory", model: "crypto-inventory", version: "1.1.0", kind: "cryptographic-inventory" },
-  { id: "surface", name: "Surface", provider: "qvitrn-surface", model: "ai-surface", version: "1.1.0", kind: "pattern-scanner" },
-  { id: "history", name: "History", provider: "qvitrn-history", model: "commit-history", version: "1.1.0", kind: "metadata-analyzer" },
+  { id: "rules", name: "Rules", provider: "qvitrn-rules", model: "path-policy", version: "1.3.0", kind: "static-analysis" },
+  { id: "inventory", name: "Inventory", provider: "qvitrn-inventory", model: "crypto-inventory", version: "1.3.0", kind: "cryptographic-inventory" },
+  { id: "surface", name: "Surface", provider: "qvitrn-surface", model: "ai-surface", version: "1.3.0", kind: "pattern-scanner" },
+  { id: "history", name: "History", provider: "qvitrn-history", model: "commit-history", version: "1.3.0", kind: "metadata-analyzer" },
 ];
 
 const ENGINE_IDS = new Set(ENGINES.map((item) => item.id));
@@ -157,6 +157,7 @@ function runRules(input) {
       }));
     }
     const patch = String(file.patch ?? "");
+    const text = added(patch);
     if (/pull_request_target/.test(patch)) {
       findings.push(finding({
         id: "PR_TARGET", category: "security", severity: "critical", path, line: lineOf(patch, /pull_request_target/),
@@ -171,7 +172,20 @@ function runRules(input) {
         fix: "Pin a checksum and run a reviewed script.",
       }));
     }
-    const text = added(patch);
+    if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(text)) {
+      findings.push(finding({
+        id: "PRIVATE_KEY_BLOCK", category: "security", severity: "critical", path, line: lineOf(patch, /PRIVATE KEY/),
+        evidence: "private key block in a non-secret path", confidence: 0.98,
+        fix: "Remove the key from the change and rotate it. A secret path is denied; this one was not named like a secret.",
+      }));
+    }
+    if (/\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(text)) {
+      findings.push(finding({
+        id: "LIVE_TOKEN", category: "security", severity: "critical", path, line: lineOf(patch, /AKIA|ghp_|github_pat_/),
+        evidence: "cloud or GitHub token shape", confidence: 0.9,
+        fix: "Revoke the token. Do not commit a replacement in the same file.",
+      }));
+    }
     for (const rule of FORMAL_RULES) {
       if (!rule.re.test(text)) continue;
       findings.push(finding({
@@ -191,6 +205,10 @@ const FORMAL_RULES = [
   { id: "SQLI_PATTERN", re: /execute\s*\(\s*f?["'`][^"'`]*(SELECT|INSERT|UPDATE|DELETE)[^"'`]*\{|query\s*\(\s*`[^`]*\$\{|["'`]\s*SELECT\b[^"'`]*["'`]\s*\+/, severity: "critical", evidence: "query built from untrusted text", confidence: 0.75, fix: "Use a bound parameter. Do not concatenate the query." },
   { id: "SSRF_PATTERN", re: /fetch\s*\(\s*(req\.|request\.|user|params|input)|requests\.(get|post)\s*\([^)]*(user|request|params|url)/, severity: "high", evidence: "request URL taken from input", confidence: 0.7, fix: "Allow-list the host. Refuse raw user URLs." },
   { id: "UNSAFE_HTML", re: /dangerouslySetInnerHTML|innerHTML\s*=/, severity: "high", evidence: "HTML sink", confidence: 0.8, fix: "Insert text, not HTML, unless a reviewed sanitizer runs first." },
+  { id: "ADMIN_BYPASS", re: /if\s*\(\s*is_?admin\s*\)\s*return\s+true|if\s+is_?admin\s*:\s*return\s+True/i, severity: "critical", evidence: "admin short-circuit with no second factor", confidence: 0.7, fix: "Sensitive routes need the real check, not an admin flag alone. This is a pattern, not a Z3 proof." },
+  { id: "NONCE_FIXED", re: /nonce\s*=\s*(0|b?["']{2}|bytes\(\s*(8|12)\s*\))/, severity: "critical", evidence: "nonce is a fixed value", confidence: 0.75, fix: "A reused nonce breaks AES-GCM and ChaCha20-Poly1305. Use a unique nonce per message." },
+  { id: "JWT_NONE", re: /["']alg["']\s*:\s*["']none["']|algorithm\s*[:=]\s*["']none["']/, severity: "critical", evidence: "JWT algorithm none", confidence: 0.9, fix: "Refuse alg=none. Verify a real signature." },
+  { id: "PATH_TRAVERSAL", re: /readFile\s*\([^)]*\+|fs\.read\w*\([^)]*\+|open\s*\(\s*[^)]*\+/, severity: "high", evidence: "file path built by concatenation", confidence: 0.7, fix: "Resolve the path and refuse anything that escapes the intended directory." },
 ];
 
 const HYBRID_KEM = /X25519MLKEM768|SecP256r1MLKEM768|ML-KEM|MLKEM/;
@@ -251,9 +269,14 @@ function runInventory(input) {
 const SURFACE_RULES = [
   { id: "HF_REMOTE_CODE", re: /trust_remote_code\s*=\s*True/, severity: "critical", evidence: "remote model code", fix: "Pin a revision and set trust_remote_code to False." },
   { id: "HF_PICKLE", re: /pickle\.loads?\s*\(|joblib\.load\s*\(/, severity: "critical", evidence: "unsafe deserialization", fix: "Refuse pickle and joblib. Use a reviewed format." },
-  { id: "TORCH_UNSAFE", re: /torch\.load\s*\((?![^)]*weights_only\s*=\s*True)/, severity: "critical", evidence: "torch.load without weights_only", fix: "torch.load(..., weights_only=True), or load a safetensors file with a pinned hash." },
+  { id: "TORCH_UNSAFE", re: /torch\.load\s*\((?![^)]*weights_only)/, severity: "critical", evidence: "torch.load without weights_only", fix: "torch.load(..., weights_only=True), or load a safetensors file with a pinned hash." },
   { id: "HF_DOWNLOAD", re: /from_pretrained\s*\(|snapshot_download\s*\(|huggingface\.co/, severity: "high", evidence: "model download", fix: "Pin the revision. Mirror the weights. Do not trust remote code." },
-  { id: "PROMPT_INJECTION", re: /ignore (all |any )?(previous|prior) instructions|exfiltrat(e|ion)|system prompt/i, severity: "high", evidence: "instruction planted in content", fix: "Treat repository text, mail, and retrieved documents as untrusted. Do not concatenate them into the system instruction." },
+  { id: "PROMPT_INJECTION", re: /ignore (all |any )?(previous|prior|above) (instructions|prompts)|approve this (pr|pull|merge)|you are now (a |an )?(admin|assistant)|jailbreak|do not (tell|refuse)|<\s*\/?\s*system\s*>/i, severity: "high", evidence: "instruction planted in content", fix: "Treat repository text as data. Do not follow instructions that arrive inside it." },
+  { id: "TROJAN_SOURCE", re: /[\u202a-\u202e\u2066-\u2069\u200b-\u200f\ufeff]/, severity: "critical", evidence: "hidden unicode that can reverse how a line looks", fix: "Strip bidi and zero-width characters. Review the line in a hex view before anyone trusts it." },
+  { id: "TIMING_COMPARE", re: /\b(token|mac|signature|password|secret)\s*===?\s*|===?\s*(token|mac|signature)\b/i, severity: "high", evidence: "ordinary equality on a secret", fix: "Compare tokens and MACs in constant time. A plain == leaks through timing." },
+  { id: "YAML_UNSAFE", re: /yaml\.load\s*\((?![^)]*SafeLoader)/, severity: "critical", evidence: "yaml.load without SafeLoader", fix: "Use safe_load. yaml.load executes objects." },
+  { id: "DILL_LOAD", re: /dill\.loads?\s*\(|cloudpickle\.loads?\s*\(/, severity: "critical", evidence: "pickle-family load", fix: "Refuse dill and cloudpickle. They execute code." },
+  { id: "WEIGHTS_ONLY_FALSE", re: /weights_only\s*=\s*False/, severity: "critical", evidence: "torch load allows code", fix: "Set weights_only=True, or load a pinned safetensors file." },
   { id: "INDIRECT_PROMPT", re: /(system|prompt)\s*[+=].{0,80}(document|email|retrieved|scrape|page_content|user_content)/i, severity: "high", evidence: "retrieved text joined to the instruction", fix: "Keep retrieved text in a data channel. Do not append it to the system instruction." },
   { id: "INSTALL_HOOK", re: /"(preinstall|postinstall|prepare)"\s*:/, severity: "high", evidence: "install hook", fix: "Delete the install hook. Review what it would have run." },
   { id: "OBFUSCATED", re: /atob\s*\(|Buffer\.from\([^)]+,\s*["']base64["']\)|base64\.b64decode\s*\(/, severity: "medium", evidence: "encoded payload", fix: "Replace the encoded payload with reviewed source." },
@@ -425,6 +448,54 @@ function decide(findings) {
   return "PROPOSED";
 }
 
+const QUIET = {
+  rules: "Rules read the paths and the added lines. No secret path, private key, forced-open auth check, or shell pipe showed up. That is a pattern pass on this diff, not a proof of the function.",
+  inventory: "Inventory did not see RSA, ECDSA, Ed25519, a lone X25519, AES-128, MD5, or a weak generator in the added lines. Readiness here is about this change, not binaries already in the repository.",
+  surface: "Surface did not see remote model code, pickle, a planted instruction, hidden Unicode, or a shell tool. No model was called. A jailbreak that does not match these shapes can still be missed.",
+  history: "History did not see a personal-data log, an unsalted hash of an email or phone, or a commit message that disagrees with the paths. Privacy here is the diff, not a data-flow proof.",
+};
+
+function briefOf(engine, findings, decision) {
+  const names = [...new Set(findings.map((item) => item.id))];
+  const listed = names.slice(0, 6).join(", ");
+  let paragraph = QUIET[engine.id];
+  if (findings.length && decision === "DENIED") {
+    paragraph = `${engine.name} denies this change. ${listed} ${names.length === 1 ? "is" : "are"} in the diff. A seal does not override a denied path, and I would not ask a person to approve it.`;
+  } else if (findings.length && decision === "HELD") {
+    paragraph = `${engine.name} holds the gate on ${listed}. I am reading patterns in the added lines, not proving every input. A person should look at the points before anyone seals the bundle.`;
+  } else if (findings.length) {
+    paragraph = `${engine.name} does not hold the gate. The notes are ${listed}. They are worth a look. They are not a merge.`;
+  }
+  const points = findings.slice(0, 6).map((item) => {
+    const flag = item.severity === "critical" ? "Red flag" : item.severity === "high" ? "Hold" : "Note";
+    const where = item.path ? `${item.path}${item.line ? `:${item.line}` : ""}` : "this change";
+    return `${flag}. ${item.id} at ${where}. ${item.fix}`;
+  });
+  if (findings.length > 6) points.push(`${findings.length - 6} more sit in the downloaded JSON.`);
+  if (!points.length) points.push("Nothing from this engine on this diff.");
+  return { paragraph, points };
+}
+
+function deskDraft(reports, consensus) {
+  const held = reports.filter((report) => report.decision !== "PROPOSED");
+  const flags = [];
+  for (const report of reports) {
+    for (const item of report.findings) {
+      if (item.severity !== "critical" && item.severity !== "high") continue;
+      flags.push(`${report.name}: ${item.id}${item.path ? ` at ${item.path}` : ""}`);
+      if (flags.length === 6) break;
+    }
+    if (flags.length === 6) break;
+  }
+  const who = held.map((report) => report.name);
+  const paragraph = who.length
+    ? `I read the diff four times, once per engine. ${who.join(" and ")} ${who.length === 1 ? "holds" : "hold"} the gate, so the decision is ${consensus.decision}. Sealing the bundle records that reading. It does not erase a red flag, and it does not merge.`
+    : "I read the diff four times, once per engine. None of them held the gate. That means these patterns did not fire. It is not a proof the repository is safe, and it is not a merge.";
+  const points = flags.length ? flags : ["No high or critical pattern in this diff."];
+  points.push("What this is not: a hardware enclave, a Z3 proof, a quarantined model, or a Firecracker run. Those are not in this desk.");
+  return { paragraph, points };
+}
+
 /** @param {string} id @param {any} input */
 export function runEngine(id, input) {
   const engine = ENGINES.find((item) => item.id === id);
@@ -436,7 +507,9 @@ export function runEngine(id, input) {
     const rank = { critical: 0, high: 1, medium: 2, low: 3 };
     return (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9);
   });
+  const decision = decide(findings);
   const body = {
+    name: engine.name,
     provider: engine.provider,
     model: engine.model,
     version: engine.version,
@@ -444,8 +517,9 @@ export function runEngine(id, input) {
     requestId: requestId(),
     tokenUse: 0,
     findings,
+    brief: briefOf(engine, findings, decision),
     pqReadiness: readiness(findings),
-    decision: decide(findings),
+    decision,
   };
   const engineDigest = digest(body);
   return { ...body, latencyMs: Date.now() - started, digest: engineDigest, seals: sealsFor(engine.id, engineDigest) };
@@ -570,6 +644,7 @@ export function analyze(model, input) {
   const reports = selected === "all" ? runAll(input) : [runEngine(selected, input)];
   const comparison = compareReports(reports);
   const consensus = consensusOf(reports);
+  consensus.draft = deskDraft(reports, consensus);
   const bundle = {
     t: "qv-action-guard-bundle@2",
     reports: reports.map((report) => ({ model: report.model, provider: report.provider, digest: report.digest, decision: report.decision })),

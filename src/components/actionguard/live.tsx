@@ -57,11 +57,10 @@ type Status = {
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
 const field = "mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs";
 const ENGINES = [
-  ["rules", "Rules", "Policy plus auth, shell, SQL, and workflow patterns. Not a mathematical proof."],
-  ["inventory", "Inventory", "Post-quantum inventory. RSA, ECDSA, Ed25519, ECDH, AES-128, weak hashes, RNG, and missing hybrid KEM."],
-  ["surface", "Surface", "AI threat patterns. Remote model code, pickle, torch.load, prompt injection, and agent tool permissions."],
-  ["history", "History", "Privacy and intent. Logs, quasi-identifiers, unsalted hashes, SELECT *, and a message that does not match the paths."],
-  ["all", "All four", "Run every engine. Each report carries Classic, New, Both, and Hybrid."],
+  ["rules", "Rules", "Hard veto on secret paths, private keys, live tokens, pull_request_target, curl piped to a shell, eval, auth forced open, and SQL built from text. A pattern, not a Z3 proof."],
+  ["inventory", "Inventory", "Shor and Grover inventory: RSA, ECDSA, Ed25519, ECDH without ML-KEM, DSA, DH, AES-128, MD5, SHA-1, DES, and weak random."],
+  ["surface", "Surface", "AI attacks in the diff: remote model code, pickle, torch.load, hidden Unicode, planted instructions, and a tool that can run a shell. No model is called."],
+  ["history", "History", "Privacy and intent: logs of personal data, unsalted hashes of email or phone, quasi-identifiers, and a message that does not match the paths."],
 ] as const;
 const SEALS = [
   ["classic", "Classic", "Write the decision to Hedera. No category-5 pair on that click."],
@@ -116,7 +115,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
   const [busy, setBusy] = useState("");
   const [publicLedger, setPublicLedger] = useState(false);
-  // Seal mode is no longer a global radio. Buttons live on each engine card.
   const [analysis, setAnalysis] = useState<any>(null);
   const [pqNote, setPqNote] = useState("");
 
@@ -420,6 +418,18 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         This connection belongs to this desk only. Refreshing, or unlocking the same desk again, does not disconnect it. Press Disconnect to drop it. Another desk cannot see the account. A check or a pull-request review is posted only when you press that button. This app does not merge and does not deploy.
         Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.connected ? status.account || "connected" : "not connected on this desk"}.
       </p>
+      <section className="mt-4 border border-ink p-3" data-testid="desk-engines">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · always on</p>
+        <p className="mt-2 text-sm">Every check runs all four. They do not call each other. None of them is a chat model. The seal is one row, under Verify, for the whole bundle.</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {ENGINES.map(([id, name, blurb]) => (
+            <li key={id} className="border border-line px-3 py-2">
+              <p className="font-serif text-lg">{name}</p>
+              <p className="mt-1 text-sm">{blurb}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
       <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
         <input type="checkbox" checked={publicLedger} onChange={(e) => setPublicLedger(e.target.checked)} />
         Opt in to write this desk’s decisions to the public Hedera ledger. Off by default. Private repos stay private until you check this.
@@ -560,9 +570,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <button type="button" className={btn} disabled={!!busy || !status?.connected || !selected || !base || !head} onClick={publish} data-testid="action-guard-publish">
           {busy === "publish" ? "Publishing…" : "Publish GitHub check"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || (!selected && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => anchor()} data-testid="action-guard-anchor">
-          {busy === "anchor" ? "Anchoring on Hedera…" : "Anchor evidence on Hedera"}
-        </button>
         <button type="button" className={btn} disabled={!evidence} onClick={download}>
           Download evidence JSON
         </button>
@@ -586,71 +593,41 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       </p>
       {analysis && (
         <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
-          <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · four seal modes · one bundle</p>
-          <h3 className="mt-1 font-serif text-2xl">{analysis.consensus?.blockMerge ? "Merge gate held." : "Merge gate clear."} {analysis.comparison?.agreement === "disagree" ? "Engines disagree." : "No severity contradiction."}</h3>
-          <p className="mt-2 text-sm">{analysis.consensus?.note} {analysis.comparison?.note}</p>
-          <p className="mt-2 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
-          <p className="mt-1 font-mono text-xs">New · ML-DSA-87: {analysis.signature?.mlDsa87?.status}. SLH-DSA-SHA2-256f: {analysis.signature?.slhDsa?.status}. {analysis.seals?.new?.detail}</p>
-          <p className="mt-1 text-sm">Classic: {analysis.seals?.classic?.detail} Both: {analysis.seals?.both?.detail} Hybrid: {analysis.seals?.hybrid?.detail}</p>
-          {analysis.consensus?.pillars && (
-            <ul className="mt-2 divide-y divide-line border border-line">
-              <li className="px-2 py-2 text-sm">Post-quantum · {analysis.consensus.pillars.pqc?.findings} finding(s) · readiness {analysis.consensus.pillars.pqc?.score ?? "n/a"}. {analysis.consensus.pillars.pqc?.note}</li>
-              <li className="px-2 py-2 text-sm">Formal patterns · {analysis.consensus.pillars.formal?.findings}. {analysis.consensus.pillars.formal?.note}</li>
-              <li className="px-2 py-2 text-sm">AI threat · {analysis.consensus.pillars.adversarial?.findings}. {analysis.consensus.pillars.adversarial?.note}</li>
-              <li className="px-2 py-2 text-sm">Privacy · {analysis.consensus.pillars.privacy?.findings}. {analysis.consensus.pillars.privacy?.note}</li>
-            </ul>
-          )}
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle}>Verify this bundle</button>
-            <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Draft · four readings, one bundle</p>
+          <h3 className="mt-1 font-serif text-2xl">{analysis.consensus?.blockMerge ? "Gate held." : "Gate clear."}</h3>
+          <p className="mt-2 text-sm">{analysis.consensus?.draft?.paragraph}</p>
+          <ul className="mt-2 list-disc pl-5 text-sm">
+            {(analysis.consensus?.draft?.points ?? []).map((line: string) => (
+              <li key={line} className="mt-1">{line}</li>
+            ))}
+          </ul>
+          <p className="mt-3 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
+          <p className="mt-1 text-sm">ML-DSA-87 {analysis.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f {analysis.signature?.slhDsa?.status || "not signed"}.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle} data-testid="verify-bundle">Verify this bundle</button>
           </div>
           {pqNote ? <p className="mt-2 text-sm">{pqNote}</p> : null}
-          {analysis.comparison?.contradictions?.length ? (
-            <div className="mt-3">
-              <p className="font-mono text-xs text-seal">Contradictions — a person reviews</p>
-              <ul className="mt-1 divide-y divide-line border border-line">
-                {analysis.comparison.contradictions.map((row: any) => (
-                  <li key={`${row.id}-${row.path}`} className="px-3 py-2 font-mono text-xs">{row.id} · {row.path || "no path"} · {row.severities.join(" / ")} · {row.engines.join(", ")}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <ul className="mt-3 divide-y divide-line border border-line">
+          <div className="mt-3 flex flex-wrap gap-2" data-testid="seal-once">
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("classic")} data-testid="seal-classic">Seal classic</button>
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("new")} data-testid="seal-new">Seal new</button>
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("both")} data-testid="seal-both">Seal both</button>
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("hybrid")} data-testid="seal-hybrid">Seal hybrid</button>
+            <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
+          </div>
+          <p className="mt-2 text-sm text-muted">One seal for the bundle, not one per engine. Classic, Both, and Hybrid write Hedera only if the public-ledger box above is checked. New stays in this browser.</p>
+          <ul className="mt-4 space-y-4">
             {(analysis.reports ?? []).map((report: any) => (
-              <li key={report.requestId} className="px-3 py-3">
-                <p className="font-serif text-lg">{report.model} · {report.decision}</p>
-                <p className="font-mono text-xs text-muted">{report.provider}@{report.version} · {report.kind} · {report.latencyMs} ms · tokens {report.tokenUse} · {report.requestId}</p>
-                <p className="mt-1 text-sm">Post-quantum readiness {report.pqReadiness?.score}/100. {report.pqReadiness?.plan?.[0]}</p>
-                {report.seals && (
-                  <div className="mt-2">
-                    <p className="font-mono text-xs text-muted">Seals for this engine</p>
-                    <div className="mt-1 flex flex-wrap gap-2">
-                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("classic")}>Seal classic</button>
-                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("new")}>Seal new</button>
-                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("both")}>Seal both</button>
-                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("hybrid")}>Seal hybrid</button>
-                    </div>
-                    <ul className="mt-2 divide-y divide-line border border-line">
-                      {(["classic", "new", "both", "hybrid"] as const).map((id) => (
-                        <li key={`${report.requestId}-${id}`} className="px-2 py-1 text-xs">
-                          <span className="font-mono">{report.seals[id].id} · {report.seals[id].status}</span>
-                          <span className="mt-0.5 block text-muted">{report.seals[id].detail}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {report.findings?.length ? (
-                  <ul className="mt-2 divide-y divide-line border border-line">
-                    {report.findings.map((item: any) => (
-                      <li key={`${report.model}-${item.id}-${item.path}`} className="px-2 py-2 text-sm">
-                        <span className="font-mono text-xs text-seal">{item.category} · {item.severity} · {item.id}</span>
-                        <span className="mt-1 block font-medium">{item.draft || `${item.path || "repository"} — ${item.evidence}`}</span>
-                        <span className="mt-1 block text-xs text-muted">Confidence {item.confidence}. {item.quantumRisk !== "none" ? `Quantum risk ${item.quantumRisk}. Exposure: ${item.exposure}. Migration: ${item.migration}` : item.fix}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p className="mt-2 text-sm">No finding from this engine on this input.</p>}
+              <li key={report.requestId} className="list-none border-t border-line pt-3">
+                <p className="font-serif text-lg">{report.name || report.model} · {report.decision}</p>
+                <p className="mt-1 text-sm">{report.brief?.paragraph}</p>
+                {report.model === "crypto-inventory" ? (
+                  <p className="mt-1 font-mono text-xs text-muted">Post-quantum readiness {report.pqReadiness?.score}/100 on this diff.</p>
+                ) : null}
+                <ul className="mt-2 list-disc pl-5 text-sm">
+                  {(report.brief?.points ?? []).map((line: string) => (
+                    <li key={`${report.requestId}-${line}`} className="mt-1">{line}</li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>
