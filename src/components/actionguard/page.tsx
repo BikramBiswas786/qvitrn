@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { dispatch, packageForAction, seedDesk, verifyPackage, type Command, type Desk } from "@/lib/actionguard/core.mjs";
 import { ModelPanel } from "@/components/models/model-panel";
 import { LiveRepository } from "@/components/actionguard/live";
+import { LeadDesk } from "@/components/actionguard/lead-desk";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
@@ -114,8 +115,9 @@ export function ActionGuardPage() {
       <p className="font-mono text-xs tracking-widest text-seal uppercase">{desk.banner}</p>
       <h1 className="mt-2 font-serif text-4xl">Action Guard: your AI agent proposes, a human decides.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
-        Stop an agent from shipping a secret or rewriting your CI. Deterministic policy, approval bound to one exact patch digest, and a one-byte change voids the grant. The synthetic desk below is labeled Mock. Repository mode is separate: it can read a public or private GitHub repository and, only if you ask, publish a check. It does not merge or deploy.
+        A team lead gets one desk. Waiting pull requests and commits are analysed there. Denied paths have no approve button. An approval is sealed with a category-5 pair and can be downloaded as Markdown, CSV, or Word. Another desk does not see those rows.
       </p>
+      <LeadDesk />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <article className="border border-ink bg-paper p-4">
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Synthetic demo</p>
