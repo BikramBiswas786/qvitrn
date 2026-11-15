@@ -38,8 +38,20 @@ function short(text, max = 80) {
   return clean.length > max ? `${clean.slice(0, max)}…` : clean;
 }
 
+function draftLine(item) {
+  const flags = [];
+  if (item.severity === "critical") flags.push("RED FLAG");
+  if (item.severity === "high") flags.push("HIGH");
+  if (item.category === "post-quantum") flags.push("PQ");
+  if (item.category === "privacy") flags.push("PRIVACY");
+  const flag = flags.length ? flags.join(" · ") + " " : "";
+  const think = item.evidence ? `Observed: ${item.evidence}. ` : "";
+  const solid = item.fix || "A person must review this before any seal.";
+  return `${flag}${item.id} on ${item.path || "change"}: ${think}${solid}`;
+}
+
 function finding(partial) {
-  return {
+  const base = {
     id: partial.id,
     category: partial.category,
     severity: partial.severity,
@@ -52,6 +64,7 @@ function finding(partial) {
     exposure: partial.exposure || "n/a",
     migration: partial.migration || "",
   };
+  return { ...base, draft: draftLine(base) };
 }
 
 function filesOf(input) {

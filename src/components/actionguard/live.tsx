@@ -115,8 +115,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is for this repository desk, not a shared list.");
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
   const [busy, setBusy] = useState("");
-  const [engine, setEngine] = useState<(typeof ENGINES)[number][0]>("all");
-  const [seal, setSeal] = useState<(typeof SEALS)[number][0]>("both");
+  const [publicLedger, setPublicLedger] = useState(false);
+  // Seal mode is no longer a global radio. Buttons live on each engine card.
   const [analysis, setAnalysis] = useState<any>(null);
   const [pqNote, setPqNote] = useState("");
 
@@ -223,8 +223,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     await run(kind, async () => {
       const connected = Boolean(status?.connected && selected);
       const payload = connected
-        ? { op: "analyze", kind, model: engine, ...target() }
-        : { op: "analyze", kind, model: engine, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: pullNumber ? Number(pullNumber) : null, intent: "" };
+        ? { op: "analyze", kind, model: "all", ...target() }
+        : { op: "analyze", kind, model: "all", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: pullNumber ? Number(pullNumber) : null, intent: "" };
       const body = await call(payload);
       setAnalysis(body);
       const count = (body.reports as any[])?.length ?? 0;
@@ -289,8 +289,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
-  async function anchor(mode: (typeof SEALS)[number][0] = seal) {
-    const chosen = mode === "classic" || mode === "new" || mode === "both" || mode === "hybrid" ? mode : seal;
+  async function anchor(mode: (typeof SEALS)[number][0] = "both") {
+    const chosen = mode === "classic" || mode === "new" || mode === "both" || mode === "hybrid" ? mode : "both";
     await run("anchor", async () => {
       if (chosen === "new") {
         const connected = Boolean(status?.connected && selected);
@@ -302,6 +302,10 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         onEvidence?.(next);
         await signLocal(next, "new");
         setNote("New: Hedera was not written. The category-5 pair is in this browser only.");
+        return;
+      }
+      if (!publicLedger) {
+        setNote("Public ledger is off. Check the opt-in box above to write to Hedera. Classic, Both, and Hybrid stay local until then.");
         return;
       }
       const connected = Boolean(status?.connected && selected);
@@ -377,11 +381,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     await run(kind, async () => {
       const connected = Boolean(status?.connected && selected);
       const payload = connected
-        ? { op: "approve-report", kind, model: seal, ...target() }
+        ? { op: "approve-report", kind, model: "all", ...target() }
         : {
             op: "approve-report",
             kind,
-            model: seal,
+            model: "all",
             owner: publicOwner.trim(),
             repo: publicRepo.trim(),
             base: base || "main",
@@ -392,8 +396,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      if (seal === "classic") setPqNote("Classic: Hedera holds the decision and the digests. No category-5 pair was made for this click.");
-      else await signLocal(next, seal);
+      if (false) setPqNote("Classic: Hedera holds the decision and the digests. No category-5 pair was made for this click.");
+      else await signLocal(next, "both");
       setNote(String(body.detail || "Report filed on this desk."));
     });
   }
@@ -416,33 +420,10 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         This connection belongs to this desk only. Refreshing, or unlocking the same desk again, does not disconnect it. Press Disconnect to drop it. Another desk cannot see the account. A check or a pull-request review is posted only when you press that button. This app does not merge and does not deploy.
         Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.connected ? status.account || "connected" : "not connected on this desk"}.
       </p>
-      <fieldset className="mt-4 border border-ink px-3 py-3" data-testid="desk-model">
-        <legend className="px-1 font-mono text-xs">Analysis engine</legend>
-        <div className="flex flex-wrap gap-3">
-          {ENGINES.map(([id, name]) => (
-            <label key={id} className="flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
-              <input type="radio" name="desk-engine" value={id} checked={engine === id} onChange={() => setEngine(id)} />
-              {name}
-            </label>
-          ))}
-        </div>
-        <p className="mt-2 text-sm" data-testid="desk-model-active">Active: {ENGINES.find((item) => item[0] === engine)?.[1]}. {ENGINES.find((item) => item[0] === engine)?.[2]}</p>
-        <p className="mt-1 text-xs text-muted">Four local engines. Each has its own function and provider. They do not call each other. Every report carries Classic, New, Both, and Hybrid. Picking one engine changes which findings you get. It does not drop the other seal modes.</p>
-      </fieldset>
-      <fieldset className="mt-4 border border-ink px-3 py-3" data-testid="desk-seal">
-        <legend className="px-1 font-mono text-xs">Seal mode · on every engine</legend>
-        <div className="flex flex-wrap gap-3">
-          {SEALS.map(([id, name]) => (
-            <label key={id} className="flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
-              <input type="radio" name="desk-seal" value={id} checked={seal === id} onChange={() => { setSeal(id); setPqNote(""); }} />
-              {name}
-            </label>
-          ))}
-        </div>
-        <p className="mt-2 text-sm" data-testid="desk-seal-active">Active: {SEALS.find((item) => item[0] === seal)?.[1]}. {SEALS.find((item) => item[0] === seal)?.[2]}</p>
-        <p className="mt-1 text-xs text-muted">Classic writes Hedera and skips the category-5 pair. New signs in this browser and skips Hedera. Both does both halves separately. Hybrid writes Hedera first, then the category-5 message names that record. Analyze always signs the bundle. It does not write Hedera.</p>
-      </fieldset>
-      <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p>
+      <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
+        <input type="checkbox" checked={publicLedger} onChange={(e) => setPublicLedger(e.target.checked)} />
+        Opt in to write this desk’s decisions to the public Hedera ledger. Off by default. Private repos stay private until you check this.
+      </label>
       {busy ? <p className="mt-1 font-mono text-xs text-seal">Working: {busy}</p> : null}
       {status && !status.encryptedCookie && (
         <p className="mt-2 text-sm">
@@ -621,10 +602,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle}>Verify this bundle</button>
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("classic")}>Seal classic</button>
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("new")}>Seal new</button>
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("both")}>Seal both</button>
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("hybrid")}>Seal hybrid</button>
             <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
           </div>
           {pqNote ? <p className="mt-2 text-sm">{pqNote}</p> : null}
@@ -645,21 +622,30 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
                 <p className="font-mono text-xs text-muted">{report.provider}@{report.version} · {report.kind} · {report.latencyMs} ms · tokens {report.tokenUse} · {report.requestId}</p>
                 <p className="mt-1 text-sm">Post-quantum readiness {report.pqReadiness?.score}/100. {report.pqReadiness?.plan?.[0]}</p>
                 {report.seals && (
-                  <ul className="mt-2 divide-y divide-line border border-line">
-                    {(["classic", "new", "both", "hybrid"] as const).map((id) => (
-                      <li key={`${report.requestId}-${id}`} className="px-2 py-2 text-sm">
-                        <span className="font-mono text-xs">{report.seals[id].id} · {report.seals[id].status}</span>
-                        <span className="mt-1 block">{report.seals[id].does} {report.seals[id].detail}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-2">
+                    <p className="font-mono text-xs text-muted">Seals for this engine</p>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("classic")}>Seal classic</button>
+                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("new")}>Seal new</button>
+                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("both")}>Seal both</button>
+                      <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("hybrid")}>Seal hybrid</button>
+                    </div>
+                    <ul className="mt-2 divide-y divide-line border border-line">
+                      {(["classic", "new", "both", "hybrid"] as const).map((id) => (
+                        <li key={`${report.requestId}-${id}`} className="px-2 py-1 text-xs">
+                          <span className="font-mono">{report.seals[id].id} · {report.seals[id].status}</span>
+                          <span className="mt-0.5 block text-muted">{report.seals[id].detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {report.findings?.length ? (
                   <ul className="mt-2 divide-y divide-line border border-line">
                     {report.findings.map((item: any) => (
                       <li key={`${report.model}-${item.id}-${item.path}`} className="px-2 py-2 text-sm">
                         <span className="font-mono text-xs text-seal">{item.category} · {item.severity} · {item.id}</span>
-                        <span className="mt-1 block">{item.path || "repository"}{item.line ? `:${item.line}` : ""} — {item.evidence}</span>
+                        <span className="mt-1 block font-medium">{item.draft || `${item.path || "repository"} — ${item.evidence}`}</span>
                         <span className="mt-1 block text-xs text-muted">Confidence {item.confidence}. {item.quantumRisk !== "none" ? `Quantum risk ${item.quantumRisk}. Exposure: ${item.exposure}. Migration: ${item.migration}` : item.fix}</span>
                       </li>
                     ))}
@@ -674,7 +660,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
         <p className="mt-2 text-sm">
-          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored and never written to the chain — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. Hedera HCS is the ordered log. A database (when DATABASE_URL is set) is the years-long index. 100 commits a day is about 36 500 records a year; one Merkle root can cover a day in a single topic message.
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored and never written to the chain — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. Hedera HCS is the ordered log. A database (when DATABASE_URL is set) is the years-long index. Writing to Hedera is opt-in because the ledger is public and permanent. Midnight could sit beside it for a zero-knowledge option, but its proofs are not post-quantum.
         </p>
         <p className="mt-2 text-sm">{archiveNote}</p>
         {archive.length === 0 ? (

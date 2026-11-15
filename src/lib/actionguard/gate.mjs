@@ -10,7 +10,8 @@ import { freshDesk, normalizeRepo } from "./lead.mjs";
 export const PENDING_KEY = "qv-desk-pending@1";
 export const OPEN_KEY = "qv-desk-open@1";
 const SEAL_PREFIX = "qv-desk-seal@1:";
-const ITERATIONS = 80_000;
+const ITERATIONS = 600_000;
+const MIN_PASSPHRASE = 12;
 
 function storageKey(deskId) {
   return `${SEAL_PREFIX}${deskId.replaceAll("/", "~")}`;
@@ -41,10 +42,10 @@ function same(left, right) {
   return diff === 0;
 }
 
-async function stretch(password, salt) {
+async function stretch(password, salt, iterations = ITERATIONS) {
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-384", salt, iterations: ITERATIONS },
+    { name: "PBKDF2", hash: "SHA-384", salt, iterations },
     material,
     256,
   );
@@ -87,9 +88,10 @@ function readRecord(storage, deskId) {
   }
 }
 
-function passphraseError(password) {
+function passphraseError(password, creating = false) {
   const text = String(password ?? "");
-  if (text.length < 8) return "Use at least 8 characters. This is not your GitHub password.";
+  const min = creating ? MIN_PASSPHRASE : 8;
+  if (text.length < min) return `Use at least ${min} characters. This is not your GitHub password.`;
   if (text.length > 200) return "That passphrase is too long.";
   return "";
 }
@@ -102,11 +104,11 @@ function passphraseError(password) {
 export async function createDesk(storage, repo, password) {
   const deskId = normalizeRepo(repo);
   if (!deskId) return { ok: false, detail: "Use a repository name like owner/name." };
-  const refused = passphraseError(password);
+  const refused = passphraseError(password, true);
   if (refused) return { ok: false, detail: refused };
   if (readRecord(storage, deskId)) return { ok: false, detail: "That repository desk already exists on this browser. Open it with its passphrase." };
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const raw = await stretch(password, salt);
+  const raw = await stretch(password, salt, ITERATIONS);
   const box = freshDesk(deskId);
   const sealed = await encryptBox(raw, box);
   const record = {
@@ -140,7 +142,7 @@ export async function unlockDesk(storage, repo, password) {
   if (refused) return { ok: false, detail: refused };
   const record = readRecord(storage, deskId);
   if (!record) return { ok: false, missing: true, detail: "No desk for that repository on this browser. Create it first." };
-  const raw = await stretch(password, unb64(record.salt));
+  const raw = await stretch(password, unb64(record.salt), record.iterations || 80_000);
   if (!same(await fingerprint(raw), record.check)) return { ok: false, detail: "Passphrase does not open this desk." };
   try {
     const box = await decryptBox(raw, record);

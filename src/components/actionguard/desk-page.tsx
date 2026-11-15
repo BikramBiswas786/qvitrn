@@ -55,30 +55,22 @@ export function RepositoryDeskPage() {
             setNote("Could not open this desk.");
             return;
           }
-          sessionStorage.setItem(OPEN_KEY, JSON.stringify(next));
+          sessionStorage.setItem(OPEN_KEY, JSON.stringify({ deskId: next.deskId }));
           setSession(next);
           setBox(result.box);
-          setNote(textOf(result.detail, `${next.deskId} is open in this tab.`));
+          setNote(textOf(result.detail, `${next.deskId} is open in this tab. The key is held in memory only.`));
           return;
         }
         const openRaw = sessionStorage.getItem(OPEN_KEY);
         if (!openRaw) return;
-        const open = JSON.parse(openRaw) as { deskId?: string; key?: string };
-        const restored = asSession(open?.deskId, open?.key);
-        if (!restored) {
+        const open = JSON.parse(openRaw) as { deskId?: string };
+        if (!open?.deskId) {
           sessionStorage.removeItem(OPEN_KEY);
           return;
         }
-        const loaded = await readDesk(localStorage, restored.deskId, restored.key);
-        if (cancel) return;
-        if (!loaded.ok) {
-          sessionStorage.removeItem(OPEN_KEY);
-          setNote(textOf(loaded.detail, "Enter the passphrase again."));
-          return;
-        }
-        setSession(restored);
-        setBox(loaded.box);
-        setNote(`${restored.deskId} is open in this tab. Another repository cannot read it.`);
+        // Key is not stored. Require passphrase re-entry on reload.
+        setNote(`${open.deskId} was open. Enter the passphrase again to resume.`);
+        // Optionally prefill, but for now just note.
       } catch {
         if (!cancel) setNote("This desk could not be opened. Enter the repository and passphrase again.");
       } finally {
@@ -105,10 +97,10 @@ export function RepositoryDeskPage() {
       setBusy("");
       return;
     }
-    sessionStorage.setItem(OPEN_KEY, JSON.stringify(next));
+    sessionStorage.setItem(OPEN_KEY, JSON.stringify({ deskId: next.deskId }));
     setSession(next);
     setBox(result.box);
-    setNote(textOf(result.detail, `${next.deskId} is open in this tab.`));
+    setNote(textOf(result.detail, `${next.deskId} is open in this tab. The key is held in memory only.`));
     setBusy("");
   }
 
