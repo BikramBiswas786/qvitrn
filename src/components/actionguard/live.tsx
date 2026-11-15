@@ -82,30 +82,37 @@ function noteHeld(account: string, item: Evidence) {
   }
 }
 
-export function LiveRepository() {
+export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
-  const [note, setNote] = useState("No repository connected. You are not looking at the synthetic demo in this section.");
+  const [note, setNote] = useState(deskId ? "This repository desk has no GitHub connection yet." : "Open a repository desk before connecting GitHub.");
   const [repos, setRepos] = useState<Repo[]>([]);
   const [repoId, setRepoId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [pulls, setPulls] = useState<Pull[]>([]);
-  const [base, setBase] = useState("");
+  const [base, setBase] = useState("main");
   const [head, setHead] = useState("");
   const [pullNumber, setPullNumber] = useState("");
-  const [publicOwner, setPublicOwner] = useState("BikramBiswas786");
-  const [publicRepo, setPublicRepo] = useState("qvitrn-action-guard-demo");
+  const [publicOwner, setPublicOwner] = useState("");
+  const [publicRepo, setPublicRepo] = useState("");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [archive, setArchive] = useState<{ decision: string; repository: string; sequence: string; headCommit: string }[]>([]);
-  const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is per account, not a shared list.");
+  const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is for this repository desk, not a shared list.");
   const [busy, setBusy] = useState("");
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
+  async function call(body: Record<string, unknown>) {
+    return post({ deskId, ...body });
+  }
+
   useEffect(() => {
-    post({ op: "status" })
+    if (!deskId) return;
+    call({ op: "status" })
       .then((body) => setStatus(body as Status))
       .catch((error: Error) => setNote(error.message));
-  }, []);
+    // deskId is the only input. call closes over it for this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deskId]);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -120,7 +127,7 @@ export function LiveRepository() {
 
   async function connect() {
     await run("connect", async () => {
-      const body = await post({ op: "connect-start" });
+      const body = await call({ op: "connect-start" });
       const form = document.createElement("form");
       form.method = "POST";
       form.action = String(body.action);
@@ -136,7 +143,7 @@ export function LiveRepository() {
 
   async function loadRepos() {
     await run("repos", async () => {
-      const body = await post({ op: "repos" });
+      const body = await call({ op: "repos" });
       const list = (body.repositories as Repo[]) ?? [];
       setRepos(list);
       setNote(list.length ? `${list.length} repositories this installation can see.` : "The installation has no repositories yet.");
@@ -151,8 +158,8 @@ export function LiveRepository() {
     if (!owner || !name) return;
     await run("refs", async () => {
       const [branchBody, pullBody] = await Promise.all([
-        post({ op: "branches", owner, repo: name }),
-        post({ op: "pulls", owner, repo: name }),
+        call({ op: "branches", owner, repo: name }),
+        call({ op: "pulls", owner, repo: name }),
       ]);
       const nextBranches = (branchBody.branches as Branch[]) ?? [];
       const nextPulls = (pullBody.pulls as Pull[]) ?? [];
@@ -187,9 +194,10 @@ export function LiveRepository() {
 
   async function evaluateConnected() {
     await run("evaluate", async () => {
-      const body = await post({ op: "evaluate", ...target() });
+      const body = await call({ op: "evaluate", ...target() });
       const next = body.evidence as Evidence;
       setEvidence(next);
+      onEvidence?.(next);
       noteHeld(status?.account || "", next);
       setNote("Read-only evaluation finished. No check was published.");
     });
@@ -197,7 +205,7 @@ export function LiveRepository() {
 
   async function evaluatePublic() {
     await run("public", async () => {
-      const body = await post({
+      const body = await call({
         op: "evaluate-public",
         owner: publicOwner.trim(),
         repo: publicRepo.trim(),
@@ -207,6 +215,7 @@ export function LiveRepository() {
       });
       const next = body.evidence as Evidence;
       setEvidence(next);
+      onEvidence?.(next);
       noteHeld("", next);
       setNote("Public read finished. No token was used. No check was published.");
     });
@@ -214,7 +223,7 @@ export function LiveRepository() {
 
   async function publish() {
     await run("publish", async () => {
-      const body = await post({ op: "publish-check", ...target(), previous: null });
+      const body = await call({ op: "publish-check", ...target(), previous: null });
       setEvidence(body.evidence as Evidence);
       setNote("GitHub check published. Nothing was merged or deployed.");
     });
@@ -223,7 +232,7 @@ export function LiveRepository() {
   async function anchor() {
     await run("anchor", async () => {
       const connected = Boolean(status?.connected && selected);
-      const body = await post(connected
+      const body = await call(connected
         ? { op: "anchor-evidence", ...target(), previous: null }
         : { op: "anchor-public", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
       setEvidence(body.evidence as Evidence);
@@ -234,8 +243,8 @@ export function LiveRepository() {
   async function loadArchive() {
     await run("archive", async () => {
       const body = status?.connected
-        ? await post({ op: "archive", owner: selected?.owner, repo: selected?.name })
-        : await post({ op: "archive-public", owner: publicOwner.trim(), repo: publicRepo.trim() });
+        ? await call({ op: "archive", owner: selected?.owner, repo: selected?.name })
+        : await call({ op: "archive-public", owner: publicOwner.trim(), repo: publicRepo.trim() });
       const rows = (body.records ?? []) as { decision: string; repository: string; sequence: string; headCommit: string }[];
       setArchive(rows);
       setArchiveNote(String(body.capacity || body.quantum || "Loaded."));
@@ -254,10 +263,10 @@ export function LiveRepository() {
 
   return (
     <section className="mt-6 border border-ink bg-paper p-4" data-testid="action-guard-live">
-      <p className="font-mono text-xs tracking-widest text-muted uppercase">Connect a repository</p>
-      <h2 className="mt-1 font-serif text-2xl">GitHub, public or private. Read-only until you publish a check.</h2>
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">This desk only</p>
+      <h2 className="mt-1 font-serif text-2xl">GitHub for {deskId || "this repository"}. Read-only until you publish a check.</h2>
       <p className="mt-2 text-sm">
-        Action Guard reads repositories you control. Public and private both work. Workflow files are read through contents, not a workflows permission. A check is published only when you ask. Secrets, administration, and deployments are not requested. Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.account || "not connected"}. Mode: read-only
+        The connection is sealed to this repository desk. Another desk, and the public Action Guard page, do not see the account. Public and private repositories both work after you connect here. Workflow files are read through contents, not a workflows permission. A check is published only when you ask. Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.connected ? status.account || "connected" : "not connected on this desk"}. Mode: read-only
         {evidence?.providerState === "GITHUB_CHECKED" ? ", check published" : ""}. External writes:{" "}
         {evidence?.providerState === "GITHUB_CHECKED" ? "one check run" : "disabled"}. Automatic merge: off. Automatic deployment: off.
       </p>
@@ -279,7 +288,7 @@ export function LiveRepository() {
           className={btn}
           disabled={!!busy || !status?.connected}
           onClick={() => run("disconnect", async () => {
-            await post({ op: "disconnect" });
+            await call({ op: "disconnect" });
             setStatus((current) => (current ? { ...current, connected: false, account: "" } : current));
             setRepos([]);
             setEvidence(null);
@@ -339,7 +348,7 @@ export function LiveRepository() {
         </label>
       )}
       <div className="mt-4 grid gap-2 border border-line p-3">
-        <p className="font-mono text-xs text-muted">Public demo, no token: BikramBiswas786/qvitrn-action-guard-demo. Heads: agent/fix-receipt, agent/ci-tweak, agent/keys. Base: main.</p>
+        <p className="font-mono text-xs text-muted">Public repository, no token. Type the owner and name yourself. Nothing here is shared with another desk.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="font-mono text-xs">Owner<input className={field} value={publicOwner} onChange={(event) => setPublicOwner(event.target.value)} /></label>
           <label className="font-mono text-xs">Repository<input className={field} value={publicRepo} onChange={(event) => setPublicRepo(event.target.value)} /></label>
@@ -364,7 +373,7 @@ export function LiveRepository() {
           Download evidence JSON
         </button>
         <button type="button" className={btn} disabled={!!busy || (!status?.connected && !(publicOwner && publicRepo))} onClick={loadArchive}>
-          {busy === "archive" ? "Loading archive…" : "Load this account's archive"}
+          {busy === "archive" ? "Loading archive…" : "Load this desk's archive"}
         </button>
       </div>
       <section className="mt-4 border border-ink bg-paper p-3" data-testid="action-guard-archive">

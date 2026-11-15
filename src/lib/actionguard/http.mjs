@@ -9,10 +9,12 @@ import { buildEvidence, checkRunPayload, evidenceDigestOf, patchDigestOf, staleR
 import { createGitHubProvider, safeName, safeRef } from "./github.mjs";
 import { cookieHeader, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
 import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
+import { normalizeRepo } from "./lead.mjs";
 
 const APP_COOKIE = "ag_app";
 const STATE_COOKIE = "ag_state";
 const TOKEN_COOKIE = "ag_gh";
+const DESK_COOKIE = "ag_desk";
 const COOKIE_PATH = "/api/action-guard";
 const ACTION_GUARD_TOPIC_ID = process.env.ACTION_GUARD_TOPIC_ID || "0.0.11345042";
 const seenDeliveries = new Set();
@@ -189,20 +191,32 @@ async function handleGet(request, url, fetchImpl) {
     });
     const installationBody = await info.json().catch(() => ({}));
     const exp = Date.parse(tokenBody.expires_at ?? "") || Date.now() + 50 * 60 * 1000;
+    const bound = normalizeRepo(decodeURIComponent(readCookie(request.headers.get("cookie") ?? "", DESK_COOKIE) || ""));
     const sealed = sealPayload({
       token: tokenBody.token,
       exp,
       login: installationBody.account?.login ?? "",
       installationId: Number(installation),
+      deskId: bound,
     });
     const maxAge = Math.max(60, Math.floor((exp - Date.now()) / 1000) - 60);
     const cookies = [
       cookieHeader(TOKEN_COOKIE, sealed, { maxAge, path: COOKIE_PATH, secure }),
       cookieHeader(APP_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(DESK_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
     ];
-    return redirect("/action-guard?connected=1", cookies);
+    return redirect("/action-guard/desk?connected=1", cookies);
   }
   return text("Action Guard repository API. Connect from the Action Guard page.", 200);
+}
+
+function askedDesk(body) {
+  return normalizeRepo(body?.deskId || "");
+}
+
+function sessionMatches(session, body) {
+  const asked = askedDesk(body);
+  return Boolean(session && asked && session.deskId === asked);
 }
 
 /** @param {Request} request @param {any} body @param {typeof fetch} fetchImpl */
@@ -211,11 +225,13 @@ async function handleOp(request, body, fetchImpl) {
   const origin = publicOrigin(request);
   if (body.op === "status") {
     const session = sessionOf(request);
+    const mine = sessionMatches(session, body);
     return json({
       ok: true,
-      connected: Boolean(session),
-      provider: session ? "github" : "none",
-      account: session?.login ?? "",
+      connected: mine,
+      provider: mine ? "github" : "none",
+      account: mine ? session.login ?? "" : "",
+      deskId: mine ? session.deskId : "",
       tokenStorage: tokenStorageMode(),
       encryptedCookie: tokenStorageMode() === "aes-256-gcm",
       permissions: ["metadata:read", "contents:read", "pull_requests:read", "checks:write"],
@@ -223,14 +239,19 @@ async function handleOp(request, body, fetchImpl) {
       externalWrites: "check-run-only",
       automaticMerge: false,
       automaticDeployment: false,
-      detail: session
-        ? "GitHub is connected for this browser. The token is not in the page."
-        : "No repository is connected. The synthetic demo is separate.",
+      detail: mine
+        ? "GitHub is connected for this repository desk only. The token is not in the page."
+        : "No repository is connected on this desk.",
     });
   }
   if (body.op === "connect-start") {
     const state = newState();
-    const cookie = cookieHeader(STATE_COOKIE, state, { maxAge: 15 * 60, path: COOKIE_PATH, secure });
+    const cookies = [cookieHeader(STATE_COOKIE, state, { maxAge: 15 * 60, path: COOKIE_PATH, secure })];
+    if (body.deskId != null && String(body.deskId) !== "") {
+      const deskId = normalizeRepo(body.deskId);
+      if (!deskId) return json({ ok: false, detail: "The desk must be a repository, written as owner/name." }, 400);
+      cookies.push(cookieHeader(DESK_COOKIE, encodeURIComponent(deskId), { maxAge: 15 * 60, path: COOKIE_PATH, secure }));
+    }
     return json({
       ok: true,
       action: `https://github.com/settings/apps/new?state=${encodeURIComponent(state)}`,
@@ -244,17 +265,23 @@ async function handleOp(request, body, fetchImpl) {
         "Administration: none",
         "Deployments: none",
       ],
-    }, 200, [cookie]);
+    }, 200, cookies);
   }
   if (body.op === "disconnect") {
-    const cookies = [TOKEN_COOKIE, APP_COOKIE, STATE_COOKIE].map((name) => cookieHeader(name, "", { maxAge: 0, path: COOKIE_PATH, secure }));
-    return json({ ok: true, connected: false, detail: "Disconnected in this browser. GitHub may still list the app until you delete it." }, 200, cookies);
+    const session = sessionOf(request);
+    if (session && !sessionMatches(session, body)) {
+      return json({ ok: false, detail: "Nothing was disconnected on this desk." }, 403);
+    }
+    const cookies = [TOKEN_COOKIE, APP_COOKIE, STATE_COOKIE, DESK_COOKIE].map((name) => cookieHeader(name, "", { maxAge: 0, path: COOKIE_PATH, secure }));
+    return json({ ok: true, connected: false, detail: "Disconnected on this desk. GitHub may still list the app until you delete it." }, 200, cookies);
   }
   if (body.op === "evaluate-public") return json({ ok: true, evidence: await evaluatePublic(body, fetchImpl) });
   if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl)) });
   if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
   const session = sessionOf(request);
-  if (!session) return json({ ok: false, detail: "Connect GitHub first. No token was sent from the page." }, 401);
+  if (!session || !sessionMatches(session, body)) {
+    return json({ ok: false, connected: false, account: "", detail: "Connect GitHub on this repository desk first. No token was sent from the page." }, 401);
+  }
   const provider = createGitHubProvider(session.token, fetchImpl);
   if (body.op === "repos") return json({ ok: true, account: session.login, repositories: await provider.listRepositories() });
   if (body.op === "branches") return json({ ok: true, branches: await provider.getBranches(body.owner, body.repo) });

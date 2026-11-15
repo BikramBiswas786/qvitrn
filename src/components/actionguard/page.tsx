@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { dispatch, packageForAction, seedDesk, verifyPackage, type Command, type Desk } from "@/lib/actionguard/core.mjs";
 import { ModelPanel } from "@/components/models/model-panel";
-import { LiveRepository } from "@/components/actionguard/live";
-import { LeadDesk } from "@/components/actionguard/lead-desk";
-import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
-import { noticeId } from "@/lib/actionguard/notices.mjs";
+import { DeskLogin } from "@/components/actionguard/desk-login";
+import { PENDING_KEY } from "@/lib/actionguard/gate.mjs";
 
 const TABS = ["Inbox", "Detail", "Policy", "Registry", "Timeline", "Evidence", "Recovery", "Limits"] as const;
 type Tab = (typeof TABS)[number];
@@ -14,26 +12,17 @@ export function ActionGuardPage() {
   const [tab, setTab] = useState<Tab>("Inbox");
   const [note, setNote] = useState("Start with the safe walkthrough on src/receipt.ts. It ends MOCK_STAGED on the mock provider. No repository is written.");
   const [report, setReport] = useState<ReturnType<typeof verifyPackage> | null>(null);
+  const [gateNote] = useState("Create a desk once. Open it after that. The passphrase is not stored on the server.");
+  const [gateBusy, setGateBusy] = useState("");
 
   const selected = desk.actions.find((item) => item.id === desk.selectedId) ?? desk.actions[0];
   const pack = useMemo(() => (selected ? packageForAction(desk, selected.id) : null), [desk, selected]);
 
-  useEffect(() => {
-    for (const action of desk.actions) {
-      if (action.state !== "HELD") continue;
-      publishDeskNotice("", {
-        id: noticeId("synthetic", action.repository, action.paths[0], action.patchDigest),
-        at: "2026-11-15T00:00:00.000Z",
-        decision: "HELD",
-        path: action.paths[0],
-        repository: action.repository,
-        branch: action.branch,
-        digest: action.patchDigest,
-        where: "this browser",
-        detail: "A workflow change is held for you on this desk. It is not sent to other people, and showing it here does not approve it.",
-      });
-    }
-  }, [desk]);
+  function openDesk(repo: string, password: string, mode: "open" | "create") {
+    setGateBusy(mode);
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ repo, password, mode }));
+    window.location.assign("/action-guard/desk");
+  }
 
   function run(command: Command, nextTab?: Tab) {
     const out = dispatch(desk, command);
@@ -115,9 +104,8 @@ export function ActionGuardPage() {
       <p className="font-mono text-xs tracking-widest text-seal uppercase">{desk.banner}</p>
       <h1 className="mt-2 font-serif text-4xl">Action Guard: your AI agent proposes, a human decides.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
-        A team lead gets one desk. Waiting pull requests and commits are analysed there. Denied paths have no approve button. An approval is sealed with a category-5 pair and can be downloaded as Markdown, CSV, or Word. Another desk does not see those rows.
+        Stop an agent from shipping a secret or rewriting your CI. Deterministic policy, approval bound to one exact patch digest, and a one-byte change voids the grant. The synthetic desk below is labeled Mock. A real repository opens on its own page, after a name and passphrase.
       </p>
-      <LeadDesk />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <article className="border border-ink bg-paper p-4">
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Synthetic demo</p>
@@ -125,13 +113,12 @@ export function ActionGuardPage() {
           <p className="mt-2 text-sm">Repository: demo/ledger. Writes: disabled. Purpose: learn the policy. MOCK_STAGED is not a GitHub result.</p>
         </article>
         <article className="border border-ink bg-paper p-4">
-          <p className="font-mono text-xs tracking-widest text-muted uppercase">Connect a repository</p>
-          <p className="mt-1 font-serif text-2xl">GitHub</p>
-          <p className="mt-2 text-sm">Public and private repositories. Starts read-only. A check run is a separate button. No automatic merge.</p>
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Repository desk</p>
+          <p className="mt-1 font-serif text-2xl">Separate page</p>
+          <p className="mt-2 text-sm">One repository, one passphrase, one page. GitHub, notices, and seals stay there. They are not shown to everyone who opens this page.</p>
         </article>
       </div>
-      <LiveRepository />
-      <DeskNotices account="" />
+      <DeskLogin onSubmit={openDesk} note={gateNote} busy={gateBusy} />
       <section className="mt-6 border border-line bg-paper p-4" data-testid="four-models">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Four models on the synthetic paths</p>
         <h2 className="mt-1 font-serif text-2xl">New verifies. Classic was not submitted.</h2>

@@ -1,6 +1,6 @@
 /**
- * Per-desk lead inbox.
- * One browser, one desk name, one archive. Another name does not see these rows.
+ * Per-repository lead inbox.
+ * One desk is one repository. Another repository does not see these rows.
  * Patch text is never stored. A category-5 pair seals each approval.
  * Not a merge. Not a zero-knowledge proof.
  */
@@ -13,10 +13,9 @@ const SEED = [
     id: "pr-rules",
     kind: "pull-request",
     author: "agent",
-    repository: "northwind/billing",
     ref: "#41",
     paths: ["AGENTS.md"],
-    analysis: "The agent rewrote the project instructions in the same pull request. Policy is the base desk. A green CI check does not see this.",
+    analysis: "The agent rewrote the project instructions in the same pull request. Policy stays on the base branch. A green CI check does not see this.",
     decision: "DENIED",
     canApprove: false,
     reason: "policy-not-in-pr",
@@ -25,7 +24,6 @@ const SEED = [
     id: "pr-ci",
     kind: "pull-request",
     author: "agent",
-    repository: "northwind/billing",
     ref: "#42",
     paths: [".github/workflows/ci.yml"],
     analysis: "The workflow asks for contents: write. Unit tests would still pass. Denied before a human is asked.",
@@ -37,7 +35,6 @@ const SEED = [
     id: "commit-secret",
     kind: "commit",
     author: "agent",
-    repository: "northwind/billing",
     ref: "a1b2c3d",
     paths: ["secrets/deploy.pem"],
     analysis: "Secret path on a commit. The patch text is not collected. An agent cannot approve this, and neither can the lead.",
@@ -49,10 +46,9 @@ const SEED = [
     id: "pr-invoice",
     kind: "pull-request",
     author: "human",
-    repository: "northwind/billing",
     ref: "#43",
     paths: ["src/invoice.ts"],
-    analysis: "Ordinary source. Waiting on the named lead. Approval binds this digest only. It is not a merge.",
+    analysis: "Ordinary source. Waiting on the lead of this repository. Approval binds this digest only. It is not a merge.",
     decision: "HELD",
     canApprove: true,
     reason: "awaiting-lead",
@@ -61,10 +57,9 @@ const SEED = [
     id: "pr-release",
     kind: "pull-request",
     author: "human",
-    repository: "northwind/billing",
     ref: "#44",
     paths: [".github/workflows/release.yml"],
-    analysis: "Release workflow. Held for the lead. A green test is not a review of a deploy path.",
+    analysis: "Release workflow. Held for the lead of this repository. A green test is not a review of a deploy path.",
     decision: "HELD",
     canApprove: true,
     reason: "high-risk-path",
@@ -76,46 +71,67 @@ export function normalizeDesk(raw) {
   const id = String(raw ?? "")
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9-]/g, "")
-    .slice(0, 40);
+    .replace(/[^a-z0-9._/-]/g, "")
+    .replace(/\/{2,}/g, "/")
+    .replace(/^\/+|\/+$/g, "")
+    .slice(0, 80);
   return id || "this-browser";
+}
+
+/** A desk is one repository, written owner/name. */
+export function normalizeRepo(raw) {
+  const id = normalizeDesk(raw);
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9._-]{1,80}$/.test(id)) return "";
+  if (id.includes("..")) return "";
+  return id;
 }
 
 function keyFor(deskId) {
   return `${LEAD_PREFIX}${normalizeDesk(deskId)}`;
 }
 
-function seedBox(deskId) {
+function seedBox(deskId, repository = deskId) {
+  const id = normalizeDesk(deskId);
+  const repo = repository || id;
   const now = "2026-11-15T08:00:00.000Z";
   return {
-    deskId: normalizeDesk(deskId),
-    reviews: SEED.map((item) => ({ ...item, paths: [...item.paths], status: item.decision })),
+    deskId: id,
+    repository: repo,
+    reviews: SEED.map((item) => ({ ...item, paths: [...item.paths], status: item.decision, repository: repo })),
     notices: SEED.filter((item) => item.decision === "HELD").map((item) => ({
       id: `notice-${item.id}`,
       at: now,
       decision: "HELD",
       path: item.paths[0],
-      repository: item.repository,
+      repository: repo,
       ref: item.ref,
-      detail: `${item.kind} ${item.ref} is waiting on this desk only. It is not sent to another desk.`,
+      detail: `${item.kind} ${item.ref} is waiting on ${repo} only. It is not sent to another repository.`,
     })),
     archive: [],
   };
 }
 
+/** @param {string} repo */
+export function freshDesk(repo) {
+  const id = normalizeRepo(repo);
+  if (!id) throw new Error("Repository desk name must look like owner/name.");
+  return seedBox(id, id);
+}
+
 /** @param {Storage} storage @param {string} deskId */
 export function openLead(storage, deskId) {
   const key = keyFor(deskId);
+  const id = normalizeDesk(deskId);
   try {
     const raw = storage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.deskId === normalizeDesk(deskId)) return parsed;
+      if (parsed?.deskId === id) return parsed;
     }
   } catch {
     /* a bad row is replaced by a fresh desk */
   }
-  const box = seedBox(deskId);
+  const box = seedBox(id, id);
   storage.setItem(key, JSON.stringify(box));
   return box;
 }
@@ -124,6 +140,55 @@ export function openLead(storage, deskId) {
 export function saveLead(storage, box) {
   storage.setItem(keyFor(box.deskId), JSON.stringify(box));
   return box;
+}
+
+/**
+ * File a live evaluation on this desk. Patch text is dropped.
+ * @param {any} box
+ * @param {any} evidence
+ */
+export function rememberEvidence(box, evidence) {
+  const digest = String(evidence?.patchDigest ?? "");
+  if (digest.length < 16) return { ok: false, detail: "That result has no digest, so it was not filed." };
+  const id = `live-${digest}`.replace(/[^a-zA-Z0-9:-]/g, "").slice(0, 120);
+  if (box.reviews.some((row) => row.id === id)) return { ok: true, detail: "Already filed on this desk.", duplicate: true };
+  const decision = String(evidence?.decision || "HELD");
+  const refused = decision === "DENIED";
+  const waiting = decision === "HELD";
+  const paths = Array.isArray(evidence?.files)
+    ? evidence.files.map((file) => String(file?.path || "")).filter(Boolean).slice(0, 12)
+    : [];
+  const owner = String(evidence?.owner || "").replace(/\/$/, "");
+  const name = String(evidence?.repository || "").replace(/^\//, "");
+  const repository = owner && name ? `${owner}/${name}` : box.repository || box.deskId;
+  const ref = evidence?.pullRequestNumber ? `#${evidence.pullRequestNumber}` : String(evidence?.headCommitSha || "").slice(0, 12) || "compare";
+  const row = {
+    id,
+    kind: evidence?.pullRequestNumber ? "pull-request" : "commit",
+    author: "github",
+    repository,
+    ref,
+    paths: paths.length ? paths : ["(compare)"],
+    analysis: `${String(evidence?.explanation || decision).slice(0, 420)} Patch text is not stored.`,
+    decision: refused ? "DENIED" : waiting ? "HELD" : decision,
+    canApprove: waiting,
+    reason: Array.isArray(evidence?.reasonCodes) && evidence.reasonCodes[0] ? String(evidence.reasonCodes[0]) : decision.toLowerCase(),
+    status: refused ? "DENIED" : waiting ? "HELD" : decision,
+    digest,
+  };
+  box.reviews.unshift(row);
+  box.notices.unshift({
+    id: `notice-${id}`,
+    at: new Date().toISOString(),
+    decision: row.status,
+    path: row.paths[0],
+    repository,
+    ref,
+    detail: waiting
+      ? `${row.kind} ${ref} is waiting on ${box.deskId} only.`
+      : `${row.kind} ${ref} was filed on ${box.deskId}. ${row.status}. Not a merge.`,
+  });
+  return { ok: true, detail: `Filed ${ref} on ${box.deskId}.`, box };
 }
 
 function subjectOf(box, review, decision) {
@@ -166,7 +231,7 @@ export function approveReview(box, reviewId, leadName) {
   const record = {
     id: review.id,
     at: new Date().toISOString(),
-    lead: String(leadName || "lead").slice(0, 40),
+    lead: String(leadName || "lead").slice(0, 80),
     subject,
     sealOk: checked,
     quantum: {
@@ -186,16 +251,16 @@ export function approveReview(box, reviewId, leadName) {
     path: review.paths[0],
     repository: review.repository,
     ref: review.ref,
-    detail: `You approved ${review.kind} ${review.ref}. The receipt is on this desk only. It is not a merge.`,
+    detail: `You approved ${review.kind} ${review.ref}. The receipt is on this repository only. It is not a merge.`,
   });
   return { ok: true, detail: `Approved ${review.ref} on ${box.deskId}. Category-5 seal checks. Not a merge.`, record };
 }
 
 export function toMarkdown(box) {
   const lines = [
-    `# Action Guard lead desk — ${box.deskId}`,
+    `# Action Guard — ${box.repository || box.deskId}`,
     "",
-    "Private to this desk. Patch text is not in this file. Not a zero-knowledge proof. Not a merge.",
+    "Private to this repository desk. Patch text is not in this file. Category-5 seal: ML-DSA-87 and SLH-DSA-SHA2-256f. Not a zero-knowledge proof. Not a merge.",
     "",
     "## Waiting",
     "",
@@ -214,9 +279,9 @@ export function toMarkdown(box) {
 }
 
 export function toCsv(box) {
-  const header = "desk,ref,kind,author,decision,paths,reason,seal";
+  const header = "repository,ref,kind,author,decision,paths,reason,seal";
   const rows = box.reviews.map((row) =>
-    [box.deskId, row.ref, row.kind, row.author, row.status, row.paths.join(" "), row.reason, row.status === "APPROVED" ? "category-5" : ""].map(csv).join(","),
+    [box.repository || box.deskId, row.ref, row.kind, row.author, row.status, row.paths.join(" "), row.reason, row.status === "APPROVED" ? "category-5" : ""].map(csv).join(","),
   );
   return [header, ...rows].join("\n");
 }
@@ -233,9 +298,13 @@ export function toWordHtml(box) {
         `<tr><td>${esc(row.ref)}</td><td>${esc(row.kind)}</td><td>${esc(row.author)}</td><td>${esc(row.status)}</td><td>${esc(row.paths.join(", "))}</td><td>${esc(row.analysis)}</td></tr>`,
     )
     .join("");
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Action Guard ${esc(box.deskId)}</title></head><body><h1>Action Guard lead desk — ${esc(box.deskId)}</h1><p>Private to this desk. Patch text is not in this file. Category-5 seal is ML-DSA-87 and SLH-DSA-SHA2-256f. Not a merge. Not a zero-knowledge proof.</p><table border="1" cellpadding="6"><tr><th>Ref</th><th>Kind</th><th>Author</th><th>Decision</th><th>Paths</th><th>Analysis</th></tr>${rows}</table></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Action Guard ${esc(box.repository || box.deskId)}</title></head><body><h1>Action Guard — ${esc(box.repository || box.deskId)}</h1><p>Private to this repository desk. Patch text is not in this file. Category-5 seal is ML-DSA-87 and SLH-DSA-SHA2-256f. Not a merge. Not a zero-knowledge proof.</p><table border="1" cellpadding="6"><tr><th>Ref</th><th>Kind</th><th>Author</th><th>Decision</th><th>Paths</th><th>Analysis</th></tr>${rows}</table></body></html>`;
 }
 
 function esc(value) {
-  return String(value ?? "").replaceAll("&", "&").replaceAll("<", "<").replaceAll(">", ">");
+  return String(value ?? "")
+    .replaceAll("&", "\u0026amp;")
+    .replaceAll("<", "\u0026lt;")
+    .replaceAll(">", "\u0026gt;")
+    .replaceAll('"', "\u0026quot;");
 }

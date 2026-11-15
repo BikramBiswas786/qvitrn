@@ -310,3 +310,42 @@ test("public anchor refuses a missing origin and a private repository before any
   });
   assert.equal(refused.status, 404);
 });
+
+test("a GitHub connection sealed to one repository is invisible to another", async () => {
+  const sealed = sealPayload({
+    token: "ghs_test",
+    exp: Date.now() + 60_000,
+    login: "ada",
+    installationId: 1,
+    deskId: "ada/ledger",
+  });
+  const headers = {
+    origin: "https://qvitrn.vercel.app",
+    "content-type": "application/json",
+    cookie: `ag_gh=${sealed}`,
+  };
+  const ask = (deskId) => handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ op: "status", deskId }),
+  }));
+  const other = await (await ask("ada/other")).json();
+  assert.equal(other.connected, false);
+  assert.equal(other.account, "");
+  const bare = await (await ask("")).json();
+  assert.equal(bare.connected, false);
+  assert.equal(bare.account, "");
+  const mine = await (await ask("ada/ledger")).json();
+  assert.equal(mine.connected, true);
+  assert.equal(mine.account, "ada");
+  const repos = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ op: "repos", deskId: "ada/other" }),
+  }));
+  assert.equal(repos.status, 401);
+  const reposBody = await repos.json();
+  assert.equal(reposBody.account, "");
+  assert.equal(JSON.stringify(reposBody).includes("ada"), false);
+});
+

@@ -62,6 +62,8 @@ import { Route as TthresholdRouteImport } from './routes/tthreshold'
 import { Route as VaultRouteImport } from './routes/vault'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WhyRouteImport } from './routes/why'
+import { Route as ActionGuardIndexRouteImport } from './routes/action-guard.index'
+import { Route as ActionGuardDeskRouteImport } from './routes/action-guard.desk'
 import { Route as ApiActionGuardRouteImport } from './routes/api/action-guard'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
@@ -359,6 +361,16 @@ const WhyRoute = WhyRouteImport.update({
   path: '/why',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ActionGuardIndexRoute = ActionGuardIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ActionGuardRoute,
+} as any)
+const ActionGuardDeskRoute = ActionGuardDeskRouteImport.update({
+  id: '/desk',
+  path: '/desk',
+  getParentRoute: () => ActionGuardRoute,
+} as any)
 const ApiActionGuardRoute = ApiActionGuardRouteImport.update({
   id: '/api/action-guard',
   path: '/api/action-guard',
@@ -517,7 +529,7 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/action-guard': typeof ActionGuardRoute
+  '/action-guard': typeof ActionGuardRouteWithChildren
   '/attest': typeof AttestRoute
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
@@ -569,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
+  '/action-guard/desk': typeof ActionGuardDeskRoute
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -600,10 +613,10 @@ export interface FileRoutesByFullPath {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/action-guard/': typeof ActionGuardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/action-guard': typeof ActionGuardRoute
   '/attest': typeof AttestRoute
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
@@ -655,6 +668,7 @@ export interface FileRoutesByTo {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
+  '/action-guard/desk': typeof ActionGuardDeskRoute
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -686,11 +700,12 @@ export interface FileRoutesByTo {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/action-guard': typeof ActionGuardIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/action-guard': typeof ActionGuardRoute
+  '/action-guard': typeof ActionGuardRouteWithChildren
   '/attest': typeof AttestRoute
   '/auction2': typeof Auction2Route
   '/batch': typeof BatchRoute
@@ -742,6 +757,7 @@ export interface FileRoutesById {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
+  '/action-guard/desk': typeof ActionGuardDeskRoute
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -773,6 +789,7 @@ export interface FileRoutesById {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/action-guard/': typeof ActionGuardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -830,6 +847,7 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
+    | '/action-guard/desk'
     | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
@@ -861,10 +879,10 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/action-guard/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/action-guard'
     | '/attest'
     | '/auction2'
     | '/batch'
@@ -916,6 +934,7 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
+    | '/action-guard/desk'
     | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
@@ -947,6 +966,7 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/action-guard'
   id:
     | '__root__'
     | '/'
@@ -1002,6 +1022,7 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
+    | '/action-guard/desk'
     | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
@@ -1033,11 +1054,12 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/action-guard/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ActionGuardRoute: typeof ActionGuardRoute
+  ActionGuardRoute: typeof ActionGuardRouteWithChildren
   AttestRoute: typeof AttestRoute
   Auction2Route: typeof Auction2Route
   BatchRoute: typeof BatchRoute
@@ -1495,6 +1517,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WhyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/action-guard/': {
+      id: '/action-guard/'
+      path: '/'
+      fullPath: '/action-guard/'
+      preLoaderRoute: typeof ActionGuardIndexRouteImport
+      parentRoute: typeof ActionGuardRoute
+    }
+    '/action-guard/desk': {
+      id: '/action-guard/desk'
+      path: '/desk'
+      fullPath: '/action-guard/desk'
+      preLoaderRoute: typeof ActionGuardDeskRouteImport
+      parentRoute: typeof ActionGuardRoute
+    }
     '/api/action-guard': {
       id: '/api/action-guard'
       path: '/api/action-guard'
@@ -1715,9 +1751,23 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ActionGuardRouteChildren {
+  ActionGuardDeskRoute: typeof ActionGuardDeskRoute
+  ActionGuardIndexRoute: typeof ActionGuardIndexRoute
+}
+
+const ActionGuardRouteChildren: ActionGuardRouteChildren = {
+  ActionGuardDeskRoute: ActionGuardDeskRoute,
+  ActionGuardIndexRoute: ActionGuardIndexRoute,
+}
+
+const ActionGuardRouteWithChildren = ActionGuardRoute._addFileChildren(
+  ActionGuardRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ActionGuardRoute: ActionGuardRoute,
+  ActionGuardRoute: ActionGuardRouteWithChildren,
   AttestRoute: AttestRoute,
   Auction2Route: Auction2Route,
   BatchRoute: BatchRoute,

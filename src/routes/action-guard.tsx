@@ -1,6 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ActionGuardPage } from "@/components/actionguard/page";
+import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/action-guard")({
-  component: ActionGuardPage,
+  component: ActionGuardLayout,
 });
+
+function ActionGuardLayout() {
+  return <Outlet />;
+}
