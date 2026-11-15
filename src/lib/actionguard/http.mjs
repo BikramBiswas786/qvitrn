@@ -10,6 +10,8 @@ import { createGitHubProvider, safeName, safeRef } from "./github.mjs";
 import { cookieHeader, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
 import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
 import { normalizeRepo } from "./lead.mjs";
+import { analyze as runAnalysis } from "./engines.mjs";
+import { dealPq, signPq, verifyPq } from "./pq.mjs";
 
 const APP_COOKIE = "ag_app";
 const STATE_COOKIE = "ag_state";
@@ -352,6 +354,8 @@ async function handleOp(request, body, fetchImpl) {
   }
   if (body.op === "evaluate-public") return json({ ok: true, evidence: await evaluatePublic(body, fetchImpl) });
   if (body.op === "public-refs") return json({ ok: true, ...(await publicRefs(body, fetchImpl)) });
+  if (body.op === "analyze") return analyzeDesk(request, body, fetchImpl);
+  if (body.op === "verify-report") return json({ ok: verifyPq(body.proof, body.message), detail: verifyPq(body.proof, body.message) ? "Category-5 pair verifies over this bundle." : "Category-5 pair refused." });
   if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl)) });
   if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
   if (body.op === "approve-report") return approveReport(request, body, fetchImpl);
@@ -407,6 +411,71 @@ async function publicRefs(body, fetchImpl) {
   if (meta.private) throw Object.assign(new Error("This repository is private. Connect GitHub on this desk."), { status: 404 });
   const branches = await provider.getBranches(owner, repo);
   return { defaultBranch: meta.defaultBranch, branches };
+}
+
+async function analyzeDesk(request, body, fetchImpl) {
+  const asked = askedDesk(body);
+  const held = await ensureSession(request, asked, fetchImpl);
+  const owner = safeName(body.owner, "Owner");
+  const repo = safeName(body.repo, "Repository");
+  const provider = held.session
+    ? createGitHubProvider(held.session.token, fetchImpl)
+    : createGitHubProvider(null, fetchImpl);
+  const meta = await provider.getRepository(owner, repo);
+  if (!held.session && meta.private) {
+    throw Object.assign(new Error("This repository is private. Connect GitHub on this desk."), { status: 404 });
+  }
+  const kind = body.kind === "commit" || body.kind === "history" ? body.kind : "pr";
+  const base = body.base ? safeRef(String(body.base)) : meta.defaultBranch || "main";
+  const head = body.head ? safeRef(String(body.head)) : base;
+  let files = [];
+  let commits = [];
+  let baseSha = "";
+  let headSha = "";
+  if (kind === "history") {
+    commits = await provider.getCommits(owner, repo, head, 20);
+    headSha = commits[0]?.sha || "";
+    baseSha = commits.at(-1)?.sha || "";
+  } else {
+    const compared = head === base
+      ? await (async () => {
+          const commit = await provider.getCommit(owner, repo, base);
+          if (!commit.parentSha) throw Object.assign(new Error("That commit has no parent."), { status: 422 });
+          return provider.getCompare(owner, repo, commit.parentSha, commit.sha);
+        })()
+      : await provider.getCompare(owner, repo, base, head);
+    files = compared.files;
+    baseSha = compared.baseCommitSha;
+    headSha = compared.headCommitSha;
+    if (kind === "commit") {
+      commits = [{ sha: headSha, message: "", author: "", parents: [baseSha], paths: files.map((file) => file.path) }];
+    }
+  }
+  const input = {
+    owner, repo, base, head, baseSha, headSha,
+    pullNumber: body.pullNumber ? Number(body.pullNumber) : null,
+    files, commits,
+  };
+  const result = runAnalysis(body.model || "all", input);
+  const keys = dealPq();
+  const proof = signPq(keys, result.bundleDigest);
+  const verified = verifyPq(proof, result.bundleDigest);
+  return json({
+    ok: true,
+    kind,
+    repository: `${owner}/${repo}`,
+    baseSha,
+    headSha,
+    ...result,
+    signature: {
+      type: proof.type,
+      message: proof.message,
+      mlDsa87: { algorithm: proof.mlDsa87.algorithm, publicKey: proof.mlDsa87.publicKey, value: proof.mlDsa87.value, status: verified ? "verified" : "refused" },
+      slhDsa: { algorithm: proof.slhDsa.algorithm, publicKey: proof.slhDsa.publicKey, value: proof.slhDsa.value, status: verified ? "verified" : "refused" },
+      verified,
+      note: "One process. The signing keys were made for this response and are not kept. Source text is not in the signed message.",
+    },
+  }, 200, held.cookies);
 }
 
 async function evaluateConnected(provider, body) {

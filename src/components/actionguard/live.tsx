@@ -56,11 +56,12 @@ type Status = {
 
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
 const field = "mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs";
-const MODELS = [
-  ["classic", "Classic", "Write the decision to Hedera. No category-5 pair on this click."],
-  ["new", "New", "Category-5 pair in this browser. Hedera is not written."],
-  ["both", "Both", "Category-5 pair here, and the same digest on Hedera."],
-  ["hybrid", "Hybrid", "Hedera record first. The category-5 pair then names that record."],
+const ENGINES = [
+  ["rules", "Rules", "Path and workflow policy. Looks at file names and a fixed rule list."],
+  ["inventory", "Inventory", "Cryptographic inventory. Scores RSA, ECDSA, ECDH, SHA-1, and hardcoded algorithms."],
+  ["surface", "Surface", "AI and model-supply-chain patterns. Hugging Face remote code, pickle, install hooks."],
+  ["history", "History", "Commit metadata. Authors, messages, and which paths a commit touches."],
+  ["all", "All four", "Run every engine. Show each report and where they agree or disagree."],
 ] as const;
 
 async function post(body: unknown) {
@@ -106,10 +107,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [archive, setArchive] = useState<{ decision: string; repository: string; sequence: string; headCommit: string }[]>([]);
   const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is for this repository desk, not a shared list.");
-  const [busy, setBusy] = useState("");
-  const [model, setModel] = useState<(typeof MODELS)[number][0]>("classic");
-  const [pqNote, setPqNote] = useState("");
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
+  const [busy, setBusy] = useState("");
+  const [engine, setEngine] = useState<(typeof ENGINES)[number][0]>("all");
+  const [analysis, setAnalysis] = useState<any>(null);
+  const [pqNote, setPqNote] = useState("");
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -208,6 +210,38 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     };
   }
 
+  async function analyze(kind: "pr" | "commit" | "history") {
+    await run(kind, async () => {
+      const connected = Boolean(status?.connected && selected);
+      const payload = connected
+        ? { op: "analyze", kind, model: engine, ...target() }
+        : { op: "analyze", kind, model: engine, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: pullNumber ? Number(pullNumber) : null };
+      const body = await call(payload);
+      setAnalysis(body);
+      const count = (body.reports as any[])?.length ?? 0;
+      const agree = (body.comparison as any)?.agreement;
+      setNote(`${count} engine report${count === 1 ? "" : "s"}. ${agree === "disagree" ? "Engines disagree — a person reviews." : "No severity contradiction."} Category-5 pair is on the bundle.`);
+    });
+  }
+
+  async function verifyBundle() {
+    if (!analysis?.signature) return;
+    await run("verify", async () => {
+      const body = await call({ op: "verify-report", proof: { type: analysis.signature.type, postQuantum: true, deal: "ONE_PROCESS_NOT_TWO_DEVICES", message: analysis.signature.message, mlDsa87: analysis.signature.mlDsa87, slhDsa: analysis.signature.slhDsa }, message: analysis.bundleDigest });
+      setPqNote(body.ok ? "Verify: category-5 pair matches this bundle." : "Verify: refused.");
+    });
+  }
+
+  function downloadAnalysis() {
+    if (!analysis) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(analysis, null, 2)], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `action-guard-analysis-${analysis.repository || "report"}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function evaluateConnected() {
     await run("evaluate", async () => {
       const body = await call({ op: "evaluate", ...target() });
@@ -247,7 +281,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function anchor() {
     await run("anchor", async () => {
-      if (model === "new") {
+      if (false) {
         const connected = Boolean(status?.connected && selected);
         const body = await call(connected
           ? { op: "evaluate", ...target() }
@@ -266,7 +300,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      if (model === "both" || model === "hybrid") await signLocal(next);
+      if (false) await signLocal(next);
       else setPqNote("Classic: Hedera holds this decision. No category-5 pair was made.");
       setNote("Report indexed on Hedera. Source text was not written. Category-5 signatures, when made, stay in this browser.");
     });
@@ -335,7 +369,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      if (model === "classic") setPqNote("Classic: Hedera holds the decision and the digests. No category-5 pair was made for this click.");
+      if (false) setPqNote("");
       else await signLocal(next);
       setNote(String(body.detail || "Report filed on this desk."));
     });
@@ -360,17 +394,17 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         Provider: {status?.connected ? "GitHub" : "none"}. Account: {status?.connected ? status.account || "connected" : "not connected on this desk"}.
       </p>
       <fieldset className="mt-4 border border-ink px-3 py-3" data-testid="desk-model">
-        <legend className="px-1 font-mono text-xs">Model on this desk</legend>
+        <legend className="px-1 font-mono text-xs">Analysis engine</legend>
         <div className="flex flex-wrap gap-3">
-          {MODELS.map(([id, name]) => (
+          {ENGINES.map(([id, name]) => (
             <label key={id} className="flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
-              <input type="radio" name="desk-model" value={id} checked={model === id} onChange={() => { setModel(id); setPqNote(""); }} />
+              <input type="radio" name="desk-engine" value={id} checked={engine === id} onChange={() => setEngine(id)} />
               {name}
             </label>
           ))}
         </div>
-        <p className="mt-2 text-sm" data-testid="desk-model-active">Active: {MODELS.find((item) => item[0] === model)?.[1]}. {MODELS.find((item) => item[0] === model)?.[2]}</p>
-        {pqNote ? <p className="mt-2 text-sm">{pqNote}</p> : null}
+        <p className="mt-2 text-sm" data-testid="desk-model-active">Active: {ENGINES.find((item) => item[0] === engine)?.[1]}. {ENGINES.find((item) => item[0] === engine)?.[2]}</p>
+        <p className="mt-1 text-xs text-muted">Four local engines. Each has its own function, provider name, and findings. They do not call each other, and they are not vendor LLMs. Picking one changes which report you get.</p>
       </fieldset>
       <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p>
       {busy ? <p className="mt-1 font-mono text-xs text-seal">Working: {busy}</p> : null}
@@ -483,6 +517,20 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         )}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("pr")} data-testid="analyze-pr">
+          {busy === "pr" ? "Analyzing pull request…" : "Analyze pull request"}
+        </button>
+        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("commit")} data-testid="analyze-commit">
+          {busy === "commit" ? "Analyzing commit…" : "Analyze commit"}
+        </button>
+        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("history")} data-testid="analyze-history">
+          {busy === "history" ? "Reading history…" : "Analyze old commits"}
+        </button>
+      </div>
+      <p className="mt-2 font-mono text-xs text-muted">
+        These three buttons use the engine selected above. Analyze pull request reads the diff. Analyze commit reads one commit against its parent. Analyze old commits reads the last 20 commits on the head. Post-quantum findings are listed first. A secret path or a critical finding holds the decision.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !selected || !base || !head} onClick={evaluateConnected} data-testid="action-guard-evaluate">
           {busy === "evaluate" ? "Reading…" : "Run read-only evaluation"}
         </button>
@@ -516,6 +564,50 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       <p className="mt-2 font-mono text-xs text-muted">
         Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. Approve commit writes the report to Hedera and publishes a check. Approve pull request posts a GitHub review when a pull request is selected. Allow merge records the allowance on chain and does not press GitHub’s merge button. A secret path and a critical finding refuse the allowance.
       </p>
+      {analysis && (
+        <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · one bundle</p>
+          <h3 className="mt-1 font-serif text-2xl">{analysis.comparison?.agreement === "disagree" ? "Engines disagree." : "No severity contradiction."}</h3>
+          <p className="mt-2 text-sm">{analysis.comparison?.note}</p>
+          <p className="mt-2 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
+          <p className="mt-1 font-mono text-xs">ML-DSA-87: {analysis.signature?.mlDsa87?.status}. SLH-DSA-SHA2-256f: {analysis.signature?.slhDsa?.status}. {analysis.signature?.note}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle}>Verify this bundle</button>
+            <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
+          </div>
+          {pqNote ? <p className="mt-2 text-sm">{pqNote}</p> : null}
+          {analysis.comparison?.contradictions?.length ? (
+            <div className="mt-3">
+              <p className="font-mono text-xs text-seal">Contradictions — a person reviews</p>
+              <ul className="mt-1 divide-y divide-line border border-line">
+                {analysis.comparison.contradictions.map((row: any) => (
+                  <li key={`${row.id}-${row.path}`} className="px-3 py-2 font-mono text-xs">{row.id} · {row.path || "no path"} · {row.severities.join(" / ")} · {row.engines.join(", ")}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <ul className="mt-3 divide-y divide-line border border-line">
+            {(analysis.reports ?? []).map((report: any) => (
+              <li key={report.requestId} className="px-3 py-3">
+                <p className="font-serif text-lg">{report.model} · {report.decision}</p>
+                <p className="font-mono text-xs text-muted">{report.provider}@{report.version} · {report.kind} · {report.latencyMs} ms · tokens {report.tokenUse} · {report.requestId}</p>
+                <p className="mt-1 text-sm">Post-quantum readiness {report.pqReadiness?.score}/100. {report.pqReadiness?.plan?.[0]}</p>
+                {report.findings?.length ? (
+                  <ul className="mt-2 divide-y divide-line border border-line">
+                    {report.findings.map((item: any) => (
+                      <li key={`${report.model}-${item.id}-${item.path}`} className="px-2 py-2 text-sm">
+                        <span className="font-mono text-xs text-seal">{item.category} · {item.severity} · {item.id}</span>
+                        <span className="mt-1 block">{item.path || "repository"}{item.line ? `:${item.line}` : ""} — {item.evidence}</span>
+                        <span className="mt-1 block text-xs text-muted">Confidence {item.confidence}. {item.quantumRisk !== "none" ? `Quantum risk ${item.quantumRisk}. Exposure: ${item.exposure}. Migration: ${item.migration}` : item.fix}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="mt-2 text-sm">No finding from this engine on this input.</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="mt-4 border border-ink bg-paper p-3" data-testid="action-guard-archive">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>

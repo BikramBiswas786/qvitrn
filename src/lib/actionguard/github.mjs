@@ -152,6 +152,18 @@ export function createGitHubProvider(token, fetchImpl = fetch) {
       const body = await call(`/repos/${owner}/${repo}/commits/${encodeURIComponent(safeRef(ref))}`);
       return { sha: body.sha ?? "", parentSha: body.parents?.[0]?.sha ?? "" };
     },
+    async getCommits(owner, repo, ref, limit = 20) {
+      safeName(owner, "Owner");
+      safeName(repo, "Repository");
+      const body = await call(`/repos/${owner}/${repo}/commits?sha=${encodeURIComponent(safeRef(ref))}&per_page=${Math.min(limit, 30)}`);
+      return (Array.isArray(body) ? body : []).map((commit) => ({
+        sha: commit.sha ?? "",
+        message: String(commit.commit?.message ?? "").split("\n")[0],
+        author: commit.commit?.author?.name || commit.author?.login || "",
+        date: commit.commit?.author?.date || "",
+        parents: (commit.parents ?? []).map((parent) => parent.sha),
+      }));
+    },
     async createReview(owner, repo, pullNumber, payload) {
       safeName(owner, "Owner");
       safeName(repo, "Repository");
