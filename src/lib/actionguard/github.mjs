@@ -133,6 +133,13 @@ export function createGitHubProvider(token, fetchImpl = fetch) {
       return {
         baseCommitSha,
         headCommitSha,
+        commits: (Array.isArray(body.commits) ? body.commits : []).slice(-20).map((commit) => ({
+          sha: commit.sha ?? "",
+          message: String(commit.commit?.message ?? commit.message ?? "").split("\n")[0],
+          author: commit.commit?.author?.name || commit.author?.login || "",
+          parents: (commit.parents ?? []).map((parent) => parent.sha ?? parent),
+          paths: [],
+        })),
         files: files.map((file) => {
           const secret = classifyPath(file.filename) === "secret";
           return {
@@ -150,7 +157,12 @@ export function createGitHubProvider(token, fetchImpl = fetch) {
       safeName(owner, "Owner");
       safeName(repo, "Repository");
       const body = await call(`/repos/${owner}/${repo}/commits/${encodeURIComponent(safeRef(ref))}`);
-      return { sha: body.sha ?? "", parentSha: body.parents?.[0]?.sha ?? "" };
+      return {
+        sha: body.sha ?? "",
+        parentSha: body.parents?.[0]?.sha ?? "",
+        message: String(body.commit?.message ?? "").split("\n")[0],
+        author: body.commit?.author?.name || body.author?.login || "",
+      };
     },
     async getCommits(owner, repo, ref, limit = 20) {
       safeName(owner, "Owner");

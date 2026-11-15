@@ -57,11 +57,17 @@ type Status = {
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
 const field = "mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs";
 const ENGINES = [
-  ["rules", "Rules", "Path and workflow policy. Looks at file names and a fixed rule list."],
-  ["inventory", "Inventory", "Cryptographic inventory. Scores RSA, ECDSA, ECDH, SHA-1, and hardcoded algorithms."],
-  ["surface", "Surface", "AI and model-supply-chain patterns. Hugging Face remote code, pickle, install hooks."],
-  ["history", "History", "Commit metadata. Authors, messages, and which paths a commit touches."],
-  ["all", "All four", "Run every engine. Show each report and where they agree or disagree."],
+  ["rules", "Rules", "Policy plus auth, shell, SQL, and workflow patterns. Not a mathematical proof."],
+  ["inventory", "Inventory", "Post-quantum inventory. RSA, ECDSA, Ed25519, ECDH, AES-128, weak hashes, RNG, and missing hybrid KEM."],
+  ["surface", "Surface", "AI threat patterns. Remote model code, pickle, torch.load, prompt injection, and agent tool permissions."],
+  ["history", "History", "Privacy and intent. Logs, quasi-identifiers, unsalted hashes, SELECT *, and a message that does not match the paths."],
+  ["all", "All four", "Run every engine. Each report carries Classic, New, Both, and Hybrid."],
+] as const;
+const SEALS = [
+  ["classic", "Classic", "Write the decision to Hedera. No category-5 pair on that click."],
+  ["new", "New", "Category-5 pair in this browser. Hedera is not written."],
+  ["both", "Both", "Category-5 pair here, and the same digest on Hedera."],
+  ["hybrid", "Hybrid", "Hedera record first. The category-5 pair then names that record."],
 ] as const;
 
 async function post(body: unknown) {
@@ -110,6 +116,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
   const [busy, setBusy] = useState("");
   const [engine, setEngine] = useState<(typeof ENGINES)[number][0]>("all");
+  const [seal, setSeal] = useState<(typeof SEALS)[number][0]>("both");
   const [analysis, setAnalysis] = useState<any>(null);
   const [pqNote, setPqNote] = useState("");
 
@@ -200,27 +207,30 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   function target() {
     const [owner, repo] = repoId.split("/");
+    const pull = pulls.find((item) => String(item.number) === pullNumber);
     return {
       owner,
       repo,
       base,
       head,
       pullNumber: pullNumber ? Number(pullNumber) : null,
+      intent: pull?.title || "",
       previous: evidence,
     };
   }
 
-  async function analyze(kind: "pr" | "commit" | "history") {
+  async function analyze(kind: "pr" | "commit" | "history" | "merge") {
     await run(kind, async () => {
       const connected = Boolean(status?.connected && selected);
       const payload = connected
         ? { op: "analyze", kind, model: engine, ...target() }
-        : { op: "analyze", kind, model: engine, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: pullNumber ? Number(pullNumber) : null };
+        : { op: "analyze", kind, model: engine, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: pullNumber ? Number(pullNumber) : null, intent: "" };
       const body = await call(payload);
       setAnalysis(body);
       const count = (body.reports as any[])?.length ?? 0;
+      const gate = (body.consensus as any)?.blockMerge ? "Merge gate held." : "Merge gate clear. This is not a merge.";
       const agree = (body.comparison as any)?.agreement;
-      setNote(`${count} engine report${count === 1 ? "" : "s"}. ${agree === "disagree" ? "Engines disagree — a person reviews." : "No severity contradiction."} Category-5 pair is on the bundle.`);
+      setNote(`${count} engine report${count === 1 ? "" : "s"}. ${agree === "disagree" ? "Engines disagree — a person reviews." : "No severity contradiction."} ${gate} Category-5 pair is on the bundle. Classic, Both, and Hybrid are not submitted until you seal them.`);
     });
   }
 
@@ -279,9 +289,10 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
-  async function anchor() {
+  async function anchor(mode: (typeof SEALS)[number][0] = seal) {
+    const chosen = mode === "classic" || mode === "new" || mode === "both" || mode === "hybrid" ? mode : seal;
     await run("anchor", async () => {
-      if (false) {
+      if (chosen === "new") {
         const connected = Boolean(status?.connected && selected);
         const body = await call(connected
           ? { op: "evaluate", ...target() }
@@ -289,20 +300,24 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         const next = body.evidence as Evidence;
         setEvidence(next);
         onEvidence?.(next);
-        await signLocal(next);
-        setNote("New model: Hedera was not written. The category-5 pair is in this browser only.");
+        await signLocal(next, "new");
+        setNote("New: Hedera was not written. The category-5 pair is in this browser only.");
         return;
       }
       const connected = Boolean(status?.connected && selected);
       const body = await call(connected
-        ? { op: "anchor-evidence", model, ...target(), previous: null }
-        : { op: "anchor-public", model, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
+        ? { op: "anchor-evidence", model: chosen, ...target(), previous: null }
+        : { op: "anchor-public", model: chosen, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      if (false) await signLocal(next);
+      if (chosen === "both" || chosen === "hybrid") await signLocal(next, chosen);
       else setPqNote("Classic: Hedera holds this decision. No category-5 pair was made.");
-      setNote("Report indexed on Hedera. Source text was not written. Category-5 signatures, when made, stay in this browser.");
+      setNote(chosen === "hybrid"
+        ? "Hybrid: Hedera was written first. The category-5 pair names that record. Nothing was merged."
+        : chosen === "both"
+          ? "Both: Hedera holds the digest, and the category-5 pair was made here. The two halves are separate. Nothing was merged."
+          : "Classic: report indexed on Hedera. Source text was not written.");
     });
   }
 
@@ -332,8 +347,12 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
-  async function signLocal(next: Evidence) {
-    setPqNote("Signing ML-DSA-87 and SLH-DSA-SHA2-256f in this browser. This takes a few seconds. Nothing is signed until you press a button.");
+  async function signLocal(next: Evidence, mode: (typeof SEALS)[number][0]) {
+    if (mode === "hybrid" && !next.chainAnchor) {
+      setPqNote("Hybrid refused. The category-5 pair is not made until a Hedera sequence exists.");
+      return;
+    }
+    setPqNote("Signing ML-DSA-87 and SLH-DSA-SHA2-256f in this browser. This takes a few seconds.");
     const { createCat5Signer, makeCat5, verifyCat5 } = await import("@/lib/models/models.mjs");
     const signer = createCat5Signer();
     const subject = {
@@ -341,12 +360,16 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       decision: next.decision,
       repository: `${next.owner}/${next.repository}`,
       head: next.headCommitSha,
-      hedera: next.chainAnchor ? `${next.chainAnchor.topicId}#${next.chainAnchor.sequence}` : "",
+      hedera: mode === "hybrid" && next.chainAnchor ? `${next.chainAnchor.topicId}#${next.chainAnchor.sequence}` : "",
     };
     const pair = makeCat5(signer, subject);
     const checked = verifyCat5(pair, signer.trust, subject);
     setPqNote(checked.ok
-      ? `Category-5 pair verifies in this browser. ${checked.detail} The signatures are not put on the Hedera message.`
+      ? mode === "hybrid"
+        ? `Hybrid verifies. The category-5 pair names ${subject.hedera}. The signatures stay in this browser.`
+        : mode === "both"
+          ? `Both: category-5 pair verifies on its own. It does not name the Hedera record. ${checked.detail}`
+          : `New: category-5 pair verifies in this browser. Hedera was not written. ${checked.detail}`
       : `Category-5 pair refused. ${checked.detail}`);
   }
 
@@ -354,11 +377,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     await run(kind, async () => {
       const connected = Boolean(status?.connected && selected);
       const payload = connected
-        ? { op: "approve-report", kind, model, ...target() }
+        ? { op: "approve-report", kind, model: seal, ...target() }
         : {
             op: "approve-report",
             kind,
-            model,
+            model: seal,
             owner: publicOwner.trim(),
             repo: publicRepo.trim(),
             base: base || "main",
@@ -369,8 +392,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      if (false) setPqNote("");
-      else await signLocal(next);
+      if (seal === "classic") setPqNote("Classic: Hedera holds the decision and the digests. No category-5 pair was made for this click.");
+      else await signLocal(next, seal);
       setNote(String(body.detail || "Report filed on this desk."));
     });
   }
@@ -404,7 +427,20 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           ))}
         </div>
         <p className="mt-2 text-sm" data-testid="desk-model-active">Active: {ENGINES.find((item) => item[0] === engine)?.[1]}. {ENGINES.find((item) => item[0] === engine)?.[2]}</p>
-        <p className="mt-1 text-xs text-muted">Four local engines. Each has its own function, provider name, and findings. They do not call each other, and they are not vendor LLMs. Picking one changes which report you get.</p>
+        <p className="mt-1 text-xs text-muted">Four local engines. Each has its own function and provider. They do not call each other. Every report carries Classic, New, Both, and Hybrid. Picking one engine changes which findings you get. It does not drop the other seal modes.</p>
+      </fieldset>
+      <fieldset className="mt-4 border border-ink px-3 py-3" data-testid="desk-seal">
+        <legend className="px-1 font-mono text-xs">Seal mode · on every engine</legend>
+        <div className="flex flex-wrap gap-3">
+          {SEALS.map(([id, name]) => (
+            <label key={id} className="flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
+              <input type="radio" name="desk-seal" value={id} checked={seal === id} onChange={() => { setSeal(id); setPqNote(""); }} />
+              {name}
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-sm" data-testid="desk-seal-active">Active: {SEALS.find((item) => item[0] === seal)?.[1]}. {SEALS.find((item) => item[0] === seal)?.[2]}</p>
+        <p className="mt-1 text-xs text-muted">Classic writes Hedera and skips the category-5 pair. New signs in this browser and skips Hedera. Both does both halves separately. Hybrid writes Hedera first, then the category-5 message names that record. Analyze always signs the bundle. It does not write Hedera.</p>
       </fieldset>
       <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p>
       {busy ? <p className="mt-1 font-mono text-xs text-seal">Working: {busy}</p> : null}
@@ -526,9 +562,12 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("history")} data-testid="analyze-history">
           {busy === "history" ? "Reading history…" : "Analyze old commits"}
         </button>
+        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("merge")} data-testid="analyze-merge">
+          {busy === "merge" ? "Analyzing merge…" : "Analyze merge"}
+        </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        These three buttons use the engine selected above. Analyze pull request reads the diff. Analyze commit reads one commit against its parent. Analyze old commits reads the last 20 commits on the head. Post-quantum findings are listed first. A secret path or a critical finding holds the decision.
+        Analyze pull request and Analyze merge read the diff between base and head. Analyze commit reads one commit against its parent. Analyze old commits reads the last 20 messages and the span of those commits. Post-quantum findings are listed first. Privacy and AI findings sit in the same report shape. A secret path or a critical finding holds the decision. Nothing here merges.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !selected || !base || !head} onClick={evaluateConnected} data-testid="action-guard-evaluate">
@@ -540,7 +579,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <button type="button" className={btn} disabled={!!busy || !status?.connected || !selected || !base || !head} onClick={publish} data-testid="action-guard-publish">
           {busy === "publish" ? "Publishing…" : "Publish GitHub check"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || (!selected && !(publicOwner.trim() && publicRepo.trim()))} onClick={anchor} data-testid="action-guard-anchor">
+        <button type="button" className={btn} disabled={!!busy || (!selected && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => anchor()} data-testid="action-guard-anchor">
           {busy === "anchor" ? "Anchoring on Hedera…" : "Anchor evidence on Hedera"}
         </button>
         <button type="button" className={btn} disabled={!evidence} onClick={download}>
@@ -566,13 +605,26 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       </p>
       {analysis && (
         <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
-          <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · one bundle</p>
-          <h3 className="mt-1 font-serif text-2xl">{analysis.comparison?.agreement === "disagree" ? "Engines disagree." : "No severity contradiction."}</h3>
-          <p className="mt-2 text-sm">{analysis.comparison?.note}</p>
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · four seal modes · one bundle</p>
+          <h3 className="mt-1 font-serif text-2xl">{analysis.consensus?.blockMerge ? "Merge gate held." : "Merge gate clear."} {analysis.comparison?.agreement === "disagree" ? "Engines disagree." : "No severity contradiction."}</h3>
+          <p className="mt-2 text-sm">{analysis.consensus?.note} {analysis.comparison?.note}</p>
           <p className="mt-2 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
-          <p className="mt-1 font-mono text-xs">ML-DSA-87: {analysis.signature?.mlDsa87?.status}. SLH-DSA-SHA2-256f: {analysis.signature?.slhDsa?.status}. {analysis.signature?.note}</p>
+          <p className="mt-1 font-mono text-xs">New · ML-DSA-87: {analysis.signature?.mlDsa87?.status}. SLH-DSA-SHA2-256f: {analysis.signature?.slhDsa?.status}. {analysis.seals?.new?.detail}</p>
+          <p className="mt-1 text-sm">Classic: {analysis.seals?.classic?.detail} Both: {analysis.seals?.both?.detail} Hybrid: {analysis.seals?.hybrid?.detail}</p>
+          {analysis.consensus?.pillars && (
+            <ul className="mt-2 divide-y divide-line border border-line">
+              <li className="px-2 py-2 text-sm">Post-quantum · {analysis.consensus.pillars.pqc?.findings} finding(s) · readiness {analysis.consensus.pillars.pqc?.score ?? "n/a"}. {analysis.consensus.pillars.pqc?.note}</li>
+              <li className="px-2 py-2 text-sm">Formal patterns · {analysis.consensus.pillars.formal?.findings}. {analysis.consensus.pillars.formal?.note}</li>
+              <li className="px-2 py-2 text-sm">AI threat · {analysis.consensus.pillars.adversarial?.findings}. {analysis.consensus.pillars.adversarial?.note}</li>
+              <li className="px-2 py-2 text-sm">Privacy · {analysis.consensus.pillars.privacy?.findings}. {analysis.consensus.pillars.privacy?.note}</li>
+            </ul>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle}>Verify this bundle</button>
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("classic")}>Seal classic</button>
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("new")}>Seal new</button>
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("both")}>Seal both</button>
+            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("hybrid")}>Seal hybrid</button>
             <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
           </div>
           {pqNote ? <p className="mt-2 text-sm">{pqNote}</p> : null}
@@ -592,6 +644,16 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
                 <p className="font-serif text-lg">{report.model} · {report.decision}</p>
                 <p className="font-mono text-xs text-muted">{report.provider}@{report.version} · {report.kind} · {report.latencyMs} ms · tokens {report.tokenUse} · {report.requestId}</p>
                 <p className="mt-1 text-sm">Post-quantum readiness {report.pqReadiness?.score}/100. {report.pqReadiness?.plan?.[0]}</p>
+                {report.seals && (
+                  <ul className="mt-2 divide-y divide-line border border-line">
+                    {(["classic", "new", "both", "hybrid"] as const).map((id) => (
+                      <li key={`${report.requestId}-${id}`} className="px-2 py-2 text-sm">
+                        <span className="font-mono text-xs">{report.seals[id].id} · {report.seals[id].status}</span>
+                        <span className="mt-1 block">{report.seals[id].does} {report.seals[id].detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {report.findings?.length ? (
                   <ul className="mt-2 divide-y divide-line border border-line">
                     {report.findings.map((item: any) => (

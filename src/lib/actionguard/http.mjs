@@ -10,7 +10,7 @@ import { createGitHubProvider, safeName, safeRef } from "./github.mjs";
 import { cookieHeader, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
 import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
 import { normalizeRepo } from "./lead.mjs";
-import { analyze as runAnalysis } from "./engines.mjs";
+import { analyze as runAnalysis, stampSeals } from "./engines.mjs";
 import { dealPq, signPq, verifyPq } from "./pq.mjs";
 
 const APP_COOKIE = "ag_app";
@@ -425,7 +425,7 @@ async function analyzeDesk(request, body, fetchImpl) {
   if (!held.session && meta.private) {
     throw Object.assign(new Error("This repository is private. Connect GitHub on this desk."), { status: 404 });
   }
-  const kind = body.kind === "commit" || body.kind === "history" ? body.kind : "pr";
+  const kind = body.kind === "commit" || body.kind === "history" || body.kind === "merge" ? body.kind : "pr";
   const base = body.base ? safeRef(String(body.base)) : meta.defaultBranch || "main";
   const head = body.head ? safeRef(String(body.head)) : base;
   let files = [];
@@ -436,6 +436,16 @@ async function analyzeDesk(request, body, fetchImpl) {
     commits = await provider.getCommits(owner, repo, head, 20);
     headSha = commits[0]?.sha || "";
     baseSha = commits.at(-1)?.sha || "";
+    if (baseSha && headSha && baseSha !== headSha) {
+      try {
+        const compared = await provider.getCompare(owner, repo, baseSha, headSha);
+        files = compared.files;
+        const paths = files.map((file) => file.path);
+        if (commits[0]) commits[0] = { ...commits[0], paths };
+      } catch {
+        files = [];
+      }
+    }
   } else {
     const compared = head === base
       ? await (async () => {
@@ -447,19 +457,35 @@ async function analyzeDesk(request, body, fetchImpl) {
     files = compared.files;
     baseSha = compared.baseCommitSha;
     headSha = compared.headCommitSha;
+    commits = compared.commits || [];
+    const paths = files.map((file) => file.path);
     if (kind === "commit") {
-      commits = [{ sha: headSha, message: "", author: "", parents: [baseSha], paths: files.map((file) => file.path) }];
+      const commit = await provider.getCommit(owner, repo, headSha);
+      commits = [{
+        sha: headSha,
+        message: commit.message || commits.at(-1)?.message || "",
+        author: commit.author || commits.at(-1)?.author || "",
+        parents: [baseSha],
+        paths,
+      }];
+    } else if (commits.length) {
+      const last = commits.length - 1;
+      commits[last] = { ...commits[last], paths: commits[last].paths?.length ? commits[last].paths : paths };
+    } else {
+      commits = [{ sha: headSha, message: "", author: "", parents: [baseSha], paths }];
     }
   }
   const input = {
     owner, repo, base, head, baseSha, headSha,
     pullNumber: body.pullNumber ? Number(body.pullNumber) : null,
+    intent: typeof body.intent === "string" ? body.intent.slice(0, 240) : "",
     files, commits,
   };
-  const result = runAnalysis(body.model || "all", input);
+  const result = stampSeals(runAnalysis(body.model || "all", input), false);
   const keys = dealPq();
   const proof = signPq(keys, result.bundleDigest);
   const verified = verifyPq(proof, result.bundleDigest);
+  stampSeals(result, verified);
   return json({
     ok: true,
     kind,

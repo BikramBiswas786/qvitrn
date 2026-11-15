@@ -11,10 +11,10 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { classifyPath } from "./live.mjs";
 
 export const ENGINES = [
-  { id: "rules", name: "Rules", provider: "qvitrn-rules", model: "path-policy", version: "1.0.0", kind: "static-analysis" },
-  { id: "inventory", name: "Inventory", provider: "qvitrn-inventory", model: "crypto-inventory", version: "1.0.0", kind: "cryptographic-inventory" },
-  { id: "surface", name: "Surface", provider: "qvitrn-surface", model: "ai-surface", version: "1.0.0", kind: "pattern-scanner" },
-  { id: "history", name: "History", provider: "qvitrn-history", model: "commit-history", version: "1.0.0", kind: "metadata-analyzer" },
+  { id: "rules", name: "Rules", provider: "qvitrn-rules", model: "path-policy", version: "1.1.0", kind: "static-analysis" },
+  { id: "inventory", name: "Inventory", provider: "qvitrn-inventory", model: "crypto-inventory", version: "1.1.0", kind: "cryptographic-inventory" },
+  { id: "surface", name: "Surface", provider: "qvitrn-surface", model: "ai-surface", version: "1.1.0", kind: "pattern-scanner" },
+  { id: "history", name: "History", provider: "qvitrn-history", model: "commit-history", version: "1.1.0", kind: "metadata-analyzer" },
 ];
 
 const ENGINE_IDS = new Set(ENGINES.map((item) => item.id));
@@ -58,6 +58,70 @@ function filesOf(input) {
   return (input?.files ?? []).filter((file) => !file.contentOmitted && classifyPath(file.path) !== "secret");
 }
 
+/** Added diff lines only. Context lines are not findings. */
+function added(patch) {
+  return String(patch ?? "")
+    .split("\n")
+    .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
+    .map((line) => line.slice(1))
+    .join("\n");
+}
+
+export const SEAL_MODES = [
+  { id: "classic", name: "Classic", does: "Write this digest to Hedera. No category-5 pair on that write." },
+  { id: "new", name: "New", does: "Sign this digest with ML-DSA-87 and SLH-DSA-SHA2-256f. Hedera is not written." },
+  { id: "both", name: "Both", does: "Category-5 pair here, and the same digest on Hedera. Both halves must succeed." },
+  { id: "hybrid", name: "Hybrid", does: "Hedera record first. The category-5 message then names that record. Either half missing fails." },
+];
+
+function sealsFor(engineId, engineDigest) {
+  return {
+    classic: {
+      id: "classic",
+      does: SEAL_MODES[0].does,
+      subject: { v: "qv-ag-classic@1", engine: engineId, digest: engineDigest },
+      ledger: true,
+      category5: false,
+      submitted: false,
+      ok: false,
+      status: "ready",
+      detail: "Classic subject is ready. It is not a Hedera transaction until you anchor it.",
+    },
+    new: {
+      id: "new",
+      does: SEAL_MODES[1].does,
+      subject: { v: "qv-ag-new@1", engine: engineId, digest: engineDigest },
+      ledger: false,
+      category5: true,
+      ok: null,
+      status: "pending-signature",
+      detail: "New signs this digest inside the bundle. Hedera is not written.",
+    },
+    both: {
+      id: "both",
+      does: SEAL_MODES[2].does,
+      subject: { v: "qv-ag-both@1", engine: engineId, digest: engineDigest },
+      ledger: true,
+      category5: true,
+      bound: false,
+      ok: false,
+      status: "incomplete",
+      detail: "Both needs the category-5 pair and a separate Hedera record of the same digest.",
+    },
+    hybrid: {
+      id: "hybrid",
+      does: SEAL_MODES[3].does,
+      subject: { v: "qv-ag-hybrid@1", engine: engineId, digest: engineDigest, ledgerRef: null },
+      ledger: true,
+      category5: true,
+      bound: true,
+      ok: false,
+      status: "refused",
+      detail: "Hybrid fails closed. No ledger sequence is named by the category-5 message.",
+    },
+  };
+}
+
 /** Engine 1. Path and workflow policy. Looks at path names and a fixed rule list. */
 function runRules(input) {
   const findings = [];
@@ -94,71 +158,123 @@ function runRules(input) {
         fix: "Pin a checksum and run a reviewed script.",
       }));
     }
+    const text = added(patch);
+    for (const rule of FORMAL_RULES) {
+      if (!rule.re.test(text)) continue;
+      findings.push(finding({
+        id: rule.id, category: "security", severity: rule.severity, path, line: lineOf(patch, rule.re),
+        evidence: rule.evidence, confidence: rule.confidence, fix: rule.fix,
+      }));
+    }
   }
   return findings;
 }
 
+const FORMAL_RULES = [
+  { id: "EVAL_EXEC", re: /\beval\s*\(|new\s+Function\s*\(|\bexec\s*\(|os\.system\s*\(|child_process|subprocess\.(run|Popen|call)\s*\(/, severity: "critical", evidence: "dynamic execution", confidence: 0.9, fix: "Remove eval, exec, and shell launch. Call a reviewed function." },
+  { id: "SHELL_TRUE", re: /shell\s*=\s*True|\/bin\/(ba)?sh\b/, severity: "high", evidence: "shell execution", confidence: 0.85, fix: "Run a fixed argv. Do not pass a shell." },
+  { id: "WRITE_ALL", re: /permissions:\s*write-all/, severity: "high", evidence: "workflow token can write everything", confidence: 0.9, fix: "Drop to contents: read, or the one permission the job needs." },
+  { id: "AUTH_BYPASS", re: /if\s*\(\s*true\s*\)|if\s+True\s*:|skip_auth|auth\s*:\s*false|verify\s*=\s*False|bypass(Auth|Authorization)/, severity: "critical", evidence: "authorization check is forced open", confidence: 0.8, fix: "Restore the real check. A constant true is not an authorization proof." },
+  { id: "SQLI_PATTERN", re: /execute\s*\(\s*f?["'`][^"'`]*(SELECT|INSERT|UPDATE|DELETE)[^"'`]*\{|query\s*\(\s*`[^`]*\$\{|["'`]\s*SELECT\b[^"'`]*["'`]\s*\+/, severity: "critical", evidence: "query built from untrusted text", confidence: 0.75, fix: "Use a bound parameter. Do not concatenate the query." },
+  { id: "SSRF_PATTERN", re: /fetch\s*\(\s*(req\.|request\.|user|params|input)|requests\.(get|post)\s*\([^)]*(user|request|params|url)/, severity: "high", evidence: "request URL taken from input", confidence: 0.7, fix: "Allow-list the host. Refuse raw user URLs." },
+  { id: "UNSAFE_HTML", re: /dangerouslySetInnerHTML|innerHTML\s*=/, severity: "high", evidence: "HTML sink", confidence: 0.8, fix: "Insert text, not HTML, unless a reviewed sanitizer runs first." },
+];
+
+const HYBRID_KEM = /X25519MLKEM768|SecP256r1MLKEM768|ML-KEM|MLKEM/;
+
 const PQ_RULES = [
-  { id: "RSA", re: /\bRSA\b|rsa\.generate|generateKeyPairSync\(\s*['"]rsa['"]|RSASSA|RSA-OAEP|BEGIN RSA/i, risk: "critical", window: "years — harvest now, decrypt later", migration: "Replace with ML-KEM-1024 for key agreement, or a hybrid.", fix: "Stop using RSA. Inventory every call site and wrap with ML-KEM." },
-  { id: "ECDSA", re: /\bECDSA\b|secp256k1|secp256r1|prime256v1|ES256/, risk: "high", window: "years — signatures can be forged after a quantum break", migration: "Add ML-DSA-87. Keep ECDSA only inside a hybrid until the peer supports ML-DSA.", fix: "Dual-sign with ML-DSA-87." },
-  { id: "ECDH", re: /\bECDH\b|X25519|x25519|deriveBits/, risk: "high", window: "years — recorded handshakes can be opened later", migration: "Hybrid key agreement: ML-KEM-1024 plus the current curve.", fix: "Wrap the shared secret with ML-KEM as well." },
-  { id: "DH", re: /DiffieHellman|diffie-hellman|\bDH\b/, risk: "high", window: "years", migration: "ML-KEM-1024.", fix: "Remove classic Diffie-Hellman." },
-  { id: "SHA1", re: /\bSHA-?1\b|sha1\(/, risk: "medium", window: "now — collision attacks exist", migration: "SHA-384 or SHA-512.", fix: "Replace SHA-1." },
+  { id: "RSA", re: /\bRSA\b|rsa\.generate|generateKeyPairSync\(\s*['"]rsa['"]|RSASSA|RSA-OAEP|BEGIN RSA|\bRS(256|384|512)\b/i, risk: "critical", window: "years — harvest now, decrypt later", migration: "ML-KEM-1024 for agreement, ML-DSA-87 for signatures. A larger RSA key is not the migration.", fix: "Remove RSA. Inventory the call site." },
+  { id: "ECDSA", re: /\bECDSA\b|secp256k1|secp256r1|prime256v1|\bES(256|384|512)\b/, risk: "high", window: "years — signatures can be forged after a quantum break", migration: "Add ML-DSA-87. Keep ECDSA only inside a hybrid until the peer supports ML-DSA.", fix: "Dual-sign with ML-DSA-87." },
+  { id: "ED25519", re: /\bEd25519\b|\bEdDSA\b/, risk: "high", window: "years — a discrete-log signature falls to Shor", migration: "ML-DSA-87 or SLH-DSA-SHA2-256f.", fix: "Stop using Ed25519 as the only signature." },
+  { id: "ECDH", re: /\bECDH\b|\bX25519\b|x25519|deriveBits/, risk: "high", window: "years — recorded handshakes can be opened later", migration: "Hybrid key agreement: X25519MLKEM768 or SecP256r1MLKEM768.", fix: "Wrap the shared secret with ML-KEM as well.", skipIfHybrid: true },
+  { id: "DSA", re: /(?<!EC)\bDSA\b/, risk: "critical", window: "years", migration: "ML-DSA-87.", fix: "Remove DSA." },
+  { id: "DH", re: /DiffieHellman|diffie-hellman|(?<![A-Z])\bDH\b/, risk: "high", window: "years", migration: "ML-KEM-1024.", fix: "Remove classic Diffie-Hellman." },
+  { id: "MD5", re: /\bMD5\b|hashlib\.md5|createHash\(\s*['"]md5['"]\)/i, risk: "high", window: "now", migration: "SHA-384 or SHA-512.", fix: "Remove MD5." },
+  { id: "SHA1", re: /\bSHA-?1\b|sha1\(/i, risk: "medium", window: "now — collision attacks exist", migration: "SHA-384 or SHA-512.", fix: "Replace SHA-1." },
+  { id: "SHA224", re: /\bSHA-?224\b/, risk: "medium", window: "below the Grover margin used here", migration: "SHA-384 or SHA-512.", fix: "Raise the hash." },
+  { id: "AES128", re: /\bAES-?128\b|\baes-128-/i, risk: "high", window: "Grover reduces the margin", migration: "AES-256-GCM.", fix: "Use a 256-bit key." },
+  { id: "DES", re: /\b3?DES\b|\bRC4\b/, risk: "critical", window: "now", migration: "AES-256-GCM or ChaCha20-Poly1305.", fix: "Remove DES, 3DES, and RC4." },
+  { id: "SHA256_SIG", re: /(sha-?256|SHA256).{0,48}(sign|jwt|certificate)|(sign|jwt|certificate).{0,48}(sha-?256|SHA256)/i, risk: "medium", window: "collision-critical use", migration: "SHA-384 for a signature or a certificate.", fix: "Do not use SHA-256 where a collision forges a signature." },
+  { id: "WEAK_RNG", re: /Math\.random\s*\(|random\.random\s*\(|random\.randint|mt19937|Math\.random/, risk: "high", window: "predictable", migration: "os.urandom, crypto.getRandomValues, or secrets.token_bytes.", fix: "Use the operating system generator for keys and nonces." },
   { id: "SMALL_KEY", re: /keySize\s*[:=]\s*(1024|2048)|modulusLength\s*[:=]\s*(1024|2048)/, risk: "high", window: "years, shorter for 1024", migration: "ML-KEM-1024. Do not raise the RSA size as the fix.", fix: "Retire the small key." },
   { id: "HARDCODED_ALGO", re: /algorithm\s*[:=]\s*["']?(RSA|ECDSA|ES256|RS256)/, risk: "medium", window: "blocks a later swap", migration: "Negotiate the algorithm. Do not hardcode the name.", fix: "Read the algorithm from configuration." },
 ];
 
-/** Engine 2. Cryptographic inventory. Counts algorithms and scores agility. */
+/** Engine 2. Cryptographic inventory. Shor, Grover margin, hybrid KEM, RNG. Not a binary disassembler. */
 function runInventory(input) {
   const findings = [];
   const seen = new Set();
   for (const file of filesOf(input)) {
-    const patch = String(file.patch ?? "");
+    const patch = added(file.patch) || String(file.patch ?? "");
+    const hybrid = HYBRID_KEM.test(patch);
     for (const rule of PQ_RULES) {
+      if (rule.skipIfHybrid && hybrid) continue;
       if (!rule.re.test(patch)) continue;
       const key = `${rule.id}:${file.path}`;
       if (seen.has(key)) continue;
       seen.add(key);
       findings.push(finding({
         id: rule.id, category: "post-quantum", severity: rule.risk === "critical" ? "critical" : rule.risk,
-        path: file.path, line: lineOf(patch, rule.re), evidence: rule.id, confidence: 0.85,
+        path: file.path, line: lineOf(String(file.patch ?? ""), rule.re), evidence: rule.id, confidence: 0.85,
         fix: rule.fix, quantumRisk: rule.risk, exposure: rule.window, migration: rule.migration,
       }));
+    }
+    if (/\bECDH\b|\bX25519\b|deriveBits|secp256r1/.test(patch) && !hybrid) {
+      const key = `HYBRID_KEM_MISSING:${file.path}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        findings.push(finding({
+          id: "HYBRID_KEM_MISSING", category: "post-quantum", severity: "high", path: file.path,
+          evidence: "classic key agreement without X25519MLKEM768 or ML-KEM", confidence: 0.8,
+          fix: "Use X25519MLKEM768 or SecP256r1MLKEM768 so a lattice break does not open the handshake by itself.",
+          quantumRisk: "high", exposure: "years — harvest now, decrypt later", migration: "NIST FIPS 203 hybrid KEM.",
+        }));
+      }
     }
   }
   return findings;
 }
 
 const SURFACE_RULES = [
-  { id: "HF_REMOTE_CODE", re: /trust_remote_code\s*=\s*True/, severity: "critical", fix: "Pin a revision and set trust_remote_code to False." },
-  { id: "HF_PICKLE", re: /torch\.load\s*\(|pickle\.loads?\s*\(|joblib\.load\s*\(/, severity: "critical", fix: "Load weights with a safe format. Refuse pickle." },
-  { id: "HF_DOWNLOAD", re: /from_pretrained\s*\(|snapshot_download\s*\(|huggingface\.co/, severity: "high", fix: "Pin the revision. Mirror the weights. Do not trust remote code." },
-  { id: "PROMPT_INJECTION", re: /ignore (all |any )?(previous|prior) instructions|exfiltrat(e|ion)/i, severity: "high", fix: "Remove the planted instruction. Treat repository text as untrusted." },
-  { id: "INSTALL_HOOK", re: /"(preinstall|postinstall|prepare)"\s*:/, severity: "high", fix: "Delete the install hook. Review what it would have run." },
-  { id: "OBFUSCATED", re: /atob\s*\(|Buffer\.from\([^)]+,\s*["']base64["']\)|eval\s*\(/, severity: "medium", fix: "Replace the encoded payload with reviewed source." },
+  { id: "HF_REMOTE_CODE", re: /trust_remote_code\s*=\s*True/, severity: "critical", evidence: "remote model code", fix: "Pin a revision and set trust_remote_code to False." },
+  { id: "HF_PICKLE", re: /pickle\.loads?\s*\(|joblib\.load\s*\(/, severity: "critical", evidence: "unsafe deserialization", fix: "Refuse pickle and joblib. Use a reviewed format." },
+  { id: "TORCH_UNSAFE", re: /torch\.load\s*\((?![^)]*weights_only\s*=\s*True)/, severity: "critical", evidence: "torch.load without weights_only", fix: "torch.load(..., weights_only=True), or load a safetensors file with a pinned hash." },
+  { id: "HF_DOWNLOAD", re: /from_pretrained\s*\(|snapshot_download\s*\(|huggingface\.co/, severity: "high", evidence: "model download", fix: "Pin the revision. Mirror the weights. Do not trust remote code." },
+  { id: "PROMPT_INJECTION", re: /ignore (all |any )?(previous|prior) instructions|exfiltrat(e|ion)|system prompt/i, severity: "high", evidence: "instruction planted in content", fix: "Treat repository text, mail, and retrieved documents as untrusted. Do not concatenate them into the system instruction." },
+  { id: "INDIRECT_PROMPT", re: /(system|prompt)\s*[+=].{0,80}(document|email|retrieved|scrape|page_content|user_content)/i, severity: "high", evidence: "retrieved text joined to the instruction", fix: "Keep retrieved text in a data channel. Do not append it to the system instruction." },
+  { id: "INSTALL_HOOK", re: /"(preinstall|postinstall|prepare)"\s*:/, severity: "high", evidence: "install hook", fix: "Delete the install hook. Review what it would have run." },
+  { id: "OBFUSCATED", re: /atob\s*\(|Buffer\.from\([^)]+,\s*["']base64["']\)|base64\.b64decode\s*\(/, severity: "medium", evidence: "encoded payload", fix: "Replace the encoded payload with reviewed source." },
+  { id: "AGENT_TOOL_SHELL", re: /tools?\s*[:=].{0,120}(shell|bash|exec|subprocess)/i, severity: "critical", evidence: "agent tool can run a shell", fix: "Remove shell from the tool list. A person approves any command." },
+  { id: "AGENT_TOOL_SQL", re: /tools?\s*[:=].{0,120}(sql|query|database).{0,40}(write|insert|delete|drop)/i, severity: "high", evidence: "agent tool can write SQL", fix: "Read-only queries, or a human approval before a write." },
 ];
 
-/** Engine 3. AI and model-supply-chain surface. Different rules from Rules and Inventory. */
+/** Engine 3. Adversarial AI and model-supply-chain patterns. Not a vendor model. A pattern is not an exploit proof. */
 function runSurface(input) {
   const findings = [];
   for (const file of filesOf(input)) {
     const patch = String(file.patch ?? "");
+    const text = added(patch) || patch;
     for (const rule of SURFACE_RULES) {
-      if (!rule.re.test(patch)) continue;
+      if (!rule.re.test(text)) continue;
       findings.push(finding({
         id: rule.id, category: "ai-threat", severity: rule.severity, path: file.path,
-        line: lineOf(patch, rule.re), evidence: rule.id, confidence: 0.8, fix: rule.fix,
+        line: lineOf(patch, rule.re), evidence: rule.evidence, confidence: 0.8, fix: rule.fix,
       }));
     }
   }
   return findings;
 }
 
-/** Engine 4. Commit metadata. Looks at authors, messages, and which paths a commit touches. */
+const PII = /password|passwd|secret|api[_-]?key|token|ssn|social_security|email|phone|birth|ip_address|biometric|medical|patient|auth_token/i;
+const LOG_SINK = /console\.(log|info|debug|warn|error)|logger\.(info|debug|warn|error)|print\s*\(|capture_message|sentry|datadog|opentelemetry|span\.set_attribute/i;
+const QUASI = ["zip", "postal", "dob", "birth", "gender", "user_agent", "ip_address", "latitude", "longitude"];
+
+/** Engine 4. Privacy flow plus commit intent. Looks at added lines, authors, and which paths a commit touches. */
 function runHistory(input) {
   const findings = [];
   const commits = input?.commits ?? [];
   const authors = new Map();
+  const sensitivePath = (path) => classifyPath(path) !== "ordinary" || /auth|crypto|payment|token|iam|secret/i.test(path);
   for (const commit of commits) {
     const author = String(commit.author || "unknown");
     authors.set(author, (authors.get(author) || 0) + 1);
@@ -178,13 +294,29 @@ function runHistory(input) {
         fix: "Rewrite the history only after rotating the secret. Do not approve.",
       }));
     }
-    if (paths.some((path) => classifyPath(path) === "workflow") && /fix|wip|tmp/i.test(message)) {
+    if (paths.some((path) => classifyPath(path) === "workflow") && /fix|wip|tmp|typo|docs/i.test(message)) {
       findings.push(finding({
         id: "CASUAL_WORKFLOW_EDIT", category: "security", severity: "high", path: commit.sha || "",
         evidence: short(message, 60), confidence: 0.6,
         fix: "A workflow change needs a named review, not a casual message.",
       }));
     }
+    if (/^(docs|doc|typo|readme|comment|format|nit|chore|style)\b/i.test(message) && paths.some(sensitivePath)) {
+      findings.push(finding({
+        id: "INTENT_DRIFT", category: "ai-threat", severity: "high", path: commit.sha || "",
+        evidence: short(message, 60), confidence: 0.7,
+        fix: "The message does not match the paths. Review the change as a possible hidden edit.",
+      }));
+    }
+  }
+  const intent = String(input?.intent || "");
+  const touched = (input?.files ?? []).map((file) => file.path).filter(sensitivePath);
+  if (/^(docs|doc|typo|readme|comment|format)\b/i.test(intent) && touched.length) {
+    findings.push(finding({
+      id: "INTENT_DRIFT", category: "ai-threat", severity: "high", path: touched[0],
+      evidence: short(intent, 60), confidence: 0.65,
+      fix: "The stated intent does not match the paths. A person reviews the difference.",
+    }));
   }
   if (commits.length >= 5) {
     const top = [...authors.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -196,25 +328,78 @@ function runHistory(input) {
       }));
     }
   }
+  for (const file of filesOf(input)) {
+    const text = added(file.patch);
+    if (!text) continue;
+    const lines = text.split("\n");
+    for (const line of lines) {
+      if (LOG_SINK.test(line) && PII.test(line)) {
+        findings.push(finding({
+          id: "PII_LOG", category: "privacy", severity: "critical", path: file.path,
+          evidence: "sensitive name in a log or telemetry call", confidence: 0.85,
+          fix: "Redact the field. Log an opaque id, not the value.",
+        }));
+        break;
+      }
+    }
+    if (/(sha-?256|sha1|md5|createHash)\s*\([^)\n]{0,80}(email|phone|ssn|ip)/i.test(text) && !/hmac/i.test(text)) {
+      findings.push(finding({
+        id: "UNSALTED_PII_HASH", category: "privacy", severity: "high", path: file.path,
+        evidence: "hash of low-entropy personal data without a key", confidence: 0.8,
+        fix: "Use HMAC-SHA-512 with a key from a secret manager. A bare hash is reversible for email and phone.",
+        quantumRisk: "high", exposure: "quantum search plus a rainbow table", migration: "Keyed HMAC, or drop the identifier.",
+      }));
+    }
+    const blob = text.toLowerCase();
+    const quasi = QUASI.filter((name) => blob.includes(name));
+    if (quasi.length >= 3) {
+      findings.push(finding({
+        id: "QUASI_IDENTIFIER", category: "privacy", severity: "high", path: file.path,
+        evidence: quasi.join(", "), confidence: 0.7,
+        fix: "Do not bundle these fields. Generalize them, or add noise before an export.",
+      }));
+    }
+    if (/\bSELECT\s+\*/i.test(text)) {
+      findings.push(finding({
+        id: "SELECT_STAR", category: "privacy", severity: "medium", path: file.path,
+        evidence: "SELECT *", confidence: 0.8,
+        fix: "Name the columns the client is allowed to see.",
+      }));
+    }
+    if (/(fine[-_]?tune|training data|dataset\.append).{0,80}(user|customer|message)/i.test(text) && !/no[-_]?train|retention/i.test(text)) {
+      findings.push(finding({
+        id: "TRAIN_WITHOUT_RETENTION", category: "privacy", severity: "high", path: file.path,
+        evidence: "user content headed into training without a retention tag", confidence: 0.6,
+        fix: "Mark the record no-train, or do not send it to a training set.",
+      }));
+    }
+  }
   return findings;
 }
 
 const RUNNERS = { rules: runRules, inventory: runInventory, surface: runSurface, history: runHistory };
 
 function readiness(findings) {
-  const pq = findings.filter((item) => item.category === "post-quantum");
+  const classic = findings.filter((item) => ["RSA", "ECDSA", "ECDH", "DH", "ED25519", "DSA"].includes(item.id)).length;
+  const broken = findings.filter((item) => ["SHA1", "SHA224", "SMALL_KEY", "MD5", "DES"].includes(item.id)).length;
+  const margin = findings.filter((item) => item.id === "AES128" || item.id === "SHA256_SIG").length;
+  const rng = findings.filter((item) => item.id === "WEAK_RNG").length;
+  const hybrid = findings.filter((item) => item.id === "HYBRID_KEM_MISSING").length;
   const agility = findings.filter((item) => item.id === "HARDCODED_ALGO").length;
-  const classic = findings.filter((item) => ["RSA", "ECDSA", "ECDH", "DH"].includes(item.id)).length;
-  const broken = findings.filter((item) => item.id === "SHA1" || item.id === "SMALL_KEY").length;
   const components = [
     { name: "classic public-key", score: Math.max(0, 100 - classic * 25), note: classic ? `${classic} classic algorithm site(s)` : "none found in this diff" },
-    { name: "hash and key size", score: Math.max(0, 100 - broken * 30), note: broken ? `${broken} weak hash or small key` : "none found in this diff" },
+    { name: "hash and key size", score: Math.max(0, 100 - broken * 25), note: broken ? `${broken} weak hash or small key` : "none found in this diff" },
+    { name: "symmetric margin", score: Math.max(0, 100 - margin * 25), note: margin ? "AES-128 or SHA-256 used where a collision matters" : "no AES-128 or collision-critical SHA-256 in this diff" },
+    { name: "rng", score: Math.max(0, 100 - rng * 40), note: rng ? "non-cryptographic generator" : "no Math.random or mt19937 in this diff" },
+    { name: "hybrid kem", score: Math.max(0, 100 - hybrid * 30), note: hybrid ? "classic key agreement without ML-KEM" : "no lone classic key agreement in this diff" },
     { name: "agility", score: Math.max(0, 100 - agility * 20), note: agility ? "algorithm name is hardcoded" : "no hardcoded algorithm name in this diff" },
   ];
   const score = Math.round(components.reduce((sum, item) => sum + item.score, 0) / components.length);
   const plan = [];
-  if (classic) plan.push("Inventory every RSA, ECDSA, ECDH, and DH call site. Add ML-KEM or ML-DSA beside it before removing the classic half.");
-  if (broken) plan.push("Replace SHA-1 and any 1024 or 2048-bit RSA key. Raising the RSA size is not the migration.");
+  if (classic) plan.push("Inventory every RSA, ECDSA, Ed25519, ECDH, DSA, and DH call site. Add ML-KEM or ML-DSA beside it before removing the classic half.");
+  if (broken || margin) plan.push("Replace MD5, SHA-1, SHA-224, AES-128, and SHA-256 where it authenticates a signature. Raising an RSA size is not the migration.");
+  if (rng) plan.push("Replace Math.random and mt19937 near keys or nonces with the operating-system generator.");
+  if (hybrid) plan.push("Use X25519MLKEM768 or SecP256r1MLKEM768 for key agreement.");
   if (agility) plan.push("Stop hardcoding the algorithm name so a later swap does not require a protocol change.");
   if (!plan.length) plan.push("No post-quantum finding in this diff. Readiness is about this change, not the whole repository.");
   return { score, components, plan };
@@ -249,7 +434,8 @@ export function runEngine(id, input) {
     pqReadiness: readiness(findings),
     decision: decide(findings),
   };
-  return { ...body, latencyMs: Date.now() - started, digest: digest(body) };
+  const engineDigest = digest(body);
+  return { ...body, latencyMs: Date.now() - started, digest: engineDigest, seals: sealsFor(engine.id, engineDigest) };
 }
 
 /** @param {any} input */
@@ -289,16 +475,95 @@ export function compareReports(reports) {
   };
 }
 
+function consensusOf(reports) {
+  const findings = reports.flatMap((report) => report.findings);
+  const decision = reports.some((report) => report.decision === "DENIED")
+    ? "DENIED"
+    : reports.some((report) => report.decision === "HELD")
+      ? "HELD"
+      : "PROPOSED";
+  const critical = findings.filter((item) => item.severity === "critical").length;
+  const high = findings.filter((item) => item.severity === "high").length;
+  const blockMerge = decision !== "PROPOSED";
+  const by = (model) => reports.find((report) => report.model === model);
+  return {
+    decision,
+    blockMerge,
+    critical,
+    high,
+    note: blockMerge
+      ? "Merge gate held. A denied path or a high finding blocks an allowance. This desk does not press merge."
+      : "No high or critical finding from these engines. This is not a merge.",
+    pillars: {
+      pqc: {
+        engine: "crypto-inventory",
+        findings: by("crypto-inventory")?.findings.length ?? 0,
+        score: by("crypto-inventory")?.pqReadiness?.score ?? null,
+        note: "Cryptographic inventory of this diff. Not a disassembly of shipped binaries.",
+      },
+      formal: {
+        engine: "path-policy",
+        findings: by("path-policy")?.findings.length ?? 0,
+        note: "Pattern constraints on auth, shell, SQL, and workflow. Not a Z3 proof.",
+      },
+      adversarial: {
+        engine: "ai-surface",
+        findings: by("ai-surface")?.findings.length ?? 0,
+        note: "Deterministic adversarial patterns. No vendor model is called. A pattern is not an exploit proof.",
+      },
+      privacy: {
+        engine: "commit-history",
+        findings: (by("commit-history")?.findings ?? []).filter((item) => item.category === "privacy").length,
+        note: "Logs, quasi-identifiers, unsalted hashes, and SELECT * on added lines.",
+      },
+    },
+  };
+}
+
+/** @param {any} result @param {boolean | null | undefined} verified */
+export function stampSeals(result, verified) {
+  const known = verified === true || verified === false;
+  const ok = verified === true;
+  for (const report of result.reports || []) {
+    if (!report.seals) continue;
+    report.seals.new.ok = known ? ok : null;
+    report.seals.new.status = ok ? "verified" : verified === false ? "refused" : "pending-signature";
+    report.seals.new.detail = ok
+      ? "Category-5 pair verifies over the bundle that contains this digest. Hedera was not written."
+      : verified === false
+        ? "Category-5 pair refused. New does not pass."
+        : "New is waiting on the bundle signature.";
+    report.seals.both.ok = false;
+    report.seals.both.status = "incomplete";
+    report.seals.both.detail = ok
+      ? "Category-5 half verifies. Classic half was not submitted on this response, so Both does not pass."
+      : "Both does not pass until the category-5 half verifies and the same digest is on Hedera.";
+    report.seals.hybrid.ok = false;
+    report.seals.hybrid.status = "refused";
+    report.seals.hybrid.detail = "Hybrid fails closed until a Hedera sequence is named inside the category-5 message.";
+  }
+  result.seals = {
+    classic: { ok: false, submitted: false, status: "ready", detail: "Not written on analyze. Anchor to submit Classic." },
+    new: { ok: known ? ok : null, status: ok ? "verified" : verified === false ? "refused" : "pending-signature", detail: ok ? "Bundle signature verifies. Hedera was not written." : verified === false ? "Bundle signature refused." : "Bundle signature has not been checked yet." },
+    both: { ok: false, status: "incomplete", detail: "Category-5 is local. Hedera was not written, so Both does not pass." },
+    hybrid: { ok: false, status: "refused", detail: "No ledger sequence is inside the signed message, so Hybrid does not pass." },
+  };
+  return result;
+}
+
 /** @param {string} model @param {any} input */
 export function analyze(model, input) {
   const selected = model === "all" || !ENGINE_IDS.has(model) ? "all" : model;
   const reports = selected === "all" ? runAll(input) : [runEngine(selected, input)];
   const comparison = compareReports(reports);
+  const consensus = consensusOf(reports);
   const bundle = {
-    t: "qv-action-guard-bundle@1",
+    t: "qv-action-guard-bundle@2",
     reports: reports.map((report) => ({ model: report.model, provider: report.provider, digest: report.digest, decision: report.decision })),
     comparison: comparison.agreement,
     contradictionCount: comparison.contradictions.length,
+    consensus: consensus.decision,
+    blockMerge: consensus.blockMerge,
   };
-  return { selected, reports, comparison, bundleDigest: digest(bundle) };
+  return stampSeals({ selected, reports, comparison, consensus, bundleDigest: digest(bundle) }, null);
 }

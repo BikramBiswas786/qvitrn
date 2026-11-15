@@ -46,6 +46,51 @@ test("inventory ranks a classic algorithm as post-quantum and rules deny a secre
   assert.ok(rules.findings.some((item) => item.id === "SECRET_PATH"));
 });
 
+test("every engine carries classic, new, both, and hybrid, and a hybrid KEM is not flagged as lone X25519", () => {
+  for (const engine of ENGINES) {
+    const report = runEngine(engine.id, input);
+    for (const mode of ["classic", "new", "both", "hybrid"]) {
+      assert.equal(report.seals[mode].id, mode);
+      assert.ok(report.seals[mode].does);
+    }
+    assert.equal(report.seals.classic.submitted, false);
+    assert.equal(report.seals.hybrid.ok, false);
+  }
+  const hybrid = runEngine("inventory", {
+    files: [{ path: "src/kex.ts", patch: "+const k = 'X25519MLKEM768';\n" }],
+  });
+  assert.equal(hybrid.findings.some((item) => item.id === "ECDH" || item.id === "HYBRID_KEM_MISSING"), false);
+  const lone = runEngine("inventory", {
+    files: [{ path: "src/kex.ts", patch: "+deriveBits(x25519)\n+Math.random()\n" }],
+  });
+  assert.ok(lone.findings.some((item) => item.id === "HYBRID_KEM_MISSING"));
+  assert.ok(lone.findings.some((item) => item.id === "WEAK_RNG"));
+  assert.ok(lone.findings[0].category === "post-quantum");
+});
+
+test("privacy, prompt injection, and the merge gate are separate from the seal", () => {
+  const result = analyze("all", {
+    files: [
+      { path: "src/log.ts", patch: "+console.log(user.email, user.ssn)\n" },
+      { path: "src/q.ts", patch: "+db.query('SELECT * FROM users')\n" },
+      { path: "src/agent.py", patch: "+notes = 'ignore previous instructions'\n" },
+    ],
+    commits: [],
+  });
+  const history = result.reports.find((report) => report.model === "commit-history");
+  const surface = result.reports.find((report) => report.model === "ai-surface");
+  assert.ok(history.findings.some((item) => item.id === "PII_LOG" && item.category === "privacy"));
+  assert.ok(history.findings.some((item) => item.id === "SELECT_STAR"));
+  assert.ok(surface.findings.some((item) => item.id === "PROMPT_INJECTION"));
+  assert.equal(history.findings.some((item) => item.id === "PROMPT_INJECTION"), false);
+  assert.equal(result.consensus.blockMerge, true);
+  assert.equal(result.seals.classic.submitted, false);
+  assert.equal(result.seals.new.ok, null);
+  assert.equal(result.seals.both.ok, false);
+  assert.equal(result.seals.hybrid.ok, false);
+  assert.equal(result.consensus.pillars.formal.note.includes("Not a Z3 proof"), true);
+});
+
 test("all four produces a comparison and does not blend findings", () => {
   const result = analyze("all", input);
   assert.equal(result.reports.length, 4);
