@@ -448,52 +448,46 @@ function decide(findings) {
   return "PROPOSED";
 }
 
-const QUIET = {
-  rules: "Rules read the paths and the added lines. No secret path, private key, forced-open auth check, or shell pipe showed up. That is a pattern pass on this diff, not a proof of the function.",
-  inventory: "Inventory did not see RSA, ECDSA, Ed25519, a lone X25519, AES-128, MD5, or a weak generator in the added lines. Readiness here is about this change, not binaries already in the repository.",
-  surface: "Surface did not see remote model code, pickle, a planted instruction, hidden Unicode, or a shell tool. No model was called. A jailbreak that does not match these shapes can still be missed.",
-  history: "History did not see a personal-data log, an unsalted hash of an email or phone, or a commit message that disagrees with the paths. Privacy here is the diff, not a data-flow proof.",
-};
+function scopeOf(input) {
+  const files = input?.files?.length ?? 0;
+  const repo = input?.owner && input?.repo ? `${input.owner}/${input.repo}` : "this diff";
+  const head = String(input?.headSha || "").slice(0, 12);
+  return { files, repo, head };
+}
 
-function briefOf(engine, findings, decision) {
-  const names = [...new Set(findings.map((item) => item.id))];
-  const listed = names.slice(0, 6).join(", ");
-  let paragraph = QUIET[engine.id];
-  if (findings.length && decision === "DENIED") {
-    paragraph = `${engine.name} denies this change. ${listed} ${names.length === 1 ? "is" : "are"} in the diff. A seal does not override a denied path, and I would not ask a person to approve it.`;
-  } else if (findings.length && decision === "HELD") {
-    paragraph = `${engine.name} holds the gate on ${listed}. I am reading patterns in the added lines, not proving every input. A person should look at the points before anyone seals the bundle.`;
-  } else if (findings.length) {
-    paragraph = `${engine.name} does not hold the gate. The notes are ${listed}. They are worth a look. They are not a merge.`;
+function briefOf(engine, findings, decision, input) {
+  const scope = scopeOf(input);
+  const place = scope.head ? `${scope.repo} at ${scope.head}` : scope.repo;
+  let paragraph = `${engine.name} read ${scope.files} file${scope.files === 1 ? "" : "s"} in ${place}. No rule in this engine matched. Decision ${decision}.`;
+  if (findings.length) {
+    const first = findings[0];
+    const at = first.path ? `${first.path}${first.line ? `:${first.line}` : ""}` : "the change";
+    paragraph = `${engine.name} on ${place}: ${first.id} at ${at}. ${first.evidence}. Decision ${decision}.`;
   }
   const points = findings.slice(0, 6).map((item) => {
-    const flag = item.severity === "critical" ? "Red flag" : item.severity === "high" ? "Hold" : "Note";
-    const where = item.path ? `${item.path}${item.line ? `:${item.line}` : ""}` : "this change";
-    return `${flag}. ${item.id} at ${where}. ${item.fix}`;
+    const where = item.path ? `${item.path}${item.line ? `:${item.line}` : ""}` : "the change";
+    return `${item.severity}. ${item.id} at ${where}. ${item.evidence}. ${item.fix}`;
   });
-  if (findings.length > 6) points.push(`${findings.length - 6} more sit in the downloaded JSON.`);
-  if (!points.length) points.push("Nothing from this engine on this diff.");
+  if (findings.length > 6) points.push(`${findings.length - 6} further hits are in the JSON only.`);
+  if (!points.length) points.push(`${scope.files} files, no hit.`);
   return { paragraph, points };
 }
 
-function deskDraft(reports, consensus) {
-  const held = reports.filter((report) => report.decision !== "PROPOSED");
+function deskDraft(reports, consensus, input) {
+  const scope = scopeOf(input);
   const flags = [];
   for (const report of reports) {
     for (const item of report.findings) {
       if (item.severity !== "critical" && item.severity !== "high") continue;
-      flags.push(`${report.name}: ${item.id}${item.path ? ` at ${item.path}` : ""}`);
+      flags.push(`${report.name}: ${item.id}${item.path ? ` at ${item.path}${item.line ? `:${item.line}` : ""}` : ""} — ${item.evidence}`);
       if (flags.length === 6) break;
     }
     if (flags.length === 6) break;
   }
-  const names = held.map((report) => report.name);
-  const who = names.length <= 1 ? (names[0] || "") : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
-  const paragraph = names.length
-    ? `I read the diff four times, once per engine. ${who} ${names.length === 1 ? "holds" : "hold"} the gate, so the decision is ${consensus.decision}. Sealing the bundle records that reading. It does not erase a red flag, and it does not merge.`
-    : "I read the diff four times, once per engine. None of them held the gate. That means these patterns did not fire. It is not a proof the repository is safe, and it is not a merge.";
-  const points = flags.length ? [...flags] : ["No high or critical pattern in this diff."];
-  points.push("What this is not: a hardware enclave, a Z3 proof, a quarantined model, or a Firecracker run. Those are not in this desk.");
+  const paragraph = flags.length
+    ? `${scope.repo}${scope.head ? ` ${scope.head}` : ""} is ${consensus.decision}. ${flags.length} high or critical hit${flags.length === 1 ? "" : "s"} across ${reports.length} engines. The first is ${flags[0]}.`
+    : `${scope.repo}${scope.head ? ` ${scope.head}` : ""} is ${consensus.decision}. ${scope.files} files, ${reports.length} engines, no high or critical hit.`;
+  const points = flags.length ? flags : [`${scope.files} files read.`, `${reports.map((report) => `${report.name} ${report.decision}`).join(". ")}.`];
   return { paragraph, points };
 }
 
@@ -518,7 +512,7 @@ export function runEngine(id, input) {
     requestId: requestId(),
     tokenUse: 0,
     findings,
-    brief: briefOf(engine, findings, decision),
+    brief: briefOf(engine, findings, decision, input),
     pqReadiness: readiness(findings),
     decision,
   };
@@ -645,7 +639,7 @@ export function analyze(model, input) {
   const reports = selected === "all" ? runAll(input) : [runEngine(selected, input)];
   const comparison = compareReports(reports);
   const consensus = consensusOf(reports);
-  consensus.draft = deskDraft(reports, consensus);
+  consensus.draft = deskDraft(reports, consensus, input);
   const bundle = {
     t: "qv-action-guard-bundle@2",
     reports: reports.map((report) => ({ model: report.model, provider: report.provider, digest: report.digest, decision: report.decision })),

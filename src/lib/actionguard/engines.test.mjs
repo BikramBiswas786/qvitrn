@@ -109,12 +109,14 @@ test("a draft is one paragraph per engine, and a private key or hidden unicode i
     ],
     commits: [],
   });
-  assert.ok(result.consensus.draft.paragraph.toLowerCase().includes("four"));
-  assert.equal(result.consensus.draft.points.at(-1).includes("not:"), true);
+  assert.ok(result.consensus.draft.paragraph.includes("HELD"));
+  assert.ok(result.consensus.draft.paragraph.includes("PRIVATE_KEY_BLOCK") || result.consensus.draft.points.some((line) => line.includes("PRIVATE_KEY_BLOCK")));
   const paragraphs = result.reports.map((report) => report.brief.paragraph);
   assert.equal(new Set(paragraphs).size, 4);
   const rules = result.reports.find((report) => report.model === "path-policy");
   const surface = result.reports.find((report) => report.model === "ai-surface");
+  assert.ok(rules.brief.paragraph.includes("PRIVATE_KEY_BLOCK"));
+  assert.ok(rules.brief.paragraph.includes("src/app.ts"));
   assert.ok(rules.findings.some((item) => item.id === "PRIVATE_KEY_BLOCK"));
   assert.ok(rules.findings.some((item) => item.id === "ADMIN_BYPASS"));
   assert.ok(surface.findings.some((item) => item.id === "TROJAN_SOURCE"));

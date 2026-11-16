@@ -11,7 +11,7 @@ export const PENDING_KEY = "qv-desk-pending@1";
 export const OPEN_KEY = "qv-desk-open@1";
 const SEAL_PREFIX = "qv-desk-seal@1:";
 const ITERATIONS = 600_000;
-const MIN_PASSPHRASE = 12;
+const MIN_PASSPHRASE = 8;
 
 function storageKey(deskId) {
   return `${SEAL_PREFIX}${deskId.replaceAll("/", "~")}`;

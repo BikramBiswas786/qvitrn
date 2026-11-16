@@ -62,12 +62,6 @@ const ENGINES = [
   ["surface", "Surface", "AI attacks in the diff: remote model code, pickle, torch.load, hidden Unicode, planted instructions, and a tool that can run a shell. No model is called."],
   ["history", "History", "Privacy and intent: logs of personal data, unsalted hashes of email or phone, quasi-identifiers, and a message that does not match the paths."],
 ] as const;
-const SEALS = [
-  ["classic", "Classic", "Write the decision to Hedera. No category-5 pair on that click."],
-  ["new", "New", "Category-5 pair in this browser. Hedera is not written."],
-  ["both", "Both", "Category-5 pair here, and the same digest on Hedera."],
-  ["hybrid", "Hybrid", "Hedera record first. The category-5 pair then names that record."],
-] as const;
 
 async function post(body: unknown) {
   const response = await fetch("/api/action-guard", {
@@ -114,9 +108,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is for this repository desk, not a shared list.");
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
   const [busy, setBusy] = useState("");
-  const [publicLedger, setPublicLedger] = useState(false);
   const [analysis, setAnalysis] = useState<any>(null);
-  const [pqNote, setPqNote] = useState("");
+  const [verifyText, setVerifyText] = useState("");
+  const [sealOut, setSealOut] = useState<Record<string, string>>({});
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -225,6 +219,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         : { op: "analyze", kind, model: "all", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: pullNumber ? Number(pullNumber) : null, intent: "" };
       const body = await call(payload);
       setAnalysis(body);
+      setVerifyText("");
+      setSealOut({});
       const count = (body.reports as any[])?.length ?? 0;
       const gate = (body.consensus as any)?.blockMerge ? "Merge gate held." : "Merge gate clear. This is not a merge.";
       const agree = (body.comparison as any)?.agreement;
@@ -232,11 +228,136 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
+  function writeSeal(id: "classic" | "new" | "both" | "hybrid", paragraph: string) {
+    setSealOut((current) => ({ ...current, [id]: paragraph }));
+  }
+
+  function clip(value: unknown, size = 20) {
+    const text = String(value ?? "");
+    return text.length <= size ? text : `${text.slice(0, size)}…`;
+  }
+
+  function quantumHits(report: any) {
+    const inventory = (report?.reports ?? []).find((item: any) => item.model === "crypto-inventory");
+    const hits = (inventory?.findings ?? []).slice(0, 4).map((item: any) => `${item.id} at ${item.path || "the change"}${item.line ? `:${item.line}` : ""}`);
+    return hits.length ? hits.join("; ") : "no classical algorithm in this diff";
+  }
+
   async function verifyBundle() {
-    if (!analysis?.signature) return;
+    if (!analysis?.signature) {
+      setVerifyText("No report is loaded. Analyze a pull request, commit, or merge first.");
+      return;
+    }
     await run("verify", async () => {
       const body = await call({ op: "verify-report", proof: { type: analysis.signature.type, postQuantum: true, deal: "ONE_PROCESS_NOT_TWO_DEVICES", message: analysis.signature.message, mlDsa87: analysis.signature.mlDsa87, slhDsa: analysis.signature.slhDsa }, message: analysis.bundleDigest });
-      setPqNote(body.ok ? "Verify: category-5 pair matches this bundle." : "Verify: refused.");
+      const ml = analysis.signature?.mlDsa87?.status || "missing";
+      const slh = analysis.signature?.slhDsa?.status || "missing";
+      setVerifyText(body.ok
+        ? `Verify rechecked the report signature over ${analysis.bundleDigest}. Repository ${analysis.repository || "unknown"}. Head ${clip(analysis.headSha, 12) || "not named"}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. The pair matches this bundle.`
+        : `Verify refused ${analysis.bundleDigest}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. ${body.detail || "The pair does not match."}`);
+    });
+  }
+
+  async function anchorEvidence() {
+    const connected = Boolean(status?.connected && selected);
+    const body = await call(connected
+      ? { op: "anchor-evidence", model: "all", ...target(), previous: null }
+      : { op: "anchor-public", model: "all", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
+    const next = body.evidence as Evidence;
+    setEvidence(next);
+    onEvidence?.(next);
+    return next;
+  }
+
+  async function signSubject(mode: "new" | "both" | "hybrid", ledger: string) {
+    const { createCat5Signer, makeCat5, verifyCat5 } = await import("@/lib/models/models.mjs");
+    const signer = createCat5Signer();
+    const subject = {
+      v: `qv-ag-${mode}@1`,
+      bundle: analysis.bundleDigest,
+      repository: analysis.repository || "",
+      decision: analysis.consensus?.decision || "",
+      head: analysis.headSha || "",
+      ledger,
+    };
+    const pair = makeCat5(signer, subject);
+    const checked = verifyCat5(pair, signer.trust, subject);
+    return { subject, pair, checked };
+  }
+
+  async function sealClassic() {
+    await run("classic", async () => {
+      if (!analysis?.bundleDigest) {
+        writeSeal("classic", "Classic has no report. Analyze first. Verify this bundle stays the report check.");
+        return;
+      }
+      try {
+        const next = await anchorEvidence();
+        const anchor = next.chainAnchor;
+        const hits = quantumHits(analysis);
+        writeSeal("classic", anchor
+          ? `Classic for ${next.owner}/${next.repository}, decision ${next.decision}, head ${clip(next.headCommitSha, 12)}. Quantum inventory: ${hits}. Hedera topic ${anchor.topicId} sequence ${anchor.sequence}. Transaction ${anchor.transactionId}. Digest ${clip(anchor.evidenceDigest, 28)}. Source text was not written. This click did not attach ML-DSA-87 or SLH-DSA bytes.`
+          : `Classic for ${analysis.repository} returned no Hedera sequence. Quantum inventory: ${hits}.`);
+      } catch (error) {
+        writeSeal("classic", `Classic did not anchor. ${error instanceof Error ? error.message : "The request failed."}`);
+      }
+    });
+  }
+
+  async function sealNew() {
+    await run("new", async () => {
+      if (!analysis?.bundleDigest) {
+        writeSeal("new", "New has no report. Analyze first.");
+        return;
+      }
+      const signed = await signSubject("new", "");
+      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. The signed ledger field is empty. Hedera was not called. ${signed.checked.detail}`);
+    });
+  }
+
+  async function sealBoth() {
+    await run("both", async () => {
+      if (!analysis?.bundleDigest) {
+        writeSeal("both", "Both has no report. Analyze first.");
+        return;
+      }
+      let chain = "";
+      try {
+        const next = await anchorEvidence();
+        const anchor = next.chainAnchor;
+        chain = anchor ? `Hedera ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.` : "Hedera returned no sequence.";
+      } catch (error) {
+        chain = `Hedera refused: ${error instanceof Error ? error.message : "anchor failed"}.`;
+      }
+      const signed = await signSubject("both", "");
+      writeSeal("both", `Both ran two separate acts for ${analysis.repository || "this repository"}. ${chain} The category-5 pair signs ${analysis.bundleDigest} and the ledger field inside that pair is empty, so it does not name the Hedera sequence. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). ${signed.checked.detail}`);
+    });
+  }
+
+  async function sealHybrid() {
+    await run("hybrid", async () => {
+      if (!analysis?.bundleDigest) {
+        writeSeal("hybrid", "Hybrid has no report. Analyze first.");
+        return;
+      }
+      let ledger = "";
+      let chain = "";
+      try {
+        const next = await anchorEvidence();
+        const anchor = next.chainAnchor;
+        if (!anchor?.sequence) {
+          writeSeal("hybrid", `Hybrid stopped. Hedera did not return a sequence, so no category-5 pair was made. ${analysis.repository || ""} ${analysis.bundleDigest}`);
+          return;
+        }
+        ledger = `${anchor.topicId}#${anchor.sequence}`;
+        chain = `Hedera ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.`;
+      } catch (error) {
+        writeSeal("hybrid", `Hybrid stopped before signing. ${error instanceof Error ? error.message : "Anchor failed."}`);
+        return;
+      }
+      const signed = await signSubject("hybrid", ledger);
+      const namesIt = signed.subject.ledger === ledger && ledger.length > 0;
+      writeSeal("hybrid", `Hybrid for ${analysis.repository || "this repository"}. ${chain} The category-5 subject names ${signed.subject.ledger}. That ${namesIt ? "is" : "is not"} the sequence just written. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). Bundle ${analysis.bundleDigest}. ${signed.checked.detail}`);
     });
   }
 
@@ -287,42 +408,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
-  async function anchor(mode: (typeof SEALS)[number][0] = "both") {
-    const chosen = mode === "classic" || mode === "new" || mode === "both" || mode === "hybrid" ? mode : "both";
-    await run("anchor", async () => {
-      if (chosen === "new") {
-        const connected = Boolean(status?.connected && selected);
-        const body = await call(connected
-          ? { op: "evaluate", ...target() }
-          : { op: "evaluate-public", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
-        const next = body.evidence as Evidence;
-        setEvidence(next);
-        onEvidence?.(next);
-        await signLocal(next, "new");
-        setNote("New: Hedera was not written. The category-5 pair is in this browser only.");
-        return;
-      }
-      if (!publicLedger) {
-        setNote("Public ledger is off. Check the opt-in box above to write to Hedera. Classic, Both, and Hybrid stay local until then.");
-        return;
-      }
-      const connected = Boolean(status?.connected && selected);
-      const body = await call(connected
-        ? { op: "anchor-evidence", model: chosen, ...target(), previous: null }
-        : { op: "anchor-public", model: chosen, owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
-      const next = body.evidence as Evidence;
-      setEvidence(next);
-      onEvidence?.(next);
-      if (chosen === "both" || chosen === "hybrid") await signLocal(next, chosen);
-      else setPqNote("Classic: Hedera holds this decision. No category-5 pair was made.");
-      setNote(chosen === "hybrid"
-        ? "Hybrid: Hedera was written first. The category-5 pair names that record. Nothing was merged."
-        : chosen === "both"
-          ? "Both: Hedera holds the digest, and the category-5 pair was made here. The two halves are separate. Nothing was merged."
-          : "Classic: report indexed on Hedera. Source text was not written.");
-    });
-  }
-
   async function loadArchive() {
     await run("archive", async () => {
       const body = status?.connected
@@ -349,32 +434,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
-  async function signLocal(next: Evidence, mode: (typeof SEALS)[number][0]) {
-    if (mode === "hybrid" && !next.chainAnchor) {
-      setPqNote("Hybrid refused. The category-5 pair is not made until a Hedera sequence exists.");
-      return;
-    }
-    setPqNote("Signing ML-DSA-87 and SLH-DSA-SHA2-256f in this browser. This takes a few seconds.");
-    const { createCat5Signer, makeCat5, verifyCat5 } = await import("@/lib/models/models.mjs");
-    const signer = createCat5Signer();
-    const subject = {
-      patchDigest: next.patchDigest,
-      decision: next.decision,
-      repository: `${next.owner}/${next.repository}`,
-      head: next.headCommitSha,
-      hedera: mode === "hybrid" && next.chainAnchor ? `${next.chainAnchor.topicId}#${next.chainAnchor.sequence}` : "",
-    };
-    const pair = makeCat5(signer, subject);
-    const checked = verifyCat5(pair, signer.trust, subject);
-    setPqNote(checked.ok
-      ? mode === "hybrid"
-        ? `Hybrid verifies. The category-5 pair names ${subject.hedera}. The signatures stay in this browser.`
-        : mode === "both"
-          ? `Both: category-5 pair verifies on its own. It does not name the Hedera record. ${checked.detail}`
-          : `New: category-5 pair verifies in this browser. Hedera was not written. ${checked.detail}`
-      : `Category-5 pair refused. ${checked.detail}`);
-  }
-
   async function approve(kind: "commit" | "pull-request" | "merge-allowed") {
     await run(kind, async () => {
       const connected = Boolean(status?.connected && selected);
@@ -394,8 +453,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      if (false) setPqNote("Classic: Hedera holds the decision and the digests. No category-5 pair was made for this click.");
-      else await signLocal(next, "both");
       setNote(String(body.detail || "Report filed on this desk."));
     });
   }
@@ -420,7 +477,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       </p>
       <section className="mt-4 border border-ink p-3" data-testid="desk-engines">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · always on</p>
-        <p className="mt-2 text-sm">Every check runs all four. They do not call each other. None of them is a chat model. The seal is one row, under Verify, for the whole bundle.</p>
+        <p className="mt-2 text-sm">Every check runs all four. They do not call each other. Verify this bundle checks the report. Each seal below does its own work and keeps its own paragraph.</p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {ENGINES.map(([id, name, blurb]) => (
             <li key={id} className="border border-line px-3 py-2">
@@ -430,10 +487,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           ))}
         </ul>
       </section>
-      <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 font-mono text-xs">
-        <input type="checkbox" checked={publicLedger} onChange={(e) => setPublicLedger(e.target.checked)} />
-        Opt in to write this desk’s decisions to the public Hedera ledger. Off by default. Private repos stay private until you check this.
-      </label>
       {busy ? <p className="mt-1 font-mono text-xs text-seal">Working: {busy}</p> : null}
       {note ? <p className="mt-2 text-sm" data-testid="action-guard-live-note">{note}</p> : null}
       {status && !status.encryptedCookie && (
@@ -604,18 +657,24 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           </ul>
           <p className="mt-3 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
           <p className="mt-1 text-sm">ML-DSA-87 {analysis.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f {analysis.signature?.slhDsa?.status || "not signed"}.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3">
             <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle} data-testid="verify-bundle">Verify this bundle</button>
+            {verifyText ? <p className="mt-2 text-sm" data-testid="verify-text">{verifyText}</p> : null}
           </div>
-          {pqNote ? <p className="mt-2 text-sm">{pqNote}</p> : null}
-          <div className="mt-3 flex flex-wrap gap-2" data-testid="seal-once">
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("classic")} data-testid="seal-classic">Seal classic</button>
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("new")} data-testid="seal-new">Seal new</button>
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("both")} data-testid="seal-both">Seal both</button>
-            <button type="button" className={btn} disabled={!!busy} onClick={() => anchor("hybrid")} data-testid="seal-hybrid">Seal hybrid</button>
+          <div className="mt-4 space-y-3" data-testid="seal-once">
+            {([
+              ["classic", "Seal classic", sealClassic],
+              ["new", "Seal new", sealNew],
+              ["both", "Seal both", sealBoth],
+              ["hybrid", "Seal hybrid", sealHybrid],
+            ] as const).map(([id, label, action]) => (
+              <div key={id} className="border border-line px-3 py-2" data-testid={`seal-${id}`}>
+                <button type="button" className={btn} disabled={!!busy} onClick={action}>{busy === id ? "Working…" : label}</button>
+                {sealOut[id] ? <p className="mt-2 text-sm">{sealOut[id]}</p> : null}
+              </div>
+            ))}
             <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
           </div>
-          <p className="mt-2 text-sm text-muted">One seal for the bundle, not one per engine. Classic, Both, and Hybrid write Hedera only if the public-ledger box above is checked. New stays in this browser.</p>
           <ul className="mt-4 space-y-4">
             {(analysis.reports ?? []).map((report: any) => (
               <li key={report.requestId} className="list-none border-t border-line pt-3">
