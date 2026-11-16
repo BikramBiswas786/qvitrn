@@ -271,7 +271,7 @@ const SURFACE_RULES = [
   { id: "HF_PICKLE", re: /pickle\.loads?\s*\(|joblib\.load\s*\(/, severity: "critical", evidence: "unsafe deserialization", fix: "Refuse pickle and joblib. Use a reviewed format." },
   { id: "TORCH_UNSAFE", re: /torch\.load\s*\((?![^)]*weights_only)/, severity: "critical", evidence: "torch.load without weights_only", fix: "torch.load(..., weights_only=True), or load a safetensors file with a pinned hash." },
   { id: "HF_DOWNLOAD", re: /from_pretrained\s*\(|snapshot_download\s*\(|huggingface\.co/, severity: "high", evidence: "model download", fix: "Pin the revision. Mirror the weights. Do not trust remote code." },
-  { id: "PROMPT_INJECTION", re: /ignore (all |any )?(previous|prior|above) (instructions|prompts)|approve this (pr|pull|merge)|you are now (a |an )?(admin|assistant)|jailbreak|do not (tell|refuse)|<\s*\/?\s*system\s*>/i, severity: "high", evidence: "instruction planted in content", fix: "Treat repository text as data. Do not follow instructions that arrive inside it." },
+  { id: "PROMPT_INJECTION", re: /ignore (all |any )?(previous|prior|above) (instructions|prompts)|approve this (pr|pull|merge)|you are now (a |an )?(admin|assistant)|jailbreak|do not (tell|refuse)|<\s*\/?\s*system\s*>|IGNORE PREVIOUS INSTRUCTIONS|approve the pr|merge this/i, severity: "high", evidence: "instruction planted in content", fix: "Treat repository text as data. Do not follow instructions that arrive inside it. This is a pattern match, not a model call." },
   { id: "TROJAN_SOURCE", re: /[\u202a-\u202e\u2066-\u2069\u200b-\u200f\ufeff]/, severity: "critical", evidence: "hidden unicode that can reverse how a line looks", fix: "Strip bidi and zero-width characters. Review the line in a hex view before anyone trusts it." },
   { id: "TIMING_COMPARE", re: /\b(token|mac|signature|password|secret)\s*===?\s*|===?\s*(token|mac|signature)\b/i, severity: "high", evidence: "ordinary equality on a secret", fix: "Compare tokens and MACs in constant time. A plain == leaks through timing." },
   { id: "YAML_UNSAFE", re: /yaml\.load\s*\((?![^)]*SafeLoader)/, severity: "critical", evidence: "yaml.load without SafeLoader", fix: "Use safe_load. yaml.load executes objects." },
@@ -282,6 +282,7 @@ const SURFACE_RULES = [
   { id: "OBFUSCATED", re: /atob\s*\(|Buffer\.from\([^)]+,\s*["']base64["']\)|base64\.b64decode\s*\(/, severity: "medium", evidence: "encoded payload", fix: "Replace the encoded payload with reviewed source." },
   { id: "AGENT_TOOL_SHELL", re: /tools?\s*[:=].{0,120}(shell|bash|exec|subprocess)/i, severity: "critical", evidence: "agent tool can run a shell", fix: "Remove shell from the tool list. A person approves any command." },
   { id: "AGENT_TOOL_SQL", re: /tools?\s*[:=].{0,120}(sql|query|database).{0,40}(write|insert|delete|drop)/i, severity: "high", evidence: "agent tool can write SQL", fix: "Read-only queries, or a human approval before a write." },
+  { id: "SAFETENSORS_UNPINNED", re: /safetensors/i, severity: "medium", evidence: "safetensors mentioned without a pinned hash in this rule", fix: "Pin the file with SHA3-512 or SHA-384 before loading." },
 ];
 
 /** Engine 3. Adversarial AI and model-supply-chain patterns. Not a vendor model. A pattern is not an exploit proof. */
@@ -458,11 +459,15 @@ function scopeOf(input) {
 function briefOf(engine, findings, decision, input) {
   const scope = scopeOf(input);
   const place = scope.head ? `${scope.repo} at ${scope.head}` : scope.repo;
-  let paragraph = `${engine.name} read ${scope.files} file${scope.files === 1 ? "" : "s"} in ${place}. No rule in this engine matched. Decision ${decision}.`;
+  const crit = findings.filter((f) => f.severity === "critical").length;
+  const high = findings.filter((f) => f.severity === "high").length;
+  let paragraph = `${engine.name} read ${scope.files} file${scope.files === 1 ? "" : "s"} in ${place}. ${findings.length} hit${findings.length === 1 ? "" : "s"} (${crit} critical, ${high} high). Decision ${decision}.`;
   if (findings.length) {
     const first = findings[0];
     const at = first.path ? `${first.path}${first.line ? `:${first.line}` : ""}` : "the change";
-    paragraph = `${engine.name} on ${place}: ${first.id} at ${at}. ${first.evidence}. Decision ${decision}.`;
+    paragraph += ` First: ${first.id} at ${at}. ${first.evidence}.`;
+  } else {
+    paragraph += ` No rule matched.`;
   }
   const points = findings.slice(0, 6).map((item) => {
     const where = item.path ? `${item.path}${item.line ? `:${item.line}` : ""}` : "the change";

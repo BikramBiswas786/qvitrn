@@ -295,8 +295,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         const next = await anchorEvidence();
         const anchor = next.chainAnchor;
         const hits = quantumHits(analysis);
+        const reports = analysis.reports || [];
+        const inv = reports.find((r: any) => r.model === "inventory");
+        const surf = reports.find((r: any) => r.model === "surface");
         writeSeal("classic", anchor
-          ? `Classic for ${next.owner}/${next.repository}, decision ${next.decision}, head ${clip(next.headCommitSha, 12)}. Quantum inventory: ${hits}. Hedera topic ${anchor.topicId} sequence ${anchor.sequence}. Transaction ${anchor.transactionId}. Digest ${clip(anchor.evidenceDigest, 28)}. Source text was not written. This click did not attach ML-DSA-87 or SLH-DSA bytes.`
+          ? `Classic for ${next.owner}/${next.repository}, decision ${next.decision}, head ${clip(next.headCommitSha, 12)}. Inventory hits: ${inv?.findings?.length ?? 0}. Surface hits: ${surf?.findings?.length ?? 0}. Quantum inventory: ${hits}. Hedera topic ${anchor.topicId} sequence ${anchor.sequence}. Transaction ${anchor.transactionId}. Digest ${clip(anchor.evidenceDigest, 28)}. Source text was not written. This click did not attach ML-DSA-87 or SLH-DSA bytes.`
           : `Classic for ${analysis.repository} returned no Hedera sequence. Quantum inventory: ${hits}.`);
       } catch (error) {
         writeSeal("classic", `Classic did not anchor. ${error instanceof Error ? error.message : "The request failed."}`);
@@ -311,7 +314,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         return;
       }
       const signed = await signSubject("new", "");
-      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. The signed ledger field is empty. Hedera was not called. ${signed.checked.detail}`);
+      const reports = analysis.reports || [];
+      const inv = reports.find((r: any) => r.model === "inventory");
+      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. The signed ledger field is empty. Hedera was not called. ${signed.checked.detail}`);
     });
   }
 
@@ -330,7 +335,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         chain = `Hedera refused: ${error instanceof Error ? error.message : "anchor failed"}.`;
       }
       const signed = await signSubject("both", "");
-      writeSeal("both", `Both ran two separate acts for ${analysis.repository || "this repository"}. ${chain} The category-5 pair signs ${analysis.bundleDigest} and the ledger field inside that pair is empty, so it does not name the Hedera sequence. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). ${signed.checked.detail}`);
+      const reports = analysis.reports || [];
+      const total = reports.reduce((n: number, r: any) => n + (r.findings?.length || 0), 0);
+      writeSeal("both", `Both ran two separate acts for ${analysis.repository || "this repository"}. ${chain} Total findings across four engines: ${total}. The category-5 pair signs ${analysis.bundleDigest} and the ledger field inside that pair is empty, so it does not name the Hedera sequence. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). ${signed.checked.detail}`);
     });
   }
 
@@ -357,7 +364,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       }
       const signed = await signSubject("hybrid", ledger);
       const namesIt = signed.subject.ledger === ledger && ledger.length > 0;
-      writeSeal("hybrid", `Hybrid for ${analysis.repository || "this repository"}. ${chain} The category-5 subject names ${signed.subject.ledger}. That ${namesIt ? "is" : "is not"} the sequence just written. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). Bundle ${analysis.bundleDigest}. ${signed.checked.detail}`);
+      const reports = analysis.reports || [];
+      const inv = reports.find((r: any) => r.model === "inventory");
+      writeSeal("hybrid", `Hybrid for ${analysis.repository || "this repository"}. ${chain} Inventory findings: ${inv?.findings?.length ?? 0}. The category-5 subject names ${signed.subject.ledger}. That ${namesIt ? "is" : "is not"} the sequence just written. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). Bundle ${analysis.bundleDigest}. ${signed.checked.detail}`);
     });
   }
 
