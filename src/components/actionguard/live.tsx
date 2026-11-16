@@ -57,10 +57,10 @@ type Status = {
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
 const field = "mt-1 min-h-11 w-full border border-line bg-paper px-2 font-mono text-xs";
 const ENGINES = [
-  ["rules", "Rules", "Hard veto on secret paths, private keys, live tokens, pull_request_target, curl piped to a shell, eval, auth forced open, and SQL built from text. A pattern, not a Z3 proof."],
-  ["inventory", "Inventory", "Shor and Grover inventory: RSA, ECDSA, Ed25519, ECDH without ML-KEM, DSA, DH, AES-128, MD5, SHA-1, DES, and weak random."],
-  ["surface", "Surface", "AI attacks in the diff: remote model code, pickle, torch.load, hidden Unicode, planted instructions, and a tool that can run a shell. No model is called."],
-  ["history", "History", "Privacy and intent: logs of personal data, unsalted hashes of email or phone, quasi-identifiers, and a message that does not match the paths."],
+  ["rules", "Rules", "Hard veto on secret paths, private keys, live tokens, pull_request_target, curl|sh, eval/exec, auth forced open, SQL injection, SSRF, prototype pollution, path traversal, and auth short-circuits. Patterns only — not a Z3 proof."],
+  ["inventory", "Inventory", "Shor/Grover/HNDL inventory: RSA/RSA-OAEP, ECDSA, Ed25519, ECDH/X25519 without hybrid KEM, weak curves, AES-128/GCM nonce risks, MD5/SHA-1, DES, weak RNG, small keys, and lattice-only without a second family."],
+  ["surface", "Surface", "AI supply-chain and jailbreak surface: pickle/torch/safetensors, Trojan Source unicode, planted instructions (including advanced jailbreak phrasing), LangChain/shell tools, unpinned models. Deterministic patterns — no model is called."],
+  ["history", "History", "Privacy flow and intent: PII in logs or client storage, unsalted low-entropy hashes, quasi-identifiers, training without retention, and commit messages that do not match the paths touched."],
 ] as const;
 
 async function post(body: unknown) {
@@ -486,7 +486,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       </p>
       <section className="mt-4 border border-ink p-3" data-testid="desk-engines">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · always on</p>
-        <p className="mt-2 text-sm">Every check runs all four. They do not call each other. Verify this bundle checks the report. Each seal below does its own work and keeps its own paragraph.</p>
+        <p className="mt-2 text-sm">Every check runs all four independent engines (v1.4 advanced patterns). They do not call each other. Verify this bundle checks the report. Each seal below does its own post-quantum or ledger work and keeps its own paragraph built from this run’s numbers.</p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {ENGINES.map(([id, name, blurb]) => (
             <li key={id} className="border border-line px-3 py-2">

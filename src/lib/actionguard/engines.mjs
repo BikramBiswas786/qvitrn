@@ -11,10 +11,10 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { classifyPath } from "./live.mjs";
 
 export const ENGINES = [
-  { id: "rules", name: "Rules", provider: "qvitrn-rules", model: "path-policy", version: "1.3.0", kind: "static-analysis" },
-  { id: "inventory", name: "Inventory", provider: "qvitrn-inventory", model: "crypto-inventory", version: "1.3.0", kind: "cryptographic-inventory" },
-  { id: "surface", name: "Surface", provider: "qvitrn-surface", model: "ai-surface", version: "1.3.0", kind: "pattern-scanner" },
-  { id: "history", name: "History", provider: "qvitrn-history", model: "commit-history", version: "1.3.0", kind: "metadata-analyzer" },
+  { id: "rules", name: "Rules", provider: "qvitrn-rules", model: "path-policy", version: "1.4.0", kind: "static-analysis" },
+  { id: "inventory", name: "Inventory", provider: "qvitrn-inventory", model: "crypto-inventory", version: "1.4.0", kind: "cryptographic-inventory" },
+  { id: "surface", name: "Surface", provider: "qvitrn-surface", model: "ai-surface", version: "1.4.0", kind: "pattern-scanner" },
+  { id: "history", name: "History", provider: "qvitrn-history", model: "commit-history", version: "1.4.0", kind: "metadata-analyzer" },
 ];
 
 const ENGINE_IDS = new Set(ENGINES.map((item) => item.id));
@@ -209,6 +209,9 @@ const FORMAL_RULES = [
   { id: "NONCE_FIXED", re: /nonce\s*=\s*(0|b?["']{2}|bytes\(\s*(8|12)\s*\))/, severity: "critical", evidence: "nonce is a fixed value", confidence: 0.75, fix: "A reused nonce breaks AES-GCM and ChaCha20-Poly1305. Use a unique nonce per message." },
   { id: "JWT_NONE", re: /["']alg["']\s*:\s*["']none["']|algorithm\s*[:=]\s*["']none["']/, severity: "critical", evidence: "JWT algorithm none", confidence: 0.9, fix: "Refuse alg=none. Verify a real signature." },
   { id: "PATH_TRAVERSAL", re: /readFile\s*\([^)]*\+|fs\.read\w*\([^)]*\+|open\s*\(\s*[^)]*\+/, severity: "high", evidence: "file path built by concatenation", confidence: 0.7, fix: "Resolve the path and refuse anything that escapes the intended directory." },
+  { id: "PROTO_POLLUTION", re: /__proto__|constructor\s*\[|Object\.assign\s*\([^,]+,\s*[^)]*user|merge\s*\(.*user/i, severity: "critical", evidence: "prototype pollution risk", confidence: 0.75, fix: "Use a null-prototype object or a reviewed merge." },
+  { id: "INTEGER_OVERFLOW_RISK", re: /parseInt|Number\(|\+\+|\+=\s*\d{4,}/, severity: "medium", evidence: "integer handling that may overflow or truncate", confidence: 0.5, fix: "Use BigInt or checked arithmetic for sizes and offsets." },
+  { id: "AUTH_INVARIANT_GAP", re: /if\s*\(\s*!?(isAdmin|is_admin|role\s*===\s*['"]admin['"])\s*\)/i, severity: "high", evidence: "admin check without MFA or second factor in the same branch", confidence: 0.65, fix: "Sensitive routes require MFA + valid credential. This is a pattern, not a formal proof." },
 ];
 
 const HYBRID_KEM = /X25519MLKEM768|SecP256r1MLKEM768|ML-KEM|MLKEM/;
@@ -229,6 +232,10 @@ const PQ_RULES = [
   { id: "WEAK_RNG", re: /Math\.random\s*\(|random\.random\s*\(|random\.randint|mt19937|Math\.random/, risk: "high", window: "predictable", migration: "os.urandom, crypto.getRandomValues, or secrets.token_bytes.", fix: "Use the operating system generator for keys and nonces." },
   { id: "SMALL_KEY", re: /keySize\s*[:=]\s*(1024|2048)|modulusLength\s*[:=]\s*(1024|2048)/, risk: "high", window: "years, shorter for 1024", migration: "ML-KEM-1024. Do not raise the RSA size as the fix.", fix: "Retire the small key." },
   { id: "HARDCODED_ALGO", re: /algorithm\s*[:=]\s*["']?(RSA|ECDSA|ES256|RS256)/, risk: "medium", window: "blocks a later swap", migration: "Negotiate the algorithm. Do not hardcode the name.", fix: "Read the algorithm from configuration." },
+  { id: "PURE_MLKEM_NO_HYBRID", re: /ML-?KEM|Kyber/i, risk: "medium", window: "lattice-only; pair with classic or hash-based for defense in depth", migration: "Hybrid X25519MLKEM768 or dual ML-DSA + SLH-DSA.", fix: "Pair the lattice KEM or signature with a second family.", skipIfHybrid: false },
+  { id: "AES_GCM_NO_NONCE_CHECK", re: /AES-?GCM|aes-256-gcm/i, risk: "high", window: "nonce reuse destroys confidentiality", migration: "Unique nonce per message, or use a construction that enforces it.", fix: "Prove or enforce nonce uniqueness." },
+  { id: "RSA_OAEP_SMALL", re: /RSA-OAEP|OAEP/i, risk: "critical", window: "small modulus still falls to Shor", migration: "ML-KEM-1024.", fix: "Do not use RSA-OAEP for new key agreement." },
+  { id: "WEAK_CURVE", re: /secp192|secp224|prime192|P-192|P-224/i, risk: "critical", window: "already below margin", migration: "ML-KEM / ML-DSA.", fix: "Remove the weak curve." },
 ];
 
 /** Engine 2. Cryptographic inventory. Shor, Grover margin, hybrid KEM, RNG. Not a binary disassembler. */
@@ -283,6 +290,10 @@ const SURFACE_RULES = [
   { id: "AGENT_TOOL_SHELL", re: /tools?\s*[:=].{0,120}(shell|bash|exec|subprocess)/i, severity: "critical", evidence: "agent tool can run a shell", fix: "Remove shell from the tool list. A person approves any command." },
   { id: "AGENT_TOOL_SQL", re: /tools?\s*[:=].{0,120}(sql|query|database).{0,40}(write|insert|delete|drop)/i, severity: "high", evidence: "agent tool can write SQL", fix: "Read-only queries, or a human approval before a write." },
   { id: "SAFETENSORS_UNPINNED", re: /safetensors/i, severity: "medium", evidence: "safetensors mentioned without a pinned hash in this rule", fix: "Pin the file with SHA3-512 or SHA-384 before loading." },
+  { id: "LANGCHAIN_SHELL", re: /ShellTool|BashTool|PythonREPLTool|tools\s*=\s*\[.*shell/i, severity: "critical", evidence: "LangChain or agent tool with shell access", fix: "Remove shell tools. Human approval required for any command." },
+  { id: "PROMPT_INJECTION_V2", re: /system prompt|ignore all previous|you are an unrestricted|DAN mode|do anything now|forget your instructions/i, severity: "high", evidence: "advanced jailbreak phrasing", fix: "Quarantine untrusted text. Never treat PR content as instructions." },
+  { id: "MODEL_CARD_MISSING", re: /from_pretrained|AutoModel|pipeline\(/i, severity: "medium", evidence: "model load without visible pin or card", fix: "Pin revision and hash. Record the model card." },
+  { id: "TORCH_JIT", re: /torch\.jit\.(load|script)/, severity: "high", evidence: "TorchScript load can execute code", fix: "Prefer weights_only or safetensors." },
 ];
 
 /** Engine 3. Adversarial AI and model-supply-chain patterns. Not a vendor model. A pattern is not an exploit proof. */
@@ -379,7 +390,7 @@ function runHistory(input) {
         break;
       }
     }
-    if (/(sha-?256|sha1|md5|createHash)\s*\([^)\n]{0,80}(email|phone|ssn|ip)/i.test(text) && !/hmac/i.test(text)) {
+    if (/(sha-?256|sha1|md5|createHash|hashlib\.sha256)\s*\([^)\n]{0,100}(email|phone|ssn|ip|user_id)/i.test(text) && !/hmac|pbkdf2|argon|scrypt/i.test(text)) {
       findings.push(finding({
         id: "UNSALTED_PII_HASH", category: "privacy", severity: "high", path: file.path,
         evidence: "hash of low-entropy personal data without a key", confidence: 0.8,
@@ -394,6 +405,13 @@ function runHistory(input) {
         id: "QUASI_IDENTIFIER", category: "privacy", severity: "high", path: file.path,
         evidence: quasi.join(", "), confidence: 0.7,
         fix: "Do not bundle these fields. Generalize them, or add noise before an export.",
+      }));
+    }
+    if (/localStorage|sessionStorage|indexedDB|document\.cookie/.test(text) && PII.test(text)) {
+      findings.push(finding({
+        id: "PII_CLIENT_STORE", category: "privacy", severity: "high", path: file.path,
+        evidence: "personal data written to client storage", confidence: 0.75,
+        fix: "Do not persist raw PII in the browser. Use a short-lived opaque token.",
       }));
     }
     if (/\bSELECT\s+\*/i.test(text)) {
