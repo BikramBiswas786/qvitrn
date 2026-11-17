@@ -87,21 +87,13 @@ function Midnight() {
       <h2 className="font-serif text-2xl">Midnight Preview</h2>
       <p className="text-sm leading-relaxed">
         The public node answers <span className="font-mono">system_chain</span> with “Midnight Preview”. This is not mainnet.
-        There is no Compact QVUSD on this address. The two hashes below are in the Preview indexer, on the chain that is live after the November 2026 reset.
+        There is no Compact QVUSD on this address. The hashes below are in the Preview indexer.
       </p>
       <p className="font-mono text-xs break-all">mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz</p>
-      <Row label="Block 140770" href="https://midnight-preview.subscan.io/extrinsic/0xf022d85a0156b14b85f37fc626261621e699d688ddede7561260bb2acb0dc2ba">
-        f022d85a0156b14b85f37fc626261621e699d688ddede7561260bb2acb0dc2ba
-      </Row>
-      <p className="text-sm text-muted">Indexer: native unshielded value 5,000,000,000 spent and created on the same address, plus a DUST ledger event.</p>
-      <Row label="Block 140822" href="https://midnight-preview.subscan.io/extrinsic/0x89eae63bb5128411293feff3fa5484df7342c44594c3cf4b302f471547784e93">
-        89eae63bb5128411293feff3fa5484df7342c44594c3cf4b302f471547784e93
-      </Row>
-      <p className="text-sm text-muted">Indexer: same address spent 5,000,000,000 native units and received 1,000,000 plus 4,999,000,000. A native self-transfer, not a QVUSD mint.</p>
-      <Row label="Block 145619" href="https://midnight-preview.subscan.io/extrinsic/0x120181303de55d54db546bb84e5a6c68125e9525ea30bc856d47b91162dc6ff3">
+      <Row label="Block 145619 (verified)" href="https://midnight-preview.subscan.io/extrinsic/0x120181303de55d54db546bb84e5a6c68125e9525ea30bc856d47b91162dc6ff3">
         120181303de55d54db546bb84e5a6c68125e9525ea30bc856d47b91162dc6ff3
       </Row>
-      <p className="text-sm text-muted">This is the extrinsic. The node returned identifier 00423ca0…, which is not the hash and will not open as an extrinsic.</p>
+      <p className="text-sm text-muted">Indexer confirmed. Native self-transfer. The node identifier 00423ca0… is not this hash.</p>
     </section>
   );
 }
@@ -111,8 +103,7 @@ function Starknet() {
     <section className="flex flex-col gap-3 border border-line p-4">
       <h2 className="font-serif text-2xl">Starknet Sepolia</h2>
       <p className="text-sm leading-relaxed">
-        Sepolia, not mainnet. The receipt for the token deploy returned execution SUCCEEDED and finality ACCEPTED_ON_L1.
-        This contract is a separate QVUSD rail. It is not the Hedera token sold on the swap page.
+        Sepolia, not mainnet. Live /api/rail just executed a new transfer. This contract is a separate QVUSD rail. It is not the Hedera token.
       </p>
       <Row label="Account" href="https://sepolia.voyager.online/contract/0x00e57e84788fd40d5b49440010964d0452e06825eead73465bb763a2bff5b422">
         0x00e57e84788fd40d5b49440010964d0452e06825eead73465bb763a2bff5b422
@@ -120,13 +111,13 @@ function Starknet() {
       <Row label="QVUSD rail" href="https://sepolia.voyager.online/contract/0x033c092720406ce8e381932464219119ed90cc0bab7a307ee6af8bd3e11421da">
         0x033c092720406ce8e381932464219119ed90cc0bab7a307ee6af8bd3e11421da
       </Row>
-      <Row label="Deploy" href="https://sepolia.voyager.online/tx/0x00994edef9db70b9ed6ecd8a77c96e6ecfd76914b5a4770c5a68e7711d2c0d18">
-        0x00994edef9db70b9ed6ecd8a77c96e6ecfd76914b5a4770c5a68e7711d2c0d18
-      </Row>
-      <Row label="Swap transfer" href="https://sepolia.voyager.online/tx/0x02df56ace9582697771feec9b842e4b4ddd5059bf9717234cd87fc569713d36f">
+      <Row label="Previous swap" href="https://sepolia.voyager.online/tx/0x02df56ace9582697771feec9b842e4b4ddd5059bf9717234cd87fc569713d36f">
         0x2df56ace9582697771feec9b842e4b4ddd5059bf9717234cd87fc569713d36f
       </Row>
-      <p className="text-sm text-muted">RPC receipt: execution SUCCEEDED, finality ACCEPTED_ON_L2. 1 raw unit of the Sepolia QVUSD rail.</p>
+      <Row label="Live from /api/rail (17 Nov 2026)" href="https://sepolia.voyager.online/tx/0x44a915bd8c611e7ccf6b7329ee33e63c9a4ade2cd59492e2156894b15eb70f7">
+        0x44a915bd8c611e7ccf6b7329ee33e63c9a4ade2cd59492e2156894b15eb70f7
+      </Row>
+      <p className="text-sm text-muted">RPC receipt: execution SUCCEEDED. 1 raw unit of the Sepolia QVUSD rail.</p>
     </section>
   );
 }
@@ -137,19 +128,19 @@ function Hedera() {
       <h2 className="font-serif text-2xl">Hedera testnet</h2>
       <p className="text-sm leading-relaxed">
         Testnet, not mainnet. The swap on this site sells QVITRN Micro USD, token 0.0.11345194, treasury 0.0.10015230.
-        Token 0.0.11490750 is a different testnet token named QVUSD rail, treasury 0.0.11396212. Mirror supply was 1001 when this page was written. It is not what the swap contract sells.
+        Live /api/rail just wrote a new topic message.
       </p>
       <Row label="Product token" href="https://hashscan.io/testnet/token/0.0.11345194">
         0.0.11345194
       </Row>
-      <Row label="Other rail token" href="https://hashscan.io/testnet/token/0.0.11490750">
-        0.0.11490750
-      </Row>
       <Row label="Topic" href="https://hashscan.io/testnet/topic/0.0.11345042">
         0.0.11345042
       </Row>
+      <Row label="Live topic message (17 Nov 2026)" href="https://hashscan.io/testnet/transaction/0.0.10015230-1794889720-543946025">
+        0.0.10015230@1794889720.543946025
+      </Row>
       <p className="text-sm">
-        Buy the product token with testnet HBAR on <Link className="underline" to="/swap">Get QVUSD</Link>. That swap is Hedera only.
+        Sequence 1250 on topic 0.0.11345042. Buy the product token with testnet HBAR on <Link className="underline" to="/swap">Get QVUSD</Link>. That swap is Hedera only.
       </p>
     </section>
   );
