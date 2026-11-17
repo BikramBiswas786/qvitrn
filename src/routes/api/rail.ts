@@ -60,7 +60,7 @@ async function midnight(kind: string, seat: string, digest: string, label: strin
     await wallet.start(seeds);
     await Promise.race([
       wallet.dust.waitForSyncedState(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Midnight DUST is still catching the Preview tip.")), 90_000)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Midnight DUST is still catching the Preview tip.")), 170_000)),
     ]);
     const recipe = await wallet.transferTransaction(
       [{ type: "unshielded", outputs: [{ amount: 1n, receiverAddress: keystore.getBech32Address(), type: ledger.nativeToken().raw }] }],
