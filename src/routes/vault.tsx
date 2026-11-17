@@ -1,4 +1,6 @@
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
+import { MidnightProduct } from "@/components/qvitrn/midnight-product";
+import { useSeat } from "@/components/qvitrn/seat-bar";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
@@ -95,6 +97,7 @@ function writeSaved(next: SavedVault) {
 }
 
 function VaultPage() {
+  const seat = useSeat();
   const w = useUserWallet();
   const [keys, setKeys] = useState<Keys | null>(null);
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
@@ -472,7 +475,7 @@ function VaultPage() {
     }
   }
 
-  return (
+  return seat.chain === "midnight" ? <MidnightProduct kind="vault" /> : (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="vault">
       <RailAnchor kind="vault" label="vault" />
       <header>

@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { MidnightProduct } from "@/components/qvitrn/midnight-product";
+import { useSeat } from "@/components/qvitrn/seat-bar";
 import { entry, fromHex, leafHasher, MAIN_TOPIC, MIRROR_ALLOWLIST, toHex, verifyInclusion, verifySeal, type SealProof, type SealReport } from "@/lib/qvitrn/seal-batch.mjs";
 import { ModelPanel } from "@/components/models/model-panel";
 
@@ -19,6 +21,7 @@ async function leafOf(file: File): Promise<string> {
 }
 
 function VerifyPage() {
+  const seat = useSeat();
   const search = Route.useSearch();
   const [mirror, setMirror] = useState(DEFAULT_MIRROR);
   const [seq, setSeq] = useState(search.seq ?? "");
@@ -92,7 +95,7 @@ function VerifyPage() {
   }
 
   const allOk = report && checks.every((c) => c.ok);
-  return (
+  return seat.chain === "midnight" ? <MidnightProduct kind="verify" /> : (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="verify">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · mirror only</p>

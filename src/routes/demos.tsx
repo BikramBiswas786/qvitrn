@@ -1,4 +1,5 @@
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
+import { MidnightProduct } from "@/components/qvitrn/midnight-product";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DEMO_SECTIONS, DEMOS, FEATURED } from "@/components/site/site-map";
@@ -20,6 +21,7 @@ function DemosPage() {
   }, []);
   const hedera = seat.chain === "hedera";
   const network = seat.chain === "midnight" ? "Midnight Preview" : seat.chain === "starknet" ? "Starknet Sepolia" : "Hedera testnet";
+  if (seat.chain === "midnight") return <MidnightProduct kind="demos" />;
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:px-8" data-page="demos">
       <header>
