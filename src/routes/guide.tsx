@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { Children, isValidElement, type ReactNode } from "react";
 import guideMd from "../../public/guide/USER-GUIDE.md?raw";
 import { ALL_SERVICES, DEMOS, FEATURED, PRODUCTS, START } from "@/components/site/site-map";
+import { networkName, useSeat } from "@/components/qvitrn/seat-bar";
 
 export const Route = createFileRoute("/guide")({
   head: () => ({ meta: [{ title: "Guide · where to do what · Q-VITRN" }] }),
@@ -51,14 +52,52 @@ const TASKS: { want: string; to: string; where: string; guide: string }[] = [
 ];
 
 function GuidePage() {
+  const seat = useSeat();
+  const network = networkName(seat.chain);
+  const hedera = seat.chain === "hedera";
+  const midnight = seat.chain === "midnight";
+  const steps = hedera
+    ? [
+        ["1. Free setup", "Open Start. Connect a wallet. Press Set up. PQFaucet pays this wallet once: test HBAR, wallet QVUSD, and service credit."],
+        ["2. Products", "Vault locks a file in the browser. Seal writes a Hedera topic receipt. Verify reads the mirror. Stamp, Check, and the job receipt use the same credit."],
+        ["3. Demos, Action Guard, Recovery", "Open each demo and press Run. Action Guard and Recovery Lab also run locally in the browser. Person 3 can anchor them on topic 0.0.11345042."],
+        ["4. Swap", "If the faucet will not pay this address again, swap 1 testnet HBAR for 50 QVUSD. The whole transaction reverts if the contract cannot pay."],
+      ]
+    : midnight
+      ? [
+          ["1. Person 1 only", "The bar must say Midnight Preview. These steps are not the Hedera faucet. Nothing here is mainnet."],
+          ["2. Start", "Open Start. Press Run on one service. The desk submits one native tNIGHT transfer. There is no Compact QVUSD. Midnight can take a few minutes. One press is one transaction."],
+          ["3. Vault, 24 demos, Action Guard, Recovery, Swap", "Each of those pages has Run or Anchor. Success is a link whose hash the Preview indexer lists. Open it as an extrinsic. Do not paste the hash into an account search. Account search will say not found, and that is correct."],
+          ["4. Faucet", "There is no Midnight faucet button on this desk. tNIGHT for the server wallet comes from the Preview faucet outside this site. Switching to Person 3 is the only way to use PQFaucet."],
+        ]
+      : [
+          ["1. Person 2 only", "The bar must say Starknet Sepolia. These steps are not the Hedera faucet. Nothing here is mainnet."],
+          ["2. Start", "Open Start. Press Run on one service. The desk moves 1 raw unit of the Sepolia QVUSD rail. That token is not Hedera 0.0.11345194."],
+          ["3. Vault, 24 demos, Action Guard, Recovery, Swap", "Each page anchors on Sepolia. Success is a Voyager link with execution SUCCEEDED."],
+          ["4. Faucet", "Starknet has no PQFaucet. Free HBAR and Hedera QVUSD exist only for Person 3."],
+        ];
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-8" data-page="guide">
-      <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Guide</p>
-      <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Where to do what, and exactly how.</h1>
+      <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase" data-testid="guide-chain">{seat.name} · {network}</p>
+      <h1 className="mt-2 font-serif text-4xl sm:text-5xl">
+        {hedera ? "Where to do what, and exactly how." : `Steps for ${seat.name} on ${network}.`}
+      </h1>
       <p className="mt-3 max-w-2xl text-lg leading-relaxed">
-        Find your task below and jump straight to its walkthrough. Every product and every demo has numbered steps, what success looks like, screenshots from live testnet runs, and fixes for the usual problems.
+        {hedera
+          ? "Person 3 is selected. The walkthrough below is the Hedera testnet manual: faucet, QVUSD credit, topic receipts, and mirror checks."
+          : `Person ${seat.id} is selected. The orange bar changed this page. Do not follow the Hedera faucet steps while this person is selected. Post-quantum signatures stay in the browser. The chain only holds the anchor.`}
       </p>
+      <ol className="mt-6 flex flex-col gap-3" data-testid="guide-steps">
+        {steps.map(([title, body]) => (
+          <li key={title} className="rounded-lg border border-line-dark px-3 py-3">
+            <p className="font-serif text-xl">{title}</p>
+            <p className="mt-1 text-sm leading-6">{body}</p>
+          </li>
+        ))}
+      </ol>
 
+      {hedera ? (
+      <>
       <section className="mt-8" data-testid="task-map">
         <h2 className="font-serif text-3xl">I want to…</h2>
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -143,6 +182,12 @@ function GuidePage() {
           {guideMd}
         </ReactMarkdown>
       </article>
+      </>
+      ) : (
+        <p className="mt-8 rounded-lg border border-line-dark px-3 py-3 text-sm leading-6" data-testid="guide-other-chain">
+          The long Hedera manual is hidden while {seat.name} is selected, so the faucet, HBAR, and topic 0.0.11345042 steps cannot be mistaken for {network}. Switch the bar to Person 3 to read that manual. Post-quantum features are not removed.
+        </p>
+      )}
       <p className="mt-10 text-sm text-mist">
         Also in the repository as <code>docs/qvitrn/USER-GUIDE.md</code>. Missing something? Every product page also has a link back here.
       </p>

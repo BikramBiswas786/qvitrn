@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
-import { SeatBar } from "@/components/qvitrn/seat-bar";
+import { SeatBar, networkName, useSeat } from "@/components/qvitrn/seat-bar";
 
 type GroupId = "start" | "products" | "demos";
 
@@ -26,6 +26,9 @@ function Mark() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const seat = useSeat();
+  const network = networkName(seat.chain);
+  const hedera = seat.chain === "hedera";
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: false, demos: false });
 
@@ -188,25 +191,32 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link to="/start" className="block rounded-md bg-[#e85d04] px-3 py-2 text-center font-mono text-sm text-[#1a0d09] no-underline">
             Start free
           </Link>
-          <p className="mt-2 text-center font-mono text-[10px] text-faint">Hedera testnet · test credit only</p>
+          <p className="mt-2 text-center font-mono text-[10px] text-faint" data-testid="seat-note">
+            {seat.name} · {network} · not mainnet
+          </p>
         </div>
       </aside>
 
       <div className="flex min-h-screen flex-col">
         <p className="border-b border-[#9a3412] bg-[#e85d04] px-4 py-1.5 text-center font-mono text-[11px] text-[#1a0d09]" data-testid="onboard-bar">
-          Live on Hedera testnet · free test credit · not yet independently audited ·{" "}
+          {hedera
+            ? "Person 3 · Hedera testnet · free test credit · not yet independently audited · "
+            : `${seat.name} · ${network} · post-quantum signature stays in the browser · chain holds the anchor · not mainnet · `}
           <Link className="text-[#1a0d09] underline" to="/start">
-            Start free
+            {hedera ? "Start free" : "Open the steps"}
           </Link>
         </p>
         <SeatBar />
         {isDemo ? (
           <p className="border-b border-line bg-panel px-4 py-2 text-center font-mono text-xs text-mist" data-testid="demo-banner">
-            Demo on Hedera testnet. Want the real thing for your files?{" "}
+            {hedera
+              ? "Person 3 demo on Hedera testnet. "
+              : `${seat.name} demo anchors on ${network}. The Hedera faucet is not this seat. `}
+            Want the file itself protected?{" "}
             <Link className="text-copper underline" to="/vault">
               Vault
             </Link>{" "}
-            locks the file,{" "}
+            locks it,{" "}
             <Link className="text-copper underline" to="/seal">
               Seal files
             </Link>{" "}
@@ -241,8 +251,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             ))}
           </div>
-          <p className="mx-auto mt-8 max-w-5xl font-mono text-[11px] leading-5 text-faint">
-            Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false.
+          <p className="mx-auto mt-8 max-w-5xl font-mono text-[11px] leading-5 text-faint" data-testid="footer-chain">
+            {hedera
+              ? "Person 3 · Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false. Not mainnet."
+              : seat.chain === "midnight"
+                ? "Person 1 · Midnight Preview. A Run is a native tNIGHT transfer. There is no Compact QVUSD and no Hedera faucet on this seat. Post-quantum keys stay in the browser. Not mainnet. provesHardware = false · qrng = false."
+                : "Person 2 · Starknet Sepolia. A Run moves 1 raw unit of the Sepolia QVUSD rail. That token is not Hedera 0.0.11345194. Post-quantum keys stay in the browser. Not mainnet. provesHardware = false · qrng = false."}
           </p>
         </footer>
       </div>

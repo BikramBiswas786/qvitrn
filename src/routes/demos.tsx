@@ -75,8 +75,10 @@ function DemosPage() {
         </section>
       ))}
 
-      <p className="rounded-md border border-line-dark px-3 py-2 font-mono text-xs text-mist">
-        Demos run on Hedera testnet with test credit and desk test keys. They show how a mechanism works. They are not separate products, and none of them moves real money.
+      <p className="rounded-md border border-line-dark px-3 py-2 font-mono text-xs text-mist" data-testid="demos-chain-note">
+        {hedera
+          ? "Person 3. Demos run on Hedera testnet with test credit and desk test keys. They show how a mechanism works. They are not separate products, and none of them moves real money."
+          : `${seat.name}. Each Run on Start is one ${network} transaction. The cards below still describe the Hedera mechanism. The anchor button on this page is the chain action. Not mainnet. Not real money.`}
       </p>
     </main>
   );

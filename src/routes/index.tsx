@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ModelSelector } from "@/components/models/model-selector";
 import { DEMOS, FEATURED, PRODUCTS } from "@/components/site/site-map";
+import { networkName, useSeat } from "@/components/qvitrn/seat-bar";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,25 +38,48 @@ const uses = [
   ["AI teams", "Receipt which prompt, model and output you shipped. Put risky agent changes behind a human approval."],
 ] as const;
 
-const trust = [
-  ["ML-DSA-65", "NIST FIPS 204 post-quantum signature on every seal"],
-  ["Public ledger", "Receipts on Hedera, ordered and timestamped"],
-  ["Mirror-only verify", "Check a seal from the public mirror, no account, no call to us"],
-  ["Testnet today", "Free test credit. Not money. Not yet audited"],
-] as const;
-
 function Home() {
+  const seat = useSeat();
+  const network = networkName(seat.chain);
+  const hedera = seat.chain === "hedera";
+  const midnight = seat.chain === "midnight";
   const vault = PRODUCTS.find((p) => p.to === "/vault")!;
   const seal = PRODUCTS.find((p) => p.to === "/seal")!;
   const verify = PRODUCTS.find((p) => p.to === "/verify")!;
+  const stepsNow = hedera
+    ? steps
+    : midnight
+      ? [
+          { n: "1", title: "Pick Person 1", body: "The orange bar is the chain. These words change with it. Person 1 is Midnight Preview. Not mainnet." },
+          { n: "2", title: "Run one action", body: "Open Start, Vault, a demo, Action Guard, Recovery, or Swap and press Run. The desk submits one native tNIGHT transfer. There is no Compact QVUSD and no Hedera faucet on this seat." },
+          { n: "3", title: "Open the extrinsic, not an account", body: "A link appears only after the Preview indexer lists the hash. That hash is a transaction. Searching it as an account correctly says account not found." },
+        ]
+      : [
+          { n: "1", title: "Pick Person 2", body: "The orange bar is the chain. These words change with it. Person 2 is Starknet Sepolia. Not mainnet." },
+          { n: "2", title: "Run one action", body: "Open Start, Vault, a demo, Action Guard, Recovery, or Swap and press Run. The desk moves 1 raw unit of the Sepolia QVUSD rail. That token is not Hedera 0.0.11345194." },
+          { n: "3", title: "Check Voyager", body: "A link appears only after Sepolia lists the transaction. The post-quantum signature stays in this browser." },
+        ];
+  const trustNow = [
+    ["ML-DSA-65", "NIST FIPS 204 post-quantum signature stays in this browser"],
+    ["Selected chain", hedera ? "Receipts on Hedera testnet, ordered and timestamped" : midnight ? "Anchor is a native tNIGHT transfer on Midnight Preview" : "Anchor is 1 raw unit on the Starknet Sepolia QVUSD rail"],
+    ["What you can check", hedera ? "Check a seal from the public mirror, no account, no call to us" : "Open the receipt link. If the indexer has no hash, there is no receipt."],
+    ["Not mainnet", hedera ? "Free test credit. Not money. Not yet audited" : "Preview or Sepolia only. Not money. Not yet audited"],
+  ] as const;
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-14 px-4 py-10 sm:px-8" data-page="home">
       {/* Hero */}
       <section className="flex flex-col gap-5" data-testid="home-hero">
-        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Post-quantum file protection · live on Hedera testnet</p>
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase" data-testid="home-chain">
+          {seat.name} · {network} · post-quantum file protection · not mainnet
+        </p>
         <h1 className="max-w-3xl font-serif text-4xl leading-[1.05] sm:text-6xl">Prove your files are untouched. Let anyone check.</h1>
         <p className="max-w-2xl text-lg leading-relaxed text-foam sm:text-xl">
-          Q-VITRN seals your files with a post-quantum signature and writes the receipt to a public ledger. Lock the file so only you can open it, or prove every byte so anyone can check it, with no account and no need to trust us.
+          Q-VITRN seals your files with a post-quantum signature in this browser.
+          {hedera
+            ? " Person 3 writes the receipt to Hedera testnet. Lock the file so only you can open it, or prove every byte so anyone can check it."
+            : midnight
+              ? " Person 1 anchors that action on Midnight Preview as a native tNIGHT transfer. There is no Compact QVUSD on this chain."
+              : " Person 2 anchors that action on Starknet Sepolia as 1 raw unit of a separate QVUSD rail. It is not the Hedera token."}
         </p>
         <div className="flex flex-wrap gap-3" data-testid="home-ctas">
           <Link to="/seal" className="rounded-md bg-[#e85d04] px-5 py-3 font-mono text-sm text-[#1a0d09] no-underline hover:bg-[#ff7a1a]">
@@ -69,13 +93,17 @@ function Home() {
           </Link>
         </div>
         <p className="font-mono text-xs text-mist">
-          New here? <Link to="/start" className="underline">Get free test credit in one click</Link> · <Link to="/guide" className="underline">See where to do what</Link>
+          New here?{" "}
+          <Link to="/start" className="underline">
+            {hedera ? "Get free test credit in one click" : `Run ${network} from Start`}
+          </Link>{" "}
+          · <Link to="/guide" className="underline">Steps for {seat.name}</Link>
         </p>
       </section>
 
       {/* Trust strip */}
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="home-trust">
-        {trust.map(([title, body]) => (
+        {trustNow.map(([title, body]) => (
           <div key={title} className="rounded-lg border border-line-dark bg-panel px-3 py-3">
             <p className="font-mono text-sm text-[#ffb072]">{title}</p>
             <p className="mt-1 text-xs leading-snug text-mist">{body}</p>
@@ -141,7 +169,7 @@ function Home() {
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">How it works</p>
         <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Three steps. Seconds, not days.</h2>
         <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-          {steps.map((s) => (
+          {stepsNow.map((s) => (
             <li key={s.n} className="rounded-lg border border-line-dark bg-panel p-4">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[#e85d04] font-mono text-sm text-[#1a0d09]">{s.n}</span>
               <p className="mt-3 font-serif text-2xl text-[#ffb072]">{s.title}</p>
@@ -236,10 +264,20 @@ function Home() {
 
       {/* Closing CTA */}
       <section className="flex flex-col items-start gap-3 rounded-xl bg-[#e85d04] p-6 text-[#1a0d09]" data-testid="home-cta">
-        <h2 className="font-serif text-3xl !text-[#1a0d09]">Ready when you are. Setup is one click.</h2>
-        <p className="max-w-xl text-sm">Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card.</p>
-        <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">Start free</Link>
-        <p className="font-mono text-[11px]">Hedera testnet · QVUSD is test credit, not money · no independent audit yet · the fee-paying Hedera key is still classical (ECDSA).</p>
+        <h2 className="font-serif text-3xl !text-[#1a0d09]">{hedera ? "Ready when you are. Setup is one click." : `${seat.name} is selected. Run on ${network}.`}</h2>
+        <p className="max-w-xl text-sm">
+          {hedera
+            ? "Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card."
+            : midnight
+              ? "Do not use the Hedera faucet on this seat. Press Run. One press is one Midnight Preview transfer. It can take a few minutes."
+              : "Do not use the Hedera faucet on this seat. Press Run. One press is one Starknet Sepolia transfer."}
+        </p>
+        <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">{hedera ? "Start free" : "Open Start"}</Link>
+        <p className="font-mono text-[11px]">
+          {hedera
+            ? "Hedera testnet · QVUSD is test credit, not money · no independent audit yet · the fee-paying Hedera key is still classical (ECDSA)."
+            : `${network} · not mainnet · no independent audit yet · post-quantum signature stays in the browser.`}
+        </p>
       </section>
     </main>
   );
