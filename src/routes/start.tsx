@@ -9,6 +9,33 @@ import { EvidenceLinks } from "@/components/qvitrn/evidence";
 import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
 import { postRail, readSeat, sha384Hex, SEATS, type Seat } from "@/lib/rail/client";
 
+const MIDNIGHT_WHAT: Record<string, string> = {
+  stamp: "Sign the text in this browser with both families. The optional anchor is one Preview transfer of the digest.",
+  desk: "Seal the circuit note with a fresh epoch. This page does not claim a quantum device.",
+  batch: "Fold the lines into one statement. Both signatures have to verify.",
+  rollup: "Seal the root and the membership line together. No token is posted.",
+  job: "Seal the prompt, model, and output hash. The output bytes stay here.",
+  relay: "Seal a note for another desk. Person 1 does not send a balance.",
+  escrow: "Seal the holder line and the worker line. This does not move value.",
+  tescrow: "Seal the three signer names. One changed name fails both checks.",
+  tthreshold: "Seal the research note. This cut is not a FIPS 204 threshold signature.",
+  ladder: "Seal the rung list. There is no payout on this seat.",
+  custody: "Seal the auditor lines. The download is what gets recomputed.",
+  migrate: "The new lattice key is inside this cut. The secret is not in the download.",
+  guard: "The spend text has to pass ML-DSA-65 and SLH-DSA. One family is not enough.",
+  jobbatch: "Seal four job hashes as one statement. The split note is text, not a payout.",
+  attest: "Seal a header digest you paste. This page does not fetch another chain.",
+  auction2: "Seal the bid text. A changed bid is a different epoch.",
+  bridge: "Seal two header claims. A third claim needs a new cut. Nothing is slashed.",
+  royalty: "Seal the checkpoint line and the royalty line together. There is no payout.",
+  witness: "The witness is the two signatures in the download. Anyone can recheck them.",
+  cage: "Seal the exit note. There is no admin key on this page.",
+  check: "Recheck a downloaded epoch file. No remote mirror is asked.",
+  consume: "Seal a digest as used. A second cut is a new epoch, not a balance.",
+  fault: "A line that was not in the set fails after you flip one chain byte.",
+  offer: "Seal the exact quote text. An edit is a different statement.",
+};
+
 export const Route = createFileRoute("/start")({ component: StartPage });
 
 type Run = { state: "idle" | "running" | "ok" | "fail"; step?: string; result?: RecipeResult; error?: string; refunds?: Evidence[]; url?: string; tx?: string };
@@ -116,13 +143,14 @@ function StartPage() {
               {seat.name} runs every service on {network}. No HBAR. No faucet. Nothing on mainnet.
             </p>
             <p className="mt-4 text-lg leading-relaxed">
-              The bar at the top is the chain. Press Run on a service and this desk submits that action on {network}. A link appears only after that network lists the transaction.
               {seat.chain === "midnight"
-                ? " Midnight Preview records a native tNIGHT transfer. There is no Compact QVUSD on this chain. The post-quantum signature stays in this browser; the chain holds the anchor."
-                : " Starknet Sepolia moves 1 raw unit of the separate QVUSD rail. That token is not the Hedera product token."}
+                ? "Press Run to ask Midnight Preview for one native transfer of that service's digest. Open the service page to cut the epoch first: ML-DSA-65, SLH-DSA-SHA2-128s, an ML-KEM-768 wrap, and a one-time SHA-256 chain. A link appears only after the indexer lists the transfer. There is no token on this seat."
+                : "Press Run and this desk submits that action on Starknet Sepolia. A link appears only after Sepolia lists the transaction. The post-quantum signature stays in this browser."}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              Person 3 (Hedera testnet) is the only seat that uses the PQFaucet, HBAR, and topic {TOPIC_ID}. Switch the bar to Hedera if you want that walkthrough. Vault, the demo set, Action Guard, and Recovery lab use the same bar.
+              {seat.chain === "midnight"
+                ? "Person 2 and Person 3 keep their own pages. This list is the Midnight desk."
+                : "Person 1 and Person 3 keep their own pages. This list is the Starknet desk."}
             </p>
           </>
         )}
@@ -180,7 +208,7 @@ function StartPage() {
                     </button>
                   </span>
                 </div>
-                <p className="text-sm text-muted">{r.what}</p>
+                <p className="text-sm text-muted">{seat.chain === "midnight" ? (MIDNIGHT_WHAT[r.id] ?? r.what) : r.what}</p>
                 {run.state === "running" ? <p className="font-mono text-xs">… {run.step}</p> : null}
                 {run.state === "ok" && run.result ? (
                   <>
@@ -209,7 +237,11 @@ function StartPage() {
             that role instead (two-wallet mode).
           </p>
         ) : (
-          <p className="text-xs text-muted">Nothing on this seat is mainnet. Switching the bar to Hedera restores the faucet, the gate, and QVUSD credit.</p>
+          <p className="text-xs text-muted">
+            {seat.chain === "midnight"
+              ? "Nothing on this seat is mainnet. Person 2 and Person 3 keep their own pages."
+              : "Nothing on this seat is mainnet. The Sepolia rail is a different token from any other seat."}
+          </p>
         )}
       </section>
     </main>

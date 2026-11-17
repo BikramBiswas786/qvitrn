@@ -1,56 +1,229 @@
 import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
-import { epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
+import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
 
-const COPY: Record<string, { title: string; body: string }> = {
+const COPY: Record<string, { title: string; body: string; seed: string }> = {
   seal: {
-    title: "Seal the bytes here. Midnight does not use a Hedera topic.",
-    body: "Pick files. This browser hashes every byte, then signs that list with ML-DSA-65 and SLH-DSA-SHA2-128s, wraps a fresh key with ML-KEM-768, and binds all of it with a one-time SHA-256 chain. Hedera mirror, QVUSD, and HBAR are not this page.",
+    title: "Seal the bytes in this browser.",
+    body: "Pick files. This browser hashes every byte, then signs that list with a fresh ML-DSA-65 key and a fresh SLH-DSA-SHA2-128s key, wraps a one-epoch key with ML-KEM-768, and binds the public objects with a one-time SHA-256 chain. Download the public seal and hand it to anyone. The secret stays in this tab.",
+    seed: "seal on Midnight Preview",
   },
   vault: {
-    title: "The file hash is sealed in this browser. No 1 HBAR file copy.",
-    body: "Midnight Preview has no Hedera file service. The epoch signs the SHA-384 of the file you pick. The secret stays in this tab. Download the public seal. There is no operator account and no classical payee on this seat.",
+    title: "The file hash is sealed here. The bytes stay on your machine.",
+    body: "Midnight Preview does not store the file. The epoch signs the SHA-384 of the file you pick. Opening the wrapped key needs this epoch's ML-KEM secret, which is not in the download. Lose the tab before you copy the secret and that wrap cannot be opened.",
+    seed: "vault on Midnight Preview",
   },
   stamp: {
-    title: "Stamp the text here. The topic is not 0.0.11345042.",
-    body: "The text never leaves this browser. The epoch signs its SHA-384. There is no QVUSD price and no Hedera job on Person 1.",
+    title: "Stamp the text in this browser.",
+    body: "The text never leaves this tab. The epoch signs its SHA-384 with both families. There is no price on this seat. The optional anchor is one Preview transfer of the digest, and only if the indexer lists it.",
+    seed: "stamp on Midnight Preview",
   },
   verify: {
-    title: "Check a Midnight epoch file. Not a mirror sequence.",
-    body: "Paste the JSON this desk downloaded. The check recomputes ML-DSA-65, SLH-DSA-SHA2-128s, and the hash chain. It does not call a Hedera mirror.",
+    title: "Check a Midnight epoch file.",
+    body: "Paste the JSON this desk downloaded. The check recomputes the statement, ML-DSA-65, SLH-DSA-SHA2-128s, and the hash chain. It does not need a wallet. The KEM secret is not in the file, so the wrap stays shut.",
+    seed: "",
   },
   demos: {
-    title: "One epoch covers the demo set.",
-    body: "Person 1 does not walk the Hedera faucet. Cut one epoch over the 24 names, then anchor that digest on Midnight Preview.",
+    title: "One epoch covers the whole demo set.",
+    body: "These twenty-four names are the statement. Cut once. Both signature families and the hash chain have to hold. Each demo page on this seat is the same desk, with that demo's own statement, not a token charge.",
+    seed: "",
   },
   "action-guard": {
-    title: "The policy digest is an epoch, not a Hedera note.",
-    body: "Action Guard still decides locally. The seal on this seat is the dual-family epoch. The bar's anchor is a Midnight Preview transfer of that digest.",
+    title: "The policy digest is an epoch.",
+    body: "Action Guard still decides in this browser: a secret path is refused, and a changed byte is a different digest. This seat seals that digest with both families and the one-time chain. The anchor is a Preview transfer of the digest.",
+    seed: "action-guard policy on Midnight Preview",
   },
   recovery: {
-    title: "Recovery material is an epoch. Not a Hedera account key.",
-    body: "The lab can still rehearse shares in this browser. This seat seals that rehearsal with a fresh epoch. It does not register a classical Hedera key.",
+    title: "Recovery material is an epoch.",
+    body: "Shares can still be rehearsed locally. This seat seals the rehearsal statement with fresh keys. A later epoch does not open this epoch's wrap. This is not an account key and not a seed phrase.",
+    seed: "recovery rehearsal on Midnight Preview",
+  },
+  swap: {
+    title: "Seal a transfer intent. There is no token on this seat.",
+    body: "Person 1 does not buy credit. Write the intent below. The epoch signs it with both families and wraps a fresh key. Preview can list one native transfer of the digest. That transfer is not a swap and not a balance.",
+    seed: "transfer intent on Midnight Preview",
+  },
+  products: {
+    title: "Midnight products are the epoch, not a credit balance.",
+    body: "Every tool on Person 1 cuts a fresh dual-family seal in this browser. A forger has to break the lattice signature and the hash-based signature. One leaked wrap does not open the next epoch. The chain anchor is optional and is only a native transfer.",
+    seed: "products on Midnight Preview",
+  },
+  batch: {
+    title: "Fold the lines, then seal the fold.",
+    body: "One statement is the ordered lines. ML-DSA-65 and SLH-DSA-SHA2-128s both sign it. The hash chain binds those signatures. Changing one line changes the statement and both checks fail.",
+    seed: "line one\nline two\nline three",
+  },
+  rollup: {
+    title: "One root, then one membership line.",
+    body: "The statement is the root you type and the line you claim. Both families sign that pair. This page does not post a token. The optional Preview transfer carries only the digest.",
+    seed: "root claim on Midnight Preview",
+  },
+  segwit: {
+    title: "The witness is the epoch signature itself.",
+    body: "The ML-DSA-65 signature is 3,309 bytes and the SLH-DSA-SHA2-128s signature is 7,856 bytes. Both sit in the public JSON you download. Anyone rechecks them without calling this site.",
+    seed: "witness on Midnight Preview",
+  },
+  consume: {
+    title: "Mark a statement used.",
+    body: "Type the digest you already checked. A new epoch signs that it was consumed. The same text can be cut again, and that is a different epoch with different keys. Nothing here spends a balance.",
+    seed: "consumed on Midnight Preview",
+  },
+  fault: {
+    title: "A missing line fails the chain.",
+    body: "Put a line in the statement that was not in the set you meant to seal. After you cut, flip one hash-chain byte. That one chain fails and the other families still say what they say. A fault is a failed check, not a payment.",
+    seed: "leaf-not-in-root",
+  },
+  jobbatch: {
+    title: "Four job hashes, one epoch.",
+    body: "The statement is the four digests. Both families sign the bundle. A 90/10 note can sit in the text. It is a signed note, not a payout.",
+    seed: "job-a\njob-b\njob-c\njob-d",
+  },
+  escrow: {
+    title: "Release needs two epochs, not one key.",
+    body: "Write the holder line and the worker line. Cut an epoch. A second cut is a second set of keys. This page does not move value. It shows that one signature family is not the release.",
+    seed: "holder line\nworker line",
+  },
+  tescrow: {
+    title: "Two of three named lines.",
+    body: "Name three signers. The statement is those names. One cut does not pretend to be a threshold ceremony. It seals the policy text with both families so a changed name fails verification.",
+    seed: "signer-a\nsigner-b\nsigner-c",
+  },
+  tthreshold: {
+    title: "Research note, sealed.",
+    body: "A real FIPS 204 threshold signature is not what this cut produces. This cut seals the research statement so the note cannot be swapped later without breaking both families and the hash chain.",
+    seed: "threshold research note on Midnight Preview",
+  },
+  ladder: {
+    title: "Rungs are text. The seal is the epoch.",
+    body: "Write the rungs. The epoch signs that list. There is no fast-rung payout on Person 1. Changing a rung changes the statement.",
+    seed: "rung fast\nrung slow",
+  },
+  custody: {
+    title: "One auditor pack, one epoch.",
+    body: "Paste the receipt lines. One epoch covers the pack. The download is what an auditor recomputes. No account is required to check it.",
+    seed: "receipt line",
+  },
+  guard: {
+    title: "A lattice key is required on this seat.",
+    body: "The statement names the spend. ML-DSA-65 has to verify or the epoch is not a pass. A hash-only forgery still fails the lattice check, and a lattice-only forgery still fails SLH-DSA.",
+    seed: "guarded spend on Midnight Preview",
+  },
+  migrate: {
+    title: "Bind the old note to a new lattice key.",
+    body: "The new ML-DSA-65 key is generated inside this cut. The statement is the binding text. The public key is in the download. The secret is not.",
+    seed: "key binding on Midnight Preview",
+  },
+  relay: {
+    title: "Relay a sealed note, not a balance.",
+    body: "Write who the note is for. The epoch signs it. Person 1 does not send a token. The optional Preview transfer is of the digest only.",
+    seed: "note for the other desk",
+  },
+  "royalty-gate": {
+    title: "A royalty note waits on a checkpoint line.",
+    body: "The statement is the checkpoint text plus the royalty line. Both have to sit under the same epoch. There is no payout button on this seat.",
+    seed: "checkpoint\nroyalty line",
+  },
+  desk: {
+    title: "Sign the circuit result.",
+    body: "The statement is the circuit note you type. Both families sign it. The browser does not claim a quantum device. provesHardware stays false.",
+    seed: "bell pair rehearsal on Midnight Preview",
+  },
+  attest: {
+    title: "Attest a header digest.",
+    body: "Paste a block header hash. The epoch signs that string with both families. This page does not fetch a foreign chain and does not treat the header as value.",
+    seed: "header digest",
+  },
+  auction2: {
+    title: "Commit the bid, then seal the draw text.",
+    body: "The bid text is hashed into the statement. You can cut before you reveal the line. A changed bid is a different statement. This is not a payment.",
+    seed: "sealed bid",
+  },
+  "bridge-fraud": {
+    title: "Two headers, one epoch, a conflict is just text.",
+    body: "Put two header claims in the statement. The epoch freezes that pair. A third claim needs a new cut. Nothing here slashes a bond.",
+    seed: "header A\nheader B",
+  },
+  cage: {
+    title: "Re-check a sealed exit note.",
+    body: "The statement is the exit text. Verification is the four checks below. There is no admin key on this page.",
+    seed: "sealed exit",
+  },
+  offer: {
+    title: "A whole statement, or no seal.",
+    body: "Type the quote. The epoch either covers that exact text or you do not download it. Fractions and edits are different statements, not a rounded pass.",
+    seed: "quote 100",
+  },
+  job: {
+    title: "Seal the job: prompt, model, output hash.",
+    body: "Those three lines are the statement. Both families sign them. The output bytes stay in this browser unless you put their hash in the text.",
+    seed: "prompt\nmodel\noutput hash",
+  },
+  check: {
+    title: "Check a text against an epoch file.",
+    body: "Paste a downloaded epoch. The check tells you whether the statement, both signatures, and the hash chain still match. It does not ask a remote mirror.",
+    seed: "",
+  },
+  models: {
+    title: "This seat has one model: both families, every time.",
+    body: "Person 1 does not switch down to a single signature. ML-DSA-65 and SLH-DSA-SHA2-128s are both required, plus the epoch wrap and the hash chain.",
+    seed: "both families required",
+  },
+  timeline: {
+    title: "A timeline is the epochs you download.",
+    body: "This seat does not list an account's messages. Cut an epoch, download it, and the statement hex is the entry. The next cut is a new entry.",
+    seed: "timeline entry",
+  },
+  card: {
+    title: "A key card is this epoch's public keys.",
+    body: "Cut once. The download holds the ML-DSA-65 public key, the SLH-DSA public key, the ML-KEM public key, and the hash-chain heads. Secrets stay in the tab.",
+    seed: "key card",
+  },
+  build: {
+    title: "The developer check is the same epoch file.",
+    body: "A program can recompute the statement from the public JSON and verify both signatures and the hash chain. No endpoint on this seat returns a pass that the file itself does not support.",
+    seed: "api statement",
   },
 };
 
 const DEMOS = ["batch", "rollup", "witness", "consume", "fault", "job-batch", "escrow", "threshold-escrow", "threshold-signature", "ladder", "custody", "spend-guard", "key-upgrade", "relay", "royalty", "desk", "attest", "fair-draw", "bridge", "cage", "quote", "stamp", "seal", "vault"];
 
+const LINKS = [
+  ["/seal", "Seal"],
+  ["/vault", "Vault"],
+  ["/verify", "Verify"],
+  ["/stamp", "Stamp"],
+  ["/demos", "Demos"],
+  ["/swap", "Intent"],
+  ["/action-guard", "Action Guard"],
+  ["/recovery", "Recovery"],
+  ["/start", "Start"],
+];
+
+type PublicSeal = ReturnType<typeof epochSeal>["publicSeal"];
+type Live = ReturnType<typeof epochSeal>["live"];
+
 export function MidnightProduct({ kind }: { kind: string }) {
-  const copy = COPY[kind] ?? COPY.seal;
-  const [text, setText] = useState(kind === "demos" ? DEMOS.join("\n") : "");
+  const copy = COPY[kind] ?? {
+    title: "Seal this page in the browser.",
+    body: "Person 1 cuts a fresh epoch over the text below. Both signature families have to verify. The hash chain binds them. The anchor above is a Preview transfer of a digest, and only after the indexer lists it.",
+    seed: `${kind} on Midnight Preview`,
+  };
+  const [text, setText] = useState(kind === "demos" ? DEMOS.join("\n") : copy.seed);
   const [fileName, setFileName] = useState("");
-  const [seal, setSeal] = useState<ReturnType<typeof epochSeal>["publicSeal"] | null>(null);
-  const [live, setLive] = useState<ReturnType<typeof epochSeal>["live"] | null>(null);
+  const [seal, setSeal] = useState<PublicSeal | null>(null);
+  const [live, setLive] = useState<Live | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [pasted, setPasted] = useState<ReturnType<typeof epochPublicCheck> | null>(null);
+  const [flip, setFlip] = useState<string>("");
 
   async function cut() {
     setBusy(true);
     setError("");
     setPasted(null);
-    const statement = text || `${kind} on Midnight Preview`;
+    setFlip("");
+    const statement = text || copy.seed || `${kind} on Midnight Preview`;
     setTimeout(() => {
       try {
         const next = epochSeal(statement);
@@ -94,15 +267,72 @@ export function MidnightProduct({ kind }: { kind: string }) {
     }
   }
 
+  function breakOne(which: "lattice" | "slh" | "wots" | "kem") {
+    if (!seal || !live) return;
+    const result = epochCheck(seal, { kemSecret: live.kemSecret, sharedSecret: live.sharedSecret }, which);
+    setFlip(
+      which === "lattice"
+        ? `Lattice byte flipped. ML-DSA-65 ${result.mlDsa65 ? "still passed" : "rejected"}. SLH-DSA ${result.slhDsaSha2_128s ? "still passed" : "rejected"}.`
+        : which === "slh"
+          ? `Hash-signature byte flipped. SLH-DSA ${result.slhDsaSha2_128s ? "still passed" : "rejected"}. ML-DSA-65 ${result.mlDsa65 ? "still passed" : "rejected"}.`
+          : which === "wots"
+            ? `One hash-chain byte flipped. WOTS ${result.wots ? "still passed" : `rejected (${result.wotsReason})`}.`
+            : `KEM ciphertext byte flipped. Open ${result.mlKem768 ? "still matched" : "rejected"}. The statement no longer matches the downloaded ciphertext.`,
+    );
+  }
+
+  const showCut = kind !== "verify" && kind !== "check" && kind !== "products";
+
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page={`midnight-${kind}`}>
       <RailAnchor kind={kind} label={kind} />
-      <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind} · not Hedera</p>
+      <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind} · epoch seal</p>
       <h1 className="font-serif text-4xl">{copy.title}</h1>
       <p className="text-lg leading-relaxed">{copy.body}</p>
-      {kind === "verify" ? (
+      <table className="w-full border-collapse text-left text-sm">
+        <thead>
+          <tr className="border-b border-line font-mono text-[11px] tracking-widest uppercase">
+            <th className="py-2 pr-3">Layer</th>
+            <th className="py-2 pr-3">What one break is not enough for</th>
+            <th className="py-2">Size</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="border-b border-line">
+            <td className="py-2 pr-3">ML-DSA-65</td>
+            <td className="py-2 pr-3">Forge if lattices hold</td>
+            <td className="py-2 font-mono text-xs">3,309 byte signature</td>
+          </tr>
+          <tr className="border-b border-line">
+            <td className="py-2 pr-3">SLH-DSA-SHA2-128s</td>
+            <td className="py-2 pr-3">Forge if hashes hold, even if lattices fall</td>
+            <td className="py-2 font-mono text-xs">7,856 byte signature</td>
+          </tr>
+          <tr className="border-b border-line">
+            <td className="py-2 pr-3">ML-KEM-768</td>
+            <td className="py-2 pr-3">Read this epoch's wrap without its secret</td>
+            <td className="py-2 font-mono text-xs">1,088 byte ciphertext</td>
+          </tr>
+          <tr>
+            <td className="py-2 pr-3">WOTS-SHA256</td>
+            <td className="py-2 pr-3">Bind the public objects; SHA-256 steps only</td>
+            <td className="py-2 font-mono text-xs">67 chains, one-time</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="text-sm text-muted">A forger has to break two different assumptions. A later leak of one epoch's wrap does not open the next epoch. This is not a new hardness assumption, and it is not a claim that an AGI or a quantum computer cannot attack the code. The cut itself is not a Midnight transaction. A published sample is <a className="underline" href="/papers/midnight-epoch.json">midnight-epoch.json</a>.</p>
+      {kind === "products" ? (
+        <ul className="flex flex-col gap-2">
+          {LINKS.map(([to, label]) => (
+            <li key={to}>
+              <a href={to} className="font-serif text-xl underline">{label}</a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {kind === "verify" || kind === "check" ? (
         <textarea className="min-h-40 border border-line bg-paper p-3 font-mono text-xs" placeholder="Paste midnight epoch JSON" onChange={(event) => checkPasted(event.target.value)} />
-      ) : (
+      ) : showCut ? (
         <>
           {kind === "seal" || kind === "vault" ? (
             <input type="file" onChange={(event) => void takeFile(event.target.files?.[0] ?? null)} />
@@ -112,17 +342,24 @@ export function MidnightProduct({ kind }: { kind: string }) {
             {busy ? "Cutting epoch" : "Cut epoch"}
           </button>
         </>
-      )}
+      ) : null}
       {fileName ? <p className="font-mono text-xs">{fileName}</p> : null}
       {error ? <p className="text-sm text-seal">{error}</p> : null}
       {seal ? (
         <section className="border border-line p-3 text-sm">
           <p>ML-DSA-65 {seal.mlDsa65.verified ? "verified" : "rejected"} · {seal.mlDsa65.signatureBytes} bytes</p>
           <p>SLH-DSA-SHA2-128s {seal.slhDsaSha2_128s.verified ? "verified" : "rejected"} · {seal.slhDsaSha2_128s.signatureBytes} bytes</p>
-          <p>ML-KEM-768 ciphertext {seal.mlKem768.cipherTextBytes} bytes · secret stays in this tab{live ? "" : ""}</p>
+          <p>ML-KEM-768 ciphertext {seal.mlKem768.cipherTextBytes} bytes · secret stays in this tab</p>
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
           <p className="mt-2 break-all font-mono text-xs">Statement {seal.statement}</p>
           <button type="button" className="mt-3 rounded-md border border-line px-3 py-2 font-mono text-xs uppercase" onClick={download}>Download public seal</button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("lattice")}>Flip lattice byte</button>
+            <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("slh")}>Flip hash-signature byte</button>
+            <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("kem")}>Flip KEM byte</button>
+            <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("wots")}>Flip chain byte</button>
+          </div>
+          {flip ? <p className="mt-2 text-sm">{flip}</p> : null}
           <p className="mt-2 text-muted">{seal.claims.isNot}</p>
         </section>
       ) : null}

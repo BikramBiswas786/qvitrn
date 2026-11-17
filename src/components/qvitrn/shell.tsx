@@ -1,7 +1,17 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
+import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, PRODUCTS, START, type Entry } from "@/components/site/site-map";
+import { MidnightProduct } from "@/components/qvitrn/midnight-product";
 import { SeatBar, networkName, useSeat } from "@/components/qvitrn/seat-bar";
+
+export const MIDNIGHT_DESK = new Set<string>([
+  ...DEMO_PATHS,
+  ...PRODUCTS.map((item) => item.to),
+  ...FEATURED.map((item) => item.to),
+  "/demos",
+  "/products",
+  "/swap",
+]);
 
 type GroupId = "start" | "products" | "demos";
 
@@ -29,6 +39,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const seat = useSeat();
   const network = networkName(seat.chain);
   const hedera = seat.chain === "hedera";
+  const midnightDesk = seat.chain === "midnight" && MIDNIGHT_DESK.has(path);
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: false, demos: false });
 
@@ -154,9 +165,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {group(
             "start",
             "Get started",
-            "Free setup in one click",
+            seat.chain === "midnight" ? "Cut an epoch, then anchor" : "Free setup in one click",
             null,
-            START.map((item) => sub(item)),
+            START.map((item) => sub(seat.chain === "midnight" && item.to === "/swap" ? { ...item, name: "Sealed intent" } : seat.chain === "midnight" && item.to === "/start" ? { ...item, name: "Open the desk" } : item)),
           )}
           {group(
             "products",
@@ -176,7 +187,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {group(
             "demos",
             "Demos",
-            "Try every mechanism on testnet",
+            seat.chain === "midnight" ? "Epoch desk on Preview" : "Try every mechanism on testnet",
             { to: "/demos", label: "All demos on one page" },
             DEMO_SECTIONS.map((s) => (
               <div key={s.title} className="mt-1">
@@ -207,11 +218,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
         </p>
         <SeatBar />
-        {isDemo ? (
+        {isDemo && !midnightDesk ? (
           <p className="border-b border-line bg-panel px-4 py-2 text-center font-mono text-xs text-mist" data-testid="demo-banner">
             {hedera
               ? "Person 3 demo on Hedera testnet. "
-              : `${seat.name} demo anchors on ${network}. The Hedera faucet is not this seat. `}
+              : `${seat.name} demo anchors on ${network}. `}
             Want the file itself protected?{" "}
             <Link className="text-copper underline" to="/vault">
               Vault
@@ -223,7 +234,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             proves it. <Link className="text-copper underline" to="/demos">All demos</Link>
           </p>
         ) : null}
-        <div className="flex-1">{children}</div>
+        <div className="flex-1">{midnightDesk ? <MidnightProduct kind={path.slice(1)} /> : children}</div>
         <footer className="mt-12 border-t border-line-dark bg-[#0d1513] px-4 py-8 sm:px-8" data-testid="site-footer">
           <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-4">
             <div>

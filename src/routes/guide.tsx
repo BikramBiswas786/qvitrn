@@ -65,10 +65,10 @@ function GuidePage() {
       ]
     : midnight
       ? [
-          ["1. Person 1 only", "The bar must say Midnight Preview. These steps are not the Hedera faucet. Nothing here is mainnet."],
-          ["2. Start", "Open Start. Press Run on one service. The desk submits one native tNIGHT transfer. There is no Compact QVUSD. Midnight can take a few minutes. One press is one transaction."],
-          ["3. Vault, 24 demos, Action Guard, Recovery, Swap", "Each of those pages has Run or Anchor. Success is a link whose hash the Preview indexer lists. Open it as an extrinsic. Do not paste the hash into an account search. Account search will say not found, and that is correct."],
-          ["4. Faucet", "There is no Midnight faucet button on this desk. tNIGHT for the server wallet comes from the Preview faucet outside this site. Switching to Person 3 is the only way to use PQFaucet."],
+          ["1. Person 1", "The bar must say Midnight Preview. Nothing on this page is mainnet."],
+          ["2. Cut an epoch", "Open Seal, Vault, Stamp, a demo, Action Guard, or Recovery. Press Cut epoch. This browser makes a fresh ML-DSA-65 signature, a fresh SLH-DSA-SHA2-128s signature, an ML-KEM-768 ciphertext, and a one-time SHA-256 chain."],
+          ["3. Check the file", "Download the public JSON. Open Verify and paste it. Or recompute the published sample at /papers/midnight-epoch.json. Flip one byte in the lab and that layer fails. The wrap secret is not in the file."],
+          ["4. Anchor", "Press Anchor only if you want one native Preview transfer of the digest. A link appears only after the indexer lists that hash. If the desk cannot sync, there is no transaction. The epoch file still checks."],
         ]
       : [
           ["1. Person 2 only", "The bar must say Starknet Sepolia. These steps are not the Hedera faucet. Nothing here is mainnet."],
@@ -85,7 +85,9 @@ function GuidePage() {
       <p className="mt-3 max-w-2xl text-lg leading-relaxed">
         {hedera
           ? "Person 3 is selected. The walkthrough below is the Hedera testnet manual: faucet, QVUSD credit, topic receipts, and mirror checks."
-          : `Person ${seat.id} is selected. The orange bar changed this page. Do not follow the Hedera faucet steps while this person is selected. Post-quantum signatures stay in the browser. The chain only holds the anchor.`}
+          : midnight
+            ? "Person 1 is selected. The steps below are the epoch desk: two signature families, one wrap, one hash chain. Person 2 and Person 3 keep their own pages."
+            : "Person 2 is selected. The steps below are the Starknet Sepolia desk. The post-quantum signature stays in the browser."}
       </p>
       <ol className="mt-6 flex flex-col gap-3" data-testid="guide-steps">
         {steps.map(([title, body]) => (

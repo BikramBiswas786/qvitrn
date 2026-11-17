@@ -51,8 +51,8 @@ function Home() {
     : midnight
       ? [
           { n: "1", title: "Pick Person 1", body: "The orange bar is the chain. These words change with it. Person 1 is Midnight Preview. Not mainnet." },
-          { n: "2", title: "Run one action", body: "Open Start, Vault, a demo, Action Guard, Recovery, or Swap and press Run. The desk submits one native tNIGHT transfer. There is no Compact QVUSD and no Hedera faucet on this seat." },
-          { n: "3", title: "Open the extrinsic, not an account", body: "A link appears only after the Preview indexer lists the hash. That hash is a transaction. Searching it as an account correctly says account not found." },
+          { n: "2", title: "Cut an epoch", body: "Open Seal, Vault, a demo, Action Guard, or Recovery. The browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s, wraps one key with ML-KEM-768, and binds them with a one-time SHA-256 chain." },
+          { n: "3", title: "Anchor only if Preview lists it", body: "The anchor is one native transfer of the digest. A link appears only after the indexer lists that hash. Searching the hash as an account correctly says account not found." },
         ]
       : [
           { n: "1", title: "Pick Person 2", body: "The orange bar is the chain. These words change with it. Person 2 is Starknet Sepolia. Not mainnet." },
@@ -60,7 +60,7 @@ function Home() {
           { n: "3", title: "Check Voyager", body: "A link appears only after Sepolia lists the transaction. The post-quantum signature stays in this browser." },
         ];
   const trustNow = [
-    ["ML-DSA-65", "NIST FIPS 204 post-quantum signature stays in this browser"],
+    [midnight ? "Two families" : "ML-DSA-65", midnight ? "ML-DSA-65 and SLH-DSA-SHA2-128s both have to verify" : "NIST FIPS 204 post-quantum signature stays in this browser"],
     ["Selected chain", hedera ? "Receipts on Hedera testnet, ordered and timestamped" : midnight ? "Anchor is a native tNIGHT transfer on Midnight Preview" : "Anchor is 1 raw unit on the Starknet Sepolia QVUSD rail"],
     ["What you can check", hedera ? "Check a seal from the public mirror, no account, no call to us" : "Open the receipt link. If the indexer has no hash, there is no receipt."],
     ["Not mainnet", hedera ? "Free test credit. Not money. Not yet audited" : "Preview or Sepolia only. Not money. Not yet audited"],
@@ -78,7 +78,7 @@ function Home() {
           {hedera
             ? " Person 3 writes the receipt to Hedera testnet. Lock the file so only you can open it, or prove every byte so anyone can check it."
             : midnight
-              ? " Person 1 anchors that action on Midnight Preview as a native tNIGHT transfer. There is no Compact QVUSD on this chain."
+              ? " Person 1 signs in this browser with two families, ML-DSA-65 and SLH-DSA-SHA2-128s, wraps one epoch key, and binds the public objects with a one-time SHA-256 chain. Preview can list one native transfer of that digest."
               : " Person 2 anchors that action on Starknet Sepolia as 1 raw unit of a separate QVUSD rail. It is not the Hedera token."}
         </p>
         <div className="flex flex-wrap gap-3" data-testid="home-ctas">
@@ -156,7 +156,11 @@ function Home() {
             Every file has a fingerprint: a short code worked out from every single byte. Change one letter and the fingerprint is completely different.
           </p>
           <p>
-            Q-VITRN signs that fingerprint with ML-DSA-65, a signature standard NIST published for the post-quantum era, and writes it to Hedera, a public ledger where each entry gets a fixed place and time.
+            {midnight
+              ? "Person 1 signs that fingerprint twice: ML-DSA-65 and SLH-DSA-SHA2-128s. A fresh ML-KEM-768 wrap covers one epoch key. A one-time SHA-256 chain binds the public objects, which is the relation Midnight can recompute. The optional Preview anchor is one native transfer of the digest. The cut itself is not that transfer, and it is not a claim that every future attack fails."
+              : hedera
+                ? "Q-VITRN signs that fingerprint with ML-DSA-65, a signature standard NIST published for the post-quantum era, and writes it to Hedera, a public ledger where each entry gets a fixed place and time."
+                : "Q-VITRN signs that fingerprint with ML-DSA-65 in this browser. Person 2 anchors a digest on Starknet Sepolia. The signature stays here."}
           </p>
           <p>
             Later, anyone can work out the fingerprint again and compare. Same fingerprint, same file. Different, and the check says so. Want the file itself kept private too? The Vault encrypts it so only your key file opens it.
@@ -249,14 +253,16 @@ function Home() {
           <Link to="/demos" className="font-mono text-sm">Open all demos →</Link>
         </div>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist">
-          Escrow that needs two post-quantum approvals, receipts folded into one root, fair draws, block-header attestations and more. Each demo works with a brand-new wallet: set up once for free, then press Run.
+          {midnight
+            ? "Each demo on Person 1 is an epoch over that demo's statement. Open one and press Cut epoch. The anchor is a separate Preview transfer, and only if the indexer lists it."
+            : "Escrow that needs two post-quantum approvals, receipts folded into one root, fair draws, block-header attestations and more. Each demo works with a brand-new wallet: set up once for free, then press Run."}
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {DEMOS.filter((d) => ["/escrow", "/auction2"].includes(d.to)).map((d) => (
             <Link key={d.to} to={d.to} className="rounded-lg border border-line-dark bg-panel p-4 no-underline hover:border-[#e85d04]">
-              <p className="font-mono text-[11px] tracking-widest text-mist uppercase">{d.price}</p>
+              <p className="font-mono text-[11px] tracking-widest text-mist uppercase">{midnight ? "Epoch" : d.price}</p>
               <p className="mt-1 font-serif text-2xl text-[#ffb072]">{d.name}</p>
-              <p className="mt-1 text-sm text-foam">{d.line}</p>
+              <p className="mt-1 text-sm text-foam">{midnight ? "Cut a dual-family epoch over this demo. No token on this seat." : d.line}</p>
             </Link>
           ))}
         </div>
@@ -269,7 +275,7 @@ function Home() {
           {hedera
             ? "Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card."
             : midnight
-              ? "Do not use the Hedera faucet on this seat. Press Run. One press is one Midnight Preview transfer. It can take a few minutes."
+              ? "Open Seal and press Cut epoch. Then Anchor. A Preview link appears only after the indexer lists the transfer."
               : "Do not use the Hedera faucet on this seat. Press Run. One press is one Starknet Sepolia transfer."}
         </p>
         <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">{hedera ? "Start free" : "Open Start"}</Link>
