@@ -25,5 +25,22 @@
     "provesHardware is false",
     "qrng is false",
     "No independent audit"
-  ]
+  ],
+  "midnight": {
+    "network": "Midnight Preview",
+    "whatItIs": "Native tNIGHT transfer. It does not verify ML-DSA inside Midnight consensus. The binding is Hedera sequence 1286.",
+    "submitId": "00d457ca984f9bbf91404a919d82fdaad8f4f08118595fcb5ce3e579ab731f458e",
+    "transaction": "eb5c0f8ac722c0023a5557cba8ce0c0ca57b8fbf5526dab33dabae0b43bafc0d",
+    "block": 151311,
+    "indexer": "https://indexer.preview.midnight.network/api/v4/graphql",
+    "subscan": "https://midnight-preview.subscan.io/extrinsic/0xeb5c0f8ac722c0023a5557cba8ce0c0ca57b8fbf5526dab33dabae0b43bafc0d"
+  },
+  "bind": {
+    "rule": "SHA-384 of the UTF-8 string pq-live sha384, a vertical bar, then the Midnight transaction hash",
+    "sha384": "4fabcb21883e5da12b807464c9b9bc8ca8ef1a1e9bbf86c2eb74baa8935ce65cb3f2a91761ce0690c40fc7ba2baef3f1",
+    "hederaSequence": 1286,
+    "transaction": "0.0.10015230@1794923777.084646530",
+    "hashscan": "https://hashscan.io/testnet/transaction/0.0.10015230-1794923777-084646530",
+    "mirror": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/1286"
+  }
 }
