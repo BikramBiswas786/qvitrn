@@ -1,3 +1,4 @@
+import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
@@ -473,6 +474,7 @@ function VaultPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="vault">
+      <RailAnchor kind="vault" label="vault" />
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@2 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Lock the file itself. Get the exact same bytes back whenever you need them.</h1>

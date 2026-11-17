@@ -1,3 +1,4 @@
+import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
@@ -97,6 +98,8 @@ function SealPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="seal">
       <header>
+      <RailAnchor kind="seal" label="seal" />
+
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Seal every byte. Let anyone prove it, even if this site is gone.</h1>
         <p className="mt-3 text-lg leading-relaxed">

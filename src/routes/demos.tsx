@@ -1,3 +1,4 @@
+import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DEMO_SECTIONS, DEMOS, FEATURED } from "@/components/site/site-map";
 import { HubCard } from "@/components/site/hub-card";
@@ -31,6 +32,8 @@ function DemosPage() {
           Short on time? <Link to="/start" className="underline">Start</Link> has a Run all button that walks every service in a row.
         </p>
       </header>
+      <RailAnchor kind="demos" label="24 demos" />
+
 
       <section className="rounded-xl border border-[#9a3412] bg-panel p-4" data-testid="demos-featured">
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Main attractions · no wallet needed</p>

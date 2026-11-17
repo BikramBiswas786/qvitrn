@@ -70,6 +70,7 @@ import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
 import { Route as ApiAuditStampRouteImport } from './routes/api/audit-stamp'
+import { Route as ApiRailRouteImport } from './routes/api/rail'
 import { Route as ApiBridgeFraudRouteImport } from './routes/api/bridge-fraud'
 import { Route as ApiCageRouteImport } from './routes/api/cage'
 import { Route as ApiCustodyRouteImport } from './routes/api/custody'
@@ -402,6 +403,11 @@ const ApiAuditStampRoute = ApiAuditStampRouteImport.update({
   path: '/api/audit-stamp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRailRoute = ApiRailRouteImport.update({
+  id: '/api/rail',
+  path: '/api/rail',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBridgeFraudRoute = ApiBridgeFraudRouteImport.update({
   id: '/api/bridge-fraud',
   path: '/api/bridge-fraud',
@@ -594,6 +600,7 @@ export interface FileRoutesByFullPath {
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
+  '/api/rail': typeof ApiRailRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
@@ -682,6 +689,7 @@ export interface FileRoutesByTo {
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
+  '/api/rail': typeof ApiRailRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
@@ -772,6 +780,7 @@ export interface FileRoutesById {
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
+  '/api/rail': typeof ApiRailRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
@@ -863,6 +872,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/auction2'
     | '/api/audit-stamp'
+    | '/api/rail'
     | '/api/bridge-fraud'
     | '/api/cage'
     | '/api/custody'
@@ -951,6 +961,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/auction2'
     | '/api/audit-stamp'
+    | '/api/rail'
     | '/api/bridge-fraud'
     | '/api/cage'
     | '/api/custody'
@@ -1040,6 +1051,7 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/auction2'
     | '/api/audit-stamp'
+    | '/api/rail'
     | '/api/bridge-fraud'
     | '/api/cage'
     | '/api/custody'
@@ -1129,6 +1141,7 @@ export interface RootRouteChildren {
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiAuction2Route: typeof ApiAuction2Route
   ApiAuditStampRoute: typeof ApiAuditStampRoute
+  ApiRailRoute: typeof ApiRailRoute
   ApiBridgeFraudRoute: typeof ApiBridgeFraudRoute
   ApiCageRoute: typeof ApiCageRoute
   ApiCustodyRoute: typeof ApiCustodyRoute
@@ -1586,6 +1599,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuditStampRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/rail': {
+      id: '/api/rail'
+      path: '/api/rail'
+      fullPath: '/api/rail'
+      preLoaderRoute: typeof ApiRailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/bridge-fraud': {
       id: '/api/bridge-fraud'
       path: '/api/bridge-fraud'
@@ -1845,6 +1865,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuctionRoute: ApiAuctionRoute,
   ApiAuction2Route: ApiAuction2Route,
   ApiAuditStampRoute: ApiAuditStampRoute,
+  ApiRailRoute: ApiRailRoute,
   ApiBridgeFraudRoute: ApiBridgeFraudRoute,
   ApiCageRoute: ApiCageRoute,
   ApiCustodyRoute: ApiCustodyRoute,

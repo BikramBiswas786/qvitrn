@@ -36,7 +36,7 @@ function RailsPage() {
         <h1 className="mt-2 font-serif text-4xl">Three rails. Only hashes the chains listed.</h1>
         <p className="mt-4 text-lg leading-relaxed">
           Person 1 is Midnight Preview. Person 2 is Starknet Sepolia. Person 3 is Hedera testnet. The choice stays in this browser.
-          It does not move the seal, the vault, Action Guard, or the demos. Those still write Hedera testnet. There is no bridge and no Midnight mainnet deployment.
+          The bar above chooses the chain for swap, seal, vault, the demo set, Action Guard, and Recovery. There is no bridge and no Midnight mainnet deployment.
         </p>
       </header>
 
@@ -119,6 +119,10 @@ function Starknet() {
       <Row label="Deploy" href="https://sepolia.voyager.online/tx/0x00994edef9db70b9ed6ecd8a77c96e6ecfd76914b5a4770c5a68e7711d2c0d18">
         0x00994edef9db70b9ed6ecd8a77c96e6ecfd76914b5a4770c5a68e7711d2c0d18
       </Row>
+      <Row label="Swap transfer" href="https://sepolia.voyager.online/tx/0x02df56ace9582697771feec9b842e4b4ddd5059bf9717234cd87fc569713d36f">
+        0x2df56ace9582697771feec9b842e4b4ddd5059bf9717234cd87fc569713d36f
+      </Row>
+      <p className="text-sm text-muted">RPC receipt: execution SUCCEEDED, finality ACCEPTED_ON_L2. 1 raw unit of the Sepolia QVUSD rail.</p>
     </section>
   );
 }

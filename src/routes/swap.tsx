@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { WalletBar, useUserWallet } from "@/components/qvitrn/quick-run";
+import { postRail, readSeat, sha384Hex, type RailResult, type Seat, SEATS } from "@/lib/rail/client";
 import { entityAddress, walletProvider } from "@/lib/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 import paper from "../../public/papers/hbar-swap.json" with { type: "json" };
@@ -26,6 +27,32 @@ function SwapPage() {
   const [hash, setHash] = useState("");
   const [busy, setBusy] = useState(false);
   const amount = 1;
+  const [seat, setSeat] = useState<Seat>(SEATS[0]);
+  const [railBusy, setRailBusy] = useState(false);
+  const [rail, setRail] = useState<RailResult | null>(null);
+
+  useEffect(() => {
+    const sync = () => setSeat(readSeat());
+    sync();
+    window.addEventListener("qvitrn-seat", sync);
+    return () => window.removeEventListener("qvitrn-seat", sync);
+  }, []);
+
+  async function railSwap() {
+    setRailBusy(true);
+    setRail(null);
+    try {
+      const current = readSeat();
+      setSeat(current);
+      const digest = await sha384Hex(`swap|${current.id}|${current.chain}|${Date.now()}`);
+      setRail(await postRail({ action: "swap", kind: "swap", label: "QVUSD on " + current.chain, digest, amount: 1 }));
+    } catch {
+      setRail({ ok: false, chain: seat.chain, kind: "swap", seat: seat.id, digest: "", detail: "The desk could not reach the rail." });
+    } finally {
+      setRailBusy(false);
+    }
+  }
+
 
   useEffect(() => {
     void fetch(`${MIRROR}/accounts/${paper.contractId}/tokens?token.id=${TOKEN_ID}&limit=1`)
@@ -107,8 +134,9 @@ function SwapPage() {
           One transaction. If the contract cannot pay, the transaction reverts and the HBAR stays in the wallet.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          Midnight and Starknet are not this swap. The indexed Preview and Sepolia hashes, and the id that is not an extrinsic, are on{" "}
-          <Link className="underline" to="/rails">Three rails</Link>. Nothing on this site is Midnight mainnet.
+          Pick the person in the bar. Person 1 swaps on Midnight Preview, Person 2 on Starknet Sepolia, Person 3 on Hedera testnet.
+          A receipt link is shown only after that network lists the transaction. Nothing is mainnet.{" "}
+          <Link className="underline" to="/rails">Verified hashes</Link>
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           This is not a market and not a DEX. The rate does not move. QVUSD is not a dollar. There is no cash-out: HBAR paid in stays in the
@@ -117,6 +145,26 @@ function SwapPage() {
           {stock === null ? "" : ` · about ${stock.toLocaleString()} QVUSD left`}.
         </p>
       </header>
+
+      <section className="flex flex-col gap-3 border border-line p-4">
+        <h2 className="font-serif text-2xl">Swap on {seat.name}'s chain</h2>
+        <p className="text-sm">
+          {seat.chain === "midnight"
+            ? "Midnight has no Compact QVUSD. This anchors 1 tNIGHT on Preview and does not invent a token."
+            : seat.chain === "starknet"
+              ? "This moves 1 raw unit of the Sepolia QVUSD rail. It is not the Hedera token."
+              : "Hedera writes the receipt on topic 0.0.11345042. The HBAR purchase below still buys token 0.0.11345194."}
+        </p>
+        <button type="button" className="min-h-11 w-fit bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={railBusy} onClick={() => void railSwap()}>
+          {railBusy ? "Waiting for the chain" : `Execute swap on ${seat.chain}`}
+        </button>
+        {rail ? (
+          <p className="text-sm">
+            {rail.detail}{" "}
+            {rail.ok && rail.url && rail.tx ? <a className="break-all underline" href={rail.url} target="_blank" rel="noreferrer">{rail.tx}</a> : null}
+          </p>
+        ) : null}
+      </section>
 
       <section className="flex flex-col gap-3 border border-line p-4">
         <h2 className="font-serif text-2xl">1. Connect</h2>
