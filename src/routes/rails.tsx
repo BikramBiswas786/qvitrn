@@ -98,6 +98,10 @@ function Midnight() {
         89eae63bb5128411293feff3fa5484df7342c44594c3cf4b302f471547784e93
       </Row>
       <p className="text-sm text-muted">Indexer: same address spent 5,000,000,000 native units and received 1,000,000 plus 4,999,000,000. A native self-transfer, not a QVUSD mint.</p>
+      <Row label="Block 145619" href="https://midnight-preview.subscan.io/extrinsic/0x120181303de55d54db546bb84e5a6c68125e9525ea30bc856d47b91162dc6ff3">
+        120181303de55d54db546bb84e5a6c68125e9525ea30bc856d47b91162dc6ff3
+      </Row>
+      <p className="text-sm text-muted">This is the extrinsic. The node returned identifier 00423ca0…, which is not the hash and will not open as an extrinsic.</p>
     </section>
   );
 }

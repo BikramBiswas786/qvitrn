@@ -65,25 +65,23 @@ async function midnight(kind: string, seat: string, digest: string, label: strin
   );
   const signed = await wallet.signRecipe(recipe, (data: Uint8Array) => keystore.signDataAsync(data));
   const finalized = await wallet.finalizeRecipe(signed);
-  const ledgerHash = typeof finalized.transactionHash === "function" ? String(finalized.transactionHash() || "") : "";
-  const identifiers = typeof finalized.identifiers === "function" ? [...finalized.identifiers()].map((id) => String(id)) : [];
+  const identifiers = typeof finalized.identifiers === "function" ? [...finalized.identifiers()].map((id) => String(id).replace(/^0x/i, "")) : [];
   const submitted = await wallet.submitTransaction(finalized, "InBlock");
-  const eventHash = submitted && typeof submitted === "object" ? String(submitted.txHash || "") : "";
-  const txHash = (eventHash || ledgerHash).replace(/^0x/i, "").toLowerCase();
-  let hit = null;
+  const submitId = String(typeof submitted === "string" ? submitted : submitted?.txHash || "").replace(/^0x/i, "");
+  const candidates = [...new Set([submitId, ...identifiers].filter(Boolean))];
+  let hit: { hash?: string; block?: { height?: number } } | null = null;
   for (let i = 0; i < 12 && !hit; i += 1) {
-    hit = txHash ? await midnightIndexed(txHash) : null;
-    if (!hit) {
-      for (const id of identifiers) {
-        const sent = await fetch(INDEXER, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: `{ transactions(offset: { identifier: "${id}" }) { hash block { height } } }` }) });
-        const body = await sent.json() as { data?: { transactions?: { hash?: string; block?: { height?: number } }[] } };
-        hit = body.data?.transactions?.[0] ?? null;
-        if (hit) break;
-      }
+    for (const id of candidates) {
+      const sent = await fetch(INDEXER, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: `{ transactions(offset: { identifier: "${id}" }) { hash block { height } } }` }) });
+      const body = await sent.json() as { data?: { transactions?: { hash?: string; block?: { height?: number } }[] } };
+      hit = body.data?.transactions?.[0] ?? null;
+      if (hit?.hash) break;
+      if (/^[0-9a-f]{64}$/i.test(id) && !id.startsWith("00")) hit = await midnightIndexed(id);
+      if (hit?.hash) break;
     }
     if (!hit) await new Promise((resolve) => setTimeout(resolve, 3000));
   }
-  if (!hit) return receipt("midnight", kind, seat, digest, `Midnight Preview did not index this. Submit id ${txHash || identifiers[0] || "empty"} is not an extrinsic. Nothing was written to mainnet.`);
+  if (!hit?.hash) return receipt("midnight", kind, seat, digest, `Midnight Preview did not index identifier ${candidates[0] || "empty"}. That value is not an extrinsic. Nothing was written to mainnet.`);
   const listed = String(hit.hash || txHash);
   return receipt("midnight", kind, seat, digest, `Midnight Preview indexer lists this native tNIGHT anchor for ${label}. No Compact QVUSD exists on this chain.`, listed, `https://midnight-preview.subscan.io/extrinsic/0x${listed}`);
 }
