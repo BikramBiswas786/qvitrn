@@ -185,9 +185,13 @@ function GuidePage() {
         </ReactMarkdown>
       </article>
       </>
+      ) : midnight ? (
+        <p className="mt-8 rounded-lg border border-line-dark px-3 py-3 text-sm leading-6" data-testid="guide-other-chain">
+          Person 1 stops at the epoch. Download the public JSON and recheck it. Person 2 and Person 3 keep their own manuals, and those manuals are not on this page.
+        </p>
       ) : (
         <p className="mt-8 rounded-lg border border-line-dark px-3 py-3 text-sm leading-6" data-testid="guide-other-chain">
-          The long Hedera manual is hidden while {seat.name} is selected, so the faucet, HBAR, and topic 0.0.11345042 steps cannot be mistaken for {network}. Switch the bar to Person 3 to read that manual. Post-quantum features are not removed.
+          Person 2 stops at the Sepolia desk. Person 1 and Person 3 keep their own manuals, and those manuals are not on this page.
         </p>
       )}
       <p className="mt-10 text-sm text-mist">

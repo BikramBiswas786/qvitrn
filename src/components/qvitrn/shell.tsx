@@ -266,7 +266,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {hedera
               ? "Person 3 · Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false. Not mainnet."
               : seat.chain === "midnight"
-                ? "Person 1 · Midnight Preview. A Run is a native tNIGHT transfer. There is no Compact QVUSD and no Hedera faucet on this seat. Post-quantum keys stay in the browser. Not mainnet. provesHardware = false · qrng = false."
+                ? "Person 1 · Midnight Preview. A Run is one native transfer of a digest. The epoch is two signatures, one wrap, and a one-time hash chain, cut in this browser. Not mainnet. provesHardware = false · qrng = false."
                 : "Person 2 · Starknet Sepolia. A Run moves 1 raw unit of the Sepolia QVUSD rail. That token is not Hedera 0.0.11345194. Post-quantum keys stay in the browser. Not mainnet. provesHardware = false · qrng = false."}
           </p>
         </footer>

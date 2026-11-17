@@ -140,7 +140,9 @@ function StartPage() {
         ) : (
           <>
             <p className="mt-3 font-serif text-xl">
-              {seat.name} runs every service on {network}. No HBAR. No faucet. Nothing on mainnet.
+              {seat.chain === "midnight"
+                ? "Person 1 cuts an epoch in the browser, then asks Preview to list one transfer. Nothing on mainnet."
+                : `${seat.name} runs every service on ${network}. Nothing on mainnet.`}
             </p>
             <p className="mt-4 text-lg leading-relaxed">
               {seat.chain === "midnight"
