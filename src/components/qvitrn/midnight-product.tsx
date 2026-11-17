@@ -1,4 +1,5 @@
 import { useState } from "react";
+// Person 1 only. Hedera and Starknet keep their own pages.
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
 
