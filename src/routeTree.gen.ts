@@ -55,6 +55,7 @@ import { Route as StagesRouteImport } from './routes/stages'
 import { Route as StampRouteImport } from './routes/stamp'
 import { Route as StarstreamRouteImport } from './routes/starstream'
 import { Route as StartRouteImport } from './routes/start'
+import { Route as RailsRouteImport } from './routes/rails'
 import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
@@ -326,6 +327,11 @@ const StartRoute = StartRouteImport.update({
   path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RailsRoute = RailsRouteImport.update({
+  id: '/rails',
+  path: '/rails',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SwapRoute = SwapRouteImport.update({
   id: '/swap',
   path: '/swap',
@@ -574,6 +580,7 @@ export interface FileRoutesByFullPath {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
+  '/rails': typeof RailsRoute
   '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
@@ -661,6 +668,7 @@ export interface FileRoutesByTo {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
+  '/rails': typeof RailsRoute
   '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
@@ -750,6 +758,7 @@ export interface FileRoutesById {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
+  '/rails': typeof RailsRoute
   '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
@@ -840,6 +849,7 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
+    | '/rails'
     | '/swap'
     | '/tescrow'
     | '/timeline'
@@ -927,6 +937,7 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
+    | '/rails'
     | '/swap'
     | '/tescrow'
     | '/timeline'
@@ -1015,6 +1026,7 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
+    | '/rails'
     | '/swap'
     | '/tescrow'
     | '/timeline'
@@ -1104,6 +1116,7 @@ export interface RootRouteChildren {
   StampRoute: typeof StampRoute
   StarstreamRoute: typeof StarstreamRoute
   StartRoute: typeof StartRoute
+  RailsRoute: typeof RailsRoute
   SwapRoute: typeof SwapRoute
   TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
@@ -1468,6 +1481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rails': {
+      id: '/rails'
+      path: '/rails'
+      fullPath: '/rails'
+      preLoaderRoute: typeof RailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/swap': {
       id: '/swap'
       path: '/swap'
@@ -1812,6 +1832,7 @@ const rootRouteChildren: RootRouteChildren = {
   StampRoute: StampRoute,
   StarstreamRoute: StarstreamRoute,
   StartRoute: StartRoute,
+  RailsRoute: RailsRoute,
   SwapRoute: SwapRoute,
   TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,

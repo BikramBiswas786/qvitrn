@@ -107,6 +107,10 @@ function SwapPage() {
           One transaction. If the contract cannot pay, the transaction reverts and the HBAR stays in the wallet.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted">
+          Midnight and Starknet are not this swap. The indexed Preview and Sepolia hashes, and the id that is not an extrinsic, are on{" "}
+          <Link className="underline" to="/rails">Three rails</Link>. Nothing on this site is Midnight mainnet.
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
           This is not a market and not a DEX. The rate does not move. QVUSD is not a dollar. There is no cash-out: HBAR paid in stays in the
           contract. Each address can buy at most {paper.maxQvusdPerAddress} QVUSD ({paper.maxHbarPerTx} HBAR per transaction). Contract{" "}
           <a className="underline" href={`https://hashscan.io/testnet/contract/${paper.contractId}`}>{paper.contractId}</a>
