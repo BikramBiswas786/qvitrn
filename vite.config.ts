@@ -1,4 +1,4 @@
-import { cpSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
@@ -191,17 +191,7 @@ export default defineConfig(({ command, isPreview }) => ({
               "fflate*",
               "bn.js*",
             ],
-            hooks: {
-              async compiled(nitro: { options: { rootDir: string; output: { serverDir: string } } }) {
-                const names = ["graphql", "graphql-http", "graphql-ws", "effect", "rxjs", "fflate", "ws", "bn.js"];
-                for (const name of names) {
-                  cpSync(join(nitro.options.rootDir, "node_modules", name), join(nitro.options.output.serverDir, "node_modules", name), {
-                    recursive: true,
-                    dereference: true,
-                  });
-                }
-              },
-            },
+            vercel: { functions: { maxDuration: 300 } },
             vercel: { functions: { maxDuration: 300 } },
           }),
         ]
