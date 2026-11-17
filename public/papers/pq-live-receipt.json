@@ -1,0 +1,29 @@
+{
+  "v": "q-vitrn/pq-live-receipt@1",
+  "file": "pq-live.json",
+  "sha384": "601edd53793c0c08a92637cc0456468fd27457090b7024c84200069ffc91b60968587225d621a5696503e838d494da87",
+  "hedera": {
+    "network": "testnet",
+    "topic": "0.0.11345042",
+    "sequence": 1285,
+    "transaction": "0.0.10015230@1794923643.578683864",
+    "consensusTimestamp": "1794923646.930434193",
+    "mirror": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11345042/messages/1285",
+    "hashscan": "https://hashscan.io/testnet/transaction/0.0.10015230-1794923643-578683864"
+  },
+  "checked": {
+    "mlDsa65": "verify true, public key 1952 bytes, signature 3309 bytes",
+    "mlDsa87": "verify true, public key 2592 bytes, signature 4627 bytes",
+    "slhDsaSha2_128s": "verify true, public key 32 bytes, signature 7856 bytes",
+    "slhDsaSha2_256f": "verify true at generation, signature 49856 bytes",
+    "mlKem768": "decapsulation matched, ciphertext 1088 bytes, shared secret not published"
+  },
+  "notClaimed": [
+    "Midnight consensus does not verify these signatures",
+    "No Midnight faucet or token was deployed in this run",
+    "Not mainnet",
+    "provesHardware is false",
+    "qrng is false",
+    "No independent audit"
+  ]
+}
