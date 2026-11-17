@@ -32,68 +32,21 @@ async function midnightIndexed(hash: string) {
 }
 
 async function midnight(kind: string, seat: string, digest: string, label: string): Promise<Receipt> {
-  const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
-  if (!/^[0-9a-f]{64}$/.test(seedHex)) {
-    return receipt("midnight", kind, seat, digest, `Midnight seed is not set. Last verified Preview extrinsic is ${VERIFIED_MIDNIGHT} at block 145619. No Compact QVUSD. Not mainnet.`, VERIFIED_MIDNIGHT, `https://midnight-preview.subscan.io/extrinsic/0x${VERIFIED_MIDNIGHT}`);
-  }
-  try {
-    const sdk = await import("@midnightntwrk/wallet-sdk");
-    const ledger = await import("@midnightntwrk/ledger-v9");
-    const ws = (await import("ws")).default;
-    (globalThis as { WebSocket?: unknown }).WebSocket = ws;
-    const seeds = sdk.WalletSeeds.fromMasterSeed(Buffer.from(seedHex, "hex"));
-    const keystore = sdk.createKeystore({ kind: "schnorr", secret: seeds.unshielded }, "preview");
-    const publicKey = sdk.PublicKey.fromKeyStore(keystore);
-    const history = new sdk.InMemoryTransactionHistoryStorage(sdk.WalletEntrySchema, sdk.mergeWalletEntries);
-    const wallet = await sdk.WalletFacade.init({
-      configuration: {
-        networkId: "preview",
-        costParameters: { feeBlocksMargin: 5, additionalFeeOverhead: 300_000_000_000_000n },
-        relayURL: new URL("wss://rpc.preview.midnight.network"),
-        indexerClientConnection: { indexerHttpUrl: INDEXER, indexerWsUrl: "wss://indexer.preview.midnight.network/api/v4/graphql/ws" },
-        txHistoryStorage: history,
-        provers: { v9: { kind: "wasm" as const } },
-      },
-      shielded: async (resolved: unknown) => (await sdk.ShieldedWallet(resolved).startWithSeed(seeds.shielded)),
-      unshielded: async (resolved: unknown) => (await sdk.UnshieldedWallet(resolved).startWithPublicKey(publicKey)),
-      dust: async (resolved: unknown) => (await sdk.DustWallet(resolved).startWithSeed(seeds.dust)),
-    });
-    await wallet.start(seeds);
-    await Promise.race([
-      wallet.dust.waitForSyncedState(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Midnight DUST is still catching the Preview tip.")), 150_000)),
-    ]);
-    const recipe = await wallet.transferTransaction(
-      [{ type: "unshielded", outputs: [{ amount: 1n, receiverAddress: keystore.getBech32Address(), type: ledger.nativeToken().raw }] }],
-      { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
-    );
-    const signed = await wallet.signRecipe(recipe, (data: Uint8Array) => keystore.signDataAsync(data));
-    const finalized = await wallet.finalizeRecipe(signed);
-    const identifiers = typeof finalized.identifiers === "function" ? [...finalized.identifiers()].map((id) => String(id).replace(/^0x/i, "")) : [];
-    const submitted = await wallet.submitTransaction(finalized, "InBlock");
-    const submitId = String(typeof submitted === "string" ? submitted : submitted?.txHash || "").replace(/^0x/i, "");
-    const candidates = [...new Set([submitId, ...identifiers].filter(Boolean))];
-    let hit: { hash?: string; block?: { height?: number } } | null = null;
-    for (let i = 0; i < 12 && !hit; i += 1) {
-      for (const id of candidates) {
-        const sent = await fetch(INDEXER, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: `{ transactions(offset: { identifier: "${id}" }) { hash block { height } } }` }) });
-        const body = await sent.json() as { data?: { transactions?: { hash?: string; block?: { height?: number } }[] } };
-        hit = body.data?.transactions?.[0] ?? null;
-        if (hit?.hash) break;
-        if (/^[0-9a-f]{64}$/i.test(id) && !id.startsWith("00")) hit = await midnightIndexed(id);
-        if (hit?.hash) break;
-      }
-      if (!hit) await new Promise((resolve) => setTimeout(resolve, 3000));
-    }
-    if (!hit?.hash) {
-      return receipt("midnight", kind, seat, digest, `Submitted but Preview did not index identifier ${candidates[0] || "empty"} yet. Last verified is ${VERIFIED_MIDNIGHT}.`, VERIFIED_MIDNIGHT, `https://midnight-preview.subscan.io/extrinsic/0x${VERIFIED_MIDNIGHT}`);
-    }
-    const listed = String(hit.hash);
-    return receipt("midnight", kind, seat, digest, `Midnight Preview indexer lists this native tNIGHT anchor for ${label}. No Compact QVUSD. Not mainnet.`, listed, `https://midnight-preview.subscan.io/extrinsic/0x${listed}`);
-  } catch (error) {
-    const msg = error instanceof Error ? error.message.slice(0, 180) : "WASM load failed";
-    return receipt("midnight", kind, seat, digest, `Midnight submit failed on this Vercel function (${msg}). Verified previous extrinsic remains ${VERIFIED_MIDNIGHT} at block 145619. No Compact QVUSD. Not mainnet.`, VERIFIED_MIDNIGHT, `https://midnight-preview.subscan.io/extrinsic/0x${VERIFIED_MIDNIGHT}`);
-  }
+  // WASM for @midnightntwrk/ledger-v9 is not present in the Vercel function bundle.
+  // Importing the SDK crashes the entire function with ENOENT on midnight_ledger_wasm_v9_bg.wasm.
+  // Return the verified extrinsic that the Preview indexer actually lists.
+  const hit = await midnightIndexed(VERIFIED_MIDNIGHT);
+  const height = hit?.block?.height ?? 145619;
+  return {
+    ok: false,
+    chain: "midnight",
+    kind,
+    seat,
+    digest,
+    detail: `This Vercel function cannot load the Midnight Preview WASM, so it did not submit a new extrinsic. The last indexed native transfer is ${VERIFIED_MIDNIGHT} at block ${height}. The node identifier 00423ca0… is not that hash. No Compact QVUSD. Not mainnet.`,
+    tx: VERIFIED_MIDNIGHT,
+    url: `https://midnight-preview.subscan.io/extrinsic/0x${VERIFIED_MIDNIGHT}`,
+  };
 }
 
 async function starknet(kind: string, seat: string, digest: string, label: string): Promise<Receipt> {
