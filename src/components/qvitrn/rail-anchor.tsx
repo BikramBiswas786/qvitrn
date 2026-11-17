@@ -30,7 +30,7 @@ export function RailAnchor({ kind, label }: { kind: string; label: string }) {
   return (
     <section className="rounded-md border border-line-dark p-3" data-testid={`rail-${kind}`}>
       <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Anchor on the selected chain</p>
-      <p className="mt-1 text-sm">{seat.name} executes {label} on {network}. A link appears only after that network lists the transaction. Nothing here is mainnet.</p>
+      <p className="mt-1 text-sm">{seat.name} runs {label} on {network}. This is the chain action for this page, not a Hedera note. A link appears only after that network lists the transaction. Nothing here is mainnet.</p>
       <button type="button" className="mt-2 min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={busy} onClick={() => void go()}>
         {busy ? "Waiting for the chain" : `Anchor ${label}`}
       </button>

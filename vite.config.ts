@@ -175,16 +175,11 @@ export default defineConfig(({ command, isPreview }) => ({
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
-            externals: {
-              external: [
-                "@midnightntwrk/wallet-sdk",
-                "@midnightntwrk/ledger-v9",
-                "ws",
-                "starknet",
-                "@scure/starknet",
-                "@hiero-ledger/sdk",
-              ],
-            },
+            // Nitro ignores `externals.external`. traceDeps is what keeps a
+            // package out of `_libs` and copies it, wasm included, into the
+            // function. A trailing * copies every file in that package.
+            traceDeps: ["@midnightntwrk/wallet-sdk*", "@midnightntwrk/ledger-v9*", "@midnightntwrk/ledger-v8*", "ws*"],
+            vercel: { functions: { maxDuration: 300 } },
           }),
         ]
       : []),
