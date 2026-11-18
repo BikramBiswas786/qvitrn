@@ -1,201 +1,299 @@
 {
   "v": "qvitrn/midnight-systems@1",
   "network": "preview",
-  "deskAddress": "mn_addr_preview1cxh7s3emwym4elz3wnysvv6kjtnqhtu720ql724qy9mef2vtf9mqxg2ck4",
-  "funded": false,
-  "chain": "No extrinsic was submitted for these hashes. The desk address has not received tNIGHT. DUST is not registered.",
+  "deskAddress": "mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz",
+  "funded": true,
+  "chain": "Each row is one indexed Midnight Preview extrinsic. It spends 1 raw unit of native tNIGHT from the desk address and creates 1 raw unit back to the same address. The fee is DUST from that address. The statement SHA-256 is not a field inside the extrinsic. Compact epoch-commit is not deployed, so the chain does not store the hash. Not mainnet.",
   "systems": [
     {
       "id": "seal",
       "name": "Seal files",
       "statement": "qvitrn/midnight-system@1\nseal\nSeal files",
-      "sha256": "ff879e642dc7e35443729a711361ef8da0a0c09211ab4685393a4af946152a7f"
+      "sha256": "ff879e642dc7e35443729a711361ef8da0a0c09211ab4685393a4af946152a7f",
+      "tx": "43a6369923ab42dd094e95e5e87233c624543a643f7a2e0b5e9d3c1492c763b4",
+      "block": 162663,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x43a6369923ab42dd094e95e5e87233c624543a643f7a2e0b5e9d3c1492c763b4"
     },
     {
       "id": "vault",
       "name": "Vault",
       "statement": "qvitrn/midnight-system@1\nvault\nVault",
-      "sha256": "46690b22f3bfe41e4a7269e81a7ef52e7f85c7375eca8bc4591831313fd91ae1"
+      "sha256": "46690b22f3bfe41e4a7269e81a7ef52e7f85c7375eca8bc4591831313fd91ae1",
+      "tx": "f0ed6e0a93998257ac2d3fc6d6ffaf6d57f9f1af81b5b15f76544dca44cf6e76",
+      "block": 162675,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xf0ed6e0a93998257ac2d3fc6d6ffaf6d57f9f1af81b5b15f76544dca44cf6e76"
     },
     {
       "id": "stamp",
       "name": "Stamp",
       "statement": "qvitrn/midnight-system@1\nstamp\nStamp",
-      "sha256": "24f0c96d3720f92134123c6f71c3dc7f1edf7ede12eae5306a14aec42f9e9408"
+      "sha256": "24f0c96d3720f92134123c6f71c3dc7f1edf7ede12eae5306a14aec42f9e9408",
+      "tx": "4412d083101b64c4f3027447d606a7f77792523565d8163bd2383f92f0d04b32",
+      "block": 162687,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x4412d083101b64c4f3027447d606a7f77792523565d8163bd2383f92f0d04b32"
     },
     {
       "id": "verify",
       "name": "Verify",
       "statement": "qvitrn/midnight-system@1\nverify\nVerify",
-      "sha256": "77f755c1d9f2c8201e1b8b8557ceb73f53f9557bb48fe79fa28a1e1cfbe1e97e"
+      "sha256": "77f755c1d9f2c8201e1b8b8557ceb73f53f9557bb48fe79fa28a1e1cfbe1e97e",
+      "tx": "442e96ee40e536af2bdbfaf5a6bccd56c1057f75e4bc26a3c4ac84d854949aee",
+      "block": 162703,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x442e96ee40e536af2bdbfaf5a6bccd56c1057f75e4bc26a3c4ac84d854949aee"
     },
     {
       "id": "demos",
       "name": "Demo set",
       "statement": "qvitrn/midnight-system@1\ndemos\nDemo set",
-      "sha256": "f9724c9d216a091f1349dda4d4a776b32997f31a2e6d85926c4c63573c835716"
+      "sha256": "f9724c9d216a091f1349dda4d4a776b32997f31a2e6d85926c4c63573c835716",
+      "tx": "cf6df1c4088a4d86882449d019135eb785727ad81340832e016d58eb1e03a8f8",
+      "block": 162755,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xcf6df1c4088a4d86882449d019135eb785727ad81340832e016d58eb1e03a8f8"
     },
     {
       "id": "action-guard",
       "name": "Action Guard",
       "statement": "qvitrn/midnight-system@1\naction-guard\nAction Guard",
-      "sha256": "c038a1a6b1f32653adc7c942f4b0ac185f65fe332d5725caa01229b62187023e"
+      "sha256": "c038a1a6b1f32653adc7c942f4b0ac185f65fe332d5725caa01229b62187023e",
+      "tx": "d1ad25379da503e48e4b5f1125df35de6a3a9aff0d04b893af60bc5f4dc6fe95",
+      "block": 162767,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xd1ad25379da503e48e4b5f1125df35de6a3a9aff0d04b893af60bc5f4dc6fe95"
     },
     {
       "id": "recovery",
       "name": "Recovery",
       "statement": "qvitrn/midnight-system@1\nrecovery\nRecovery",
-      "sha256": "76619f45b19253df95deb26eceef49b9ae43c4dad05ce62f3e6e12f3b7544bc5"
+      "sha256": "76619f45b19253df95deb26eceef49b9ae43c4dad05ce62f3e6e12f3b7544bc5",
+      "tx": "067a0ffcedbcde9ba4517dab7953c0f077fe9aa200b6de438f3975a4809035ea",
+      "block": 162779,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x067a0ffcedbcde9ba4517dab7953c0f077fe9aa200b6de438f3975a4809035ea"
     },
     {
       "id": "swap",
       "name": "Sealed intent",
       "statement": "qvitrn/midnight-system@1\nswap\nSealed intent",
-      "sha256": "e5b6e2478776ad168db51282ee5172aead5f163a3fdeed8b0b6a6fb893d0f08a"
+      "sha256": "e5b6e2478776ad168db51282ee5172aead5f163a3fdeed8b0b6a6fb893d0f08a",
+      "tx": "c1158cde1de4d4b85a5b9995c34eebac14c70f3c53c033b687bbf3bc53d18489",
+      "block": 162791,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xc1158cde1de4d4b85a5b9995c34eebac14c70f3c53c033b687bbf3bc53d18489"
     },
     {
       "id": "products",
       "name": "Products",
       "statement": "qvitrn/midnight-system@1\nproducts\nProducts",
-      "sha256": "f86be3555747f8f17407eeb0df9e46b73ef7dfb2b8f67bc2d42f96c30945a627"
+      "sha256": "f86be3555747f8f17407eeb0df9e46b73ef7dfb2b8f67bc2d42f96c30945a627",
+      "tx": "e3488b08e68bc8833641b131a64e4dfe516c1b85016cb3d05a58e9b4b51edd96",
+      "block": 162803,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xe3488b08e68bc8833641b131a64e4dfe516c1b85016cb3d05a58e9b4b51edd96"
     },
     {
       "id": "batch",
       "name": "Batch",
       "statement": "qvitrn/midnight-system@1\nbatch\nBatch",
-      "sha256": "64ef31e97eaaae18ab844a0a890592212af594cb253d4d806e6a0a89081ee153"
+      "sha256": "64ef31e97eaaae18ab844a0a890592212af594cb253d4d806e6a0a89081ee153",
+      "tx": "1743a04b0aee5cab79c1f5f66e787644ac95de63c916b0250e67c9c0bf46add9",
+      "block": 162815,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x1743a04b0aee5cab79c1f5f66e787644ac95de63c916b0250e67c9c0bf46add9"
     },
     {
       "id": "rollup",
       "name": "Rollup",
       "statement": "qvitrn/midnight-system@1\nrollup\nRollup",
-      "sha256": "57fdb2f1c6c13804c1324070cf42861e25bd0e62d2581c063541925a75c3020d"
+      "sha256": "57fdb2f1c6c13804c1324070cf42861e25bd0e62d2581c063541925a75c3020d",
+      "tx": "d2ec5dc56ba151f195823aff918a9e546487cdbb5800277408da1364b141b696",
+      "block": 162827,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xd2ec5dc56ba151f195823aff918a9e546487cdbb5800277408da1364b141b696"
     },
     {
       "id": "segwit",
       "name": "Witness",
       "statement": "qvitrn/midnight-system@1\nsegwit\nWitness",
-      "sha256": "2dcc26fb5bacc92b8338126231f1cebc230ef09357e11ec06c8c3e5d52b690f4"
+      "sha256": "2dcc26fb5bacc92b8338126231f1cebc230ef09357e11ec06c8c3e5d52b690f4",
+      "tx": "4136c6f20a9ce991be89efa6adde1afe590cdd504f4d25f53fae06a1a5931ea1",
+      "block": 162839,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x4136c6f20a9ce991be89efa6adde1afe590cdd504f4d25f53fae06a1a5931ea1"
     },
     {
       "id": "consume",
       "name": "Consume",
       "statement": "qvitrn/midnight-system@1\nconsume\nConsume",
-      "sha256": "10fd6b004c5d92a1255ad7673a79e1be1e326edc89c697fdfe59479d2eed5252"
+      "sha256": "10fd6b004c5d92a1255ad7673a79e1be1e326edc89c697fdfe59479d2eed5252",
+      "tx": "07ddab8d91dce9869f68d5668228e62f633388f4926cd2bba46c39590f048f74",
+      "block": 162851,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x07ddab8d91dce9869f68d5668228e62f633388f4926cd2bba46c39590f048f74"
     },
     {
       "id": "fault",
       "name": "Fault",
       "statement": "qvitrn/midnight-system@1\nfault\nFault",
-      "sha256": "ab4a647402d48bd17fb7f8d8024b11a5fea166f1fa28365cfe761b3edbaab679"
+      "sha256": "ab4a647402d48bd17fb7f8d8024b11a5fea166f1fa28365cfe761b3edbaab679",
+      "tx": "1e10edb313c391ff17de98780dae3f515ffd3a833d32ba6d7247bed3675f548c",
+      "block": 162863,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x1e10edb313c391ff17de98780dae3f515ffd3a833d32ba6d7247bed3675f548c"
     },
     {
       "id": "jobbatch",
       "name": "Job batch",
       "statement": "qvitrn/midnight-system@1\njobbatch\nJob batch",
-      "sha256": "370ec09000b704d7ad5f4b0fed55b4aa8b0c8efb3a9e649dbdd6ef9b1c3b8d09"
+      "sha256": "370ec09000b704d7ad5f4b0fed55b4aa8b0c8efb3a9e649dbdd6ef9b1c3b8d09",
+      "tx": "e5be2d24d0e4c5bc1f44bb26e7782f2905751e10d201c5aff66e8209e7102668",
+      "block": 162875,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xe5be2d24d0e4c5bc1f44bb26e7782f2905751e10d201c5aff66e8209e7102668"
     },
     {
       "id": "escrow",
       "name": "Escrow",
       "statement": "qvitrn/midnight-system@1\nescrow\nEscrow",
-      "sha256": "d1db3037446ebafab74617b2f445e5c7db7bc67b6d8790d803e15955b2658b86"
+      "sha256": "d1db3037446ebafab74617b2f445e5c7db7bc67b6d8790d803e15955b2658b86",
+      "tx": "e344829e3d88e4a5462b27620ba37d6303b8d133b474cc45bfa78631ab67ba0c",
+      "block": 162887,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xe344829e3d88e4a5462b27620ba37d6303b8d133b474cc45bfa78631ab67ba0c"
     },
     {
       "id": "tescrow",
       "name": "Threshold escrow",
       "statement": "qvitrn/midnight-system@1\ntescrow\nThreshold escrow",
-      "sha256": "6653a049fcddf5465385318c50b90002f39f8977062edf7222c84db5b2aaa12b"
+      "sha256": "6653a049fcddf5465385318c50b90002f39f8977062edf7222c84db5b2aaa12b",
+      "tx": "c25dce03a51ff0f59b1f7e6d3f2b8d7e970484acd6969cc7b2dbc21091123fa8",
+      "block": 162899,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xc25dce03a51ff0f59b1f7e6d3f2b8d7e970484acd6969cc7b2dbc21091123fa8"
     },
     {
       "id": "tthreshold",
       "name": "Threshold signature",
       "statement": "qvitrn/midnight-system@1\ntthreshold\nThreshold signature",
-      "sha256": "ae26a65a7d58c499d88b5d0bbd6966a2a03ee95fcb5c550b9fe786a1e0402db8"
+      "sha256": "ae26a65a7d58c499d88b5d0bbd6966a2a03ee95fcb5c550b9fe786a1e0402db8",
+      "tx": "7560160d185aa9c86adfcb53909e492e699aa7fc68d7673d7a708fdcc77f9a48",
+      "block": 162912,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x7560160d185aa9c86adfcb53909e492e699aa7fc68d7673d7a708fdcc77f9a48"
     },
     {
       "id": "ladder",
       "name": "Payment ladder",
       "statement": "qvitrn/midnight-system@1\nladder\nPayment ladder",
-      "sha256": "a1819be944686671a6c9b094f3846f239bc9f713f17ffbdfcf418f6c33cf949d"
+      "sha256": "a1819be944686671a6c9b094f3846f239bc9f713f17ffbdfcf418f6c33cf949d",
+      "tx": "945a758d78ea0b22406e876c42db6f0c458023269f841b96f298f8788a050ab8",
+      "block": 162924,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x945a758d78ea0b22406e876c42db6f0c458023269f841b96f298f8788a050ab8"
     },
     {
       "id": "custody",
       "name": "Custody pack",
       "statement": "qvitrn/midnight-system@1\ncustody\nCustody pack",
-      "sha256": "86408e065763f3ec5fafa4882aaff1d9d74f1cea531296dca4353cf28bdde108"
+      "sha256": "86408e065763f3ec5fafa4882aaff1d9d74f1cea531296dca4353cf28bdde108",
+      "tx": "eba64a6c3950c962f3b814eae97034e62e91b1bf5d07af770dbf7a5545930a5f",
+      "block": 162936,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xeba64a6c3950c962f3b814eae97034e62e91b1bf5d07af770dbf7a5545930a5f"
     },
     {
       "id": "guard",
       "name": "Spend guard",
       "statement": "qvitrn/midnight-system@1\nguard\nSpend guard",
-      "sha256": "c6cad61736989aafe55c15b39fcc989792f14e3df95661de56e0c2eac8ee81ba"
+      "sha256": "c6cad61736989aafe55c15b39fcc989792f14e3df95661de56e0c2eac8ee81ba",
+      "tx": "a0d0cf565aff9d1f1582e292d631c43bc3b8d3366e58cc7066d64c73d212b8bc",
+      "block": 162948,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xa0d0cf565aff9d1f1582e292d631c43bc3b8d3366e58cc7066d64c73d212b8bc"
     },
     {
       "id": "migrate",
       "name": "Key upgrade",
       "statement": "qvitrn/midnight-system@1\nmigrate\nKey upgrade",
-      "sha256": "d33cc2bcd7d9d45316cf5e8296f64204afcfaf9aafff78d3b78dcc257fbb219e"
+      "sha256": "d33cc2bcd7d9d45316cf5e8296f64204afcfaf9aafff78d3b78dcc257fbb219e",
+      "tx": "05fe7b38407472799d0bf4f58f5dcdaaee3b0b5eb09556c38fa1ce310cf2ec8c",
+      "block": 162960,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x05fe7b38407472799d0bf4f58f5dcdaaee3b0b5eb09556c38fa1ce310cf2ec8c"
     },
     {
       "id": "relay",
       "name": "Wallet relay",
       "statement": "qvitrn/midnight-system@1\nrelay\nWallet relay",
-      "sha256": "bcc37b949be92dc06520173e716ff823b73a60eb07e74ef203d71f685cd40e54"
+      "sha256": "bcc37b949be92dc06520173e716ff823b73a60eb07e74ef203d71f685cd40e54",
+      "tx": "d0585d07717d90e359403f3a63f7ab0e20a0c1f202e2da5bf348dd988086192d",
+      "block": 162980,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xd0585d07717d90e359403f3a63f7ab0e20a0c1f202e2da5bf348dd988086192d"
     },
     {
       "id": "royalty-gate",
       "name": "Royalty gate",
       "statement": "qvitrn/midnight-system@1\nroyalty-gate\nRoyalty gate",
-      "sha256": "99bbac4392d1d260ef1c43347c52fa7b23e4b852c9ae68c9d4c882191e94dcad"
+      "sha256": "99bbac4392d1d260ef1c43347c52fa7b23e4b852c9ae68c9d4c882191e94dcad",
+      "tx": "7a3f58b8e8eee645955a572b35417253d37768366ad634e9dcaf8e3e40d54cf4",
+      "block": 162998,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x7a3f58b8e8eee645955a572b35417253d37768366ad634e9dcaf8e3e40d54cf4"
     },
     {
       "id": "desk",
       "name": "Desk circuit",
       "statement": "qvitrn/midnight-system@1\ndesk\nDesk circuit",
-      "sha256": "532622c5ae33f090fa7626be7b210f4eb1c6744eb93c67749b1ec99883cdb6ef"
+      "sha256": "532622c5ae33f090fa7626be7b210f4eb1c6744eb93c67749b1ec99883cdb6ef",
+      "tx": "a9773c738de1cb4458c837e917c9fc3919d836ef57cb47a104107b100f2462c5",
+      "block": 163010,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xa9773c738de1cb4458c837e917c9fc3919d836ef57cb47a104107b100f2462c5"
     },
     {
       "id": "attest",
       "name": "Header attest",
       "statement": "qvitrn/midnight-system@1\nattest\nHeader attest",
-      "sha256": "809485bf2476484243c8d392597d599eed92551c622426280dede97be2fab388"
+      "sha256": "809485bf2476484243c8d392597d599eed92551c622426280dede97be2fab388",
+      "tx": "9221a8344b1871b26715e74ba17fa9ae89decda7a0353bb424c484ee852249fc",
+      "block": 163022,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x9221a8344b1871b26715e74ba17fa9ae89decda7a0353bb424c484ee852249fc"
     },
     {
       "id": "auction2",
       "name": "Fair draw",
       "statement": "qvitrn/midnight-system@1\nauction2\nFair draw",
-      "sha256": "e3e095ffc9546a1169a18e28ab94c0fd4662e8e33213499d22a71d4bb3f5224d"
+      "sha256": "e3e095ffc9546a1169a18e28ab94c0fd4662e8e33213499d22a71d4bb3f5224d",
+      "tx": "a0c588929a3ff8d60c3d623b11a09ef7194e2bbab73af0ce31325e91838e92a7",
+      "block": 163034,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xa0c588929a3ff8d60c3d623b11a09ef7194e2bbab73af0ce31325e91838e92a7"
     },
     {
       "id": "bridge-fraud",
       "name": "Bridge challenge",
       "statement": "qvitrn/midnight-system@1\nbridge-fraud\nBridge challenge",
-      "sha256": "039729d0752f51f51ea3e925014822a0d34930043552ffa2866a026d871b650e"
+      "sha256": "039729d0752f51f51ea3e925014822a0d34930043552ffa2866a026d871b650e",
+      "tx": "7f5105df6c792e49dd3eda5ad9a7cd3e48cb209753e6cf2a3edcc91eb12956cd",
+      "block": 163089,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x7f5105df6c792e49dd3eda5ad9a7cd3e48cb209753e6cf2a3edcc91eb12956cd"
     },
     {
       "id": "cage",
       "name": "No-admin cage",
       "statement": "qvitrn/midnight-system@1\ncage\nNo-admin cage",
-      "sha256": "1eb0d0e118ebae58b0e682b2e0d879dc338a432a18570c2faf589a16c70e9b23"
+      "sha256": "1eb0d0e118ebae58b0e682b2e0d879dc338a432a18570c2faf589a16c70e9b23",
+      "tx": "d6b5f3040325ccb2224874dbad646fe1ac2307f55809260cf85be35aab4e4456",
+      "block": 163101,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xd6b5f3040325ccb2224874dbad646fe1ac2307f55809260cf85be35aab4e4456"
     },
     {
       "id": "offer",
       "name": "Price quote",
       "statement": "qvitrn/midnight-system@1\noffer\nPrice quote",
-      "sha256": "725045937f9e66b9a957dd5a8624e053c60299467c327ba9b963e5ec3c3e1d0d"
+      "sha256": "725045937f9e66b9a957dd5a8624e053c60299467c327ba9b963e5ec3c3e1d0d",
+      "tx": "224d881c801b9fc4e54e8c6678a689a344d57992cd8bf292dcef22fb95b62871",
+      "block": 163113,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x224d881c801b9fc4e54e8c6678a689a344d57992cd8bf292dcef22fb95b62871"
     },
     {
       "id": "job",
       "name": "AI job receipt",
       "statement": "qvitrn/midnight-system@1\njob\nAI job receipt",
-      "sha256": "f6e2ccdcc5e43e3b612d885131febd453401549da3df3c96214f2ba33f5ee2ff"
+      "sha256": "f6e2ccdcc5e43e3b612d885131febd453401549da3df3c96214f2ba33f5ee2ff",
+      "tx": "38f46816f1dc5490428a95cf17212c89920fd0ed77fc7167012e9e928110d7cc",
+      "block": 163125,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0x38f46816f1dc5490428a95cf17212c89920fd0ed77fc7167012e9e928110d7cc"
     },
     {
       "id": "check",
       "name": "Check a text",
       "statement": "qvitrn/midnight-system@1\ncheck\nCheck a text",
-      "sha256": "b8627e7acc47ee0ca3d8913668531b850b95a435e28c7a447ec656c0bf878ace"
+      "sha256": "b8627e7acc47ee0ca3d8913668531b850b95a435e28c7a447ec656c0bf878ace",
+      "tx": "a9a0aab706e324c7b867bc46da272770766c72b588d543c24c34ad68860d668f",
+      "block": 163137,
+      "url": "https://midnight-preview.subscan.io/extrinsic/0xa9a0aab706e324c7b867bc46da272770766c72b588d543c24c34ad68860d668f"
     }
-  ]
+  ],
+  "dustRegistered": true,
+  "executedAt": "2026-11-18T09:38:00Z"
 }

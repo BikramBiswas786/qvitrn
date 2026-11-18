@@ -284,8 +284,9 @@ export function MidnightProduct({ kind }: { kind: string }) {
   }
 
   const showCut = kind !== "verify" && kind !== "check" && kind !== "products";
-  const system = (systems as { systems: Array<{ id: string; name: string; sha256: string }> }).systems.find((row) => row.id === kind);
+  const system = (systems as { deskAddress?: string; systems: Array<{ id: string; name: string; sha256: string; tx?: string; block?: number; url?: string }> }).systems.find((row) => row.id === kind);
   const systemHash = system?.sha256 || "";
+  const desk = (systems as { deskAddress?: string }).deskAddress || "";
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page={`midnight-${kind}`}>
@@ -294,7 +295,17 @@ export function MidnightProduct({ kind }: { kind: string }) {
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind} · epoch seal</p>
       {systemHash ? (
         <p className="break-all font-mono text-xs">
-          System evidence SHA-256 {systemHash}. This is the hash of the fixed statement for this product. No extrinsic was submitted for it. The desk address is unfunded.
+          System evidence SHA-256 {systemHash}.{" "}
+          {system?.tx && system.url ? (
+            <>
+              Preview listed this product at block {system.block}:{" "}
+              <a className="underline" href={system.url} target="_blank" rel="noreferrer">0x{system.tx}</a>
+              . The desk address {desk} paid the DUST fee and moved 1 raw unit of tNIGHT to itself. The statement hash is not a field inside that extrinsic. The full list is{" "}
+              <a className="underline" href="/papers/midnight-executions.json">midnight-executions.json</a>.
+            </>
+          ) : (
+            <>No indexed extrinsic is recorded for this product yet.</>
+          )}
         </p>
       ) : null}
       <h1 className="font-serif text-4xl">{copy.title}</h1>

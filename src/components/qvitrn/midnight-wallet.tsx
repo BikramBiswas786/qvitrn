@@ -232,7 +232,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         <li>3. In Lace, press Generate tDUST and confirm. Holding tNIGHT does not pay a fee. Registration is what starts DUST. Then press Refresh balances.</li>
         <li>4. A contract call still needs DUST above zero and, for Lace, a proof server on <span className="font-mono">localhost:6300</span>.</li>
       </ol>
-      <p className="mt-3 text-sm text-muted">The commitment contract is <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. It stores a 32-byte SHA-256. It does not verify ML-DSA. It is not compiled and not deployed, so there is no contract address and no indexer hash for a commit. The Anchor button below is the operator wallet, not this connection.</p>
+      <p className="mt-3 text-sm text-muted">The commitment contract is <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. It stores a 32-byte SHA-256. It does not verify ML-DSA. It is not compiled and not deployed, so a visitor's contract call still has no address. The thirty-two indexed transfers on this desk were paid by the already funded Preview address, not by a new wallet. The Anchor button uses Lace or 1AM when one is connected. It does not use a server seed.</p>
       {note ? <p className="mt-2 text-sm">{note}</p> : null}
     </section>
   );
