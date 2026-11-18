@@ -180,9 +180,15 @@ function StartPage() {
             </ul>
             <p className="mt-3 text-sm leading-relaxed text-muted">
               {seat.chain === "midnight"
-                ? "Run on this page is a wallet transfer of 1 tNIGHT to your own address. It is not a swap and not a QVUSD purchase. To cut an epoch without spending DUST, open Seal. The faucet and Generate DUST happen in the wallet, not inside Q-VITRN."
-                : "A browser Starknet wallet is not required for this desk path. The token is the Sepolia QVUSD rail, not Hedera 0.0.11345194."}
+                ? "Two paths. Seal, Verify, Vault, and Membership run in this browser with no extension. Run on this page is optional: it asks the connected wallet for one native transfer of 1 tNIGHT to your own address. The faucet and Generate DUST happen in the wallet, not inside this page."
+                : "A browser Starknet wallet is not required for this desk path. The desk account submits on Sepolia."}
             </p>
+            {seat.chain === "midnight" ? (
+              <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2" data-testid="midnight-paths">
+                <a className="border border-ink px-3 py-2 no-underline" href="/seal">No wallet: open Seal and cut an epoch</a>
+                <a className="border border-line px-3 py-2 no-underline" href="/membership">No wallet: rehearse membership</a>
+              </div>
+            ) : null}
             {seat.chain === "midnight" ? <div className="mt-4"><MidnightWallet /></div> : null}
           </>
         )}
@@ -217,7 +223,7 @@ function StartPage() {
         </div>
         {!ready ? (
           <p className="text-sm text-muted" data-testid="start-blocked">
-            {hedera ? (evm ? "Set up is not finished. Press Set up and wait until this address has test credit." : "Connect a Hedera wallet first. The Run buttons stay off until that wallet is connected and set up.") : "Connect Lace or 1AM on Midnight Preview first. The Run buttons stay off until that wallet reports connected. A phone browser cannot inject a desktop extension."}
+            {hedera ? (evm ? "Set up is not finished. Press Set up and wait until this address has test credit." : "Connect a Hedera wallet first. The Run buttons stay off until that wallet is connected and set up.") : "Run stays off until Lace or 1AM reports connected on Preview. Seal, Verify, and Membership do not need that wallet. A phone browser cannot inject a desktop extension."}
           </p>
         ) : null}
         {!hedera ? (

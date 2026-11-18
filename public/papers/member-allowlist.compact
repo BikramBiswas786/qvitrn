@@ -1,0 +1,39 @@
+pragma language_version 0.27;
+
+import CompactStandardLibrary;
+
+// Source only. Not compiled in this repository. Not deployed on Preview.
+// A member proves a leaf is in the tree without the circuit disclosing which leaf.
+// The nullifier is spent so the same secret cannot pass twice.
+// This circuit does not verify ML-DSA.
+
+export ledger memberTree: HistoricMerkleTree<8, Bytes<32>>;
+export ledger usedNullifiers: Map<Bytes<32>, Boolean>;
+
+witness getMemberSecret(): Bytes<32>;
+witness getMemberNonce(): Bytes<32>;
+witness getMemberPath(leaf: Bytes<32>): MerkleTreePath<8, Bytes<32>>;
+
+export circuit enroll(leaf: Bytes<32>): [] {
+  memberTree.insert(disclose(leaf));
+}
+
+export circuit proveOnce(): [] {
+  const secret = getMemberSecret();
+  const nonce = getMemberNonce();
+  const leaf = persistentHash<Vector<3, Bytes<32>>>([
+    pad(32, "qvitrn:member:v1"),
+    secret,
+    nonce
+  ]);
+  const path = getMemberPath(disclose(leaf));
+  const root = merkleTreePathRoot<8, Bytes<32>>(path);
+  assert(memberTree.checkRoot(disclose(root)), "leaf not in tree");
+  const nullifier = persistentHash<Vector<3, Bytes<32>>>([
+    pad(32, "qvitrn:nullifier:v1"),
+    secret,
+    nonce
+  ]);
+  assert(!usedNullifiers.member(disclose(nullifier)), "already used");
+  usedNullifiers.insert(disclose(nullifier), disclose(true));
+}

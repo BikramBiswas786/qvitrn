@@ -100,6 +100,11 @@ function VerifyPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · mirror only</p>
         <h1 className="mt-1 font-serif text-4xl">Verify a seal. Trust the ledger, not us.</h1>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+          <li className="border border-line px-3 py-2"><strong>What this page does.</strong> It checks one Hedera topic sequence from the public mirror.</li>
+          <li className="border border-line px-3 py-2"><strong>What you need.</strong> A sequence number. No wallet and no sign-in.</li>
+          <li className="border border-line px-3 py-2"><strong>What you get.</strong> PASS, or the exact rule that failed.</li>
+        </ul>
         <p className="mt-3 text-lg leading-relaxed">
           Paste a sequence number and get a straight answer: PASS, or the exact rule that failed. No account, no sign-in, no Q-VITRN server in the loop.
         </p>

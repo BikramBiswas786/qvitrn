@@ -18,10 +18,10 @@ function ProductsPage() {
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Everything you need to lock, seal and prove a file.</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed">
           {midnight
-            ? "On Midnight Preview, Vault, Seal, and Verify cut a browser-local epoch. They do not charge QVUSD. QVUSD is Hedera test credit. An optional Preview transfer records a digest. It does not verify ML-DSA. Connect the wallet on "
+            ? "On Midnight Preview, Vault, Seal, and Verify cut a browser-local epoch. No wallet is required for that cut. A Preview transfer is optional and stores a digest. It does not verify ML-DSA. Open "
             : "Start with the Vault to keep a file private, Seal files to prove it never changed, and Verify to check any seal for free. Every paid Hedera action costs 1 QVUSD of test credit, and a brand-new wallet gets that credit on "}
           <Link to="/start" className="underline">Start</Link>
-          {midnight ? " before you ask the wallet to move tNIGHT." : "."}
+          {midnight ? " if you want the wallet steps." : "."}
         </p>
         <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
           <li className="border border-line px-3 py-2"><strong>What this page does.</strong> It groups the tools by the job: lock a file, prove bytes, or stamp text.</li>

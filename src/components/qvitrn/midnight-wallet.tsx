@@ -286,11 +286,17 @@ export function MidnightWallet({ statement }: { statement?: string }) {
           </div>
         </div>
       ) : (
-        <p className="mt-3 text-sm" data-testid="midnight-no-wallet">
-          No compatible Midnight wallet is injected on this page. A desktop Chrome or Edge window with the <a className="underline" href="https://www.lace.io/" target="_blank" rel="noreferrer">Lace</a> or 1AM extension is required, switched to Midnight Preview, then reload.
-          A phone browser cannot inject a desktop extension, so Connect will not appear there. This is not a failed transaction. Nothing was submitted.
-          {rejected.length ? ` An older connector is present (${rejected.map((wallet) => `${wallet.name || wallet.rdns || "wallet"} API ${wallet.apiVersion || "unknown"}`).join(", ")}). This desk connects API major version 4 only.` : ""}
-        </p>
+        <div className="mt-3 text-sm" data-testid="midnight-no-wallet">
+          <p>No compatible wallet is injected. This is not a failed signature and nothing was submitted.</p>
+          <ol className="mt-2 flex flex-col gap-1">
+            <li>1. On desktop Chrome or Edge, install <a className="underline" href="https://www.lace.io/" target="_blank" rel="noreferrer">Lace</a> (<span className="font-mono">io.lace.wallet</span>) or 1AM (<span className="font-mono">com.midnight.1am</span>).</li>
+            <li>2. In that wallet, switch the network to Midnight Preview.</li>
+            <li>3. Reload. Every injected connector with API major version 4 gets its own Connect button. A fixed key such as mnLace is not required.</li>
+            <li>4. A phone browser cannot inject a desktop extension, so Connect will not appear there.</li>
+          </ol>
+          <p className="mt-2">Seal, Verify, Vault, and Membership still run in this browser with no extension.</p>
+          {rejected.length ? <p className="mt-2">An older connector is present ({rejected.map((wallet) => `${wallet.name || wallet.rdns || "wallet"} API ${wallet.apiVersion || "unknown"}`).join(", ")}). This desk connects API major version 4 only.</p> : null}
+        </div>
       )}
       <ol className="mt-3 flex flex-col gap-1 text-sm">
         <li>1. Connect from the button above. The popup has to open from that click. The unshielded address starts with <span className="font-mono">mn_addr_</span>.</li>

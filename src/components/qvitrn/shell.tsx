@@ -153,6 +153,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {top("/start", "Start here", "Connect, fund, then run one action")}
           {top("/guide", "Guide", "I want to… by chain")}
           {top("/products", "Products", "Lock, seal, verify, stamp")}
+          {top("/membership", "Membership", "Allowlist proof. Preview source, browser rehearsal.")}
           {top("/demos", "Demos", "One mechanism at a time")}
           {top("/action-guard", "Action Guard", "Synthetic demo, or a repository desk")}
           {top("/recovery", "Recovery Lab", "Local rehearsal. Not a wallet restore.")}
@@ -184,7 +185,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {group(
             "demos",
             "Demos",
-            seat.chain === "midnight" ? "Browser epoch, or switch chain" : "Try every mechanism on testnet",
+            seat.chain === "midnight" ? "Browser epoch on this seat" : "Try every mechanism on testnet",
             { to: "/demos", label: "All demos on one page" },
             DEMO_SECTIONS.map((s) => (
               <div key={s.title} className="mt-1">

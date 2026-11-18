@@ -48,7 +48,7 @@ function DemosPage() {
           </ol>
         ) : seat.chain === "midnight" ? (
           <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3" data-testid="demos-how">
-            <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">1</strong> No QVUSD on this seat. Connect a Preview wallet from <Link to="/start" className="underline">Start</Link> only if you want a native transfer.</li>
+            <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">1</strong> No wallet is required to open a demo. The epoch is cut in this browser.</li>
             <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">2</strong> Open one demo. The page tells you the epoch is local. Download the public seal if the cut succeeds.</li>
             <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">3</strong> Action Guard and Recovery Lab are separate. They are not another copy of this epoch screen.</li>
           </ol>

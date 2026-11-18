@@ -36,6 +36,7 @@ import { Route as GuideRouteImport } from './routes/guide'
 import { Route as JobRouteImport } from './routes/job'
 import { Route as JobbatchRouteImport } from './routes/jobbatch'
 import { Route as LadderRouteImport } from './routes/ladder'
+import { Route as MembershipRouteImport } from './routes/membership'
 import { Route as MethodRouteImport } from './routes/method'
 import { Route as MigrateRouteImport } from './routes/migrate'
 import { Route as ModelsRouteImport } from './routes/models'
@@ -232,6 +233,11 @@ const JobbatchRoute = JobbatchRouteImport.update({
 const LadderRoute = LadderRouteImport.update({
   id: '/ladder',
   path: '/ladder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MembershipRoute = MembershipRouteImport.update({
+  id: '/membership',
+  path: '/membership',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MethodRoute = MethodRouteImport.update({
@@ -573,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/job': typeof JobRoute
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
+  '/membership': typeof MembershipRoute
   '/method': typeof MethodRoute
   '/migrate': typeof MigrateRoute
   '/models': typeof ModelsRoute
@@ -663,6 +670,7 @@ export interface FileRoutesByTo {
   '/job': typeof JobRoute
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
+  '/membership': typeof MembershipRoute
   '/method': typeof MethodRoute
   '/migrate': typeof MigrateRoute
   '/models': typeof ModelsRoute
@@ -755,6 +763,7 @@ export interface FileRoutesById {
   '/job': typeof JobRoute
   '/jobbatch': typeof JobbatchRoute
   '/ladder': typeof LadderRoute
+  '/membership': typeof MembershipRoute
   '/method': typeof MethodRoute
   '/migrate': typeof MigrateRoute
   '/models': typeof ModelsRoute
@@ -848,6 +857,7 @@ export interface FileRouteTypes {
     | '/job'
     | '/jobbatch'
     | '/ladder'
+    | '/membership'
     | '/method'
     | '/migrate'
     | '/models'
@@ -938,6 +948,7 @@ export interface FileRouteTypes {
     | '/job'
     | '/jobbatch'
     | '/ladder'
+    | '/membership'
     | '/method'
     | '/migrate'
     | '/models'
@@ -1029,6 +1040,7 @@ export interface FileRouteTypes {
     | '/job'
     | '/jobbatch'
     | '/ladder'
+    | '/membership'
     | '/method'
     | '/migrate'
     | '/models'
@@ -1121,6 +1133,7 @@ export interface RootRouteChildren {
   JobRoute: typeof JobRoute
   JobbatchRoute: typeof JobbatchRoute
   LadderRoute: typeof LadderRoute
+  MembershipRoute: typeof MembershipRoute
   MethodRoute: typeof MethodRoute
   MigrateRoute: typeof MigrateRoute
   ModelsRoute: typeof ModelsRoute
@@ -1372,6 +1385,13 @@ declare module '@tanstack/react-router' {
       path: '/ladder'
       fullPath: '/ladder'
       preLoaderRoute: typeof LadderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/membership': {
+      id: '/membership'
+      path: '/membership'
+      fullPath: '/membership'
+      preLoaderRoute: typeof MembershipRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/method': {
@@ -1853,6 +1873,7 @@ const rootRouteChildren: RootRouteChildren = {
   JobRoute: JobRoute,
   JobbatchRoute: JobbatchRoute,
   LadderRoute: LadderRoute,
+  MembershipRoute: MembershipRoute,
   MethodRoute: MethodRoute,
   MigrateRoute: MigrateRoute,
   ModelsRoute: ModelsRoute,

@@ -49,6 +49,7 @@ export const PRODUCT_SECTIONS: Section[] = [
     blurb: "Pick the kind of proof you hand over, and look up what an account has sealed.",
     items: [
       { to: "/models", name: "Seal models", line: "Classic, New, Both or Hybrid: pick the proof you want. Classic stays the default.", price: "Free", guide: "models", badge: "Free" },
+      { to: "/membership", name: "Membership", line: "Prove an approved leaf is in the roll without naming which leaf. The circuit source is published. The rehearsal runs in this browser.", price: "Free", guide: "membership", badge: "Preview source" },
       { to: "/timeline", name: "Account timeline", line: "See the latest seals on the public topic that name an account.", price: "Free", guide: "timeline", badge: "Free" },
       { to: "/card", name: "Key card", line: "Make a post-quantum ML-DSA-65 key in your browser. The secret never leaves the page.", price: "Free", guide: "card", badge: "Free" },
       { to: "/build", name: "Developer API", line: "Record and verify AI job receipts from your own code over one JSON-RPC endpoint.", price: "1 QVUSD per receipt", guide: "build" },

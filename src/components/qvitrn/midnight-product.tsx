@@ -288,11 +288,14 @@ export function MidnightProduct({ kind }: { kind: string }) {
   const systemHash = system?.sha256 || "";
   const desk = (systems as { deskAddress?: string }).deskAddress || "";
 
+  const brief = kind === "verify" || kind === "check"
+    ? ["Check a downloaded epoch file in this browser.", "The JSON from a previous cut. No wallet.", "PASS or the family that failed. No Preview transaction."]
+    : kind === "vault"
+      ? ["Hash a file and seal that hash here. The bytes stay on your machine.", "A file from this computer. No wallet for the cut.", "A public seal JSON. The wrap secret stays in this tab."]
+      : ["Cut a dual-family seal over the text or file hash below.", "Nothing outside this page for the cut. A wallet only if you later ask for a transfer.", "A downloadable public seal. Optional Preview transfer is separate and does not verify ML-DSA."];
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page={`midnight-${kind}`}>
-      <MidnightWallet statement={seal?.statement} />
-      <RailAnchor kind={kind} label={kind} />
-      <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind} · epoch seal</p>
+      <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind}</p>
       {systemHash ? (
         <p className="break-all font-mono text-xs">
           System evidence SHA-256 {systemHash}.{" "}
@@ -309,7 +312,14 @@ export function MidnightProduct({ kind }: { kind: string }) {
         </p>
       ) : null}
       <h1 className="font-serif text-4xl">{copy.title}</h1>
+      <ul className="grid gap-2 text-sm sm:grid-cols-3">
+        <li className="border border-line px-3 py-2"><strong>What this page does.</strong> {brief[0]}</li>
+        <li className="border border-line px-3 py-2"><strong>What you need.</strong> {brief[1]}</li>
+        <li className="border border-line px-3 py-2"><strong>What you get.</strong> {brief[2]}</li>
+      </ul>
       <p className="text-lg leading-relaxed">{copy.body}</p>
+      <MidnightWallet statement={seal?.statement} />
+      <RailAnchor kind={kind} label={kind} />
       <table className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-line font-mono text-[11px] tracking-widest uppercase">
