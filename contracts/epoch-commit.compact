@@ -1,0 +1,18 @@
+pragma language_version 0.27;
+
+import CompactStandardLibrary;
+
+// Public commitment only. Compact's persistentHash is SHA-256.
+// This circuit does not verify ML-DSA, SLH-DSA, or ML-KEM.
+// Not compiled with toolchain 0.36.1 in this repository.
+// Not deployed. There is no contract address.
+
+export ledger statement: Bytes<32>;
+
+constructor() {
+  statement = disclose(pad(32, ""));
+}
+
+export circuit commit(digest: Bytes<32>): [] {
+  statement = disclose(digest);
+}

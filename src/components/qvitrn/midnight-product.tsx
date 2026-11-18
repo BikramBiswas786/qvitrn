@@ -1,5 +1,6 @@
 import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
+import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
 
@@ -285,6 +286,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page={`midnight-${kind}`}>
+      <MidnightWallet statement={seal?.statement} />
       <RailAnchor kind={kind} label={kind} />
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind} · epoch seal</p>
       <h1 className="font-serif text-4xl">{copy.title}</h1>

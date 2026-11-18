@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { Children, isValidElement, type ReactNode } from "react";
 import guideMd from "../../public/guide/USER-GUIDE.md?raw";
 import { ALL_SERVICES, DEMOS, FEATURED, PRODUCTS, START } from "@/components/site/site-map";
+import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
 import { networkName, useSeat } from "@/components/qvitrn/seat-bar";
 
 export const Route = createFileRoute("/guide")({
@@ -65,10 +66,10 @@ function GuidePage() {
       ]
     : midnight
       ? [
-          ["1. Person 1", "The bar must say Midnight Preview. Nothing on this page is mainnet."],
-          ["2. Cut an epoch", "Open Seal, Vault, Stamp, a demo, Action Guard, or Recovery. Press Cut epoch. This browser makes a fresh ML-DSA-65 signature, a fresh SLH-DSA-SHA2-128s signature, an ML-KEM-768 ciphertext, and a one-time SHA-256 chain."],
-          ["3. Check the file", "Download the public JSON. Open Verify and paste it. Or recompute the published sample at /papers/midnight-epoch.json. Flip one byte in the lab and that layer fails. The wrap secret is not in the file."],
-          ["4. Anchor", "Press Anchor only if you want one native Preview transfer of the digest. A link appears only after the indexer lists that hash. If the desk cannot sync, there is no transaction. The epoch file still checks."],
+          ["1. Connect your wallet", "Install Lace or 1AM and press Connect on any Person 1 page. The address shown is yours. The operator Anchor button is a different wallet."],
+          ["2. Fund it", "Copy the unshielded address into the Preview faucet. Then in Lace press Generate tDUST. Holding tNIGHT does not pay a fee until that registration lands."],
+          ["3. Cut an epoch", "Open Seal, Vault, Stamp, a demo, Action Guard, or Recovery. Press Cut epoch. Then Sign this epoch statement. That signature is your key over the statement. It is not an extrinsic."],
+          ["4. What is not deployed", "epoch-commit.compact stores a 32-byte SHA-256. It does not verify ML-DSA. It has no contract address. If Anchor fails to sync, there is still no transaction."],
         ]
       : [
           ["1. Person 2 only", "The bar must say Starknet Sepolia. These steps are not the Hedera faucet. Nothing here is mainnet."],
@@ -89,6 +90,7 @@ function GuidePage() {
             ? "Person 1 is selected. The steps below are the epoch desk: two signature families, one wrap, one hash chain. Person 2 and Person 3 keep their own pages."
             : "Person 2 is selected. The steps below are the Starknet Sepolia desk. The post-quantum signature stays in the browser."}
       </p>
+      {midnight ? <div className="mt-6"><MidnightWallet /></div> : null}
       <ol className="mt-6 flex flex-col gap-3" data-testid="guide-steps">
         {steps.map(([title, body]) => (
           <li key={title} className="rounded-lg border border-line-dark px-3 py-3">

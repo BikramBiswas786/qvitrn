@@ -30,7 +30,7 @@ export function RailAnchor({ kind, label }: { kind: string; label: string }) {
   return (
     <section className="rounded-md border border-line-dark p-3" data-testid={`rail-${kind}`}>
       <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Anchor on the selected chain</p>
-      <p className="mt-1 text-sm">{seat.chain === "midnight" ? `${seat.name} seals ${label} with a dual-family epoch in this browser. This button asks Midnight Preview to list one native transfer of that digest. A link appears only after the indexer lists it. Nothing here is mainnet.` : `${seat.name} runs ${label} on ${network}. A link appears only after that network lists the transaction. Nothing here is mainnet.`}</p>
+      <p className="mt-1 text-sm">{seat.chain === "midnight" ? `This button is the desk operator wallet, not the wallet you connect above. It asks Preview for one native transfer. A link appears only after the indexer lists it. The transfer does not store the epoch. Nothing here is mainnet.` : `${seat.name} runs ${label} on ${network}. A link appears only after that network lists the transaction. Nothing here is mainnet.`}</p>
       <button type="button" className="mt-2 min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={busy} onClick={() => void go()}>
         {busy ? "Waiting for the chain" : `Anchor ${label}`}
       </button>

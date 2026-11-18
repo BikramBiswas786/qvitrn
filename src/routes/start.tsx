@@ -7,6 +7,7 @@ import { FaucetPanel, useUserWallet, WalletBar } from "@/components/qvitrn/quick
 import { runRecipe } from "@/lib/qvitrn/recipe-runner";
 import { EvidenceLinks } from "@/components/qvitrn/evidence";
 import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
+import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
 import { postRail, readSeat, sha384Hex, SEATS, type Seat } from "@/lib/rail/client";
 
 const MIDNIGHT_WHAT: Record<string, string> = {
@@ -154,10 +155,11 @@ function StartPage() {
                 ? "Person 2 and Person 3 keep their own pages. This list is the Midnight desk."
                 : "Person 1 and Person 3 keep their own pages. This list is the Starknet desk."}
             </p>
+            {seat.chain === "midnight" ? <div className="mt-4"><MidnightWallet /></div> : null}
           </>
         )}
         <ol className="mt-4 flex gap-2 font-mono text-xs">
-          {(hedera ? ["Connect", "Set up", "Run services"] : ["Pick this chain", "Run a service"]).map((label, i) => (
+          {(hedera ? ["Connect", "Set up", "Run services"] : seat.chain === "midnight" ? ["Connect wallet", "Fund tNIGHT", "Cut epoch"] : ["Pick this chain", "Run a service"]).map((label, i) => (
             <li key={label} className={`border px-2 py-1 ${step > i + 1 ? "border-ink bg-ink text-paper" : step === i + 1 ? "border-ink" : "border-line text-faint"}`}>
               {i + 1}. {label}
               {step > i + 1 ? " ✓" : ""}
