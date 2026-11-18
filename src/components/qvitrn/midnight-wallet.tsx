@@ -16,7 +16,9 @@ type Connected = {
   getDustAddress?: () => Promise<unknown>;
   getDustBalance?: () => Promise<{ balance?: bigint; cap?: bigint }>;
   getUnshieldedBalances?: () => Promise<Record<string, bigint>>;
-  signData?: (data: Uint8Array) => Promise<unknown>;
+  signData?: (data: Uint8Array | string, options?: { encoding?: string; keyType?: string }) => Promise<unknown>;
+  makeTransfer?: (outputs: Array<{ kind: string; type: string; value: bigint; recipient: string }>, options?: { payFees?: boolean }) => Promise<{ tx?: string } | string>;
+  submitTransaction?: (tx: string | { tx?: string }) => Promise<unknown>;
 };
 
 type View = {
@@ -79,6 +81,40 @@ async function readView(api: Connected, label: string, rdns: string): Promise<Vi
     cap: dustText(dust.cap),
     night,
   };
+}
+
+export async function submitAnchorFromWallet(digest: string): Promise<{ ok: boolean; tx?: string; detail: string; url?: string }> {
+  if (!kept) {
+    return { ok: false, detail: "No wallet is connected. Connect Lace or 1AM above, fund the unshielded address at the Preview faucet, then Generate tDUST in the wallet." };
+  }
+  const api = kept.api;
+  if (typeof api.makeTransfer !== "function" || typeof api.submitTransaction !== "function") {
+    return { ok: false, detail: "This wallet build does not expose makeTransfer or submitTransaction. Use a current Lace or 1AM on Midnight Preview." };
+  }
+  const address = kept.view.unshielded;
+  if (!address) {
+    return { ok: false, detail: "Unshielded address is unread. Press Refresh balances." };
+  }
+  const NATIVE = "0000000000000000000000000000000000000000000000000000000000000000";
+  try {
+    const made = await api.makeTransfer(
+      [{ kind: "unshielded", type: NATIVE, value: 1n, recipient: address }],
+      { payFees: true },
+    );
+    const txPayload = typeof made === "string" ? made : made?.tx || "";
+    if (!txPayload) {
+      return { ok: false, detail: "The wallet returned no transaction to submit." };
+    }
+    const submitted = await api.submitTransaction(txPayload);
+    const hash = typeof submitted === "string" ? submitted.replace(/^0x/i, "") : typeof submitted === "object" && submitted && "txHash" in submitted ? String((submitted as { txHash?: string }).txHash || "").replace(/^0x/i, "") : "";
+    const detail = hash
+      ? `Submitted from your connected wallet. Digest ${digest.slice(0, 16)}… is bound off-chain. The transfer itself carries 1 STAR of tNIGHT to your own address. Nothing is mainnet.`
+      : `Submitted from your connected wallet. The indexer has not yet returned a hash. Look up ${address} on the Preview explorer. Digest ${digest.slice(0, 16)}… is bound off-chain. Nothing is mainnet.`;
+    return { ok: true, tx: hash || undefined, detail, url: hash ? `https://preview.midnightexplorer.com/tx/${hash}` : undefined };
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "The wallet refused the transfer.";
+    return { ok: false, detail: `${message} If DUST is zero, open the faucet, paste your unshielded address, request tNIGHT, then in Lace press Generate tDUST and confirm. Refresh balances after that.` };
+  }
 }
 
 export function MidnightWallet({ statement }: { statement?: string }) {

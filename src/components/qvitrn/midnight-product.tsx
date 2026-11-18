@@ -3,6 +3,7 @@ import { useState } from "react";
 import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
+import systems from "@/lib/midnight/systems.json";
 
 const COPY: Record<string, { title: string; body: string; seed: string }> = {
   seal: {
@@ -283,12 +284,19 @@ export function MidnightProduct({ kind }: { kind: string }) {
   }
 
   const showCut = kind !== "verify" && kind !== "check" && kind !== "products";
+  const system = (systems as { systems: Array<{ id: string; name: string; sha256: string }> }).systems.find((row) => row.id === kind);
+  const systemHash = system?.sha256 || "";
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page={`midnight-${kind}`}>
       <MidnightWallet statement={seal?.statement} />
       <RailAnchor kind={kind} label={kind} />
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind} · epoch seal</p>
+      {systemHash ? (
+        <p className="break-all font-mono text-xs">
+          System evidence SHA-256 {systemHash}. This is the hash of the fixed statement for this product. No extrinsic was submitted for it. The desk address is unfunded.
+        </p>
+      ) : null}
       <h1 className="font-serif text-4xl">{copy.title}</h1>
       <p className="text-lg leading-relaxed">{copy.body}</p>
       <table className="w-full border-collapse text-left text-sm">

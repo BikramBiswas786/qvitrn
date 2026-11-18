@@ -1,0 +1,201 @@
+{
+  "v": "qvitrn/midnight-systems@1",
+  "network": "preview",
+  "deskAddress": "mn_addr_preview1cxh7s3emwym4elz3wnysvv6kjtnqhtu720ql724qy9mef2vtf9mqxg2ck4",
+  "funded": false,
+  "chain": "No extrinsic was submitted for these hashes. The desk address has not received tNIGHT. DUST is not registered.",
+  "systems": [
+    {
+      "id": "seal",
+      "name": "Seal files",
+      "statement": "qvitrn/midnight-system@1\nseal\nSeal files",
+      "sha256": "ff879e642dc7e35443729a711361ef8da0a0c09211ab4685393a4af946152a7f"
+    },
+    {
+      "id": "vault",
+      "name": "Vault",
+      "statement": "qvitrn/midnight-system@1\nvault\nVault",
+      "sha256": "46690b22f3bfe41e4a7269e81a7ef52e7f85c7375eca8bc4591831313fd91ae1"
+    },
+    {
+      "id": "stamp",
+      "name": "Stamp",
+      "statement": "qvitrn/midnight-system@1\nstamp\nStamp",
+      "sha256": "24f0c96d3720f92134123c6f71c3dc7f1edf7ede12eae5306a14aec42f9e9408"
+    },
+    {
+      "id": "verify",
+      "name": "Verify",
+      "statement": "qvitrn/midnight-system@1\nverify\nVerify",
+      "sha256": "77f755c1d9f2c8201e1b8b8557ceb73f53f9557bb48fe79fa28a1e1cfbe1e97e"
+    },
+    {
+      "id": "demos",
+      "name": "Demo set",
+      "statement": "qvitrn/midnight-system@1\ndemos\nDemo set",
+      "sha256": "f9724c9d216a091f1349dda4d4a776b32997f31a2e6d85926c4c63573c835716"
+    },
+    {
+      "id": "action-guard",
+      "name": "Action Guard",
+      "statement": "qvitrn/midnight-system@1\naction-guard\nAction Guard",
+      "sha256": "c038a1a6b1f32653adc7c942f4b0ac185f65fe332d5725caa01229b62187023e"
+    },
+    {
+      "id": "recovery",
+      "name": "Recovery",
+      "statement": "qvitrn/midnight-system@1\nrecovery\nRecovery",
+      "sha256": "76619f45b19253df95deb26eceef49b9ae43c4dad05ce62f3e6e12f3b7544bc5"
+    },
+    {
+      "id": "swap",
+      "name": "Sealed intent",
+      "statement": "qvitrn/midnight-system@1\nswap\nSealed intent",
+      "sha256": "e5b6e2478776ad168db51282ee5172aead5f163a3fdeed8b0b6a6fb893d0f08a"
+    },
+    {
+      "id": "products",
+      "name": "Products",
+      "statement": "qvitrn/midnight-system@1\nproducts\nProducts",
+      "sha256": "f86be3555747f8f17407eeb0df9e46b73ef7dfb2b8f67bc2d42f96c30945a627"
+    },
+    {
+      "id": "batch",
+      "name": "Batch",
+      "statement": "qvitrn/midnight-system@1\nbatch\nBatch",
+      "sha256": "64ef31e97eaaae18ab844a0a890592212af594cb253d4d806e6a0a89081ee153"
+    },
+    {
+      "id": "rollup",
+      "name": "Rollup",
+      "statement": "qvitrn/midnight-system@1\nrollup\nRollup",
+      "sha256": "57fdb2f1c6c13804c1324070cf42861e25bd0e62d2581c063541925a75c3020d"
+    },
+    {
+      "id": "segwit",
+      "name": "Witness",
+      "statement": "qvitrn/midnight-system@1\nsegwit\nWitness",
+      "sha256": "2dcc26fb5bacc92b8338126231f1cebc230ef09357e11ec06c8c3e5d52b690f4"
+    },
+    {
+      "id": "consume",
+      "name": "Consume",
+      "statement": "qvitrn/midnight-system@1\nconsume\nConsume",
+      "sha256": "10fd6b004c5d92a1255ad7673a79e1be1e326edc89c697fdfe59479d2eed5252"
+    },
+    {
+      "id": "fault",
+      "name": "Fault",
+      "statement": "qvitrn/midnight-system@1\nfault\nFault",
+      "sha256": "ab4a647402d48bd17fb7f8d8024b11a5fea166f1fa28365cfe761b3edbaab679"
+    },
+    {
+      "id": "jobbatch",
+      "name": "Job batch",
+      "statement": "qvitrn/midnight-system@1\njobbatch\nJob batch",
+      "sha256": "370ec09000b704d7ad5f4b0fed55b4aa8b0c8efb3a9e649dbdd6ef9b1c3b8d09"
+    },
+    {
+      "id": "escrow",
+      "name": "Escrow",
+      "statement": "qvitrn/midnight-system@1\nescrow\nEscrow",
+      "sha256": "d1db3037446ebafab74617b2f445e5c7db7bc67b6d8790d803e15955b2658b86"
+    },
+    {
+      "id": "tescrow",
+      "name": "Threshold escrow",
+      "statement": "qvitrn/midnight-system@1\ntescrow\nThreshold escrow",
+      "sha256": "6653a049fcddf5465385318c50b90002f39f8977062edf7222c84db5b2aaa12b"
+    },
+    {
+      "id": "tthreshold",
+      "name": "Threshold signature",
+      "statement": "qvitrn/midnight-system@1\ntthreshold\nThreshold signature",
+      "sha256": "ae26a65a7d58c499d88b5d0bbd6966a2a03ee95fcb5c550b9fe786a1e0402db8"
+    },
+    {
+      "id": "ladder",
+      "name": "Payment ladder",
+      "statement": "qvitrn/midnight-system@1\nladder\nPayment ladder",
+      "sha256": "a1819be944686671a6c9b094f3846f239bc9f713f17ffbdfcf418f6c33cf949d"
+    },
+    {
+      "id": "custody",
+      "name": "Custody pack",
+      "statement": "qvitrn/midnight-system@1\ncustody\nCustody pack",
+      "sha256": "86408e065763f3ec5fafa4882aaff1d9d74f1cea531296dca4353cf28bdde108"
+    },
+    {
+      "id": "guard",
+      "name": "Spend guard",
+      "statement": "qvitrn/midnight-system@1\nguard\nSpend guard",
+      "sha256": "c6cad61736989aafe55c15b39fcc989792f14e3df95661de56e0c2eac8ee81ba"
+    },
+    {
+      "id": "migrate",
+      "name": "Key upgrade",
+      "statement": "qvitrn/midnight-system@1\nmigrate\nKey upgrade",
+      "sha256": "d33cc2bcd7d9d45316cf5e8296f64204afcfaf9aafff78d3b78dcc257fbb219e"
+    },
+    {
+      "id": "relay",
+      "name": "Wallet relay",
+      "statement": "qvitrn/midnight-system@1\nrelay\nWallet relay",
+      "sha256": "bcc37b949be92dc06520173e716ff823b73a60eb07e74ef203d71f685cd40e54"
+    },
+    {
+      "id": "royalty-gate",
+      "name": "Royalty gate",
+      "statement": "qvitrn/midnight-system@1\nroyalty-gate\nRoyalty gate",
+      "sha256": "99bbac4392d1d260ef1c43347c52fa7b23e4b852c9ae68c9d4c882191e94dcad"
+    },
+    {
+      "id": "desk",
+      "name": "Desk circuit",
+      "statement": "qvitrn/midnight-system@1\ndesk\nDesk circuit",
+      "sha256": "532622c5ae33f090fa7626be7b210f4eb1c6744eb93c67749b1ec99883cdb6ef"
+    },
+    {
+      "id": "attest",
+      "name": "Header attest",
+      "statement": "qvitrn/midnight-system@1\nattest\nHeader attest",
+      "sha256": "809485bf2476484243c8d392597d599eed92551c622426280dede97be2fab388"
+    },
+    {
+      "id": "auction2",
+      "name": "Fair draw",
+      "statement": "qvitrn/midnight-system@1\nauction2\nFair draw",
+      "sha256": "e3e095ffc9546a1169a18e28ab94c0fd4662e8e33213499d22a71d4bb3f5224d"
+    },
+    {
+      "id": "bridge-fraud",
+      "name": "Bridge challenge",
+      "statement": "qvitrn/midnight-system@1\nbridge-fraud\nBridge challenge",
+      "sha256": "039729d0752f51f51ea3e925014822a0d34930043552ffa2866a026d871b650e"
+    },
+    {
+      "id": "cage",
+      "name": "No-admin cage",
+      "statement": "qvitrn/midnight-system@1\ncage\nNo-admin cage",
+      "sha256": "1eb0d0e118ebae58b0e682b2e0d879dc338a432a18570c2faf589a16c70e9b23"
+    },
+    {
+      "id": "offer",
+      "name": "Price quote",
+      "statement": "qvitrn/midnight-system@1\noffer\nPrice quote",
+      "sha256": "725045937f9e66b9a957dd5a8624e053c60299467c327ba9b963e5ec3c3e1d0d"
+    },
+    {
+      "id": "job",
+      "name": "AI job receipt",
+      "statement": "qvitrn/midnight-system@1\njob\nAI job receipt",
+      "sha256": "f6e2ccdcc5e43e3b612d885131febd453401549da3df3c96214f2ba33f5ee2ff"
+    },
+    {
+      "id": "check",
+      "name": "Check a text",
+      "statement": "qvitrn/midnight-system@1\ncheck\nCheck a text",
+      "sha256": "b8627e7acc47ee0ca3d8913668531b850b95a435e28c7a447ec656c0bf878ace"
+    }
+  ]
+}
