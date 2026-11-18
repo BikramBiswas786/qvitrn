@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { BRIDGE_ATTEST_HONESTY } from "@/lib/qvitrn/bridge-attest";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/attest")({ component: AttestPage });
+export const Route = createFileRoute("/attest")({ component: function MidnightGated() {
+    return <MidnightRoute kind="attest"><AttestPage /></MidnightRoute>;
+  } });
 
 function AttestPage() {
   const [chain, setChain] = useState<"ethereum-sepolia" | "bitcoin-testnet">("ethereum-sepolia");

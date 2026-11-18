@@ -1,17 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, PRODUCTS, START, type Entry } from "@/components/site/site-map";
-import { MidnightProduct } from "@/components/qvitrn/midnight-product";
+import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
 import { SeatBar, networkName, useSeat } from "@/components/qvitrn/seat-bar";
-
-export const MIDNIGHT_DESK = new Set<string>([
-  ...DEMO_PATHS,
-  ...PRODUCTS.map((item) => item.to),
-  ...FEATURED.map((item) => item.to),
-  "/demos",
-  "/products",
-  "/swap",
-]);
 
 type GroupId = "start" | "products" | "demos";
 
@@ -39,7 +29,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const seat = useSeat();
   const network = networkName(seat.chain);
   const hedera = seat.chain === "hedera";
-  const midnightDesk = seat.chain === "midnight" && MIDNIGHT_DESK.has(path);
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: false, demos: false });
 
@@ -160,13 +149,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
         <nav className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-4" aria-label="Main">
-          {top("/", "Home")}
-          {top("/rails", "Three rails", "Preview, Sepolia, testnet. Indexed hashes only.")}
-          {top("/bridge", "Post-quantum bridge", "One sealed intent on all three rails. Different test units. Not atomic.")}
+          {top("/", "Home", "What this desk is, and what it is not")}
+          {top("/start", "Start here", "Connect, fund, then run one action")}
+          {top("/guide", "Guide", "I want to… by chain")}
+          {top("/products", "Products", "Lock, seal, verify, stamp")}
+          {top("/demos", "Demos", "One mechanism at a time")}
+          {top("/action-guard", "Action Guard", "Synthetic demo, or a repository desk")}
+          {top("/recovery", "Recovery Lab", "Local rehearsal. Not a wallet restore.")}
+          {top("/rails", "Chain rails", "Preview, Sepolia, and Hedera testnet")}
+          {top("/bridge", "Post-quantum bridge", "Application-level. Not atomic. Not trustless.")}
+          {top("/evidence", "Evidence", "What is proven, and what is not")}
           {group(
             "start",
             "Get started",
-            seat.chain === "midnight" ? "Cut an epoch, then anchor" : "Free setup in one click",
+            seat.chain === "midnight" ? "Wallet, faucet, then one action" : "Free setup in one click",
             null,
             START.map((item) => sub(seat.chain === "midnight" && item.to === "/swap" ? { ...item, name: "Sealed intent" } : seat.chain === "midnight" && item.to === "/start" ? { ...item, name: "Open the desk" } : item)),
           )}
@@ -188,7 +184,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {group(
             "demos",
             "Demos",
-            seat.chain === "midnight" ? "Epoch desk on Preview" : "Try every mechanism on testnet",
+            seat.chain === "midnight" ? "Browser epoch, or switch chain" : "Try every mechanism on testnet",
             { to: "/demos", label: "All demos on one page" },
             DEMO_SECTIONS.map((s) => (
               <div key={s.title} className="mt-1">
@@ -219,11 +215,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
         </p>
         <SeatBar />
-        {isDemo && !midnightDesk ? (
+        {isDemo ? (
           <p className="border-b border-line bg-panel px-4 py-2 text-center font-mono text-xs text-mist" data-testid="demo-banner">
             {hedera
               ? "Person 3 demo on Hedera testnet. "
-              : `${seat.name} demo anchors on ${network}. `}
+              : seat.chain === "midnight"
+                ? "Person 1 demo. The epoch is cut in this browser. A Preview transfer is optional and does not verify ML-DSA. "
+                : `${seat.name} demo anchors on ${network}. `}
             Want the file itself protected?{" "}
             <Link className="text-copper underline" to="/vault">
               Vault
@@ -235,7 +233,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             proves it. <Link className="text-copper underline" to="/demos">All demos</Link>
           </p>
         ) : null}
-        <div className="flex-1">{midnightDesk ? <MidnightProduct kind={path.slice(1)} /> : children}</div>
+        <div className="flex-1">{children}</div>
         <footer className="mt-12 border-t border-line-dark bg-[#0d1513] px-4 py-8 sm:px-8" data-testid="site-footer">
           <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-4">
             <div>

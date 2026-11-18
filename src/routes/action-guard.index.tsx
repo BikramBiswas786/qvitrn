@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ActionGuardPage } from "@/components/actionguard/page";
-import { MidnightProduct } from "@/components/qvitrn/midnight-product";
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { useSeat } from "@/components/qvitrn/seat-bar";
 
@@ -10,12 +9,29 @@ export const Route = createFileRoute("/action-guard/")({
 
 function ActionGuardRoute() {
   const seat = useSeat();
-  if (seat.chain === "midnight") return <MidnightProduct kind="action-guard" />;
   return (
     <>
-      <div className="mx-auto w-full max-w-5xl px-4 pt-6">
-        <p className="mb-3 text-sm">Action Guard runs on the chain selected in the bar. Person 1 is Midnight Preview. The desk below is the local policy check. It is not a Hedera instruction when Midnight is selected.</p>
-        <RailAnchor kind="action-guard" label="Action Guard" />
+      <div className="mx-auto w-full max-w-5xl px-4 pt-6" data-page="action-guard">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Action Guard · {seat.name} · not a chain merge</p>
+        <h2 className="mt-1 font-serif text-3xl">A synthetic demo, and a separate repository desk.</h2>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+          <li className="border border-line px-3 py-2">
+            <strong>What this page does.</strong> It shows a mock provider you can run with no side effects, and a form that opens one repository desk.
+          </li>
+          <li className="border border-line px-3 py-2">
+            <strong>What you need.</strong> Nothing for the synthetic walkthrough. A repository desk needs owner/name and a passphrase that is not your GitHub password. Connect GitHub is on the desk page, after you create or open it.
+          </li>
+          <li className="border border-line px-3 py-2">
+            <strong>What success looks like.</strong> The safe path can reach MOCK_STAGED. A workflow path stays HELD. A secret path stays DENIED. MOCK_STAGED is not a pull request, merge, commit, or deployment.
+          </li>
+        </ul>
+        <p className="mt-3 text-sm">
+          GitHub checks are published only after the GitHub App is installed with check-write permission. The synthetic buttons never call GitHub.
+          {seat.chain === "midnight"
+            ? " The optional Preview anchor below records a digest from the connected wallet. It does not approve a patch and it does not verify ML-DSA on Midnight."
+            : " The optional anchor below is a separate testnet write. It does not approve a patch."}
+        </p>
+        <RailAnchor kind="action-guard" label="Action Guard digest" />
       </div>
       <ActionGuardPage />
     </>

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { checkSeal } from "@/lib/qvitrn/fns";
@@ -9,7 +10,9 @@ import { QuickRun } from "@/components/qvitrn/quick-run";
 import { QuantumBatch } from "@/components/batch/quantum";
 import { ModelPanel } from "@/components/models/model-panel";
 
-export const Route = createFileRoute("/check")({ component: Check });
+export const Route = createFileRoute("/check")({ component: function MidnightGated() {
+    return <MidnightRoute kind="check"><Check /></MidnightRoute>;
+  } });
 
 function Check() {
   const lookup = useServerFn(checkSeal);

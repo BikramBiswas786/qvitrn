@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { CAGE_HONESTY } from "@/lib/qvitrn/lattice-cage";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/cage")({ component: CagePage });
+export const Route = createFileRoute("/cage")({ component: function MidnightGated() {
+    return <MidnightRoute kind="cage"><CagePage /></MidnightRoute>;
+  } });
 
 function hashscanTx(id: string): string {
   const text = id.replace("@", "-").replace(/\.(\d+)$/, "-$1");

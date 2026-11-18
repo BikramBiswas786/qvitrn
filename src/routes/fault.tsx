@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { showOmission } from "@/lib/qvitrn/fns";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/fault")({ component: Fault });
+export const Route = createFileRoute("/fault")({ component: function MidnightGated() {
+    return <MidnightRoute kind="fault"><Fault /></MidnightRoute>;
+  } });
 
 function Fault() {
   const show = useServerFn(showOmission);

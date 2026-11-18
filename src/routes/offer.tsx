@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/offer")({ component: Offer });
+export const Route = createFileRoute("/offer")({ component: function MidnightGated() {
+    return <MidnightRoute kind="offer"><Offer /></MidnightRoute>;
+  } });
 
 const forSale = [
   { name: "Document stamp", price: "1 QVUSD", note: "You keep the text. The topic stores SHA-384 of it." },

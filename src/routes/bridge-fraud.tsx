@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { BRIDGE_FRAUD_HONESTY, type BridgeFraudClaim } from "@/lib/qvitrn/bridge-fraud";
 import { TOPIC_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
@@ -8,7 +9,9 @@ import { QuickRun } from "@/components/qvitrn/quick-run";
 import { BridgeTwoWallet } from "@/components/qvitrn/two-wallet";
 import { PartyMode } from "@/components/qvitrn/party-mode";
 
-export const Route = createFileRoute("/bridge-fraud")({ component: BridgeFraudPage });
+export const Route = createFileRoute("/bridge-fraud")({ component: function MidnightGated() {
+    return <MidnightRoute kind="bridge-fraud"><BridgeFraudPage /></MidnightRoute>;
+  } });
 
 type ApiErr = { ok: false; detail: string };
 

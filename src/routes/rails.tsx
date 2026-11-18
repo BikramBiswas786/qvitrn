@@ -31,7 +31,7 @@ function RailsPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10" data-page="rails">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Not mainnet</p>
         <h1 className="mt-2 font-serif text-4xl">Three rails. Only hashes the chains listed.</h1>

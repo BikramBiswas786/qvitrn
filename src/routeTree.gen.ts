@@ -44,6 +44,7 @@ import { Route as PapersRouteImport } from './routes/papers'
 import { Route as PathRouteImport } from './routes/path'
 import { Route as PitchRouteImport } from './routes/pitch'
 import { Route as ProductsRouteImport } from './routes/products'
+import { Route as RailsRouteImport } from './routes/rails'
 import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as RecoveryRouteImport } from './routes/recovery'
 import { Route as RelayRouteImport } from './routes/relay'
@@ -56,7 +57,6 @@ import { Route as StagesRouteImport } from './routes/stages'
 import { Route as StampRouteImport } from './routes/stamp'
 import { Route as StarstreamRouteImport } from './routes/starstream'
 import { Route as StartRouteImport } from './routes/start'
-import { Route as RailsRouteImport } from './routes/rails'
 import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TescrowRouteImport } from './routes/tescrow'
 import { Route as TimelineRouteImport } from './routes/timeline'
@@ -71,7 +71,6 @@ import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
 import { Route as ApiAuction2RouteImport } from './routes/api/auction2'
 import { Route as ApiAuditStampRouteImport } from './routes/api/audit-stamp'
-import { Route as ApiRailRouteImport } from './routes/api/rail'
 import { Route as ApiBridgeFraudRouteImport } from './routes/api/bridge-fraud'
 import { Route as ApiCageRouteImport } from './routes/api/cage'
 import { Route as ApiCustodyRouteImport } from './routes/api/custody'
@@ -89,6 +88,7 @@ import { Route as ApiOnboardRouteImport } from './routes/api/onboard'
 import { Route as ApiPassRouteImport } from './routes/api/pass'
 import { Route as ApiPqAccumulatorRouteImport } from './routes/api/pq-accumulator'
 import { Route as ApiQpuRouteImport } from './routes/api/qpu'
+import { Route as ApiRailRouteImport } from './routes/api/rail'
 import { Route as ApiRelayRouteImport } from './routes/api/relay'
 import { Route as ApiRoyaltyGateRouteImport } from './routes/api/royalty-gate'
 import { Route as ApiSealRouteImport } from './routes/api/seal'
@@ -274,6 +274,11 @@ const ProductsRoute = ProductsRouteImport.update({
   path: '/products',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RailsRoute = RailsRouteImport.update({
+  id: '/rails',
+  path: '/rails',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReadyRoute = ReadyRouteImport.update({
   id: '/ready',
   path: '/ready',
@@ -332,11 +337,6 @@ const StarstreamRoute = StarstreamRouteImport.update({
 const StartRoute = StartRouteImport.update({
   id: '/start',
   path: '/start',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RailsRoute = RailsRouteImport.update({
-  id: '/rails',
-  path: '/rails',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SwapRoute = SwapRouteImport.update({
@@ -407,11 +407,6 @@ const ApiAuction2Route = ApiAuction2RouteImport.update({
 const ApiAuditStampRoute = ApiAuditStampRouteImport.update({
   id: '/api/audit-stamp',
   path: '/api/audit-stamp',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiRailRoute = ApiRailRouteImport.update({
-  id: '/api/rail',
-  path: '/api/rail',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBridgeFraudRoute = ApiBridgeFraudRouteImport.update({
@@ -499,6 +494,11 @@ const ApiQpuRoute = ApiQpuRouteImport.update({
   path: '/api/qpu',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRailRoute = ApiRailRouteImport.update({
+  id: '/api/rail',
+  path: '/api/rail',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRelayRoute = ApiRelayRouteImport.update({
   id: '/api/relay',
   path: '/api/relay',
@@ -581,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/path': typeof PathRoute
   '/pitch': typeof PitchRoute
   '/products': typeof ProductsRoute
+  '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
   '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
@@ -593,7 +594,6 @@ export interface FileRoutesByFullPath {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
-  '/rails': typeof RailsRoute
   '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
@@ -607,7 +607,6 @@ export interface FileRoutesByFullPath {
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
-  '/api/rail': typeof ApiRailRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
@@ -625,6 +624,7 @@ export interface FileRoutesByFullPath {
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/rail': typeof ApiRailRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/seal': typeof ApiSealRoute
@@ -671,6 +671,7 @@ export interface FileRoutesByTo {
   '/path': typeof PathRoute
   '/pitch': typeof PitchRoute
   '/products': typeof ProductsRoute
+  '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
   '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
@@ -683,7 +684,6 @@ export interface FileRoutesByTo {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
-  '/rails': typeof RailsRoute
   '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
@@ -697,7 +697,6 @@ export interface FileRoutesByTo {
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
-  '/api/rail': typeof ApiRailRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
@@ -715,6 +714,7 @@ export interface FileRoutesByTo {
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/rail': typeof ApiRailRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/seal': typeof ApiSealRoute
@@ -763,6 +763,7 @@ export interface FileRoutesById {
   '/path': typeof PathRoute
   '/pitch': typeof PitchRoute
   '/products': typeof ProductsRoute
+  '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
   '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
@@ -775,7 +776,6 @@ export interface FileRoutesById {
   '/stamp': typeof StampRoute
   '/starstream': typeof StarstreamRoute
   '/start': typeof StartRoute
-  '/rails': typeof RailsRoute
   '/swap': typeof SwapRoute
   '/tescrow': typeof TescrowRoute
   '/timeline': typeof TimelineRoute
@@ -789,7 +789,6 @@ export interface FileRoutesById {
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
   '/api/audit-stamp': typeof ApiAuditStampRoute
-  '/api/rail': typeof ApiRailRoute
   '/api/bridge-fraud': typeof ApiBridgeFraudRoute
   '/api/cage': typeof ApiCageRoute
   '/api/custody': typeof ApiCustodyRoute
@@ -807,6 +806,7 @@ export interface FileRoutesById {
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
+  '/api/rail': typeof ApiRailRoute
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/seal': typeof ApiSealRoute
@@ -856,6 +856,7 @@ export interface FileRouteTypes {
     | '/path'
     | '/pitch'
     | '/products'
+    | '/rails'
     | '/ready'
     | '/recovery'
     | '/relay'
@@ -868,7 +869,6 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
-    | '/rails'
     | '/swap'
     | '/tescrow'
     | '/timeline'
@@ -882,7 +882,6 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/auction2'
     | '/api/audit-stamp'
-    | '/api/rail'
     | '/api/bridge-fraud'
     | '/api/cage'
     | '/api/custody'
@@ -900,6 +899,7 @@ export interface FileRouteTypes {
     | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
+    | '/api/rail'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/seal'
@@ -946,6 +946,7 @@ export interface FileRouteTypes {
     | '/path'
     | '/pitch'
     | '/products'
+    | '/rails'
     | '/ready'
     | '/recovery'
     | '/relay'
@@ -958,7 +959,6 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
-    | '/rails'
     | '/swap'
     | '/tescrow'
     | '/timeline'
@@ -972,7 +972,6 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/auction2'
     | '/api/audit-stamp'
-    | '/api/rail'
     | '/api/bridge-fraud'
     | '/api/cage'
     | '/api/custody'
@@ -990,6 +989,7 @@ export interface FileRouteTypes {
     | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
+    | '/api/rail'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/seal'
@@ -1037,6 +1037,7 @@ export interface FileRouteTypes {
     | '/path'
     | '/pitch'
     | '/products'
+    | '/rails'
     | '/ready'
     | '/recovery'
     | '/relay'
@@ -1049,7 +1050,6 @@ export interface FileRouteTypes {
     | '/stamp'
     | '/starstream'
     | '/start'
-    | '/rails'
     | '/swap'
     | '/tescrow'
     | '/timeline'
@@ -1063,7 +1063,6 @@ export interface FileRouteTypes {
     | '/api/auction'
     | '/api/auction2'
     | '/api/audit-stamp'
-    | '/api/rail'
     | '/api/bridge-fraud'
     | '/api/cage'
     | '/api/custody'
@@ -1081,6 +1080,7 @@ export interface FileRouteTypes {
     | '/api/pass'
     | '/api/pq-accumulator'
     | '/api/qpu'
+    | '/api/rail'
     | '/api/relay'
     | '/api/royalty-gate'
     | '/api/seal'
@@ -1129,6 +1129,7 @@ export interface RootRouteChildren {
   PathRoute: typeof PathRoute
   PitchRoute: typeof PitchRoute
   ProductsRoute: typeof ProductsRoute
+  RailsRoute: typeof RailsRoute
   ReadyRoute: typeof ReadyRoute
   RecoveryRoute: typeof RecoveryRoute
   RelayRoute: typeof RelayRoute
@@ -1141,7 +1142,6 @@ export interface RootRouteChildren {
   StampRoute: typeof StampRoute
   StarstreamRoute: typeof StarstreamRoute
   StartRoute: typeof StartRoute
-  RailsRoute: typeof RailsRoute
   SwapRoute: typeof SwapRoute
   TescrowRoute: typeof TescrowRoute
   TimelineRoute: typeof TimelineRoute
@@ -1154,7 +1154,6 @@ export interface RootRouteChildren {
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiAuction2Route: typeof ApiAuction2Route
   ApiAuditStampRoute: typeof ApiAuditStampRoute
-  ApiRailRoute: typeof ApiRailRoute
   ApiBridgeFraudRoute: typeof ApiBridgeFraudRoute
   ApiCageRoute: typeof ApiCageRoute
   ApiCustodyRoute: typeof ApiCustodyRoute
@@ -1172,6 +1171,7 @@ export interface RootRouteChildren {
   ApiPassRoute: typeof ApiPassRoute
   ApiPqAccumulatorRoute: typeof ApiPqAccumulatorRoute
   ApiQpuRoute: typeof ApiQpuRoute
+  ApiRailRoute: typeof ApiRailRoute
   ApiRelayRoute: typeof ApiRelayRoute
   ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
   ApiSealRoute: typeof ApiSealRoute
@@ -1430,6 +1430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rails': {
+      id: '/rails'
+      path: '/rails'
+      fullPath: '/rails'
+      preLoaderRoute: typeof RailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ready': {
       id: '/ready'
       path: '/ready'
@@ -1512,13 +1519,6 @@ declare module '@tanstack/react-router' {
       path: '/start'
       fullPath: '/start'
       preLoaderRoute: typeof StartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/rails': {
-      id: '/rails'
-      path: '/rails'
-      fullPath: '/rails'
-      preLoaderRoute: typeof RailsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/swap': {
@@ -1617,13 +1617,6 @@ declare module '@tanstack/react-router' {
       path: '/api/audit-stamp'
       fullPath: '/api/audit-stamp'
       preLoaderRoute: typeof ApiAuditStampRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/rail': {
-      id: '/api/rail'
-      path: '/api/rail'
-      fullPath: '/api/rail'
-      preLoaderRoute: typeof ApiRailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/bridge-fraud': {
@@ -1745,6 +1738,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiQpuRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/rail': {
+      id: '/api/rail'
+      path: '/api/rail'
+      fullPath: '/api/rail'
+      preLoaderRoute: typeof ApiRailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/relay': {
       id: '/api/relay'
       path: '/api/relay'
@@ -1861,6 +1861,7 @@ const rootRouteChildren: RootRouteChildren = {
   PathRoute: PathRoute,
   PitchRoute: PitchRoute,
   ProductsRoute: ProductsRoute,
+  RailsRoute: RailsRoute,
   ReadyRoute: ReadyRoute,
   RecoveryRoute: RecoveryRoute,
   RelayRoute: RelayRoute,
@@ -1873,7 +1874,6 @@ const rootRouteChildren: RootRouteChildren = {
   StampRoute: StampRoute,
   StarstreamRoute: StarstreamRoute,
   StartRoute: StartRoute,
-  RailsRoute: RailsRoute,
   SwapRoute: SwapRoute,
   TescrowRoute: TescrowRoute,
   TimelineRoute: TimelineRoute,
@@ -1886,7 +1886,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuctionRoute: ApiAuctionRoute,
   ApiAuction2Route: ApiAuction2Route,
   ApiAuditStampRoute: ApiAuditStampRoute,
-  ApiRailRoute: ApiRailRoute,
   ApiBridgeFraudRoute: ApiBridgeFraudRoute,
   ApiCageRoute: ApiCageRoute,
   ApiCustodyRoute: ApiCustodyRoute,
@@ -1904,6 +1903,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPassRoute: ApiPassRoute,
   ApiPqAccumulatorRoute: ApiPqAccumulatorRoute,
   ApiQpuRoute: ApiQpuRoute,
+  ApiRailRoute: ApiRailRoute,
   ApiRelayRoute: ApiRelayRoute,
   ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
   ApiSealRoute: ApiSealRoute,

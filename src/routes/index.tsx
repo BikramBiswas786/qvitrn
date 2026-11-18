@@ -51,8 +51,8 @@ function Home() {
     : midnight
       ? [
           { n: "1", title: "Pick Person 1", body: "The orange bar is the chain. These words change with it. Person 1 is Midnight Preview. Not mainnet." },
-          { n: "2", title: "Cut an epoch", body: "Open Seal, Vault, a demo, Action Guard, or Recovery. The browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s, wraps one key with ML-KEM-768, and binds them with a one-time SHA-256 chain." },
-          { n: "3", title: "Anchor only if Preview lists it", body: "The anchor is one native transfer of the digest. A link appears only after the indexer lists that hash. Searching the hash as an account correctly says account not found." },
+          { n: "2", title: "Connect, or open a local tool", body: "Start connects Lace or 1AM on Preview. Seal and Vault cut an epoch in the browser. Action Guard is the policy desk. Recovery Lab is a rehearsal. They are not the same screen." },
+          { n: "3", title: "Anchor only if you ask the wallet", body: "A Preview transfer is optional. A link appears only after the indexer lists that hash. The transfer does not verify ML-DSA. Faucet funds and DUST are created in the wallet, not by this site." },
         ]
       : [
           { n: "1", title: "Pick Person 2", body: "The orange bar is the chain. These words change with it. Person 2 is Starknet Sepolia. Not mainnet." },

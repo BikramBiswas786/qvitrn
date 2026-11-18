@@ -100,7 +100,7 @@ export function ActionGuardPage() {
   });
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pt-20 pb-16 lg:px-8 lg:pt-12">
+    <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 lg:px-8" data-page="action-guard-lab">
       <p className="font-mono text-xs tracking-widest text-seal uppercase">{desk.banner}</p>
       <h1 className="mt-2 font-serif text-4xl">Action Guard: your AI agent proposes, a human decides.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">

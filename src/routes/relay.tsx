@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useCallback, useState } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/relay")({ component: Relay });
+export const Route = createFileRoute("/relay")({ component: function MidnightGated() {
+    return <MidnightRoute kind="relay"><Relay /></MidnightRoute>;
+  } });
 
 const DEFAULT_TO = "0.0.10728892";
 

@@ -1,5 +1,6 @@
 import { CUSTODY_PACK_MODES, CUSTODY_SEAL_HONESTY, type CustodyPackMode } from "@/lib/qvitrn/custody";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState, useEffect } from "react";
 import { CUSTODY_TOPIC_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { CUSTODY_HONESTY } from "@/lib/qvitrn/custody";
@@ -7,7 +8,9 @@ import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { FileVault } from "@/components/qvitrn/file-vault";
 
-export const Route = createFileRoute("/custody")({ component: CustodyPage });
+export const Route = createFileRoute("/custody")({ component: function MidnightGated() {
+    return <MidnightRoute kind="custody"><CustodyPage /></MidnightRoute>;
+  } });
 
 function CustodyPage() {
   const [assetAccountId, setAssetAccountId] = useState("0.0.11361624");

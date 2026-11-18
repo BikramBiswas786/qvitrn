@@ -52,6 +52,25 @@ const TASKS: { want: string; to: string; where: string; guide: string }[] = [
   { want: "Try every service in one go", to: "/start", where: "Free setup → Run all 24", guide: "start" },
 ];
 
+const MIDNIGHT_TASKS: { want: string; to: string; where: string }[] = [
+  { want: "Connect Lace or 1AM and see my Preview address", to: "/start", where: "Start here" },
+  { want: "Get test tNIGHT and DUST", to: "/start", where: "Start · faucet link, then Generate DUST in the wallet" },
+  { want: "Seal a file in the browser", to: "/seal", where: "Products → Seal files" },
+  { want: "Check an epoch file", to: "/verify", where: "Products → Verify" },
+  { want: "Run the synthetic Action Guard walkthrough", to: "/action-guard", where: "Action Guard · mock provider" },
+  { want: "Open a repository desk and connect GitHub", to: "/action-guard", where: "Action Guard · create desk, then Connect GitHub" },
+  { want: "Rehearse recovery without touching a wallet seed", to: "/recovery", where: "Recovery Lab" },
+  { want: "Read what the bridge does not do", to: "/bridge", where: "Post-quantum bridge · not atomic" },
+];
+
+const STARK_TASKS: { want: string; to: string; where: string }[] = [
+  { want: "Run one Sepolia desk action", to: "/start", where: "Start here · no browser Starknet wallet required" },
+  { want: "See that the three rails are not one asset", to: "/rails", where: "Chain rails" },
+  { want: "Understand the non-atomic bridge", to: "/bridge", where: "Post-quantum bridge" },
+  { want: "Run Action Guard without GitHub", to: "/action-guard", where: "Synthetic demo" },
+  { want: "Rehearse recovery locally", to: "/recovery", where: "Recovery Lab" },
+];
+
 function GuidePage() {
   const seat = useSeat();
   const network = networkName(seat.chain);
@@ -68,7 +87,7 @@ function GuidePage() {
       ? [
           ["1. Connect your wallet", "Install Lace or 1AM and press Connect on any Person 1 page. The address shown is yours. The operator Anchor button is a different wallet."],
           ["2. Fund it", "Copy the unshielded address into the Preview faucet. Then in Lace press Generate tDUST. Holding tNIGHT does not pay a fee until that registration lands."],
-          ["3. Cut an epoch", "Open Seal, Vault, Stamp, a demo, Action Guard, or Recovery. Press Cut epoch. Then Sign this epoch statement. That signature is your key over the statement. It is not an extrinsic."],
+          ["3. Pick the page that matches the job", "Seal, Vault, and Stamp cut an epoch in this browser. Action Guard is the policy desk, with a synthetic walkthrough and a separate GitHub desk. Recovery Lab is a local rehearsal. It does not restore a wallet seed."],
           ["4. The commitment cell", "epoch-commit.compact is deployed at 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17. It stores one SHA-256. It does not verify ML-DSA. If Anchor fails before the indexer lists a hash, there is still no new transfer."],
         ]
       : [
@@ -100,24 +119,21 @@ function GuidePage() {
         ))}
       </ol>
 
-      {hedera ? (
-      <>
       <section className="mt-8" data-testid="task-map">
         <h2 className="font-serif text-3xl">I want to…</h2>
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-          {TASKS.map((t) => (
+          {(midnight ? MIDNIGHT_TASKS : hedera ? TASKS : STARK_TASKS).map((t) => (
             <li key={t.want + t.to} className="flex flex-col rounded-lg border border-line-dark bg-panel px-3 py-3">
               <span className="text-base">{t.want}</span>
               <span className="mt-1 font-mono text-xs text-mist">{t.where}</span>
               <span className="mt-2 flex gap-4 font-mono text-xs">
                 <Link to={t.to}>Open</Link>
-                <a href={`#${t.guide}`}>Steps ↓</a>
+                {"guide" in t && t.guide ? <a href={`#${t.guide}`}>Steps ↓</a> : null}
               </span>
             </li>
           ))}
         </ul>
       </section>
-
       <nav className="mt-8 rounded-lg border border-line-dark px-4 py-3" aria-label="All walkthroughs" data-testid="guide-index">
         <p className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">All walkthroughs</p>
         {[
@@ -137,8 +153,16 @@ function GuidePage() {
           </p>
         ))}
       </nav>
+      <p className="mt-4 text-sm leading-6" data-testid="guide-other-chain">
+        {midnight
+          ? "The manual below was written around the Hedera test-credit path. On Midnight Preview, ignore QVUSD prices. The local tools still run in this browser. A Preview transfer is optional and does not verify ML-DSA."
+          : hedera
+            ? "The manual below is the Hedera testnet walkthrough: faucet, QVUSD test credit, topic receipts, and mirror checks."
+            : "The manual below mentions Hedera QVUSD. On Starknet Sepolia the desk submits a separate test token. It is not Hedera 0.0.11345194, and it is not mainnet."}
+      </p>
 
       <article className="guide-md mt-8 space-y-4 text-sm leading-6">
+
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
@@ -186,16 +210,6 @@ function GuidePage() {
           {guideMd}
         </ReactMarkdown>
       </article>
-      </>
-      ) : midnight ? (
-        <p className="mt-8 rounded-lg border border-line-dark px-3 py-3 text-sm leading-6" data-testid="guide-other-chain">
-          Person 1 stops at the epoch. Download the public JSON and recheck it. Person 2 and Person 3 keep their own manuals, and those manuals are not on this page.
-        </p>
-      ) : (
-        <p className="mt-8 rounded-lg border border-line-dark px-3 py-3 text-sm leading-6" data-testid="guide-other-chain">
-          Person 2 stops at the Sepolia desk. Person 1 and Person 3 keep their own manuals, and those manuals are not on this page.
-        </p>
-      )}
       <p className="mt-10 text-sm text-mist">
         Also in the repository as <code>docs/qvitrn/USER-GUIDE.md</code>. Missing something? Every product page also has a link back here.
       </p>

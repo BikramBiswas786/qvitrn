@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { Desk } from "@/components/qvitrn/desk";
 import { getDesk } from "@/lib/qvitrn/fns";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
 export const Route = createFileRoute("/desk")({
   loader: () => getDesk(),
-  component: DeskPage,
+  component: function MidnightGated() {
+    return <MidnightRoute kind="desk"><DeskPage /></MidnightRoute>;
+  },
 });
 
 function DeskPage() {

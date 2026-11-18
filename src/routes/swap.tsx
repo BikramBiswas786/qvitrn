@@ -124,10 +124,10 @@ function SwapPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10" data-page="swap">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Testnet</p>
-        <h1 className="mt-2 font-serif text-4xl">Swap HBAR for QVUSD in one transaction</h1>
+        <h1 className="mt-2 font-serif text-4xl">{seat.chain === "midnight" ? "Midnight has no QVUSD swap" : seat.chain === "starknet" ? "Sepolia rail, not the Hedera swap" : "Swap HBAR for QVUSD in one transaction"}</h1>
         <p className="mt-2 text-sm text-muted">Testnet credit for the desk services. Visible on every product page.</p>
         <p className="mt-4 text-lg leading-relaxed">
           A judge or a developer who already has testnet HBAR can buy the test token here. {paper.qvusdPerHbar} QVUSD per 1 HBAR.
@@ -150,10 +150,10 @@ function SwapPage() {
         <h2 className="font-serif text-2xl">Swap on {seat.name}'s chain</h2>
         <p className="text-sm">
           {seat.chain === "midnight"
-            ? "Midnight has no Compact QVUSD. This anchors 1 tNIGHT on Preview and does not invent a token."
+            ? "There is no Midnight token to buy here. The button asks the connected Preview wallet for one native transfer. It is not a swap, not QVUSD, and not a market. Use the faucet on Start for tNIGHT. If no wallet is connected, or DUST is zero, the page tells you that instead of pretending a trade happened."
             : seat.chain === "starknet"
-              ? "This moves 1 raw unit of the Sepolia QVUSD rail. It is not the Hedera token."
-              : "Hedera writes the receipt on topic 0.0.11345042. The HBAR purchase below still buys token 0.0.11345194."}
+              ? "This moves 1 raw unit of the Sepolia QVUSD rail from the desk account. It is not the Hedera token and it is not atomic with the other rails."
+              : "Hedera writes the receipt on topic 0.0.11345042. The HBAR purchase below still buys token 0.0.11345194. That purchase is one Hedera transaction, not a cross-chain settlement."}
         </p>
         <button type="button" className="min-h-11 w-fit bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={railBusy} onClick={() => void railSwap()}>
           {railBusy ? "Waiting for the chain" : `Execute swap on ${seat.chain}`}
@@ -181,11 +181,12 @@ function SwapPage() {
         <p className="text-sm">
           If this wallet has never held QVUSD, associate token {TOKEN_ID} first. Then swap 1 HBAR for {paper.qvusdPerHbar} QVUSD.
         </p>
+        {seat.chain !== "hedera" ? <p className="text-sm">These two buttons are the Hedera token path. They stay off until the bar says Person 3 and a Hedera wallet is connected. They do not move Midnight tNIGHT or Sepolia units.</p> : !w.evm ? <p className="text-sm">Connect a Hedera wallet before associating or swapping. The buttons stay off until that wallet is here.</p> : null}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!w.evm || busy} onClick={() => void associate()}>
+          <button type="button" className="min-h-11 border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={seat.chain !== "hedera" || !w.evm || busy} title={seat.chain !== "hedera" ? "Switch to Person 3, Hedera testnet" : !w.evm ? "Connect a Hedera wallet first" : "Associate QVUSD"} onClick={() => void associate()}>
             Associate QVUSD
           </button>
-          <button type="button" className="border border-ink bg-ink px-3 py-1 font-mono text-xs text-paper disabled:opacity-40" disabled={!w.evm || busy} onClick={() => void swap()}>
+          <button type="button" className="min-h-11 border border-ink bg-ink px-3 py-1 font-mono text-xs text-paper disabled:opacity-40" disabled={seat.chain !== "hedera" || !w.evm || busy} title={seat.chain !== "hedera" ? "Switch to Person 3, Hedera testnet" : !w.evm ? "Connect a Hedera wallet first" : "Swap 1 HBAR"} onClick={() => void swap()}>
             Swap 1 HBAR for {paper.qvusdPerHbar} QVUSD
           </button>
         </div>

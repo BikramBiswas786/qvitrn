@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PRODUCT_SECTIONS, PRODUCTS, START } from "@/components/site/site-map";
 import { HubCard } from "@/components/site/hub-card";
+import { useSeat } from "@/components/qvitrn/seat-bar";
 
 export const Route = createFileRoute("/products")({
   head: () => ({ meta: [{ title: "Products · Q-VITRN" }] }),
@@ -8,15 +9,25 @@ export const Route = createFileRoute("/products")({
 });
 
 function ProductsPage() {
+  const seat = useSeat();
+  const midnight = seat.chain === "midnight";
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:px-8" data-page="products">
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Products · {PRODUCTS.length} tools</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Everything you need to lock, seal and prove a file.</h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed">
-          Start with the Vault to keep a file private, Seal files to prove it never changed, and Verify to check any seal for free. Every paid action costs 1 QVUSD of test credit, and a brand-new wallet gets credit for free on{" "}
-          <Link to="/start" className="underline">Start</Link>.
+          {midnight
+            ? "On Midnight Preview, Vault, Seal, and Verify cut a browser-local epoch. They do not charge QVUSD. QVUSD is Hedera test credit. An optional Preview transfer records a digest. It does not verify ML-DSA. Connect the wallet on "
+            : "Start with the Vault to keep a file private, Seal files to prove it never changed, and Verify to check any seal for free. Every paid Hedera action costs 1 QVUSD of test credit, and a brand-new wallet gets that credit on "}
+          <Link to="/start" className="underline">Start</Link>
+          {midnight ? " before you ask the wallet to move tNIGHT." : "."}
         </p>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+          <li className="border border-line px-3 py-2"><strong>What this page does.</strong> It groups the tools by the job: lock a file, prove bytes, or stamp text.</li>
+          <li className="border border-line px-3 py-2"><strong>What you need.</strong> {midnight ? "Nothing to read the cards. A Preview wallet only if a later page asks for a transfer." : "A Hedera wallet and one free setup before a paid action."}</li>
+          <li className="border border-line px-3 py-2"><strong>What you get.</strong> {midnight ? "A public epoch file you can download, plus an explorer link only after Preview lists a transfer." : "A testnet receipt link after a paid action lands."}</li>
+        </ul>
         <div className="mt-4 flex flex-wrap gap-2">
           {START.map((s) => (
             <Link key={s.to} to={s.to} className="rounded-md border border-line px-3 py-2 font-mono text-xs no-underline">

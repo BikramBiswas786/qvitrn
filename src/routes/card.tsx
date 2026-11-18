@@ -1,11 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { ML_DSA_65 } from "@/lib/qvitrn/constants";
 import { generateMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { sha384Hex } from "@/lib/qvitrn/hash";
 import { toHex } from "@/lib/qvitrn/bytes";
 
-export const Route = createFileRoute("/card")({ component: Card });
+export const Route = createFileRoute("/card")({ component: function MidnightGated() {
+    return <MidnightRoute kind="card"><Card /></MidnightRoute>;
+  } });
 
 function Card() {
   const [keys, setKeys] = useState<{ publicKey: Uint8Array; secretKey: Uint8Array } | null>(null);

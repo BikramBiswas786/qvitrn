@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RecoveryPage } from "@/components/recovery/page";
-import { MidnightProduct } from "@/components/qvitrn/midnight-product";
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { useSeat } from "@/components/qvitrn/seat-bar";
 
@@ -10,12 +9,33 @@ export const Route = createFileRoute("/recovery")({
 
 function RecoveryRoute() {
   const seat = useSeat();
-  if (seat.chain === "midnight") return <MidnightProduct kind="recovery" />;
   return (
     <>
-      <div className="mx-auto w-full max-w-5xl px-4 pt-6">
-        <p className="mb-3 text-sm">Recovery lab runs on the chain selected in the bar. Person 1 is Midnight Preview. The lab below is the local key drill. It is not a Hedera instruction when Midnight is selected.</p>
-        <RailAnchor kind="recovery" label="Recovery lab" />
+      <div className="mx-auto w-full max-w-5xl px-4 pt-6" data-page="recovery">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Recovery Lab · {seat.name} · rehearsal</p>
+        <h2 className="mt-1 font-serif text-3xl">Rehearse a lost key. This does not restore a wallet.</h2>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+          <li className="border border-line px-3 py-2">
+            <strong>What this page does.</strong> It runs a local guardian-recovery rehearsal on synthetic data in this browser.
+          </li>
+          <li className="border border-line px-3 py-2">
+            <strong>What you need.</strong> This browser. No Midnight seed, no GitHub account, and no balance.
+          </li>
+          <li className="border border-line px-3 py-2">
+            <strong>What you get.</strong> A report and files you can download. Role notes stay in this browser under the rehearsal label. Nothing is sent as a customer restore.
+          </li>
+        </ul>
+        <ul className="mt-3 list-disc pl-5 text-sm">
+          <li>It does not recover a Midnight wallet seed or a Lace / 1AM phrase.</li>
+          <li>It does not move tNIGHT, HBAR, STRK, or any test credit.</li>
+          <li>A production deployment would still need separate devices, a real provider, and an operator you trust. This page is not that deployment.</li>
+        </ul>
+        <p className="mt-3 text-sm">
+          {seat.chain === "midnight"
+            ? "The Preview anchor below is optional and separate. It can record a digest if a wallet is connected. It is not the recovery, and it does not open a wrap."
+            : "The chain anchor below is optional and separate from the rehearsal. It does not restore a key."}
+        </p>
+        <RailAnchor kind="recovery" label="Recovery rehearsal digest" />
       </div>
       <RecoveryPage />
     </>

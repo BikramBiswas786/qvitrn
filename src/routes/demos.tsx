@@ -1,5 +1,4 @@
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
-import { MidnightProduct } from "@/components/qvitrn/midnight-product";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DEMO_SECTIONS, DEMOS, FEATURED } from "@/components/site/site-map";
@@ -21,18 +20,19 @@ function DemosPage() {
   }, []);
   const hedera = seat.chain === "hedera";
   const network = seat.chain === "midnight" ? "Midnight Preview" : seat.chain === "starknet" ? "Starknet Sepolia" : "Hedera testnet";
-  if (seat.chain === "midnight") return <MidnightProduct kind="demos" />;
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:px-8" data-page="demos">
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Demos · {DEMOS.length} · {seat.name}</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">
-          {hedera ? "See every mechanism work, live, with your own wallet." : `Every demo anchors on ${network}.`}
+          {hedera ? "See every mechanism work, live, with your own wallet." : seat.chain === "midnight" ? "Pick a mechanism. Preview seals it in this browser." : `Every demo anchors on ${network}.`}
         </h1>
         <p className="mt-3 max-w-2xl text-lg leading-relaxed">
           {hedera
             ? "Person 3 is Hedera testnet. Each demo below is a Hedera testnet walkthrough. Press Anchor 24 demos to also write one receipt on the topic."
-            : `${seat.name} selected ${network}. Press the button below and this page anchors on that chain. The Hedera steps further down are only for Person 3. Nothing here is mainnet.`}
+            : seat.chain === "midnight"
+              ? "Person 1 is Midnight Preview. Opening a demo cuts a browser-local epoch on that page. It does not spend QVUSD. QVUSD is Hedera test credit. A wallet transfer is optional and does not verify ML-DSA."
+              : `${seat.name} selected ${network}. The desk can anchor on that chain. Nothing here is mainnet.`}
         </p>
         {hedera ? (
           <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3" data-testid="demos-how">
@@ -46,8 +46,14 @@ function DemosPage() {
               <strong className="font-mono text-copper">3</strong> Open any demo and press Run. Paid runs cost 1 QVUSD of test credit, refunded if the service refuses.
             </li>
           </ol>
+        ) : seat.chain === "midnight" ? (
+          <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3" data-testid="demos-how">
+            <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">1</strong> No QVUSD on this seat. Connect a Preview wallet from <Link to="/start" className="underline">Start</Link> only if you want a native transfer.</li>
+            <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">2</strong> Open one demo. The page tells you the epoch is local. Download the public seal if the cut succeeds.</li>
+            <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">3</strong> Action Guard and Recovery Lab are separate. They are not another copy of this epoch screen.</li>
+          </ol>
         ) : (
-          <p className="mt-3 text-sm text-mist">Switch the bar to Hedera testnet if you want the faucet and the 1 QVUSD credit path.</p>
+          <p className="mt-3 text-sm text-mist">Starknet Sepolia uses the desk account for the anchor. Switch the bar to Hedera testnet if you want the faucet and the 1 QVUSD credit path.</p>
         )}
       </header>
       <RailAnchor kind="demos" label="24 demos" />

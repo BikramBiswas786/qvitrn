@@ -394,13 +394,14 @@ export function RecoveryPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pt-20 pb-16 lg:px-8 lg:pt-12">
+    <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 lg:px-8" data-page="recovery-lab">
       <p className="font-mono text-xs tracking-widest text-seal uppercase">
         Browser-run cryptographic rehearsal on synthetic data — one device until each guardian generates a key elsewhere — no customer restore
       </p>
       <h1 className="mt-2 font-serif text-4xl">Lose a key, not your records: rehearse recovery before you need it.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug">
         Run a full guardian recovery end to end and walk away with a report. All crypto runs in this browser: the server never receives the file, the DEK, or a guardian share.
+        Generated keys and role notes can be stored in this browser. You can download the report, the public pack, and the trust root. This rehearsal does not recover a Midnight seed and does not move funds.
       </p>
       <ModelPanel where="recovery" />
       <p className="mt-2 max-w-2xl font-mono text-xs">SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER.</p>

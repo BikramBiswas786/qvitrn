@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useCallback, useState, useEffect } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { OPERATOR_ID, TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
@@ -8,7 +9,9 @@ import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { FileVault } from "@/components/qvitrn/file-vault";
 
-export const Route = createFileRoute("/job")({ component: JobPage });
+export const Route = createFileRoute("/job")({ component: function MidnightGated() {
+    return <MidnightRoute kind="job"><JobPage /></MidnightRoute>;
+  } });
 
 type PrepareOk = {
   ok: true;
