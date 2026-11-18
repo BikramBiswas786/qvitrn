@@ -1,0 +1,13 @@
+{
+  "network": "preview",
+  "kind": "Compact SHA-256 statement cell. Not a fungible token. Does not verify ML-DSA.",
+  "address": "6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17",
+  "statement": "qvitrn/midnight-epoch-commit@1\nThe public SHA-256 of this sentence is the contract state.",
+  "sha256": "6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b",
+  "storedMatches": true,
+  "deployTxId": "00fe3871fe45bd2f68e17e3c1d2599a1493926f48b061714d213c60ae4cddcffa9",
+  "callTxId": "00fd71fd988f31405017954b3e09538d89f5f0ed345b0cb735333b20c93f3d0e0d",
+  "callTxHash": "8869231d9c2a568199a3b775b0e2c7ad320d2cdacc8216ebbbb4309c876caf32",
+  "blockHeight": 163610,
+  "callUrl": "https://midnight-preview.subscan.io/extrinsic/0x8869231d9c2a568199a3b775b0e2c7ad320d2cdacc8216ebbbb4309c876caf32"
+}
