@@ -112,19 +112,24 @@ async function openWallet(seedHex: string) {
   };
 }
 
-async function indexed(hash: string): Promise<{ hash: string; block?: { height?: number } } | null> {
-  const bare = hash.replace(/^0x/i, "").toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(bare)) return null;
-  const sent = await fetch(INDEXER, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query: `{ transactions(offset: { hash: "${bare}" }) { hash block { height } } }` }),
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!sent.ok) return null;
-  const body = (await sent.json()) as { data?: { transactions?: { hash?: string; block?: { height?: number } }[] } };
-  const hit = body.data?.transactions?.find((tx) => tx.hash === bare);
-  return hit?.hash ? { hash: hit.hash, block: hit.block } : null;
+async function indexed(idOrHash: string): Promise<{ hash: string; block?: { height?: number } } | null> {
+  const bare = idOrHash.replace(/^0x/i, "").toLowerCase();
+  if (!/^[0-9a-f]{32,128}$/.test(bare)) return null;
+  // The node returns a transaction identifier. It is not the 32-byte extrinsic hash.
+  const fields = bare.length === 64 ? ["hash", "identifier"] : ["identifier"];
+  for (const field of fields) {
+    const sent = await fetch(INDEXER, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: `{ transactions(offset: { ${field}: "${bare}" }) { hash block { height } } }` }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!sent.ok) continue;
+    const body = (await sent.json()) as { data?: { transactions?: { hash?: string; block?: { height?: number } }[] } };
+    const hit = body.data?.transactions?.find((tx) => tx.hash);
+    if (hit?.hash) return { hash: hit.hash, block: hit.block };
+  }
+  return null;
 }
 
 export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; hash?: string; block?: number; detail: string }> {
@@ -155,9 +160,7 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
       const applied = progress?.appliedIndex?.toString() ?? "0";
       const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
       if (!(progress?.isConnected && progress.isCompleteWithin?.(2_000n))) {
-        last = progress?.isConnected
-          ? `DUST is still behind the Preview tip (${applied} of ${target}). No transfer was submitted.`
-          : `The Preview indexer closed the DUST socket at ${applied} of ${target}. No transfer was submitted.`;
+        last = `DUST sync reached ${applied} of ${target} and stopped before the fee trees were caught up. No transfer was submitted.`;
         continue;
       }
       const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
@@ -174,7 +177,7 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
       try {
         const sent = await opened.wallet.submitTransaction(finalized);
         const ident = String(sent).replace(/^0x/i, "").toLowerCase();
-        if (/^[0-9a-f]{64}$/.test(ident)) submitted = ident;
+        if (/^[0-9a-f]{32,128}$/.test(ident)) submitted = ident;
       } catch {
         const raw = typeof (finalized as { serialize?: () => Uint8Array }).serialize === "function" ? (finalized as { serialize: () => Uint8Array }).serialize() : null;
         const hex = raw ? "0x" + Buffer.from(raw).toString("hex") : "";
@@ -195,7 +198,7 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
         if (!hit) await sleep(5_000);
       }
       if (!hit) {
-        return { ok: false, detail: `Midnight accepted submit ${bare || "empty"} but the indexer has not listed it. That id is not the extrinsic. Nothing further was sent.` };
+        return { ok: false, detail: `Midnight accepted identifier ${bare || "empty"} but the indexer has not listed it yet. Nothing further was sent.` };
       }
       return { ok: true, hash: hit.hash, block: hit.block?.height, detail: `Midnight Preview indexed a ${star.toString()} raw-unit tNIGHT self-transfer at block ${hit.block?.height ?? "?"}.` };
     } catch (error) {
