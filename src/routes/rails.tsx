@@ -1,3 +1,4 @@
+import { PqBridgeForm } from "@/components/qvitrn/pq-bridge-form";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -36,7 +37,8 @@ function RailsPage() {
         <h1 className="mt-2 font-serif text-4xl">Three rails. Only hashes the chains listed.</h1>
         <p className="mt-4 text-lg leading-relaxed">
           Person 1 is Midnight Preview. Person 2 is Starknet Sepolia. Person 3 is Hedera testnet. The choice stays in this browser.
-          The bar above chooses the chain for swap, seal, vault, the demo set, Action Guard, and Recovery. There is no bridge and no Midnight mainnet deployment.
+          The bar above chooses the chain for swap, seal, vault, the demo set, Action Guard, and Recovery. There is no Midnight mainnet deployment.
+          The <Link className="underline" to="/bridge">post-quantum bridge</Link> seals one intent onto all three rails. It does not make the three test units the same asset.
         </p>
       </header>
 
@@ -48,6 +50,8 @@ function RailsPage() {
           A wallet submit id is not an extrinsic. This site will not link it as one.
         </p>
       </section>
+
+      <PqBridgeForm />
 
       <div className="flex flex-col gap-2">
         {SEATS.map((item) => (

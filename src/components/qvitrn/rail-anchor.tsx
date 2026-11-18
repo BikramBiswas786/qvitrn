@@ -1,17 +1,24 @@
 import { useEffect, useState } from "react";
 import { postRail, readSeat, sha384Hex, type RailResult, type Seat, SEATS } from "@/lib/rail/client";
-import { submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
+import { midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
 
 export function RailAnchor({ kind, label }: { kind: string; label: string }) {
   const [seat, setSeat] = useState<Seat>(SEATS[0]);
   const [busy, setBusy] = useState(false);
+  const [walletOn, setWalletOn] = useState(false);
   const [result, setResult] = useState<RailResult | null>(null);
 
   useEffect(() => {
     const sync = () => setSeat(readSeat());
     sync();
     window.addEventListener("qvitrn-seat", sync);
-    return () => window.removeEventListener("qvitrn-seat", sync);
+    const syncWallet = () => setWalletOn(midnightWalletConnected());
+    syncWallet();
+    window.addEventListener("qvitrn-midnight-wallet", syncWallet);
+    return () => {
+      window.removeEventListener("qvitrn-seat", sync);
+      window.removeEventListener("qvitrn-midnight-wallet", syncWallet);
+    };
   }, []);
 
   async function go() {
@@ -48,10 +55,10 @@ export function RailAnchor({ kind, label }: { kind: string; label: string }) {
       <p className="mt-1 text-sm">
         {seat.chain === "midnight"
           ? "This button uses the wallet you connected above (Lace or 1AM). It asks that wallet for one 1-STAR unshielded transfer of tNIGHT to your own address and pays the fee from your DUST. The digest is bound off-chain to the submission. A link appears only after the indexer lists the hash. Nothing here is mainnet. The desk operator seed is not used."
-          : `${seat.name} runs ${label} on ${network}. A link appears only after that network lists the transaction. Nothing here is mainnet.`}
+          : `${seat.name} runs ${label} on ${network}. The desk account submits this, not a wallet in this browser. The amount is 1 raw unit unless the request names another whole number from 1 to 100. A link appears only after that network lists the transaction. Nothing here is mainnet.`}
       </p>
-      <button type="button" className="mt-2 min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={busy} onClick={() => void go()}>
-        {busy ? "Waiting for the wallet" : `Anchor ${label}`}
+      <button type="button" className="mt-2 min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={busy || (seat.chain === "midnight" && !walletOn)} onClick={() => void go()}>
+        {busy ? "Waiting for the wallet" : seat.chain === "midnight" && !walletOn ? "Connect Lace or 1AM first" : `Anchor ${label}`}
       </button>
       {result ? (
         <p className="mt-2 text-sm">

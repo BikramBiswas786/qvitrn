@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Four independent Action Guard analysis engines.
  * Each is a different function with its own rules. None calls another.

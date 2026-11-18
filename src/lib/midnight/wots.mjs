@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 

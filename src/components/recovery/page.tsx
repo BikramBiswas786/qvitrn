@@ -20,9 +20,9 @@ function downloadJson(name: string, value: unknown) {
 
 type HeldPack = {
   ok: true;
-  publicPack: any;
-  ownerKey: any;
-  ownerSigning: any;
+  publicPack: { envelope?: { envelopeDigest?: string; vaultId?: string; epoch?: number } };
+  ownerKey: unknown;
+  ownerSigning: unknown;
   epochPad?: { padB64?: string; vaultId?: string; epoch?: number; type?: string; note?: string };
   trust?: { root: unknown; ownerFingerprint: string };
 };

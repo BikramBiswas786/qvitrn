@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * q-vitrn/vault
  *

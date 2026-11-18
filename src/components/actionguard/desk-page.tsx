@@ -27,12 +27,29 @@ function download(name: string, text: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
+type ReviewRow = {
+  id: string;
+  paths: string[];
+  kind: string;
+  ref: string;
+  author: string;
+  repository: string;
+  status: string;
+  analysis: string;
+  canApprove?: boolean;
+};
+type DeskBox = {
+  reviews: ReviewRow[];
+  notices: { id: string; decision: string; path: string; ref: string; detail: string }[];
+  archive: unknown[];
+};
+
 export function RepositoryDeskPage() {
   const [ready, setReady] = useState(false);
   const [note, setNote] = useState("This page stays empty until a repository passphrase opens it.");
   const [busy, setBusy] = useState("");
   const [session, setSession] = useState<{ deskId: string; key: string } | null>(null);
-  const [box, setBox] = useState<any>(null);
+  const [box, setBox] = useState<DeskBox | null>(null);
 
   useEffect(() => {
     let cancel = false;
@@ -183,7 +200,7 @@ export function RepositoryDeskPage() {
           )}
           <h2 className="mt-6 font-serif text-2xl">Pull requests, merges, commits</h2>
           <ul className="mt-2 divide-y divide-line border border-line">
-            {box.reviews.map((row: any) => (
+            {box.reviews.map((row) => (
               <li key={row.id} className="px-3 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>

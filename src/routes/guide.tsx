@@ -69,7 +69,7 @@ function GuidePage() {
           ["1. Connect your wallet", "Install Lace or 1AM and press Connect on any Person 1 page. The address shown is yours. The operator Anchor button is a different wallet."],
           ["2. Fund it", "Copy the unshielded address into the Preview faucet. Then in Lace press Generate tDUST. Holding tNIGHT does not pay a fee until that registration lands."],
           ["3. Cut an epoch", "Open Seal, Vault, Stamp, a demo, Action Guard, or Recovery. Press Cut epoch. Then Sign this epoch statement. That signature is your key over the statement. It is not an extrinsic."],
-          ["4. What is not deployed", "epoch-commit.compact stores a 32-byte SHA-256. It does not verify ML-DSA. It has no contract address. If Anchor fails to sync, there is still no transaction."],
+          ["4. The commitment cell", "epoch-commit.compact is deployed at 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17. It stores one SHA-256. It does not verify ML-DSA. If Anchor fails before the indexer lists a hash, there is still no new transfer."],
         ]
       : [
           ["1. Person 2 only", "The bar must say Starknet Sepolia. These steps are not the Hedera faucet. Nothing here is mainnet."],

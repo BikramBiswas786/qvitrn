@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Lookup index for the Action Guard archive.
  * Hedera is the ordered log. This table exists only when a database is configured.

@@ -19,7 +19,7 @@ function download(name: string, value: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-function parse(text: string): any {
+function parse(text: string): Record<string, unknown> | null {
   if (!text.trim()) return null;
   return JSON.parse(text);
 }

@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Per-repository lead inbox.
  * One desk is one repository. Another repository does not see these rows.

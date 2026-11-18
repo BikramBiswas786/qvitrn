@@ -21,6 +21,7 @@ export type Section = { title: string; blurb: string; items: Entry[] };
 
 export const START: Entry[] = [
   { to: "/start", name: "Free setup", line: "Connect a wallet and get free test credit in one click. Then every service is one button away.", price: "Free", guide: "start", badge: "Step 1" },
+  { to: "/bridge", name: "Post-quantum bridge", line: "Seal one intent and record it on Midnight, Starknet, and Hedera. The three test units stay different.", price: "Testnet", guide: "rails" },
   { to: "/swap", name: "Get QVUSD", line: "Already have testnet HBAR? Swap 1 HBAR for 50 QVUSD of test credit in a single transaction.", price: "1 HBAR → 50 QVUSD", guide: "swap" },
 ];
 

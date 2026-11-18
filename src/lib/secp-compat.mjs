@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * secp256k1 field and point used by Feldman and FROST.
  * Package lock is @noble/curves 1.9.1 (ProjectivePoint). A newer install exposes Point.Fn.

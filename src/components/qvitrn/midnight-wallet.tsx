@@ -83,6 +83,10 @@ async function readView(api: Connected, label: string, rdns: string): Promise<Vi
   };
 }
 
+export function midnightWalletConnected(): boolean {
+  return Boolean(kept);
+}
+
 export async function submitAnchorFromWallet(digest: string): Promise<{ ok: boolean; tx?: string; detail: string; url?: string }> {
   if (!kept) {
     return { ok: false, detail: "No wallet is connected. Connect Lace or 1AM above, fund the unshielded address at the Preview faucet, then Generate tDUST in the wallet." };
@@ -143,6 +147,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
       }
       kept = { api, view: next };
       setView(next);
+      window.dispatchEvent(new Event("qvitrn-midnight-wallet"));
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The wallet did not connect.");
     } finally {
@@ -232,7 +237,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         <li>3. In Lace, press Generate tDUST and confirm. Holding tNIGHT does not pay a fee. Registration is what starts DUST. Then press Refresh balances.</li>
         <li>4. A contract call still needs DUST above zero and, for Lace, a proof server on <span className="font-mono">localhost:6300</span>.</li>
       </ol>
-      <p className="mt-3 text-sm text-muted">The commitment contract is <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. It stores a 32-byte SHA-256. It does not verify ML-DSA. It is not compiled and not deployed, so a visitor's contract call still has no address. The thirty-two indexed transfers on this desk were paid by the already funded Preview address, not by a new wallet. The Anchor button uses Lace or 1AM when one is connected. It does not use a server seed.</p>
+      <p className="mt-3 text-sm text-muted">The commitment contract is <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>, deployed at <a className="underline break-all" href="/papers/midnight-commitment.json">6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17</a>. It stores SHA-256 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b and the public cell matches. It does not verify ML-DSA. A visitor still cannot send a contract call from this page. The thirty-two indexed transfers were paid by the funded Preview address. Anchor uses Lace or 1AM when one is connected. It does not use a server seed.</p>
       {note ? <p className="mt-2 text-sm">{note}</p> : null}
     </section>
   );

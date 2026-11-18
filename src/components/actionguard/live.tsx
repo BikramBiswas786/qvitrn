@@ -2,6 +2,31 @@ import { useEffect, useState } from "react";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
+type Finding = { id?: string; path?: string; line?: number | string };
+type EngineReport = {
+  model?: string;
+  name?: string;
+  decision?: string;
+  requestId?: string;
+  findings?: Finding[];
+  brief?: { paragraph?: string; points?: string[] };
+  pqReadiness?: { score?: number };
+};
+type Analysis = {
+  reports?: EngineReport[];
+  consensus?: { blockMerge?: boolean; decision?: string; draft?: { paragraph?: string; points?: string[] } };
+  comparison?: { agreement?: string };
+  signature?: {
+    type?: string;
+    message?: string;
+    mlDsa87?: { status?: string; value?: string };
+    slhDsa?: { status?: string; value?: string };
+  };
+  bundleDigest?: string;
+  repository?: string;
+  headSha?: string;
+};
+
 type Repo = { owner: string; name: string; visibility: "public" | "private"; defaultBranch: string };
 type Branch = { name: string; sha: string };
 type Pull = { number: number; title: string; draft: boolean; baseRef: string; baseSha: string; headRef: string; headSha: string };
@@ -108,7 +133,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [archiveNote, setArchiveNote] = useState("Nothing loaded yet. The archive is for this repository desk, not a shared list.");
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
   const [busy, setBusy] = useState("");
-  const [analysis, setAnalysis] = useState<any>(null);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
 
@@ -218,12 +243,13 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         ? { op: "analyze", kind, model: "all", ...target() }
         : { op: "analyze", kind, model: "all", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: pullNumber ? Number(pullNumber) : null, intent: "" };
       const body = await call(payload);
-      setAnalysis(body);
+      const report = body as Analysis;
+      setAnalysis(report);
       setVerifyText("");
       setSealOut({});
-      const count = (body.reports as any[])?.length ?? 0;
-      const gate = (body.consensus as any)?.blockMerge ? "Merge gate held." : "Merge gate clear. This is not a merge.";
-      const agree = (body.comparison as any)?.agreement;
+      const count = report.reports?.length ?? 0;
+      const gate = report.consensus?.blockMerge ? "Merge gate held." : "Merge gate clear. This is not a merge.";
+      const agree = report.comparison?.agreement;
       setNote(`${count} engine report${count === 1 ? "" : "s"}. ${agree === "disagree" ? "Engines disagree — a person reviews." : "No severity contradiction."} ${gate} Category-5 pair is on the bundle. Classic, Both, and Hybrid are not submitted until you seal them.`);
     });
   }
@@ -237,9 +263,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     return text.length <= size ? text : `${text.slice(0, size)}…`;
   }
 
-  function quantumHits(report: any) {
-    const inventory = (report?.reports ?? []).find((item: any) => item.model === "crypto-inventory");
-    const hits = (inventory?.findings ?? []).slice(0, 4).map((item: any) => `${item.id} at ${item.path || "the change"}${item.line ? `:${item.line}` : ""}`);
+  function quantumHits(report: Analysis | null) {
+    const inventory = (report?.reports ?? []).find((item) => item.model === "crypto-inventory");
+    const hits = (inventory?.findings ?? []).slice(0, 4).map((item) => `${item.id} at ${item.path || "the change"}${item.line ? `:${item.line}` : ""}`);
     return hits.length ? hits.join("; ") : "no classical algorithm in this diff";
   }
 
@@ -248,13 +274,17 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       setVerifyText("No report is loaded. Analyze a pull request, commit, or merge first.");
       return;
     }
+    const signature = analysis.signature;
+    const bundleDigest = analysis.bundleDigest;
+    const repository = analysis.repository;
+    const headSha = analysis.headSha;
     await run("verify", async () => {
-      const body = await call({ op: "verify-report", proof: { type: analysis.signature.type, postQuantum: true, deal: "ONE_PROCESS_NOT_TWO_DEVICES", message: analysis.signature.message, mlDsa87: analysis.signature.mlDsa87, slhDsa: analysis.signature.slhDsa }, message: analysis.bundleDigest });
-      const ml = analysis.signature?.mlDsa87?.status || "missing";
-      const slh = analysis.signature?.slhDsa?.status || "missing";
+      const body = await call({ op: "verify-report", proof: { type: signature.type, postQuantum: true, deal: "ONE_PROCESS_NOT_TWO_DEVICES", message: signature.message, mlDsa87: signature.mlDsa87, slhDsa: signature.slhDsa }, message: bundleDigest });
+      const ml = signature.mlDsa87?.status || "missing";
+      const slh = signature.slhDsa?.status || "missing";
       setVerifyText(body.ok
-        ? `Verify rechecked the report signature over ${analysis.bundleDigest}. Repository ${analysis.repository || "unknown"}. Head ${clip(analysis.headSha, 12) || "not named"}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. The pair matches this bundle.`
-        : `Verify refused ${analysis.bundleDigest}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. ${body.detail || "The pair does not match."}`);
+        ? `Verify rechecked the report signature over ${bundleDigest}. Repository ${repository || "unknown"}. Head ${clip(headSha, 12) || "not named"}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. The pair matches this bundle.`
+        : `Verify refused ${bundleDigest}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. ${body.detail || "The pair does not match."}`);
     });
   }
 
@@ -270,14 +300,16 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   }
 
   async function signSubject(mode: "new" | "both" | "hybrid", ledger: string) {
+    if (!analysis) throw new Error("No report is loaded.");
+    const current = analysis;
     const { createCat5Signer, makeCat5, verifyCat5 } = await import("@/lib/models/models.mjs");
     const signer = createCat5Signer();
     const subject = {
       v: `qv-ag-${mode}@1`,
-      bundle: analysis.bundleDigest,
-      repository: analysis.repository || "",
-      decision: analysis.consensus?.decision || "",
-      head: analysis.headSha || "",
+      bundle: current.bundleDigest,
+      repository: current.repository || "",
+      decision: current.consensus?.decision || "",
+      head: current.headSha || "",
       ledger,
     };
     const pair = makeCat5(signer, subject);
@@ -296,8 +328,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         const anchor = next.chainAnchor;
         const hits = quantumHits(analysis);
         const reports = analysis.reports || [];
-        const inv = reports.find((r: any) => r.model === "inventory");
-        const surf = reports.find((r: any) => r.model === "surface");
+        const inv = reports.find((r) => r.model === "inventory");
+        const surf = reports.find((r) => r.model === "surface");
         writeSeal("classic", anchor
           ? `Classic for ${next.owner}/${next.repository}, decision ${next.decision}, head ${clip(next.headCommitSha, 12)}. Inventory hits: ${inv?.findings?.length ?? 0}. Surface hits: ${surf?.findings?.length ?? 0}. Quantum inventory: ${hits}. Hedera topic ${anchor.topicId} sequence ${anchor.sequence}. Transaction ${anchor.transactionId}. Digest ${clip(anchor.evidenceDigest, 28)}. Source text was not written. This click did not attach ML-DSA-87 or SLH-DSA bytes.`
           : `Classic for ${analysis.repository} returned no Hedera sequence. Quantum inventory: ${hits}.`);
@@ -315,7 +347,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       }
       const signed = await signSubject("new", "");
       const reports = analysis.reports || [];
-      const inv = reports.find((r: any) => r.model === "inventory");
+      const inv = reports.find((r) => r.model === "inventory");
       writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. The signed ledger field is empty. Hedera was not called. ${signed.checked.detail}`);
     });
   }
@@ -336,7 +368,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       }
       const signed = await signSubject("both", "");
       const reports = analysis.reports || [];
-      const total = reports.reduce((n: number, r: any) => n + (r.findings?.length || 0), 0);
+      const total = reports.reduce((n: number, r) => n + (r.findings?.length || 0), 0);
       writeSeal("both", `Both ran two separate acts for ${analysis.repository || "this repository"}. ${chain} Total findings across four engines: ${total}. The category-5 pair signs ${analysis.bundleDigest} and the ledger field inside that pair is empty, so it does not name the Hedera sequence. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). ${signed.checked.detail}`);
     });
   }
@@ -365,7 +397,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const signed = await signSubject("hybrid", ledger);
       const namesIt = signed.subject.ledger === ledger && ledger.length > 0;
       const reports = analysis.reports || [];
-      const inv = reports.find((r: any) => r.model === "inventory");
+      const inv = reports.find((r) => r.model === "inventory");
       writeSeal("hybrid", `Hybrid for ${analysis.repository || "this repository"}. ${chain} Inventory findings: ${inv?.findings?.length ?? 0}. The category-5 subject names ${signed.subject.ledger}. That ${namesIt ? "is" : "is not"} the sequence just written. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). Bundle ${analysis.bundleDigest}. ${signed.checked.detail}`);
     });
   }
@@ -685,7 +717,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
             <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
           </div>
           <ul className="mt-4 space-y-4">
-            {(analysis.reports ?? []).map((report: any) => (
+            {(analysis.reports ?? []).map((report) => (
               <li key={report.requestId} className="list-none border-t border-line pt-3">
                 <p className="font-serif text-lg">{report.name || report.model} · {report.decision}</p>
                 <p className="mt-1 text-sm">{report.brief?.paragraph}</p>

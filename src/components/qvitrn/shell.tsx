@@ -162,6 +162,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-4" aria-label="Main">
           {top("/", "Home")}
           {top("/rails", "Three rails", "Preview, Sepolia, testnet. Indexed hashes only.")}
+          {top("/bridge", "Post-quantum bridge", "One sealed intent on all three rails. Different test units. Not atomic.")}
           {group(
             "start",
             "Get started",

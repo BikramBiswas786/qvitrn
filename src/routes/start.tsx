@@ -7,7 +7,7 @@ import { FaucetPanel, useUserWallet, WalletBar } from "@/components/qvitrn/quick
 import { runRecipe } from "@/lib/qvitrn/recipe-runner";
 import { EvidenceLinks } from "@/components/qvitrn/evidence";
 import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
-import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
+import { MidnightWallet, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
 import { postRail, readSeat, sha384Hex, SEATS, type Seat } from "@/lib/rail/client";
 
 const MIDNIGHT_WHAT: Record<string, string> = {
@@ -47,12 +47,19 @@ function StartPage() {
   const [runs, setRuns] = useState<Record<string, Run>>({});
   const [allBusy, setAllBusy] = useState(false);
   const [seat, setSeat] = useState<Seat>(SEATS[0]);
+  const [walletOn, setWalletOn] = useState(false);
 
   useEffect(() => {
     const sync = () => setSeat(readSeat());
     sync();
     window.addEventListener("qvitrn-seat", sync);
-    return () => window.removeEventListener("qvitrn-seat", sync);
+    const syncWallet = () => setWalletOn(midnightWalletConnected());
+    syncWallet();
+    window.addEventListener("qvitrn-midnight-wallet", syncWallet);
+    return () => {
+      window.removeEventListener("qvitrn-seat", sync);
+      window.removeEventListener("qvitrn-midnight-wallet", syncWallet);
+    };
   }, []);
 
   const hedera = seat.chain === "hedera";
@@ -62,7 +69,17 @@ function StartPage() {
     setRuns((prev) => ({ ...prev, [id]: { state: "running", step: `Writing ${name} on ${network}` } }));
     try {
       const digest = await sha384Hex(`${id}|${seat.chain}|${name}|${Date.now()}`);
-      const result = await postRail({ action: "anchor", kind: id, label: name, digest });
+      if (seat.chain === "midnight") {
+        const walletResult = await submitAnchorFromWallet(digest);
+        setRuns((prev) => ({
+          ...prev,
+          [id]: walletResult.ok
+            ? { state: "ok", tx: walletResult.tx, url: walletResult.url, result: { ok: true, detail: walletResult.detail, evidence: [] } }
+            : { state: "fail", error: walletResult.detail },
+        }));
+        return;
+      }
+      const result = await postRail({ action: "anchor", kind: id, label: name, digest, amount: 1 });
       setRuns((prev) => ({
         ...prev,
         [id]: result.ok
@@ -103,8 +120,8 @@ function StartPage() {
     setAllBusy(false);
   }
 
-  const ready = hedera ? Boolean(status?.onboarded && status.accountId) : true;
-  const step = hedera ? (!evm ? 1 : !ready ? 2 : 3) : 3;
+  const ready = hedera ? Boolean(status?.onboarded && status.accountId) : seat.chain === "midnight" ? walletOn : true;
+  const step = hedera ? (!evm ? 1 : !ready ? 2 : 3) : seat.chain === "midnight" ? (walletOn ? 3 : 1) : 3;
   const passed = Object.values(runs).filter((r) => r.state === "ok").length;
 
   return (
@@ -147,8 +164,8 @@ function StartPage() {
             </p>
             <p className="mt-4 text-lg leading-relaxed">
               {seat.chain === "midnight"
-                ? "Press Run to ask Midnight Preview for one native transfer of that service's digest. Open the service page to cut the epoch first: ML-DSA-65, SLH-DSA-SHA2-128s, an ML-KEM-768 wrap, and a one-time SHA-256 chain. A link appears only after the indexer lists the transfer. There is no token on this seat."
-                : "Press Run and this desk submits that action on Starknet Sepolia. A link appears only after Sepolia lists the transaction. The post-quantum signature stays in this browser."}
+                ? "Press Run only after Lace or 1AM is connected. That wallet sends one native Preview transfer. The commitment cell is deployed and publicly readable. It stores a SHA-256. It does not verify ML-DSA. There is no product token on this seat."
+                : "Press Run and the desk account, not your wallet, submits that action on Starknet Sepolia. The transfer is 1 raw unit unless a later request names another whole number from 1 to 100. A link appears only after Sepolia lists the transaction. The post-quantum signature stays in this browser. The desk key is what Starknet checks."}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-muted">
               {seat.chain === "midnight"

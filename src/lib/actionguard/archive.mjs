@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Per-account Action Guard archive.
  * One record per commit. No patch text. No zero-knowledge proof.

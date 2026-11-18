@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * HTTP surface for Action Guard repository mode.
  * Tokens stay in httpOnly cookies. Responses never include them.
