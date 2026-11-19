@@ -2,7 +2,7 @@
   "v": "qvitrn/midnight-executions@1",
   "network": "preview",
   "address": "mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz",
-  "note": "Each row is one indexed Midnight Preview extrinsic. It spends 1 raw unit of native tNIGHT from the desk address and creates 1 raw unit back to the same address. The fee is DUST from that address. The statement SHA-256 is not a field inside the extrinsic. Compact epoch-commit is deployed at 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17 and stores SHA-256 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b (block 163610, storedMatches true). That cell does not verify ML-DSA. A later 1 raw-unit self-transfer is indexed at 1353b4da2a16fcd9f994674a985dc055b41eee18c2865e9566bca77d5439d8a0 (block 168013). Not mainnet.",
+  "note": "Each row is one indexed Midnight Preview extrinsic. It spends 1 raw unit of native tNIGHT from the desk address and creates 1 raw unit back to the same address. The fee is DUST from that address. The statement SHA-256 is not a field inside the extrinsic. Compact epoch-commit is deployed at 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17 and stores SHA-256 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b (block 163610, storedMatches true). That digest is SHA-256 of the UTF-8 sentence in midnight-commitment.json, newline included. It is not a seal JSON and not an epoch statement. The source is public at /papers/epoch-commit.compact and was not recompiled in this repository. That cell does not verify ML-DSA. A later 1 raw-unit self-transfer is indexed at 1353b4da2a16fcd9f994674a985dc055b41eee18c2865e9566bca77d5439d8a0 (block 168013). Not mainnet.",
   "count": 32,
   "systems": [
     {

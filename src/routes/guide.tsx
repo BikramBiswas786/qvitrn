@@ -87,8 +87,8 @@ function GuidePage() {
       ? [
           ["1. Run without a wallet", "Open Start and press Run, or open Seal and press Cut epoch. This browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s. Download the public JSON."],
           ["2. Check it", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
-          ["3. Allowlist", "Open Membership. Enroll leaves. Prove once. Download the public receipt. Your checker posts the verifier pack to /api/membership. Preview has not checked this proof. The Compact source is published and not deployed."],
-          ["4. Optional wallet", "Lace or 1AM on a desktop browser, API 4, network Preview. Connect from the button. Faucet and Generate DUST happen in the wallet. A phone cannot inject the extension. Zero DUST means the transfer is not sent."],
+          ["3. Allowlist", "Open Membership. Enroll leaves. Prove once. Download the public receipt. Your checker posts the verifier pack to /api/membership. Preview has not checked this proof. The Compact source is public at /papers/member-allowlist.compact. It is not compiled here and it has no Preview address."],
+          ["4. Optional wallet", "Lace or 1AM, API 4, network Preview. Connect from the button. Or paste a 24-word phrase to read the public tNIGHT balance. The phrase stays in the tab and does not submit. Generate DUST in the wallet. The commitment contract stores SHA-256 of one sentence, not a seal JSON. The source is public at /papers/epoch-commit.compact."],
         ]
       : [
           ["1. This seat", "The bar says Starknet Sepolia. Nothing here is mainnet."],

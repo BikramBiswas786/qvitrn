@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
-import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
+import { accountFromPhrase, createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
+import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
+import { readUnshielded } from "@/lib/midnight/preview-balance.mjs";
 
 const FAUCET = "https://midnight-tmnight-preview.nethermind.dev/";
 const SPECK = 10n ** 15n;
@@ -89,6 +91,123 @@ async function readView(api: Connected, wallet: Found, networkId: string): Promi
     makeTransfer: typeof api.makeTransfer === "function",
     submitTransaction: typeof api.submitTransaction === "function",
   };
+}
+
+type PublicBalance = {
+  ok: boolean;
+  detail: string;
+  night?: string;
+  raw?: string;
+  registeredForDust?: boolean;
+  tx?: string;
+  block?: number;
+  url?: string;
+};
+
+function CommitmentFacts() {
+  return (
+    <section className="mt-3 border border-line p-3 text-sm" data-testid="midnight-commitment">
+      <p className="font-serif text-lg">What the contract stores</p>
+      <p className="mt-1">
+        Preview contract <span className="break-all font-mono text-xs">{COMMITMENT.address}</span> stores one 32-byte digest.
+        The circuit named <span className="font-mono">commit</span> writes the bytes the caller passes. It does not hash a seal JSON, and it does not verify ML-DSA.
+      </p>
+      <p className="mt-2">The indexed call at block {COMMITMENT.block} stored SHA-256 of this sentence, with the newline, and of nothing else:</p>
+      <p className="mt-1 whitespace-pre-wrap border border-line bg-paper p-2 font-mono text-xs">{COMMITMENT.sentence}</p>
+      <p className="mt-2 break-all font-mono text-xs">{COMMITMENT.sha256}</p>
+      <p className="mt-2">
+        That is not the whole seal JSON. An epoch statement is a different SHA-256. Its preimage is the domain <span className="font-mono">qvitrn/midnight-epoch@1</span>, then the message, both public keys, both signatures, and the KEM public key and ciphertext. Each of those is prefixed with its length. The downloaded JSON file is not the preimage. The cell above does not hold an epoch statement. A native tNIGHT transfer does not put either hash inside the extrinsic.
+      </p>
+      <p className="mt-2">
+        The Compact source is public: <a className="underline" href={COMMITMENT.source}>epoch-commit.compact</a> and <a className="underline" href={COMMITMENT.memberSource}>member-allowlist.compact</a>.
+        The recorded cell is <a className="underline" href={COMMITMENT.evidence}>midnight-commitment.json</a>.
+        This repository did not recompile those sources, so the bytecode on Preview is not proven identical to the file by a build here.
+        Compact persistentHash is SHA-256. The membership desk on this site uses a different SHA-256 and is not that circuit.
+      </p>
+      <p className="mt-2">
+        <a className="underline" href={`https://preview.midnightexplorer.com/tx/${COMMITMENT.callTx}`} target="_blank" rel="noreferrer">Indexed call {COMMITMENT.callTx.slice(0, 16)}…</a>
+      </p>
+    </section>
+  );
+}
+
+function PhraseAccount() {
+  const [phrase, setPhrase] = useState("");
+  const [lookup, setLookup] = useState("");
+  const [opened, setOpened] = useState("");
+  const [row, setRow] = useState<PublicBalance | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
+
+  async function show(address: string) {
+    const next = (await readUnshielded(address)) as PublicBalance;
+    setRow(next);
+    setNote(next.detail);
+  }
+
+  async function openPhrase() {
+    setBusy("phrase");
+    setNote("");
+    setRow(null);
+    try {
+      const account = await accountFromPhrase(phrase);
+      setPhrase("");
+      setOpened(account.address);
+      setLookup(account.address);
+      await show(account.address);
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "The phrase did not open an account. Nothing was sent.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function readTyped() {
+    setBusy("lookup");
+    setNote("");
+    setOpened("");
+    try {
+      await show(lookup.trim());
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function forget() {
+    setPhrase("");
+    setOpened("");
+    setRow(null);
+    setNote("Cleared from this page. If you imported the same phrase into Lace or 1AM, that copy is still in the extension until you remove it there.");
+  }
+
+  return (
+    <div className="mt-3 border border-line p-3" data-testid="midnight-phrase-account">
+      <p className="font-serif text-lg">Open an account the way a wallet does</p>
+      <p className="mt-1">Paste a 24-word Preview phrase, or paste an address that starts with <span className="font-mono">mn_addr_preview</span>. The phrase is used in this tab to derive the address, then the field is cleared. It is not sent to a server. A lookup reads the public indexer only.</p>
+      <label className="mt-2 block text-sm">
+        24-word phrase
+        <textarea className="mt-1 min-h-20 w-full border border-line bg-paper p-2 font-mono text-xs" autoComplete="off" spellCheck={false} value={phrase} onChange={(event) => setPhrase(event.target.value)} />
+      </label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-50" data-testid="midnight-open-phrase" disabled={busy !== "" || phrase.trim() === ""} onClick={() => void openPhrase()}>{busy === "phrase" ? "Opening" : "Open this phrase"}</button>
+        <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={busy !== "" || opened === ""} onClick={forget}>Forget phrase</button>
+      </div>
+      <label className="mt-3 block text-sm">
+        Or look up a public address
+        <input className="mt-1 w-full border border-line bg-paper px-2 py-1 font-mono text-xs" value={lookup} onChange={(event) => setLookup(event.target.value)} spellCheck={false} autoComplete="off" />
+      </label>
+      <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs disabled:opacity-50" data-testid="midnight-lookup-address" disabled={busy !== "" || lookup.trim() === ""} onClick={() => void readTyped()}>{busy === "lookup" ? "Reading Preview" : "Read Preview balance"}</button>
+      {opened ? <p className="mt-2 break-all font-mono text-xs" data-testid="midnight-phrase-address">Account {opened}</p> : null}
+      {row?.ok ? (
+        <div className="mt-2 text-sm" data-testid="midnight-phrase-balance">
+          <p>{row.night} · {row.raw} STAR · DUST registration {row.registeredForDust ? "on" : "off"}</p>
+          {row.url ? <p className="mt-1"><a className="underline" href={row.url} target="_blank" rel="noreferrer">Funding transaction</a>{row.block ? ` · block ${row.block}` : ""}</p> : null}
+          {row.registeredForDust ? null : <p className="mt-1">DUST is not registered, so this page will not send a transfer. Import the phrase into Lace or 1AM, switch to Preview, and press Generate DUST there. Then use Connect above.</p>}
+        </div>
+      ) : null}
+      {note ? <p className="mt-2 text-sm" data-testid="midnight-phrase-note">{note}</p> : null}
+    </div>
+  );
 }
 
 export function midnightWalletConnected(): boolean {
@@ -301,6 +420,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
               </button>
             ))}
           </div>
+          <PhraseAccount />
         </div>
       ) : (
         <div className="mt-3 text-sm" data-testid="midnight-no-wallet">
@@ -326,15 +446,17 @@ export function MidnightWallet({ statement }: { statement?: string }) {
           </ol>
           <p className="mt-2">Seal, Verify, Vault, and Membership still run in this browser with no extension.</p>
           {rejected.length ? <p className="mt-2">An older connector is present ({rejected.map((wallet) => `${wallet.name || wallet.rdns || "wallet"} API ${wallet.apiVersion || "unknown"}`).join(", ")}). This desk connects API major version 4 only.</p> : null}
+          <PhraseAccount />
         </div>
       )}
       <ol className="mt-3 flex flex-col gap-1 text-sm">
-        <li>1. Connect from the button above. The popup has to open from that click. The unshielded address starts with <span className="font-mono">mn_addr_</span>.</li>
+        <li>1. Connect Lace or 1AM from the button. The popup has to open from that click. Or open a 24-word phrase on this page to read the public balance. The phrase does not submit.</li>
         <li>2. Open the <a className="underline" href={FAUCET} target="_blank" rel="noreferrer">Preview faucet</a> and paste that address. The faucet sends test tNIGHT after its own captcha. Q-VITRN does not call the faucet for you. Testnet credit is not money.</li>
         <li>3. In the wallet, press Generate DUST and confirm. Holding tNIGHT does not pay a fee until that generation lands. Then press Refresh balances.</li>
         <li>4. Cutting an epoch in this browser does not need a proof server. A Compact contract call still needs DUST above zero and, for Lace, a proof server on <span className="font-mono">localhost:6300</span>. This page does not start that server.</li>
       </ol>
-      <p className="mt-3 text-sm text-muted">The commitment contract stores a hash. It does not verify the browser ML-DSA signature. Preview is not mainnet. Disconnect clears only this page's memory of the session.</p>
+      <p className="mt-3 text-sm text-muted">Preview is not mainnet. Disconnect clears only this page's memory of an extension session. A phrase opened on this page is not an extension session and cannot submit a transfer from here.</p>
+      <CommitmentFacts />
       {note ? <p className="mt-2 text-sm" data-testid="midnight-wallet-note">{note}</p> : null}
     </section>
   );

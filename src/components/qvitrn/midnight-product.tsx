@@ -380,7 +380,8 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>SLH-DSA-SHA2-128s {seal.slhDsaSha2_128s.verified ? "verified" : "rejected"} · {seal.slhDsaSha2_128s.signatureBytes} bytes</p>
           <p>ML-KEM-768 ciphertext {seal.mlKem768.cipherTextBytes} bytes · secret stays in this tab</p>
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
-          <p className="mt-2 break-all font-mono text-xs">Statement {seal.statement}</p>
+          <p className="mt-2 break-all font-mono text-xs" data-testid="epoch-statement">Statement {seal.statement}</p>
+          <p className="mt-2 text-sm">This hex is the epoch statement. It is not the downloaded JSON, and it is not the digest stored by the commitment contract. That contract stores the SHA-256 of one sentence. The source and the sentence are in the wallet section below.</p>
           <button type="button" className="mt-3 rounded-md border border-line px-3 py-2 font-mono text-xs uppercase" onClick={download}>Download public seal</button>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("lattice")}>Flip lattice byte</button>

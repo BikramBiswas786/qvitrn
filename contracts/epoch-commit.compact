@@ -2,10 +2,14 @@ pragma language_version 0.27;
 
 import CompactStandardLibrary;
 
-// Public commitment only. Compact's persistentHash is SHA-256.
+// Public commitment only.
+// commit(digest) stores the 32 bytes the caller passes. It does not hash a seal JSON.
+// The indexed Preview cell 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17
+// holds SHA-256 of the sentence in public/papers/midnight-commitment.json.
+// That digest is 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b.
 // This circuit does not verify ML-DSA, SLH-DSA, or ML-KEM.
-// Not compiled with toolchain 0.36.1 in this repository.
-// Not deployed. There is no contract address.
+// This file is public at /papers/epoch-commit.compact.
+// It was not recompiled in this repository, so the chain bytecode is not proven identical to this source by a build here.
 
 export ledger statement: Bytes<32>;
 
