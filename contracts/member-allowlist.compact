@@ -1,11 +1,15 @@
-pragma language_version 0.27;
+pragma language_version 0.28.0;
 
 import CompactStandardLibrary;
 
-// Source only. Not compiled in this repository. Not deployed on Preview.
+// Membership allowlist circuit.
 // A member proves a leaf is in the tree without the circuit disclosing which leaf.
 // The nullifier is spent so the same secret cannot pass twice.
 // This circuit does not verify ML-DSA.
+// Compiled with Compact toolchain 0.36.1 (language 0.28.0, runtime 0.21.0).
+// Source is public at /papers/member-allowlist.compact.
+// Build record: /papers/compact-build.json.
+// Not deployed on Preview. Browser rehearsal only until a proof server is available.
 
 export ledger memberTree: HistoricMerkleTree<8, Bytes<32>>;
 export ledger usedNullifiers: Map<Bytes<32>, Boolean>;

@@ -1,4 +1,4 @@
-pragma language_version 0.27;
+pragma language_version 0.28.0;
 
 import CompactStandardLibrary;
 
@@ -8,8 +8,9 @@ import CompactStandardLibrary;
 // holds SHA-256 of the sentence in public/papers/midnight-commitment.json.
 // That digest is 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b.
 // This circuit does not verify ML-DSA, SLH-DSA, or ML-KEM.
-// This file is public at /papers/epoch-commit.compact.
-// It was not recompiled in this repository, so the chain bytecode is not proven identical to this source by a build here.
+// Compiled with Compact toolchain 0.36.1 (language 0.28.0, runtime 0.21.0).
+// Source is public at /papers/epoch-commit.compact.
+// Build record: /papers/compact-build.json.
 
 export ledger statement: Bytes<32>;
 
