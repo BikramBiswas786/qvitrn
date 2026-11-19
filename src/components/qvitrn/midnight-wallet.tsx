@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
+import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
 
 const FAUCET = "https://midnight-tmnight-preview.nethermind.dev/";
 const SPECK = 10n ** 15n;
@@ -144,6 +145,8 @@ export function MidnightWallet({ statement }: { statement?: string }) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [signed, setSigned] = useState("");
+  const [browserWallet, setBrowserWallet] = useState<{ phrase: string; address: string } | null>(null);
+  const [browserNote, setBrowserNote] = useState("");
 
   useEffect(() => {
     const scan = () => {
@@ -247,6 +250,20 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     }
   }
 
+  async function makeBrowserWallet() {
+    setBusy("browser");
+    setBrowserNote("");
+    try {
+      const next = await createPreviewWallet();
+      setBrowserWallet(next);
+      setBrowserNote("Phrase created in this tab. Copy it now. Import it into Lace or 1AM, switch that wallet to Preview, reload, then press Connect. This page cannot inject the extension for you.");
+    } catch (cause) {
+      setBrowserNote(cause instanceof Error ? cause.message : "The browser wallet could not be created.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   const dustEmpty = view?.dustSpeck === 0n;
 
   return (
@@ -288,6 +305,19 @@ export function MidnightWallet({ statement }: { statement?: string }) {
       ) : (
         <div className="mt-3 text-sm" data-testid="midnight-no-wallet">
           <p>No compatible wallet is injected. This is not a failed signature and nothing was submitted.</p>
+          <div className="mt-3 border border-line p-3" data-testid="midnight-browser-wallet">
+            <p className="font-serif text-lg">1. Create a Preview wallet in this browser</p>
+            <p className="mt-1">24 words. The unshielded address is for the Preview faucet. The phrase is the secret. This page does not send it anywhere.</p>
+            <button type="button" className="mt-2 min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-50" disabled={busy !== ""} onClick={() => void makeBrowserWallet()}>{busy === "browser" ? "Creating" : "Create a Preview wallet"}</button>
+            {browserWallet ? (
+              <div className="mt-2 break-all font-mono text-xs">
+                <p data-testid="midnight-browser-address">{browserWallet.address}</p>
+                <p className="mt-2" data-testid="midnight-browser-phrase">{browserWallet.phrase}</p>
+              </div>
+            ) : null}
+            {browserNote ? <p className="mt-2">{browserNote}</p> : null}
+          </div>
+          <p className="mt-3 font-serif text-lg">2. Import it into Lace or 1AM, then connect</p>
           <ol className="mt-2 flex flex-col gap-1">
             <li>1. On desktop Chrome or Edge, install <a className="underline" href="https://www.lace.io/" target="_blank" rel="noreferrer">Lace</a> (<span className="font-mono">io.lace.wallet</span>) or 1AM (<span className="font-mono">com.midnight.1am</span>).</li>
             <li>2. In that wallet, switch the network to Midnight Preview.</li>

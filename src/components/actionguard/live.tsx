@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
+import { useSeat } from "@/components/qvitrn/seat-bar";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
 type Finding = { id?: string; path?: string; line?: number | string };
@@ -117,6 +118,8 @@ function noteHeld(account: string, item: Evidence) {
 }
 
 export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
+  const seat = useSeat();
+  const localSeat = seat.chain !== "hedera";
   const [status, setStatus] = useState<Status | null>(null);
   const [note, setNote] = useState(deskId ? "This repository desk has no GitHub connection yet." : "Open a repository desk before connecting GitHub.");
   const [repos, setRepos] = useState<Repo[]>([]);
@@ -319,6 +322,10 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function sealClassic() {
     await run("classic", async () => {
+      if (localSeat) {
+        writeSeal("classic", "Classic stays in this browser on this seat. No topic was called.");
+        return;
+      }
       if (!analysis?.bundleDigest) {
         writeSeal("classic", "Classic has no report. Analyze first. Verify this bundle stays the report check.");
         return;
@@ -331,8 +338,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         const inv = reports.find((r) => r.model === "inventory");
         const surf = reports.find((r) => r.model === "surface");
         writeSeal("classic", anchor
-          ? `Classic for ${next.owner}/${next.repository}, decision ${next.decision}, head ${clip(next.headCommitSha, 12)}. Inventory hits: ${inv?.findings?.length ?? 0}. Surface hits: ${surf?.findings?.length ?? 0}. Quantum inventory: ${hits}. Hedera topic ${anchor.topicId} sequence ${anchor.sequence}. Transaction ${anchor.transactionId}. Digest ${clip(anchor.evidenceDigest, 28)}. Source text was not written. This click did not attach ML-DSA-87 or SLH-DSA bytes.`
-          : `Classic for ${analysis.repository} returned no Hedera sequence. Quantum inventory: ${hits}.`);
+          ? `Classic for ${next.owner}/${next.repository}, decision ${next.decision}, head ${clip(next.headCommitSha, 12)}. Inventory hits: ${inv?.findings?.length ?? 0}. Surface hits: ${surf?.findings?.length ?? 0}. Quantum inventory: ${hits}. Topic ${anchor.topicId} sequence ${anchor.sequence}. Transaction ${anchor.transactionId}. Digest ${clip(anchor.evidenceDigest, 28)}. Source text was not written. This click did not attach ML-DSA-87 or SLH-DSA bytes.`
+          : `Classic for ${analysis.repository} returned no sequence. Quantum inventory: ${hits}.`);
       } catch (error) {
         writeSeal("classic", `Classic did not anchor. ${error instanceof Error ? error.message : "The request failed."}`);
       }
@@ -348,12 +355,16 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const signed = await signSubject("new", "");
       const reports = analysis.reports || [];
       const inv = reports.find((r) => r.model === "inventory");
-      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. The signed ledger field is empty. Hedera was not called. ${signed.checked.detail}`);
+      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. The signed ledger field is empty. No topic was called. ${signed.checked.detail}`);
     });
   }
 
   async function sealBoth() {
     await run("both", async () => {
+      if (localSeat) {
+        writeSeal("both", "Both stays in this browser on this seat. The category-5 pair can still be signed here. No topic was called.");
+        return;
+      }
       if (!analysis?.bundleDigest) {
         writeSeal("both", "Both has no report. Analyze first.");
         return;
@@ -362,19 +373,23 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       try {
         const next = await anchorEvidence();
         const anchor = next.chainAnchor;
-        chain = anchor ? `Hedera ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.` : "Hedera returned no sequence.";
+        chain = anchor ? `Topic ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.` : "The topic returned no sequence.";
       } catch (error) {
-        chain = `Hedera refused: ${error instanceof Error ? error.message : "anchor failed"}.`;
+        chain = `The topic refused: ${error instanceof Error ? error.message : "anchor failed"}.`;
       }
       const signed = await signSubject("both", "");
       const reports = analysis.reports || [];
       const total = reports.reduce((n: number, r) => n + (r.findings?.length || 0), 0);
-      writeSeal("both", `Both ran two separate acts for ${analysis.repository || "this repository"}. ${chain} Total findings across four engines: ${total}. The category-5 pair signs ${analysis.bundleDigest} and the ledger field inside that pair is empty, so it does not name the Hedera sequence. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). ${signed.checked.detail}`);
+      writeSeal("both", `Both ran two separate acts for ${analysis.repository || "this repository"}. ${chain} Total findings across four engines: ${total}. The category-5 pair signs ${analysis.bundleDigest} and the ledger field inside that pair is empty, so it does not name a sequence. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). ${signed.checked.detail}`);
     });
   }
 
   async function sealHybrid() {
     await run("hybrid", async () => {
+      if (localSeat) {
+        writeSeal("hybrid", "Hybrid stays in this browser on this seat. No topic was called.");
+        return;
+      }
       if (!analysis?.bundleDigest) {
         writeSeal("hybrid", "Hybrid has no report. Analyze first.");
         return;
@@ -385,11 +400,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         const next = await anchorEvidence();
         const anchor = next.chainAnchor;
         if (!anchor?.sequence) {
-          writeSeal("hybrid", `Hybrid stopped. Hedera did not return a sequence, so no category-5 pair was made. ${analysis.repository || ""} ${analysis.bundleDigest}`);
+          writeSeal("hybrid", `Hybrid stopped. No sequence came back, so no category-5 pair was made. ${analysis.repository || ""} ${analysis.bundleDigest}`);
           return;
         }
         ledger = `${anchor.topicId}#${anchor.sequence}`;
-        chain = `Hedera ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.`;
+        chain = `Topic ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.`;
       } catch (error) {
         writeSeal("hybrid", `Hybrid stopped before signing. ${error instanceof Error ? error.message : "Anchor failed."}`);
         return;
@@ -561,7 +576,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         Permissions: contents read, pull requests write (a review only when you press Approve), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
       </p>
       <p className="mt-2 text-sm">
-        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk. Secret patch text is dropped before it is hashed. Hedera receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures.
+        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk. Secret patch text is dropped before it is hashed. {localSeat ? "This seat keeps the decision in this browser. A topic write is not part of this desk." : "The topic receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures."}
       </p>
       {status?.connected && status.account ? <DeskNotices account={status.account} /> : null}
       {!!repos.length && (
@@ -684,7 +699,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. Approve commit writes the report to Hedera and publishes a check. Approve pull request posts a GitHub review when a pull request is selected. Allow merge records the allowance on chain and does not press GitHub’s merge button. A secret path and a critical finding refuse the allowance.
+        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. {localSeat ? "Approve commit signs the report in this browser. It does not publish a topic record." : "Approve commit writes the report to the topic and publishes a check."} Approve pull request posts a GitHub review when a pull request is selected. Allow merge records the allowance and does not press GitHub’s merge button. A secret path and a critical finding refuse the allowance.
       </p>
       {analysis && (
         <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
@@ -738,7 +753,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
         <p className="mt-2 text-sm">
-          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored and never written to the chain — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. Hedera HCS is the ordered log. A database (when DATABASE_URL is set) is the years-long index. Writing to Hedera is opt-in because the ledger is public and permanent. Midnight could sit beside it for a zero-knowledge option, but its proofs are not post-quantum.
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {localSeat ? "On this seat the signed record stays in this browser." : "The topic is the ordered log. A database, when DATABASE_URL is set, is the years-long index. Writing is opt-in because the ledger is public and permanent."}
         </p>
         <p className="mt-2 text-sm">{archiveNote}</p>
         {archive.length === 0 ? (
@@ -789,10 +804,10 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
             <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus} · category 5</dd>
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
-            <dt className="font-mono text-xs text-muted">Hedera proof</dt>
+            <dt className="font-mono text-xs text-muted">{localSeat ? "Seat record" : "Topic proof"}</dt>
             <dd>{evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : "not anchored"}</dd>
             {evidence.chainAnchor && <>
-              <dt className="font-mono text-xs text-muted">HCS record</dt><dd>{evidence.chainAnchor.topicId} #{evidence.chainAnchor.sequence} · <a className="underline" href={evidence.chainAnchor.mirrorUrl}>mirror record</a></dd>
+              <dt className="font-mono text-xs text-muted">Topic record</dt><dd>{evidence.chainAnchor.topicId} #{evidence.chainAnchor.sequence} · <a className="underline" href={evidence.chainAnchor.mirrorUrl}>mirror record</a></dd>
               <dt className="font-mono text-xs text-muted">Evidence digest</dt><dd className="break-all font-mono text-xs">{evidence.chainAnchor.evidenceDigest}</dd>
             </>}
           </dl>

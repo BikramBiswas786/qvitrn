@@ -19,15 +19,15 @@ function RecoveryRoute() {
             <strong>What this page does.</strong> It runs a local guardian-recovery rehearsal on synthetic data in this browser.
           </li>
           <li className="border border-line px-3 py-2">
-            <strong>What you need.</strong> This browser. No Midnight seed, no GitHub account, and no balance.
+            <strong>What you need.</strong> This browser. No GitHub account, and no balance.
           </li>
           <li className="border border-line px-3 py-2">
             <strong>What you get.</strong> A report and files you can download. Role notes stay in this browser under the rehearsal label. Nothing is sent as a customer restore.
           </li>
         </ul>
         <ul className="mt-3 list-disc pl-5 text-sm">
-          <li>It does not recover a Midnight wallet seed or a Lace / 1AM phrase.</li>
-          <li>It does not move tNIGHT, HBAR, STRK, or any test credit.</li>
+          <li>{seat.chain === "midnight" ? "It does not recover a Lace or 1AM phrase." : "It does not recover a wallet seed."}</li>
+          <li>{seat.chain === "midnight" ? "It does not move tNIGHT." : seat.chain === "starknet" ? "It does not move a Sepolia unit." : "It does not move HBAR or QVUSD."}</li>
           <li>A production deployment would still need separate devices, a real provider, and an operator you trust. This page is not that deployment.</li>
         </ul>
         <p className="mt-3 text-sm">

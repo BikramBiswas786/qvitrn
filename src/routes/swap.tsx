@@ -123,19 +123,41 @@ function SwapPage() {
     }
   }
 
+  if (seat.chain === "midnight") {
+    return (
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-10" data-page="swap">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Midnight Preview</p>
+        <h1 className="font-serif text-4xl">This seat has no token swap.</h1>
+        <ul className="grid gap-2 text-sm sm:grid-cols-3">
+          <li className="border border-line px-3 py-2"><strong>What this page does.</strong> It tells you this seat does not sell a token.</li>
+          <li className="border border-line px-3 py-2"><strong>What you need.</strong> Nothing. A Preview wallet only if you later ask for a transfer.</li>
+          <li className="border border-line px-3 py-2"><strong>What you get.</strong> The epoch tools on Seal and Membership. A transfer link only after a connected wallet sends one.</li>
+        </ul>
+        <p className="text-sm">Open Start and press Run to cut an epoch in this browser. The faucet and Generate DUST happen in Lace or 1AM, not on this page.</p>
+      </main>
+    );
+  }
+  if (seat.chain === "starknet") {
+    return (
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-10" data-page="swap">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Starknet Sepolia</p>
+        <h1 className="font-serif text-4xl">This seat has no token swap.</h1>
+        <p className="text-sm">Open Start and press Run. The desk account submits on Sepolia. This page does not sell a token.</p>
+      </main>
+    );
+  }
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10" data-page="swap">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Testnet</p>
-        <h1 className="mt-2 font-serif text-4xl">{seat.chain === "midnight" ? "Midnight has no QVUSD swap" : seat.chain === "starknet" ? "Sepolia rail, not the Hedera swap" : "Swap HBAR for QVUSD in one transaction"}</h1>
+        <h1 className="mt-2 font-serif text-4xl">Swap HBAR for QVUSD in one transaction</h1>
         <p className="mt-2 text-sm text-muted">Testnet credit for the desk services. Visible on every product page.</p>
         <p className="mt-4 text-lg leading-relaxed">
           A judge or a developer who already has testnet HBAR can buy the test token here. {paper.qvusdPerHbar} QVUSD per 1 HBAR.
           One transaction. If the contract cannot pay, the transaction reverts and the HBAR stays in the wallet.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          Pick the person in the bar. Person 1 swaps on Midnight Preview, Person 2 on Starknet Sepolia, Person 3 on Hedera testnet.
-          A receipt link is shown only after that network lists the transaction. Nothing is mainnet.{" "}
+          A receipt link is shown only after the network lists the transaction. Nothing is mainnet.{" "}
           <Link className="underline" to="/rails">Verified hashes</Link>
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted">
@@ -149,11 +171,7 @@ function SwapPage() {
       <section className="flex flex-col gap-3 border border-line p-4">
         <h2 className="font-serif text-2xl">Swap on {seat.name}'s chain</h2>
         <p className="text-sm">
-          {seat.chain === "midnight"
-            ? "There is no Midnight token to buy here. The button asks the connected Preview wallet for one native transfer. It is not a swap, not QVUSD, and not a market. Use the faucet on Start for tNIGHT. If no wallet is connected, or DUST is zero, the page tells you that instead of pretending a trade happened."
-            : seat.chain === "starknet"
-              ? "This moves 1 raw unit of the Sepolia QVUSD rail from the desk account. It is not the Hedera token and it is not atomic with the other rails."
-              : "Hedera writes the receipt on topic 0.0.11345042. The HBAR purchase below still buys token 0.0.11345194. That purchase is one Hedera transaction, not a cross-chain settlement."}
+          Hedera writes the receipt on topic 0.0.11345042. The HBAR purchase below buys token 0.0.11345194. That purchase is one Hedera transaction.
         </p>
         <button type="button" className="min-h-11 w-fit bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={railBusy} onClick={() => void railSwap()}>
           {railBusy ? "Waiting for the chain" : `Execute swap on ${seat.chain}`}
@@ -181,7 +199,7 @@ function SwapPage() {
         <p className="text-sm">
           If this wallet has never held QVUSD, associate token {TOKEN_ID} first. Then swap 1 HBAR for {paper.qvusdPerHbar} QVUSD.
         </p>
-        {seat.chain !== "hedera" ? <p className="text-sm">These two buttons are the Hedera token path. They stay off until the bar says Person 3 and a Hedera wallet is connected. They do not move Midnight tNIGHT or Sepolia units.</p> : !w.evm ? <p className="text-sm">Connect a Hedera wallet before associating or swapping. The buttons stay off until that wallet is here.</p> : null}
+        {!w.evm ? <p className="text-sm">Connect a wallet before associating or swapping. The buttons stay off until that wallet is here.</p> : null}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="min-h-11 border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={seat.chain !== "hedera" || !w.evm || busy} title={seat.chain !== "hedera" ? "Switch to Person 3, Hedera testnet" : !w.evm ? "Connect a Hedera wallet first" : "Associate QVUSD"} onClick={() => void associate()}>
             Associate QVUSD

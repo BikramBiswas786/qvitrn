@@ -158,7 +158,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {top("/demos", "Demos", "One mechanism at a time")}
           {top("/action-guard", "Action Guard", "Synthetic demo, or a repository desk")}
           {top("/recovery", "Recovery Lab", "Local rehearsal. Not a wallet restore.")}
-          {top("/rails", "Chain rails", "Preview, Sepolia, and Hedera testnet")}
+          {top("/rails", "Chain rails", seat.chain === "midnight" ? "Preview rail" : seat.chain === "starknet" ? "Sepolia rail" : "Hedera testnet rail")}
           {top("/bridge", "Post-quantum bridge", "Application-level. Not atomic. Not trustless.")}
           {top("/evidence", "Evidence", "What is proven, and what is not")}
           {group(

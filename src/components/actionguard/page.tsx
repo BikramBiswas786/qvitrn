@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { dispatch, packageForAction, seedDesk, verifyPackage, type Command, type Desk } from "@/lib/actionguard/core.mjs";
+import { useSeat } from "@/components/qvitrn/seat-bar";
 import { ModelPanel } from "@/components/models/model-panel";
 import { DeskLogin } from "@/components/actionguard/desk-login";
 import { PENDING_KEY } from "@/lib/actionguard/gate.mjs";
@@ -8,6 +9,7 @@ const TABS = ["Inbox", "Detail", "Policy", "Registry", "Timeline", "Evidence", "
 type Tab = (typeof TABS)[number];
 
 export function ActionGuardPage() {
+  const seat = useSeat();
   const [desk, setDesk] = useState<Desk>(() => seedDesk());
   const [tab, setTab] = useState<Tab>("Inbox");
   const [note, setNote] = useState("Start with the safe walkthrough on src/receipt.ts. It ends MOCK_STAGED on the mock provider. No repository is written.");
@@ -129,7 +131,7 @@ export function ActionGuardPage() {
         </ul>
         <dl className="mt-3 grid gap-1 text-sm sm:grid-cols-[8rem_1fr]">
           <dt className="font-mono text-xs text-muted">Classic</dt>
-          <dd>Not submitted. No Hedera transaction id. Topic would be 0.0.11345042.</dd>
+          <dd>{seat.chain === "hedera" ? "Not submitted. No transaction id. Topic would be 0.0.11345042." : "Not submitted. This seat does not write that record from the synthetic desk."}</dd>
           <dt className="font-mono text-xs text-muted">New</dt>
           <dd>Category-5 pair verifies for each path. No ledger.</dd>
           <dt className="font-mono text-xs text-muted">Both</dt>
@@ -250,7 +252,7 @@ export function ActionGuardPage() {
             <li>The category-5 pair is ML-DSA-87 and SLH-DSA-SHA2-256f, one process, not two devices. FROST without that pair does not mock-stage. Neither writes a repository.</li>
             <li>There is no independent security review and no customer commitment. Zero interviews. Zero paid pilots.</li>
             <li>Real-world validation gate remains UNKNOWN until a real buyer, named operator, signed scope, and independent review exist.</li>
-            <li>Hedera account authorization stays classical.</li>
+            <li>{seat.chain === "hedera" ? "The account that pays the network fee still uses a classical key." : "This rehearsal does not authorize an account."}</li>
           </ul>
         </section>
       )}

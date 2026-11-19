@@ -173,7 +173,7 @@ function StartPage() {
           {SEATS.map((item) => (
             <li key={item.id} className={`border px-3 py-2 ${seat.id === item.id ? "border-ink" : "border-line"}`}>
               <p className="font-serif text-lg">{item.name}</p>
-              <p className="mt-1">{item.chain === "midnight" ? "Cut an epoch in this browser. A Preview wallet is optional." : item.chain === "starknet" ? "The desk account submits on Sepolia. Your browser does not have to hold a Starknet wallet." : "Connect a wallet, press Set up, then run a service with test credit."}</p>
+              <p className="mt-1">{seat.id !== item.id ? "Switch to this seat. Its pages stay on their own desk." : item.chain === "midnight" ? "Cut an epoch in this browser. A Preview wallet is optional." : item.chain === "starknet" ? "The desk account submits on Sepolia." : "Connect a wallet, press Set up, then run a service."}</p>
               <button type="button" className="mt-2 min-h-11 border border-ink px-2 font-mono text-xs disabled:opacity-40" disabled={seat.id === item.id} onClick={() => writeSeat(item.id)}>
                 {seat.id === item.id ? "Selected" : `Use ${item.name}`}
               </button>

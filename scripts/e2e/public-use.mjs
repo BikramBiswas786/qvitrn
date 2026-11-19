@@ -103,7 +103,13 @@ check("midnight guide is its own manual", !guide.includes("QVUSD") && guide.incl
 
 await page.goto(`${base}/action-guard`, { waitUntil: "domcontentloaded" });
 await ready(page);
+const guard = await page.locator("main").innerText();
 check("action guard page", (await page.locator("[data-page='action-guard']").count()) === 1);
+check("midnight action guard does not say Hedera", !/hedera/i.test(guard), guard.slice(0, 180));
+await page.goto(`${base}/swap`, { waitUntil: "domcontentloaded" });
+await ready(page);
+const swap = await page.locator("main").innerText();
+check("midnight swap does not say Hedera", !/hedera/i.test(swap) && swap.includes("no token swap"), swap.slice(0, 180));
 await page.goto(`${base}/recovery`, { waitUntil: "domcontentloaded" });
 await ready(page);
 check("recovery page", (await page.locator("[data-page='recovery']").count()) === 1);

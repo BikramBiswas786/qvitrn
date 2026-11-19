@@ -7,7 +7,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Q-VITRN · Seal your files with post-quantum proof" },
-      { name: "description", content: "Lock a file so only you can open it, or prove every byte on a public ledger with an ML-DSA-65 seal. Anyone can verify, even with this site offline. Live on Hedera testnet." },
+      { name: "description", content: "Lock a file so only you can open it, or prove every byte with an ML-DSA-65 seal. Anyone can verify, even with this site offline. Testnet only." },
     ],
   }),
   component: Home,
@@ -276,7 +276,7 @@ function Home() {
             ? "Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card."
             : midnight
               ? "Open Seal and press Cut epoch. Then Anchor. A Preview link appears only after the indexer lists the transfer."
-              : "Do not use the Hedera faucet on this seat. Press Run. One press is one Starknet Sepolia transfer."}
+              : "Press Run. The desk account submits on Sepolia."}
         </p>
         <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">{hedera ? "Start free" : "Open Start"}</Link>
         <p className="font-mono text-[11px]">
