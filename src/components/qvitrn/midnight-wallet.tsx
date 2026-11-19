@@ -158,7 +158,8 @@ function CommitmentFacts() {
     <section className="mt-3 border border-line p-3 text-sm" data-testid="midnight-commitment">
       <p className="font-serif text-lg">What the contract stores</p>
       <p className="mt-1">
-        Preview contract <span className="break-all font-mono text-xs">{COMMITMENT.address}</span> stores one 32-byte digest.
+        Preview contract <span className="break-all font-mono text-xs">{COMMITMENT.address}</span>{" "}
+        <span className="font-mono text-xs" data-testid="legacy-cell-label">legacy build, source match unproven</span> stores one 32-byte digest.
         The circuit named <span className="font-mono">commit</span> writes the bytes the caller passes. It does not hash a seal JSON, and it does not verify ML-DSA.
       </p>
       <p className="mt-2">The indexed call at block {COMMITMENT.block} stored SHA-256 of this sentence, with the newline, and of nothing else:</p>
@@ -170,7 +171,7 @@ function CommitmentFacts() {
       <p className="mt-2">
         The Compact source is public: <a className="underline" href={COMMITMENT.source}>epoch-commit.compact</a> and <a className="underline" href={COMMITMENT.memberSource}>member-allowlist.compact</a>.
         The recorded cell is <a className="underline" href={COMMITMENT.evidence}>midnight-commitment.json</a>.
-        This repository compiles those sources with Compact toolchain 0.36.1. The record is <a className="underline" href={COMMITMENT.build}>compact-build.json</a>.
+        This repository did recompile those sources with Compact toolchain 0.36.1. The record is <a className="underline" href={COMMITMENT.build}>compact-build.json</a>.
         Run <span className="font-mono">node scripts/verify-build.mjs</span> to recompile and check the hashes.
         Address {COMMITMENT.address} is a legacy build, source match unproven. The indexed state contains this sentence's digest. It does not contain the verifier key from the current build. No new cell was deployed, because that needs proof server 9.0.2 and Docker.
       </p>
@@ -393,46 +394,35 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         </div>
       ) : (
         <div className="mt-3">
-          {wallets.length ? (
-            <div className="flex flex-col gap-2">
-              {wallets.map((wallet) => (
-                <button key={wallet.rdns || wallet.name} type="button" className="min-h-11 bg-seal px-3 font-mono text-xs text-seal-ink disabled:opacity-50" data-testid="midnight-connect" disabled={busy !== ""} onClick={() => void connect(wallet)}>{busy === (wallet.rdns || wallet.name) ? "Connecting" : `Connect ${wallet.name || wallet.rdns || "wallet"}`}</button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm">No compatible Midnight wallet is injected. Install Lace or 1AM on desktop Chrome or Edge, switch it to Preview, and reload. Phone browsers cannot inject the extension.</p>
-          )}
-          <button type="button" className="mt-3 min-h-11 border border-line px-3 font-mono text-xs" data-testid="midnight-browser-wallet" disabled={busy !== ""} onClick={() => void makeBrowserWallet()}>{busy === "browser" ? "Creating" : "Create browser Preview wallet"}</button>
-          {browserWallet ? (
-            <div className="mt-2 text-sm" data-testid="midnight-browser-result">
-              <p className="font-serif text-lg">1. Copy this phrase once</p>
-              <p className="mt-1">24 words. The unshielded address is for the Preview faucet. The phrase is the secret. This page does not send it anywhere.</p>
-              <p className="mt-2 break-all font-mono text-xs" data-testid="midnight-browser-address">{browserWallet.address}</p>
-              <p className="mt-2" data-testid="midnight-browser-phrase">{browserWallet.phrase}</p>
-            </div>
+          <p className="text-sm">No compatible wallet injected. Desktop Chrome or Edge only. Phone browsers cannot inject Lace or 1AM.</p>
+          {rejected.length ? (
+            <p className="mt-1 text-sm">Rejected (wrong API version): {rejected.map((w) => w.rdns || w.name).join(", ")}</p>
           ) : null}
-          {browserNote ? <p className="mt-2 text-sm">{browserNote}</p> : null}
-          <p className="mt-3 font-serif text-lg">2. Import it into Lace or 1AM, then connect</p>
-          <ol className="mt-2 flex flex-col gap-1">
-            <li>1. On desktop Chrome or Edge, install <a className="underline" href="https://www.lace.io/" target="_blank" rel="noreferrer">Lace</a> (<span className="font-mono">io.lace.wallet</span>) or 1AM (<span className="font-mono">com.midnight.1am</span>).</li>
-            <li>2. In that wallet, switch the network to Midnight Preview.</li>
-            <li>3. Reload. Every injected connector with API major version 4 gets its own Connect button. A fixed key such as mnLace is not required.</li>
-            <li>4. A phone browser cannot inject a desktop extension, so Connect will not appear there.</li>
-          </ol>
-          <p className="mt-2">Seal, Verify, Vault, and Membership still run in this browser with no extension.</p>
-          {rejected.length ? <p className="mt-2">An older connector is present ({rejected.map((wallet) => `${wallet.name || wallet.rdns || "wallet"} API ${wallet.apiVersion || "unknown"}`).join(", ")}). This desk connects API major version 4 only.</p> : null}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {wallets.map((w) => (
+              <button key={w.rdns || w.name} type="button" className="min-h-11 rounded-md border border-line px-2 py-1 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void connect(w)}>
+                {busy === (w.rdns || w.name) ? "Connecting" : `Connect ${w.name || w.rdns}`}
+              </button>
+            ))}
+            <button type="button" className="min-h-11 rounded-md border border-line px-2 py-1 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void makeBrowserWallet()}>
+              {busy === "browser" ? "Creating" : "Generate desk wallet (one-time phrase)"}
+            </button>
+          </div>
+          {browserWallet ? (
+            <div className="mt-3 border border-line p-2 text-sm" data-testid="browser-wallet">
+              <p>Address {browserWallet.address}</p>
+              <p className="mt-1 break-all font-mono text-xs">Phrase (shown once, never stored): {browserWallet.phrase}</p>
+              <p className="mt-1">{browserNote}</p>
+            </div>
+          ) : browserNote ? <p className="mt-2 text-sm">{browserNote}</p> : null}
         </div>
       )}
-      <ol className="mt-3 flex flex-col gap-1 text-sm">
-        <li>1. Connect Lace or 1AM from the button above. The popup must open from that click. A phone browser cannot inject the desktop extension.</li>
-        <li>2. Open the <a className="underline" href={FAUCET} target="_blank" rel="noreferrer">Preview faucet</a> and paste that address. The faucet sends test tNIGHT after its own captcha. Q-VITRN does not call the faucet for you. Testnet credit is not money.</li>
-        <li>3. In the wallet, press Generate tDUST and confirm. Holding tNIGHT does not pay a fee until that registration lands. Then press Refresh balances.</li>
-        <li>4. Cutting an epoch in this browser does not need a proof server. A Compact contract call still needs DUST above zero and, for Lace, a proof server on <span className="font-mono">localhost:6300</span>. This page does not start that server.</li>
-      </ol>
-      <p className="mt-3 text-sm text-muted">Preview is not mainnet. Disconnect clears only this page's memory of an extension session. Browser-created phrases must be imported into Lace or 1AM to connect and spend. This page never asks you to paste a recovery phrase.</p>
-      <CommitmentFacts />
+      {note ? <p className="mt-2 text-sm">{note}</p> : null}
+      <p className="mt-2 text-sm">
+        Fund tNIGHT at <a className="underline" href={FAUCET} target="_blank" rel="noreferrer">the Preview faucet</a>, then Generate tDUST in the wallet panel. DUST is generated from registered Night UTXOs. First registration is retroactive.
+      </p>
       <ProofServerPanel />
-      {note ? <p className="mt-2 text-sm" data-testid="midnight-wallet-note">{note}</p> : null}
+      <CommitmentFacts />
     </section>
   );
 }
