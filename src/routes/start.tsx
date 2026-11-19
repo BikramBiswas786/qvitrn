@@ -8,6 +8,7 @@ import { runRecipe } from "@/lib/qvitrn/recipe-runner";
 import { EvidenceLinks } from "@/components/qvitrn/evidence";
 import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
 import { MidnightWallet, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
+import { epochSeal } from "@/lib/midnight/epoch.mjs";
 import { postRail, readSeat, sha384Hex, SEATS, writeSeat, type Seat } from "@/lib/rail/client";
 
 const MIDNIGHT_WHAT: Record<string, string> = {
@@ -39,7 +40,7 @@ const MIDNIGHT_WHAT: Record<string, string> = {
 
 export const Route = createFileRoute("/start")({ component: StartPage });
 
-type Run = { state: "idle" | "running" | "ok" | "fail"; step?: string; result?: RecipeResult; error?: string; refunds?: Evidence[]; url?: string; tx?: string };
+type Run = { state: "idle" | "running" | "ok" | "fail"; step?: string; result?: RecipeResult; error?: string; refunds?: Evidence[]; url?: string; tx?: string; sealJson?: string; anchor?: string };
 
 function StartPage() {
   const w = useUserWallet();
@@ -65,18 +66,53 @@ function StartPage() {
   const hedera = seat.chain === "hedera";
   const network = seat.chain === "midnight" ? "Midnight Preview" : seat.chain === "starknet" ? "Starknet Sepolia" : "Hedera testnet";
 
+  async function runBrowser(id: string, name: string, what: string) {
+    setRuns((prev) => ({ ...prev, [id]: { state: "running", step: "Cutting an epoch in this browser" } }));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    try {
+      const { publicSeal } = epochSeal(`${name}\n${what}`);
+      const ok = Boolean(publicSeal.mlDsa65.verified && publicSeal.slhDsaSha2_128s.verified && publicSeal.wots.verified);
+      setRuns((prev) => ({
+        ...prev,
+        [id]: {
+          state: ok ? "ok" : "fail",
+          sealJson: JSON.stringify(publicSeal, null, 2),
+          result: {
+            ok,
+            detail: ok
+              ? "Cut in this browser. ML-DSA-65 verified. SLH-DSA-SHA2-128s verified. The hash chain verified. This is not a Preview transaction."
+              : "The browser cut did not verify. Nothing was sent.",
+            evidence: [],
+          },
+        },
+      }));
+    } catch {
+      setRuns((prev) => ({ ...prev, [id]: { state: "fail", error: "The browser could not cut this epoch. Nothing was sent." } }));
+    }
+  }
+
   async function runOnChain(id: string, name: string) {
-    setRuns((prev) => ({ ...prev, [id]: { state: "running", step: `Writing ${name} on ${network}` } }));
+    setRuns((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { state: "idle" }), state: "running", step: seat.chain === "midnight" ? "Asking the connected wallet" : `Writing ${name} on ${network}` } }));
     try {
       const digest = await sha384Hex(`${id}|${seat.chain}|${name}|${Date.now()}`);
       if (seat.chain === "midnight") {
         const walletResult = await submitAnchorFromWallet(digest);
-        setRuns((prev) => ({
-          ...prev,
-          [id]: walletResult.ok
-            ? { state: "ok", tx: walletResult.tx, url: walletResult.url, result: { ok: true, detail: walletResult.detail, evidence: [] } }
-            : { state: "fail", error: walletResult.detail },
-        }));
+        setRuns((prev) => {
+          const prior = prev[id] ?? { state: "idle" as const };
+          const kept = Boolean(prior.sealJson);
+          return {
+            ...prev,
+            [id]: {
+              ...prior,
+              state: kept ? prior.state : walletResult.ok ? "ok" : "fail",
+              tx: walletResult.tx,
+              url: walletResult.url,
+              anchor: walletResult.detail,
+              result: kept ? prior.result : walletResult.ok ? { ok: true, detail: walletResult.detail, evidence: [] } : prior.result,
+              error: walletResult.ok || kept ? undefined : walletResult.detail,
+            },
+          };
+        });
         return;
       }
       const result = await postRail({ action: "anchor", kind: id, label: name, digest, amount: 1 });
@@ -94,6 +130,10 @@ function StartPage() {
   async function runOne(id: string) {
     const recipe = RECIPES.find((r) => r.id === id);
     if (!recipe) return;
+    if (seat.chain === "midnight") {
+      await runBrowser(recipe.id, recipe.name, MIDNIGHT_WHAT[recipe.id] ?? recipe.what);
+      return;
+    }
     if (!hedera) {
       await runOnChain(recipe.id, recipe.name);
       return;
@@ -120,9 +160,9 @@ function StartPage() {
     setAllBusy(false);
   }
 
-  const ready = hedera ? Boolean(status?.onboarded && status.accountId) : seat.chain === "midnight" ? walletOn : true;
-  const step = hedera ? (!evm ? 1 : !ready ? 2 : 3) : seat.chain === "midnight" ? (walletOn ? 3 : 1) : 3;
+  const ready = hedera ? Boolean(status?.onboarded && status.accountId) : true;
   const passed = Object.values(runs).filter((r) => r.state === "ok").length;
+  const step = hedera ? (!evm ? 1 : !ready ? 2 : 3) : seat.chain === "midnight" ? (walletOn ? 3 : passed > 0 ? 2 : 1) : 3;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10" data-page="start">
@@ -133,7 +173,7 @@ function StartPage() {
           {SEATS.map((item) => (
             <li key={item.id} className={`border px-3 py-2 ${seat.id === item.id ? "border-ink" : "border-line"}`}>
               <p className="font-serif text-lg">{item.name}</p>
-              <p className="mt-1">{item.chain === "midnight" ? "Lace or 1AM on Preview, then the faucet and DUST in the wallet." : item.chain === "starknet" ? "The desk account submits on Sepolia. Your browser does not have to hold a Starknet wallet." : "Connect a wallet, press Set up, then run a service with test credit."}</p>
+              <p className="mt-1">{item.chain === "midnight" ? "Cut an epoch in this browser. A Preview wallet is optional." : item.chain === "starknet" ? "The desk account submits on Sepolia. Your browser does not have to hold a Starknet wallet." : "Connect a wallet, press Set up, then run a service with test credit."}</p>
               <button type="button" className="mt-2 min-h-11 border border-ink px-2 font-mono text-xs disabled:opacity-40" disabled={seat.id === item.id} onClick={() => writeSeat(item.id)}>
                 {seat.id === item.id ? "Selected" : `Use ${item.name}`}
               </button>
@@ -170,30 +210,30 @@ function StartPage() {
           <>
             <p className="mt-3 font-serif text-xl">
               {seat.chain === "midnight"
-                ? "Preview wallet first. The epoch itself is local. Nothing on mainnet."
+                ? "The epoch is cut in this browser. A Preview wallet is optional. Nothing on mainnet."
                 : `${seat.name} runs a desk-submitted action on ${network}. Nothing on mainnet.`}
             </p>
             <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
-              <li className="border border-line px-3 py-2"><strong>What this page does.</strong> {seat.chain === "midnight" ? "It connects your Preview wallet and can ask that wallet for one native transfer." : "It asks the desk account to submit one Sepolia action."}</li>
-              <li className="border border-line px-3 py-2"><strong>What you need.</strong> {seat.chain === "midnight" ? "Lace or 1AM on a desktop browser, switched to Preview, plus DUST if you press Run. A phone cannot inject the extension." : "Nothing in your browser wallet. The desk key pays the Sepolia fee. This is testnet only."}</li>
-              <li className="border border-line px-3 py-2"><strong>What you get.</strong> {seat.chain === "midnight" ? "An explorer link only after the indexer returns a hash. The browser ML-DSA signature is not what that transaction checks." : "A Voyager link after Sepolia lists the transaction. The post-quantum signature stays in this browser."}</li>
+              <li className="border border-line px-3 py-2"><strong>What this page does.</strong> {seat.chain === "midnight" ? "It cuts one epoch per service in this browser. A connected wallet can also send one native transfer." : "It asks the desk account to submit one Sepolia action."}</li>
+              <li className="border border-line px-3 py-2"><strong>What you need.</strong> {seat.chain === "midnight" ? "Nothing for the cut. Lace or 1AM, Preview, and DUST only if you press Anchor." : "Nothing in your browser wallet. The desk key pays the Sepolia fee. This is testnet only."}</li>
+              <li className="border border-line px-3 py-2"><strong>What you get.</strong> {seat.chain === "midnight" ? "A verified seal you can download. An explorer link only if you anchored and the indexer returned a hash." : "A Voyager link after Sepolia lists the transaction. The post-quantum signature stays in this browser."}</li>
             </ul>
             <p className="mt-3 text-sm leading-relaxed text-muted">
               {seat.chain === "midnight"
-                ? "Two paths. Seal, Verify, Vault, and Membership run in this browser with no extension. Run on this page is optional: it asks the connected wallet for one native transfer of 1 tNIGHT to your own address. The faucet and Generate DUST happen in the wallet, not inside this page."
+                ? "Two paths, and both run. Press Run below to cut an epoch with no extension. Seal, Verify, Vault, and Membership do the same. Anchor is separate: it asks a connected wallet for one native transfer of 1 tNIGHT to your own address. The faucet and Generate DUST happen in the wallet, not inside this page."
                 : "A browser Starknet wallet is not required for this desk path. The desk account submits on Sepolia."}
             </p>
             {seat.chain === "midnight" ? (
               <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2" data-testid="midnight-paths">
-                <a className="border border-ink px-3 py-2 no-underline" href="/seal">No wallet: open Seal and cut an epoch</a>
-                <a className="border border-line px-3 py-2 no-underline" href="/membership">No wallet: rehearse membership</a>
+                <a className="border border-ink px-3 py-2 no-underline" href="/seal">Open Seal and cut an epoch</a>
+                <a className="border border-line px-3 py-2 no-underline" href="/membership">Open the allowlist desk</a>
               </div>
             ) : null}
             {seat.chain === "midnight" ? <div className="mt-4"><MidnightWallet /></div> : null}
           </>
         )}
         <ol className="mt-4 flex gap-2 font-mono text-xs">
-          {(hedera ? ["Connect", "Set up", "Run services"] : seat.chain === "midnight" ? ["Connect wallet", "Faucet and DUST", "Optional transfer"] : ["Desk account", "Testnet only", "Run a service"]).map((label, i) => (
+          {(hedera ? ["Connect", "Set up", "Run services"] : seat.chain === "midnight" ? ["Run in this browser", "Keep the seal", "Optional Preview wallet"] : ["Desk account", "Testnet only", "Run a service"]).map((label, i) => (
             <li key={label} className={`border px-2 py-1 ${step > i + 1 ? "border-ink bg-ink text-paper" : step === i + 1 ? "border-ink" : "border-line text-faint"}`}>
               {i + 1}. {label}
               {step > i + 1 ? " ✓" : ""}
@@ -217,18 +257,23 @@ function StartPage() {
       <section className="flex flex-col gap-3 border border-line p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-serif text-2xl">{hedera ? "3. Run a service" : `Run a service on ${network}`}</h2>
-          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!ready || busy !== "" || allBusy} onClick={() => void runAll()}>
-            {allBusy ? `Running… ${passed}/${hedera ? RECIPES.length : 1}` : hedera ? `Run all ${RECIPES.length}` : "Anchor every service once"}
+          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!ready || busy !== "" || allBusy || (seat.chain === "midnight" && !walletOn)} onClick={() => void runAll()}>
+            {allBusy ? `Running… ${passed}/${hedera ? RECIPES.length : 1}` : hedera ? `Run all ${RECIPES.length}` : seat.chain === "midnight" ? "Anchor once on Preview" : "Anchor every service once"}
           </button>
         </div>
-        {!ready ? (
+        {!ready && hedera ? (
           <p className="text-sm text-muted" data-testid="start-blocked">
-            {hedera ? (evm ? "Set up is not finished. Press Set up and wait until this address has test credit." : "Connect a Hedera wallet first. The Run buttons stay off until that wallet is connected and set up.") : "Run stays off until Lace or 1AM reports connected on Preview. Seal, Verify, and Membership do not need that wallet. A phone browser cannot inject a desktop extension."}
+            {evm ? "Set up is not finished. Press Set up and wait until this address has test credit." : "Connect a Hedera wallet first. The Run buttons stay off until that wallet is connected and set up."}
           </p>
         ) : null}
-        {!hedera ? (
+        {seat.chain === "midnight" ? (
+          <p className="text-sm text-muted" data-testid="midnight-run-note">
+            Each Run cuts one epoch in this browser and does not wait for Preview. Anchor on Preview is a separate button, and it stays off until Lace or 1AM reports connected. A phone browser cannot inject a desktop extension.
+          </p>
+        ) : null}
+        {seat.chain === "starknet" ? (
           <p className="text-sm text-muted">
-            Each Run waits for {network}. Midnight can take a couple of minutes. One press is one transaction. Run all sends a single anchor that names every service, so it does not fire twenty wallets.
+            Each Run waits for {network}. One press is one desk submission.
           </p>
         ) : null}
         <ul className="flex flex-col divide-y divide-line">
@@ -245,16 +290,32 @@ function StartPage() {
                     <a className="font-mono text-xs underline" href={r.href}>
                       full page
                     </a>
-                    <button type="button" className="border border-ink px-2 py-0.5 font-mono text-xs disabled:opacity-40" disabled={!ready || run.state === "running" || (hedera && busy !== "")} title={!ready ? (hedera ? "Connect a wallet and finish Set up first" : "Connect Lace or 1AM on Preview first") : "Run this action"} onClick={() => void runOne(r.id)}>
+                    <button type="button" className="border border-ink px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-run" disabled={!ready || run.state === "running" || (hedera && busy !== "")} title={!ready ? "Connect a wallet and finish Set up first" : "Run this action"} onClick={() => void runOne(r.id)}>
                       {run.state === "running" ? "Running…" : run.state === "ok" ? "Run again" : run.state === "fail" ? "Retry" : "Run"}
                     </button>
+                    {seat.chain === "midnight" ? (
+                      <button type="button" className="border border-line px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-anchor" disabled={!walletOn || run.state === "running"} title={walletOn ? "Ask the connected wallet for one native transfer" : "Connect Lace or 1AM on Preview first"} onClick={() => void runOnChain(r.id, r.name)}>
+                        Anchor
+                      </button>
+                    ) : null}
                   </span>
                 </div>
-                <p className="text-sm text-muted">{seat.chain === "midnight" ? (MIDNIGHT_WHAT[r.id] ?? r.what) : r.what}</p>
+                <p className="text-sm text-muted">{seat.chain === "midnight" ? (MIDNIGHT_WHAT[r.id] ?? "Cut this statement in the browser.") : seat.chain === "starknet" ? "The desk account submits this action on Sepolia. The post-quantum signature stays in this browser." : r.what}</p>
                 {run.state === "running" ? <p className="font-mono text-xs">… {run.step}</p> : null}
                 {run.state === "ok" && run.result ? (
                   <>
                     <p className="text-sm">✓ {run.result.detail}</p>
+                    {run.sealJson ? (
+                      <button type="button" className="w-fit border border-line px-2 py-1 font-mono text-xs" onClick={() => {
+                        const blob = new Blob([run.sealJson || ""], { type: "application/json" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `${r.id}-epoch.json`;
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      }}>Download this seal</button>
+                    ) : null}
                     {run.url && run.tx ? (
                       <a className="break-all font-mono text-xs underline" href={run.url} target="_blank" rel="noreferrer">{run.tx}</a>
                     ) : (
@@ -262,6 +323,7 @@ function StartPage() {
                     )}
                   </>
                 ) : null}
+                {run.anchor ? <p className="text-sm" data-testid="anchor-note">{run.anchor}</p> : null}
                 {run.state === "fail" ? (
                   <>
                     <p className="text-sm text-red-700">✗ {run.error ?? run.result?.detail}</p>
@@ -281,7 +343,7 @@ function StartPage() {
         ) : (
           <p className="text-xs text-muted">
             {seat.chain === "midnight"
-              ? "Nothing on this seat is mainnet. Person 2 and Person 3 keep their own pages."
+              ? "Nothing on this seat is mainnet. The epoch above is a browser cut. A Preview transfer is optional and does not verify those signatures."
               : "Nothing on this seat is mainnet. The Sepolia rail is a different token from any other seat."}
           </p>
         )}

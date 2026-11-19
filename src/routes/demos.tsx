@@ -31,7 +31,7 @@ function DemosPage() {
           {hedera
             ? "Person 3 is Hedera testnet. Each demo below is a Hedera testnet walkthrough. Press Anchor 24 demos to also write one receipt on the topic."
             : seat.chain === "midnight"
-              ? "Person 1 is Midnight Preview. Opening a demo cuts a browser-local epoch on that page. It does not spend QVUSD. QVUSD is Hedera test credit. A wallet transfer is optional and does not verify ML-DSA."
+              ? "Opening a demo cuts an epoch on that page, in this browser. A wallet is not required for the cut. A Preview transfer is optional and does not verify the signatures."
               : `${seat.name} selected ${network}. The desk can anchor on that chain. Nothing here is mainnet.`}
         </p>
         {hedera ? (
@@ -53,7 +53,7 @@ function DemosPage() {
             <li className="rounded-md border border-line-dark px-3 py-2"><strong className="font-mono text-copper">3</strong> Action Guard and Recovery Lab are separate. They are not another copy of this epoch screen.</li>
           </ol>
         ) : (
-          <p className="mt-3 text-sm text-mist">Starknet Sepolia uses the desk account for the anchor. Switch the bar to Hedera testnet if you want the faucet and the 1 QVUSD credit path.</p>
+          <p className="mt-3 text-sm text-mist">The desk account submits on Starknet Sepolia. A browser wallet is not required. Open Start and press Run. Nothing here is mainnet.</p>
         )}
       </header>
       <RailAnchor kind="demos" label="24 demos" />
@@ -77,7 +77,7 @@ function DemosPage() {
           <p className="mt-1 max-w-2xl text-sm text-mist">{section.blurb}</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {section.items.map((item) => (
-              <HubCard key={item.to} item={item} />
+              <HubCard key={item.to} item={item} price={hedera || item.price === "Free" || item.price.startsWith("Free") ? item.price : seat.chain === "midnight" ? "Cut here" : "Sepolia"} />
             ))}
           </div>
         </section>

@@ -85,16 +85,16 @@ function GuidePage() {
       ]
     : midnight
       ? [
-          ["1. Connect your wallet", "Install Lace or 1AM and press Connect on any Person 1 page. The address shown is yours. The operator Anchor button is a different wallet."],
-          ["2. Fund it", "Copy the unshielded address into the Preview faucet. Then in Lace press Generate tDUST. Holding tNIGHT does not pay a fee until that registration lands."],
-          ["3. Pick the page that matches the job", "Seal, Vault, and Stamp cut an epoch in this browser. Action Guard is the policy desk, with a synthetic walkthrough and a separate GitHub desk. Recovery Lab is a local rehearsal. It does not restore a wallet seed."],
-          ["4. The commitment cell", "epoch-commit.compact is deployed at 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17. It stores one SHA-256. It does not verify ML-DSA. If Anchor fails before the indexer lists a hash, there is still no new transfer."],
+          ["1. Run without a wallet", "Open Start and press Run, or open Seal and press Cut epoch. This browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s. Download the public JSON."],
+          ["2. Check it", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
+          ["3. Allowlist", "Open Membership. Enroll leaves. Prove once. Download the public receipt. Your checker posts the verifier pack to /api/membership. Preview has not checked this proof. The Compact source is published and not deployed."],
+          ["4. Optional wallet", "Lace or 1AM on a desktop browser, API 4, network Preview. Connect from the button. Faucet and Generate DUST happen in the wallet. A phone cannot inject the extension. Zero DUST means the transfer is not sent."],
         ]
       : [
-          ["1. Person 2 only", "The bar must say Starknet Sepolia. These steps are not the Hedera faucet. Nothing here is mainnet."],
-          ["2. Start", "Open Start. Press Run on one service. The desk moves 1 raw unit of the Sepolia QVUSD rail. That token is not Hedera 0.0.11345194."],
-          ["3. Vault, 24 demos, Action Guard, Recovery, Swap", "Each page anchors on Sepolia. Success is a Voyager link with execution SUCCEEDED."],
-          ["4. Faucet", "Starknet has no PQFaucet. Free HBAR and Hedera QVUSD exist only for Person 3."],
+          ["1. This seat", "The bar says Starknet Sepolia. Nothing here is mainnet."],
+          ["2. Run", "Open Start and press Run. The desk account submits. A browser wallet is not required."],
+          ["3. Receipt", "Success is a Voyager link after Sepolia lists the transaction. The post-quantum signature stays in this browser."],
+          ["4. Limit", "This seat does not pay a faucet and does not ask you to install an extension."],
         ];
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-8" data-page="guide">
@@ -106,7 +106,7 @@ function GuidePage() {
         {hedera
           ? "Person 3 is selected. The walkthrough below is the Hedera testnet manual: faucet, QVUSD credit, topic receipts, and mirror checks."
           : midnight
-            ? "Person 1 is selected. The steps below are the epoch desk: two signature families, one wrap, one hash chain. Person 2 and Person 3 keep their own pages."
+            ? "These steps are the epoch desk: two signature families, one wrap, one hash chain. The cut runs in this browser."
             : "Person 2 is selected. The steps below are the Starknet Sepolia desk. The post-quantum signature stays in the browser."}
       </p>
       {midnight ? <div className="mt-6"><MidnightWallet /></div> : null}
@@ -134,6 +134,7 @@ function GuidePage() {
           ))}
         </ul>
       </section>
+      {hedera ? (
       <nav className="mt-8 rounded-lg border border-line-dark px-4 py-3" aria-label="All walkthroughs" data-testid="guide-index">
         <p className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">All walkthroughs</p>
         {[
@@ -153,12 +154,11 @@ function GuidePage() {
           </p>
         ))}
       </nav>
+      ) : null}
+      {hedera ? (
+        <>
       <p className="mt-4 text-sm leading-6" data-testid="guide-other-chain">
-        {midnight
-          ? "The manual below was written around the Hedera test-credit path. On Midnight Preview, ignore QVUSD prices. The local tools still run in this browser. A Preview transfer is optional and does not verify ML-DSA."
-          : hedera
-            ? "The manual below is the Hedera testnet walkthrough: faucet, QVUSD test credit, topic receipts, and mirror checks."
-            : "The manual below mentions Hedera QVUSD. On Starknet Sepolia the desk submits a separate test token. It is not Hedera 0.0.11345194, and it is not mainnet."}
+        The manual below is the Hedera testnet walkthrough: faucet, QVUSD test credit, topic receipts, and mirror checks.
       </p>
 
       <article className="guide-md mt-8 space-y-4 text-sm leading-6">
@@ -213,6 +213,10 @@ function GuidePage() {
       <p className="mt-10 text-sm text-mist">
         Also in the repository as <code>docs/qvitrn/USER-GUIDE.md</code>. Missing something? Every product page also has a link back here.
       </p>
+        </>
+      ) : (
+        <p className="mt-8 text-sm" data-testid="guide-other-chain">The steps above are the whole manual for this seat.</p>
+      )}
     </main>
   );
 }

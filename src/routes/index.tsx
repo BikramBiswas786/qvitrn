@@ -51,17 +51,17 @@ function Home() {
     : midnight
       ? [
           { n: "1", title: "Pick Person 1", body: "The orange bar is the chain. These words change with it. Person 1 is Midnight Preview. Not mainnet." },
-          { n: "2", title: "Connect, or open a local tool", body: "Start connects Lace or 1AM on Preview. Seal and Vault cut an epoch in the browser. Action Guard is the policy desk. Recovery Lab is a rehearsal. They are not the same screen." },
+          { n: "2", title: "Run it in this browser", body: "Open Start and press Run, or open Seal and press Cut epoch. You get a public seal. No extension is required. Membership enrolls a roll and proves once on the same seat." },
           { n: "3", title: "Anchor only if you ask the wallet", body: "A Preview transfer is optional. A link appears only after the indexer lists that hash. The transfer does not verify ML-DSA. Faucet funds and DUST are created in the wallet, not by this site." },
         ]
       : [
           { n: "1", title: "Pick Person 2", body: "The orange bar is the chain. These words change with it. Person 2 is Starknet Sepolia. Not mainnet." },
-          { n: "2", title: "Run one action", body: "Open Start, Vault, a demo, Action Guard, Recovery, or Swap and press Run. The desk moves 1 raw unit of the Sepolia QVUSD rail. That token is not Hedera 0.0.11345194." },
+          { n: "2", title: "Run one action", body: "Open Start and press Run. The desk account submits on Starknet Sepolia. The post-quantum signature stays in this browser." },
           { n: "3", title: "Check Voyager", body: "A link appears only after Sepolia lists the transaction. The post-quantum signature stays in this browser." },
         ];
   const trustNow = [
     [midnight ? "Two families" : "ML-DSA-65", midnight ? "ML-DSA-65 and SLH-DSA-SHA2-128s both have to verify" : "NIST FIPS 204 post-quantum signature stays in this browser"],
-    ["Selected chain", hedera ? "Receipts on Hedera testnet, ordered and timestamped" : midnight ? "Anchor is a native tNIGHT transfer on Midnight Preview" : "Anchor is 1 raw unit on the Starknet Sepolia QVUSD rail"],
+    ["Selected chain", hedera ? "Receipts on Hedera testnet, ordered and timestamped" : midnight ? "The epoch is cut in this browser. A Preview transfer is optional." : "The desk account submits on Starknet Sepolia."],
     ["What you can check", hedera ? "Check a seal from the public mirror, no account, no call to us" : "Open the receipt link. If the indexer has no hash, there is no receipt."],
     ["Not mainnet", hedera ? "Free test credit. Not money. Not yet audited" : "Preview or Sepolia only. Not money. Not yet audited"],
   ] as const;
@@ -79,7 +79,7 @@ function Home() {
             ? " Person 3 writes the receipt to Hedera testnet. Lock the file so only you can open it, or prove every byte so anyone can check it."
             : midnight
               ? " Person 1 signs in this browser with two families, ML-DSA-65 and SLH-DSA-SHA2-128s, wraps one epoch key, and binds the public objects with a one-time SHA-256 chain. Preview can list one native transfer of that digest."
-              : " Person 2 anchors that action on Starknet Sepolia as 1 raw unit of a separate QVUSD rail. It is not the Hedera token."}
+              : " Person 2 asks the desk account to submit on Starknet Sepolia. The signature stays in this browser."}
         </p>
         <div className="flex flex-wrap gap-3" data-testid="home-ctas">
           <Link to="/seal" className="rounded-md bg-[#e85d04] px-5 py-3 font-mono text-sm text-[#1a0d09] no-underline hover:bg-[#ff7a1a]">

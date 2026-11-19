@@ -120,9 +120,68 @@ export async function openMembership({ secret, nonce, index, leaves, spent }) {
     ok: true,
     root: hex(tree.root),
     nullifier: id,
+    leaf: hex(leaf),
+    path: path.map((step) => ({ side: step.side, sibling: hex(step.sibling) })),
     depth: DEPTH,
-    detail: "Membership held. The public result is the root and the nullifier. The leaf index is not in this result.",
+    detail: "Membership held. The public receipt is the root and the nullifier. The leaf index is not in that receipt.",
   };
 }
 
-export const MEMBERSHIP = { depth: DEPTH, leaves: LEAVES, leafDomain: LEAF_DOMAIN, nullifierDomain: NULL_DOMAIN };
+/** @param {string} value */
+function fromHex(value) {
+  if (typeof value !== "string" || value.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(value)) return null;
+  const out = new Uint8Array(value.length / 2);
+  for (let i = 0; i < out.length; i += 1) out[i] = Number.parseInt(value.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+/**
+ * @param {string} detail
+ * @param {Record<string, unknown>} [extra]
+ */
+function refuse(detail, extra = {}) {
+  return { ok: false, chainChecked: false, pathOk: false, alreadySpent: false, standard: STANDARD, detail, ...extra };
+}
+
+/**
+ * Recompute a verifier pack. The path can rebuild the root.
+ * The nullifier is only checked as 32-byte hex and against the caller's spent set.
+ * This does not bind the nullifier to the leaf. Preview does not see this call.
+ * @param {{ leaf?: string, root?: string, nullifier?: string, path?: { side?: string, sibling?: string }[] }} pack
+ * @param {Set<string>} [spent]
+ */
+export async function checkMembershipPack(pack, spent = new Set()) {
+  if (!pack || typeof pack !== "object") return refuse("Send a verifier pack.");
+  const leaf = fromHex(pack.leaf || "");
+  const root = typeof pack.root === "string" ? pack.root.toLowerCase() : "";
+  const nullifier = typeof pack.nullifier === "string" ? pack.nullifier.toLowerCase() : "";
+  if (!leaf || leaf.length !== 32) return refuse("The leaf is not 32 bytes.");
+  if (!/^[0-9a-f]{64}$/.test(root) || !/^[0-9a-f]{64}$/.test(nullifier)) return refuse("Root and nullifier must be 32-byte hex.");
+  if (!Array.isArray(pack.path) || pack.path.length !== DEPTH) return refuse("The path must be 8 steps.");
+  const path = [];
+  for (const step of pack.path) {
+    const sibling = fromHex(step?.sibling || "");
+    if (!sibling || sibling.length !== 32 || (step?.side !== "L" && step?.side !== "R")) {
+      return refuse("A path step needs a side, L or R, and a 32-byte sibling.");
+    }
+    path.push({ side: step.side, sibling });
+  }
+  const rebuilt = hex(await rootFromPath(leaf, path));
+  if (rebuilt !== root) return refuse("The path did not rebuild the published root.", { pathOk: false });
+  if (spent.has(nullifier)) {
+    return refuse("The path matches the root. This nullifier is already spent.", { pathOk: true, alreadySpent: true, root, nullifier });
+  }
+  return {
+    ok: true,
+    chainChecked: false,
+    pathOk: true,
+    alreadySpent: false,
+    standard: STANDARD,
+    root,
+    nullifier,
+    detail: "The path rebuilds the root. The nullifier is 32 bytes and was not in the spent list you sent. This check does not bind the nullifier to the leaf. Preview has not checked this pack.",
+  };
+}
+
+export const STANDARD = "qvitrn/member-rehearsal/sha256/v1";
+export const MEMBERSHIP = { depth: DEPTH, leaves: LEAVES, leafDomain: LEAF_DOMAIN, nullifierDomain: NULL_DOMAIN, standard: STANDARD };

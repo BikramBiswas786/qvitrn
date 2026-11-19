@@ -2,11 +2,12 @@ import { Link } from "@tanstack/react-router";
 import type { Entry } from "./site-map";
 
 /** One service as a card: name, plain one-liner, price, Try button and a link to its walkthrough. */
-export function HubCard({ item, cta = "Try it" }: { item: Entry; cta?: string }) {
+export function HubCard({ item, cta = "Try it", price }: { item: Entry; cta?: string; price?: string }) {
+  const shown = price ?? item.price;
   return (
     <article className="flex flex-col rounded-lg border border-line-dark bg-panel p-4" data-hub-card={item.to}>
       <div className="flex items-center justify-between gap-2">
-        <p className={`font-mono text-[11px] tracking-widest uppercase ${item.price === "Free" || item.price.startsWith("Free") ? "text-signal" : "text-mist"}`}>{item.price}</p>
+        <p className={`font-mono text-[11px] tracking-widest uppercase ${shown === "Free" || shown.startsWith("Free") ? "text-signal" : "text-mist"}`}>{shown}</p>
         {item.badge && item.badge !== "Free" ? (
           <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px] text-mist">{item.badge}</span>
         ) : null}

@@ -84,6 +84,7 @@ import { Route as ApiJobbatchRouteImport } from './routes/api/jobbatch'
 import { Route as ApiKemPayloadRouteImport } from './routes/api/kem-payload'
 import { Route as ApiLadderRouteImport } from './routes/api/ladder'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
+import { Route as ApiMembershipRouteImport } from './routes/api/membership'
 import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
 import { Route as ApiOnboardRouteImport } from './routes/api/onboard'
 import { Route as ApiPassRouteImport } from './routes/api/pass'
@@ -475,6 +476,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
   path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMembershipRoute = ApiMembershipRouteImport.update({
+  id: '/api/membership',
+  path: '/api/membership',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMigrateRoute = ApiMigrateRouteImport.update({
   id: '/api/migrate',
   path: '/api/migrate',
@@ -626,6 +632,7 @@ export interface FileRoutesByFullPath {
   '/api/kem-payload': typeof ApiKemPayloadRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/membership': typeof ApiMembershipRoute
   '/api/migrate': typeof ApiMigrateRoute
   '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
@@ -717,6 +724,7 @@ export interface FileRoutesByTo {
   '/api/kem-payload': typeof ApiKemPayloadRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/membership': typeof ApiMembershipRoute
   '/api/migrate': typeof ApiMigrateRoute
   '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
@@ -810,6 +818,7 @@ export interface FileRoutesById {
   '/api/kem-payload': typeof ApiKemPayloadRoute
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/api/membership': typeof ApiMembershipRoute
   '/api/migrate': typeof ApiMigrateRoute
   '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
@@ -904,6 +913,7 @@ export interface FileRouteTypes {
     | '/api/kem-payload'
     | '/api/ladder'
     | '/api/mcp'
+    | '/api/membership'
     | '/api/migrate'
     | '/api/onboard'
     | '/api/pass'
@@ -995,6 +1005,7 @@ export interface FileRouteTypes {
     | '/api/kem-payload'
     | '/api/ladder'
     | '/api/mcp'
+    | '/api/membership'
     | '/api/migrate'
     | '/api/onboard'
     | '/api/pass'
@@ -1087,6 +1098,7 @@ export interface FileRouteTypes {
     | '/api/kem-payload'
     | '/api/ladder'
     | '/api/mcp'
+    | '/api/membership'
     | '/api/migrate'
     | '/api/onboard'
     | '/api/pass'
@@ -1179,6 +1191,7 @@ export interface RootRouteChildren {
   ApiKemPayloadRoute: typeof ApiKemPayloadRoute
   ApiLadderRoute: typeof ApiLadderRoute
   ApiMcpRoute: typeof ApiMcpRoute
+  ApiMembershipRoute: typeof ApiMembershipRoute
   ApiMigrateRoute: typeof ApiMigrateRoute
   ApiOnboardRoute: typeof ApiOnboardRoute
   ApiPassRoute: typeof ApiPassRoute
@@ -1723,6 +1736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/membership': {
+      id: '/api/membership'
+      path: '/api/membership'
+      fullPath: '/api/membership'
+      preLoaderRoute: typeof ApiMembershipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/migrate': {
       id: '/api/migrate'
       path: '/api/migrate'
@@ -1919,6 +1939,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKemPayloadRoute: ApiKemPayloadRoute,
   ApiLadderRoute: ApiLadderRoute,
   ApiMcpRoute: ApiMcpRoute,
+  ApiMembershipRoute: ApiMembershipRoute,
   ApiMigrateRoute: ApiMigrateRoute,
   ApiOnboardRoute: ApiOnboardRoute,
   ApiPassRoute: ApiPassRoute,

@@ -318,8 +318,6 @@ export function MidnightProduct({ kind }: { kind: string }) {
         <li className="border border-line px-3 py-2"><strong>What you get.</strong> {brief[2]}</li>
       </ul>
       <p className="text-lg leading-relaxed">{copy.body}</p>
-      <MidnightWallet statement={seal?.statement} />
-      <RailAnchor kind={kind} label={kind} />
       <table className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-line font-mono text-[11px] tracking-widest uppercase">
@@ -369,7 +367,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
             <input type="file" onChange={(event) => void takeFile(event.target.files?.[0] ?? null)} />
           ) : null}
           <textarea className="min-h-28 border border-line bg-paper p-3 text-sm" value={text} onChange={(event) => setText(event.target.value)} />
-          <button type="button" className="w-fit rounded-md bg-seal px-4 py-2 font-mono text-xs uppercase text-seal-ink disabled:opacity-60" disabled={busy} onClick={() => void cut()}>
+          <button type="button" className="w-fit rounded-md bg-seal px-4 py-2 font-mono text-xs uppercase text-seal-ink disabled:opacity-60" data-testid="cut-epoch" disabled={busy} onClick={() => void cut()}>
             {busy ? "Cutting epoch" : "Cut epoch"}
           </button>
         </>
@@ -403,6 +401,12 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>{pasted.kem}</p>
         </section>
       ) : null}
+      <section className="flex flex-col gap-3 border border-line p-3">
+        <h2 className="font-serif text-2xl">Optional Preview wallet</h2>
+        <p className="text-sm">The cut above does not need this. Connect only if you want one native transfer of the digest. That transfer does not verify the signatures.</p>
+        <MidnightWallet statement={seal?.statement} />
+        <RailAnchor kind={kind} label={kind} />
+      </section>
     </main>
   );
 }

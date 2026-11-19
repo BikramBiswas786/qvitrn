@@ -33,6 +33,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: false, demos: false });
 
   useEffect(() => {
+    document.documentElement.dataset.qvitrn = "live";
     setOpen(false);
     const g = groupFor(path);
     if (g) setGroups((prev) => (prev[g] ? prev : { ...prev, [g]: true }));
@@ -150,10 +151,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-4" aria-label="Main">
           {top("/", "Home", "What this desk is, and what it is not")}
-          {top("/start", "Start here", "Connect, fund, then run one action")}
+          {top("/start", "Start here", seat.chain === "midnight" ? "Cut an epoch in this browser" : seat.chain === "starknet" ? "Desk submits on Sepolia" : "Connect, set up, then run")}
           {top("/guide", "Guide", "I want to… by chain")}
           {top("/products", "Products", "Lock, seal, verify, stamp")}
-          {top("/membership", "Membership", "Allowlist proof. Preview source, browser rehearsal.")}
+          {top("/membership", "Membership", "Allowlist desk. Browser check. Circuit not deployed.")}
           {top("/demos", "Demos", "One mechanism at a time")}
           {top("/action-guard", "Action Guard", "Synthetic demo, or a repository desk")}
           {top("/recovery", "Recovery Lab", "Local rehearsal. Not a wallet restore.")}
@@ -163,7 +164,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {group(
             "start",
             "Get started",
-            seat.chain === "midnight" ? "Wallet, faucet, then one action" : "Free setup in one click",
+            seat.chain === "midnight" ? "Cut an epoch here. A wallet is optional." : "Free setup in one click",
             null,
             START.map((item) => sub(seat.chain === "midnight" && item.to === "/swap" ? { ...item, name: "Sealed intent" } : seat.chain === "midnight" && item.to === "/start" ? { ...item, name: "Open the desk" } : item)),
           )}
@@ -210,7 +211,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <p className="border-b border-[#9a3412] bg-[#e85d04] px-4 py-1.5 text-center font-mono text-[11px] text-[#1a0d09]" data-testid="onboard-bar">
           {hedera
             ? "Person 3 · Hedera testnet · free test credit · not yet independently audited · "
-            : `${seat.name} · ${network} · post-quantum signature stays in the browser · chain holds the anchor · not mainnet · `}
+            : seat.chain === "midnight"
+              ? "Person 1 · Midnight Preview · cut the epoch in this browser · a Preview transfer is optional · not mainnet · "
+              : "Person 2 · Starknet Sepolia · the desk account submits · the signature stays in this browser · not mainnet · "}
           <Link className="text-[#1a0d09] underline" to="/start">
             {hedera ? "Start free" : "Open the steps"}
           </Link>
@@ -266,8 +269,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {hedera
               ? "Person 3 · Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false. Not mainnet."
               : seat.chain === "midnight"
-                ? "Person 1 · Midnight Preview. A Run is one native transfer of a digest. The epoch is two signatures, one wrap, and a one-time hash chain, cut in this browser. Not mainnet. provesHardware = false · qrng = false."
-                : "Person 2 · Starknet Sepolia. A Run moves 1 raw unit of the Sepolia QVUSD rail. That token is not Hedera 0.0.11345194. Post-quantum keys stay in the browser. Not mainnet. provesHardware = false · qrng = false."}
+                ? "Person 1 · Midnight Preview. Run cuts an epoch in this browser: two signatures, one wrap, one hash chain. A Preview transfer is optional and does not verify those signatures. Not mainnet. provesHardware = false · qrng = false."
+                : "Person 2 · Starknet Sepolia. A Run asks the desk account to submit. The post-quantum signature stays in this browser. Not mainnet. provesHardware = false · qrng = false."}
           </p>
         </footer>
       </div>
