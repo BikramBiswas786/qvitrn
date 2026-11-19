@@ -20,6 +20,29 @@ Membership stays labelled **rehearsal, not on-chain** until that server is up an
 
 Midnight Preview (ledger 9) is the only seat that uses native tNIGHT + DUST. Other chains on this desk do not. This guide is only for Person 1.
 
+## Five separations developers can use today
+
+The desk gives a concrete pattern. The objects are different on purpose.
+
+| What | Who does it | Object |
+| --- | --- | --- |
+| Browser signs | This tab | Fresh ML-DSA-65 and SLH-DSA-SHA2-128s over the message. KEM secret never leaves the tab. |
+| Application verifies | Q-VITRN or your code | Recompute the 32-byte statement from domain + length-prefixed message, keys, signatures, KEM public key and ciphertext. Reject on mismatch. |
+| Compact commits | `commit(digest)` (when proof server is up) | Exactly those 32 bytes. Not the JSON, not the signatures. |
+| Wallet authorizes | Lace, 1AM, or the desk SDK path | One unshielded tNIGHT self-transfer. The wallet does not see the secrets and does not check the seal. |
+| Preview ledger records | Indexer | The transfer. The statement is not a field inside the extrinsic. The public binding is the downloaded seal + the tx hash. |
+
+Use the same split for:
+
+- File integrity: message is the file hash or a short statement about it.
+- AI-agent approval: message is prompt + model id + output hash.
+- Research receipts: message is the claim or dataset statement.
+- Recovery workflows: message is the recovery authorization statement.
+- Privacy applications: only the statement goes to Compact; witnesses stay local.
+
+Download the public seal and the five-layer pattern JSON from the product page. Both are free of secrets.
+
+
 ## What the contract stores (developer question)
 
 The Preview commitment contract (`6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17`) is a **legacy build, source match unproven**. It stores **one 32-byte SHA-256 digest**.

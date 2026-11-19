@@ -109,6 +109,7 @@ function MembershipPage() {
         Hiding the leaf from the checker needs that circuit, which is not deployed.
       </p>
       <p className="text-sm" data-testid="membership-mode">Rehearsal, not on-chain. A reachable proof server does not deploy this circuit.</p>
+      <p className="mt-2 text-sm">In the five-layer pattern this is the application-verifies step for membership: the browser holds the member card, the app recomputes the leaf and nullifier with SHA-256, and the Compact circuit (when deployed) would commit the root and nullifier without revealing the card. The wallet would only authorize the call; the ledger would record the call.</p>
       <ProofServerPanel />
       <section className="flex flex-col gap-3 border border-line p-4">
         <h2 className="font-serif text-2xl">1. Enroll the roll</h2>

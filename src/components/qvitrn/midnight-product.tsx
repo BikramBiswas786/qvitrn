@@ -395,7 +395,20 @@ export function MidnightProduct({ kind }: { kind: string }) {
               ));
             })()}
           </dl>
-          <button type="button" className="mt-3 rounded-md border border-line px-3 py-2 font-mono text-xs uppercase" onClick={download}>Download public seal</button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-md border border-line px-3 py-2 font-mono text-xs uppercase" onClick={download}>Download public seal</button>
+            <button type="button" className="rounded-md border border-line px-3 py-2 font-mono text-xs uppercase" onClick={() => {
+              const layers = fiveLayers(seal);
+              const blob = new Blob([JSON.stringify(layers, null, 2)], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "midnight-layers.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}>Download five-layer pattern</button>
+          </div>
+          <p className="mt-2 text-sm">Same pattern for file integrity (hash of file + signatures), AI-agent approval (hash of prompt+model+output), research receipts, or recovery (hash of recovery statement). The browser signs, the app verifies, Compact would commit the 32-byte statement, the wallet only authorizes a transfer, and the ledger records the transfer.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("lattice")}>Flip lattice byte</button>
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("slh")}>Flip hash-signature byte</button>
