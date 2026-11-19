@@ -166,7 +166,7 @@ function CommitmentFacts() {
       <p className="mt-1 whitespace-pre-wrap border border-line bg-paper p-2 font-mono text-xs">{COMMITMENT.sentence}</p>
       <p className="mt-2 break-all font-mono text-xs">{COMMITMENT.sha256}</p>
       <p className="mt-2">
-        That is not the whole seal JSON. An epoch statement is a different SHA-256. Its preimage is the domain <span className="font-mono">qvitrn/midnight-epoch@1</span>, then the message, both public keys, both signatures, and the KEM public key and ciphertext. Each of those is prefixed with its length. The downloaded JSON file is not the preimage. The cell above does not hold an epoch statement. A native tNIGHT transfer does not put either hash inside the extrinsic.
+        That is not the whole seal JSON. The digest a developer should pass to commit(digest) is the epoch statement: domain qvitrn/midnight-epoch@1, then the message, both public keys, both signatures, and the KEM public key and ciphertext, each length-prefixed. The legacy cell above still holds the sentence digest. A native tNIGHT transfer does not put the statement inside the extrinsic. The wallet only authorizes the transfer.
       </p>
       <p className="mt-2">
         The Compact source is public: <a className="underline" href={COMMITMENT.source}>epoch-commit.compact</a> and <a className="underline" href={COMMITMENT.memberSource}>member-allowlist.compact</a>.
@@ -174,6 +174,7 @@ function CommitmentFacts() {
         This repository did recompile those sources with Compact toolchain 0.36.1. The record is <a className="underline" href={COMMITMENT.build}>compact-build.json</a>.
         Run <span className="font-mono">node scripts/verify-build.mjs</span> to recompile and check the hashes.
         Address {COMMITMENT.address} is a legacy build, source match unproven. The indexed state contains this sentence's digest. It does not contain the verifier key from the current build. No new cell was deployed, because that needs proof server 9.0.2 and Docker.
+        Five preview wallets each bound a fresh epoch statement to one indexed self-transfer. That record is <a className="underline" href="/papers/midnight-user-bindings.json">midnight-user-bindings.json</a>. The statement is not inside those extrinsics.
       </p>
       <p className="mt-2">
         <a className="underline" href={`https://preview.midnightexplorer.com/tx/${COMMITMENT.callTx}`} target="_blank" rel="noreferrer">Indexed call {COMMITMENT.callTx.slice(0, 16)}…</a>
@@ -187,6 +188,10 @@ export function midnightWalletConnected(): boolean {
 }
 
 export async function submitAnchorFromWallet(digest: string): Promise<{ ok: boolean; tx?: string; detail: string; url?: string }> {
+  const statement = digest.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(statement)) {
+    return { ok: false, detail: "An anchor binds one 32-byte epoch statement. Cut the epoch first. Nothing was submitted." };
+  }
   if (!kept) {
     return {
       ok: false,
@@ -217,8 +222,8 @@ export async function submitAnchorFromWallet(digest: string): Promise<{ ok: bool
     const submitted = await api.submitTransaction(txPayload);
     const hash = typeof submitted === "string" ? submitted.replace(/^0x/i, "") : typeof submitted === "object" && submitted && "txHash" in submitted ? String((submitted as { txHash?: string }).txHash || "").replace(/^0x/i, "") : "";
     const detail = hash
-      ? `Submitted from the connected Preview wallet. Digest ${digest.slice(0, 16)}… is bound off-chain. The transfer moves 1 STAR of tNIGHT to your own address. It does not verify ML-DSA. Nothing is mainnet.`
-      : `Submitted from the connected Preview wallet. The indexer has not returned a hash yet. Look up the unshielded address on the Preview explorer. Digest ${digest.slice(0, 16)}… is bound off-chain. Nothing is mainnet.`;
+      ? `Wallet authorized a 1 STAR tNIGHT self-transfer. Application statement ${statement} is what commit(digest) would store. The legacy cell was not written: that needs a proof server. The indexer lists the transfer, not the statement.`
+      : `Wallet authorized a 1 STAR tNIGHT self-transfer bound to statement ${statement}. The indexer has not returned a hash yet. The legacy Compact cell was not written.`;
     return { ok: true, tx: hash || undefined, detail, url: hash ? `https://preview.midnightexplorer.com/tx/${hash}` : undefined };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "The wallet refused the transfer.";

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
 import { RailAnchor } from "@/components/qvitrn/rail-anchor";
 import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
+import { fiveLayers } from "@/lib/midnight/layers.mjs";
 import systems from "@/lib/midnight/systems.json";
 
 const COPY: Record<string, { title: string; body: string; seed: string }> = {
@@ -381,7 +382,19 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>ML-KEM-768 ciphertext {seal.mlKem768.cipherTextBytes} bytes · secret stays in this tab</p>
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="epoch-statement">Statement {seal.statement}</p>
-          <p className="mt-2 text-sm">This hex is the epoch statement. It is not the downloaded JSON, and it is not the digest stored by the commitment contract. That contract stores the SHA-256 of one sentence. The source and the sentence are in the wallet section below.</p>
+          <p className="mt-2 text-sm">This hex is the epoch statement. It is the 32 bytes <span className="font-mono">commit(digest)</span> should store. It is not the downloaded JSON, and it is not the sentence digest in the legacy cell.</p>
+          <dl className="mt-3 grid gap-2 text-sm" data-testid="midnight-layers">
+            {(() => {
+              const layers = fiveLayers(seal);
+              const rows = [layers.browserSigns, layers.applicationVerifies, layers.compactCommits, layers.walletAuthorizes, layers.ledgerRecords];
+              return rows.map((row) => (
+                <div key={row.role} className="border border-line px-2 py-2">
+                  <dt className="font-serif text-base">{row.role}</dt>
+                  <dd className="mt-1">{row.note}</dd>
+                </div>
+              ));
+            })()}
+          </dl>
           <button type="button" className="mt-3 rounded-md border border-line px-3 py-2 font-mono text-xs uppercase" onClick={download}>Download public seal</button>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("lattice")}>Flip lattice byte</button>
@@ -406,7 +419,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
         <h2 className="font-serif text-2xl">Optional Preview wallet</h2>
         <p className="text-sm">The cut above does not need this. Connect only if you want one native transfer of the digest. That transfer does not verify the signatures.</p>
         <MidnightWallet statement={seal?.statement} />
-        <RailAnchor kind={kind} label={kind} />
+        <RailAnchor kind={kind} label={kind} statement={seal?.statement} />
       </section>
     </main>
   );

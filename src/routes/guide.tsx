@@ -87,7 +87,7 @@ function GuidePage() {
     : midnight
       ? [
           ["1. Read the Midnight manual", "The local proof server steps are at the top of the manual below. Cell 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17 is a legacy build, source match unproven."],
-          ["2. What the cell stores", "One 32-byte SHA-256 of this sentence, including the newline: qvitrn/midnight-epoch-commit@1 then The public SHA-256 of this sentence is the contract state. Digest 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b. This repository did recompile the public sources with toolchain 0.36.1. That compile does not prove the legacy cell."],
+          ["2. What the cell stores", "The legacy cell stores one sentence digest, 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b. A developer commit is different: the epoch statement, domain qvitrn/midnight-epoch@1 plus the length-prefixed message, keys, signatures, and KEM objects. commit(digest) would store those 32 bytes. The wallet only authorizes a tNIGHT transfer. The ledger lists the transfer, not the statement."],
           ["3. Verify", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
           ["4. Connect, fund, register DUST, test", "Generate a desk wallet or connect Lace/1AM. Fund at the Preview faucet. Generate tDUST. Then run any anchor. The commitment stores only a 32-byte SHA-256 of one sentence. Sources and compile record are public."],
         ]

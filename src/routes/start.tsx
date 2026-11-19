@@ -102,9 +102,21 @@ function StartPage() {
   async function runOnChain(id: string, name: string) {
     setRuns((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { state: "idle" }), state: "running", step: seat.chain === "midnight" ? "Asking the connected wallet" : `Writing ${name} on ${network}` } }));
     try {
-      const digest = await sha384Hex(`${id}|${seat.chain}|${name}|${Date.now()}`);
       if (seat.chain === "midnight") {
-        const walletResult = await submitAnchorFromWallet(digest);
+        let statement = "";
+        try {
+          statement = String(JSON.parse(runs[id]?.sealJson || "{}").statement || "").toLowerCase();
+        } catch {
+          statement = "";
+        }
+        if (!/^[0-9a-f]{64}$/.test(statement)) {
+          setRuns((prev) => ({
+            ...prev,
+            [id]: { ...(prev[id] ?? { state: "idle" }), state: prev[id]?.sealJson ? "fail" : "fail", error: "Cut the epoch first. The anchor binds that 32-byte statement. Nothing was submitted." },
+          }));
+          return;
+        }
+        const walletResult = await submitAnchorFromWallet(statement);
         setRuns((prev) => {
           const prior = prev[id] ?? { state: "idle" as const };
           const kept = Boolean(prior.sealJson);
@@ -123,6 +135,7 @@ function StartPage() {
         });
         return;
       }
+      const digest = await sha384Hex(`${id}|${seat.chain}|${name}|${Date.now()}`);
       const result = await postRail({ action: "anchor", kind: id, label: name, digest, amount: 1 });
       setRuns((prev) => ({
         ...prev,
@@ -287,6 +300,9 @@ function StartPage() {
         <ul className="flex flex-col divide-y divide-line">
           {RECIPES.map((r) => {
             const run = runs[r.id] ?? { state: "idle" };
+            let statement = "";
+            try { statement = String(JSON.parse(run.sealJson || "{}").statement || ""); } catch { statement = ""; }
+            const hasStatement = /^[0-9a-f]{64}$/i.test(statement);
             return (
               <li key={r.id} className="flex flex-col gap-1 py-3" data-recipe={r.id} data-state={run.state}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -302,7 +318,7 @@ function StartPage() {
                       {run.state === "running" ? "Running…" : run.state === "ok" ? "Run again" : run.state === "fail" ? "Retry" : "Run"}
                     </button>
                     {seat.chain === "midnight" ? (
-                      <button type="button" className="border border-line px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-anchor" disabled={!anchorReady || run.state === "running"} title={anchorReady ? "Ask the connected wallet for one native transfer" : anchorLine || "Waiting for DUST and the indexer"} onClick={() => void runOnChain(r.id, r.name)}>
+                      <button type="button" className="border border-line px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-anchor" disabled={!anchorReady || run.state === "running" || !hasStatement} title={!hasStatement ? "Cut the epoch first. The anchor binds that statement." : anchorReady ? "Ask the connected wallet to authorize a transfer of this epoch statement" : anchorLine || "Waiting for DUST and the indexer"} onClick={() => void runOnChain(r.id, r.name)}>
                         Anchor
                       </button>
                     ) : null}

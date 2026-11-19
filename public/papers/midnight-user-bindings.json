@@ -1,0 +1,102 @@
+{
+  "v": "qvitrn/midnight-user-bindings@1",
+  "network": "midnight-preview",
+  "note": "Five separate preview wallets. Each cut a fresh epoch, then authorized one unshielded self-transfer. commit(digest) was not called. The legacy cell still holds the sentence digest. The statement is not inside the extrinsic. No recovery phrases are in this file.",
+  "rows": [
+    {
+      "name": "preview-1",
+      "address": "mn_addr_preview1432rddluel942jfjq5w2aensphlgy6wmjts5k28j0k2kc776w0kq2fey78",
+      "message": "qvitrn preview preview-1 epoch bind 2026-11-19T16:22:36.735Z",
+      "statement": "71c0bba45a5955308f4959bf2b1af991295b1d98aba3ec7d7cdc92694275a32c",
+      "tx": "40fce5cded388a4854a64e10c78ec99fe518b6cf83e82d74eba7c7bc73bbbf7d",
+      "block": 181619,
+      "explorer": "https://preview.midnightexplorer.com/tx/40fce5cded388a4854a64e10c78ec99fe518b6cf83e82d74eba7c7bc73bbbf7d",
+      "amountRaw": "1000000",
+      "compactCall": "not called",
+      "legacyCellUpdated": false,
+      "layers": {
+        "browserSigns": "ML-DSA-65 and SLH-DSA-SHA2-128s over the message. Both verified before submit.",
+        "applicationVerifies": "epoch statement recomputed and matched.",
+        "compactCommits": "71c0bba45a5955308f4959bf2b1af991295b1d98aba3ec7d7cdc92694275a32c",
+        "walletAuthorizes": "unshielded self-transfer of 1000000 raw tNIGHT, fee in DUST",
+        "ledgerRecords": "40fce5cded388a4854a64e10c78ec99fe518b6cf83e82d74eba7c7bc73bbbf7d"
+      }
+    },
+    {
+      "name": "preview-2",
+      "address": "mn_addr_preview1kzym84ep0n4hyl7j9ez26ljp6kw4f9nysc80cu2w4kxxjsx38alqac7a69",
+      "message": "qvitrn preview preview-2 epoch bind 2026-11-19T16:26:42.307Z",
+      "statement": "0a66aebff068bd52f25816144de345defe9e8c890d159916a1bae556419c0c12",
+      "tx": "65cb54d6aa6ebb5a958254a73673c8f3d54a5e80c5d86fc0a74fa44fae8e8f88",
+      "block": 181659,
+      "explorer": "https://preview.midnightexplorer.com/tx/65cb54d6aa6ebb5a958254a73673c8f3d54a5e80c5d86fc0a74fa44fae8e8f88",
+      "amountRaw": "1000000",
+      "compactCall": "not called",
+      "legacyCellUpdated": false,
+      "layers": {
+        "browserSigns": "ML-DSA-65 and SLH-DSA-SHA2-128s over the message. Both verified before submit.",
+        "applicationVerifies": "epoch statement recomputed and matched.",
+        "compactCommits": "0a66aebff068bd52f25816144de345defe9e8c890d159916a1bae556419c0c12",
+        "walletAuthorizes": "unshielded self-transfer of 1000000 raw tNIGHT, fee in DUST",
+        "ledgerRecords": "65cb54d6aa6ebb5a958254a73673c8f3d54a5e80c5d86fc0a74fa44fae8e8f88"
+      }
+    },
+    {
+      "name": "preview-3",
+      "address": "mn_addr_preview19ea2l750tyd8zaanhnu47czfxt4kaalmql6fmd22dr2vrjq90jmsu00zks",
+      "message": "qvitrn preview preview-3 epoch bind 2026-11-19T16:30:31.390Z",
+      "statement": "2cccccb73272bcf7ff92774bd2e1662efea95492b36c83d5f495a47be9d9c68c",
+      "tx": "8d36d81f34063ce5625f3b072a1e63372be7eaf9a152c71c4f8e415276f96a40",
+      "block": 181699,
+      "explorer": "https://preview.midnightexplorer.com/tx/8d36d81f34063ce5625f3b072a1e63372be7eaf9a152c71c4f8e415276f96a40",
+      "amountRaw": "1000000",
+      "compactCall": "not called",
+      "legacyCellUpdated": false,
+      "layers": {
+        "browserSigns": "ML-DSA-65 and SLH-DSA-SHA2-128s over the message. Both verified before submit.",
+        "applicationVerifies": "epoch statement recomputed and matched.",
+        "compactCommits": "2cccccb73272bcf7ff92774bd2e1662efea95492b36c83d5f495a47be9d9c68c",
+        "walletAuthorizes": "unshielded self-transfer of 1000000 raw tNIGHT, fee in DUST",
+        "ledgerRecords": "8d36d81f34063ce5625f3b072a1e63372be7eaf9a152c71c4f8e415276f96a40"
+      }
+    },
+    {
+      "name": "preview-4",
+      "address": "mn_addr_preview12dg5r08g2rycjfuue73uh2j69mek9w02zf5kmgpux0mjfszlmgws2c8jm3",
+      "message": "qvitrn preview preview-4 epoch bind 2026-11-19T16:34:25.503Z",
+      "statement": "dd2d2eed63f663bff5400c0426fe3d5e5891e12737d367ff2a2701442e772ed1",
+      "tx": "8a247a513dd510655c528be1a36f94c74e07e96b7f5f463b754b8f05af918659",
+      "block": 181736,
+      "explorer": "https://preview.midnightexplorer.com/tx/8a247a513dd510655c528be1a36f94c74e07e96b7f5f463b754b8f05af918659",
+      "amountRaw": "1000000",
+      "compactCall": "not called",
+      "legacyCellUpdated": false,
+      "layers": {
+        "browserSigns": "ML-DSA-65 and SLH-DSA-SHA2-128s over the message. Both verified before submit.",
+        "applicationVerifies": "epoch statement recomputed and matched.",
+        "compactCommits": "dd2d2eed63f663bff5400c0426fe3d5e5891e12737d367ff2a2701442e772ed1",
+        "walletAuthorizes": "unshielded self-transfer of 1000000 raw tNIGHT, fee in DUST",
+        "ledgerRecords": "8a247a513dd510655c528be1a36f94c74e07e96b7f5f463b754b8f05af918659"
+      }
+    },
+    {
+      "name": "preview-5",
+      "address": "mn_addr_preview1pa4xme7ff2qhe6cufdr4wk2sq9ujg2r8jdnjdm40xgzgywuwv96qzj7mdn",
+      "message": "qvitrn preview preview-5 epoch bind 2026-11-19T16:38:07.202Z",
+      "statement": "45666c6bf50ff2fb026e78a8ec0bc73cd4360f9297a462900558f7e5deaafba0",
+      "tx": "51960feb6252a88643d2b491321d0ccca4540abcf41f7765328fbee9b403be8f",
+      "block": 181774,
+      "explorer": "https://preview.midnightexplorer.com/tx/51960feb6252a88643d2b491321d0ccca4540abcf41f7765328fbee9b403be8f",
+      "amountRaw": "1000000",
+      "compactCall": "not called",
+      "legacyCellUpdated": false,
+      "layers": {
+        "browserSigns": "ML-DSA-65 and SLH-DSA-SHA2-128s over the message. Both verified before submit.",
+        "applicationVerifies": "epoch statement recomputed and matched.",
+        "compactCommits": "45666c6bf50ff2fb026e78a8ec0bc73cd4360f9297a462900558f7e5deaafba0",
+        "walletAuthorizes": "unshielded self-transfer of 1000000 raw tNIGHT, fee in DUST",
+        "ledgerRecords": "51960feb6252a88643d2b491321d0ccca4540abcf41f7765328fbee9b403be8f"
+      }
+    }
+  ]
+}

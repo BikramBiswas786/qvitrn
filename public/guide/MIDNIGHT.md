@@ -53,3 +53,24 @@ printf 'qvitrn/midnight-epoch-commit@1\nThe public SHA-256 of this sentence is t
 Expected sentence digest: `6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b`.
 
 The indexer query for the live cell is `contract(address: $a) { address state }` on `https://indexer.preview.midnight.network/api/v4/graphql`. A verifier-key hash in `compact-build.json` proves the build matches the record. It does not prove the legacy cell was built from that record.
+
+## What a developer commits
+
+The sentence digest is a deployment check. A seal has its own hash. That hash is what `commit(digest)` should store next.
+
+The preimage is the domain `qvitrn/midnight-epoch@1`, then the message, both public keys, both signatures, and the KEM public key and ciphertext. Each of those is prefixed with its length. The downloaded JSON file is not the preimage.
+
+Five separations, and they are not the same object:
+
+| Layer | What it is |
+| --- | --- |
+| Browser signs | The message, with fresh ML-DSA-65 and SLH-DSA-SHA2-128s. The KEM secret stays in the tab. |
+| Application verifies | Recompute the statement. Both signatures and the SHA-256 chain must hold. |
+| Compact commits | `commit(digest)` stores that 32-byte statement and nothing else. |
+| Wallet authorizes | One unshielded tNIGHT self-transfer. The wallet does not check the seal. |
+| Preview ledger records | The transfer. The statement is not a field inside the extrinsic. |
+
+The legacy cell still holds the sentence digest. Writing the statement into a Compact cell needs proof server 9.0.2. Until then, the public binding is the downloaded seal plus the indexed transfer. Do not treat the transfer as proof of the signatures.
+
+Five preview wallets each cut a fresh epoch and authorized one self-transfer of 1,000,000 raw tNIGHT. `commit(digest)` was not called. The record is `/papers/midnight-user-bindings.json`.
+
