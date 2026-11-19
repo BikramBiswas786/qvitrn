@@ -1,0 +1,33 @@
+{
+  "toolchain": "0.36.1",
+  "compilerCommit": "7fa3a117c5e7efe9d2c51da04263e5f0b3509144",
+  "languageVersion": "0.28.0",
+  "runtimeVersion": "0.21.0",
+  "proofServer": "9.0.2",
+  "ledger": "9",
+  "network": "preview",
+  "compiledAt": "2026-11-19T11:30:00Z",
+  "note": "Compiled in this environment with the pinned Compact toolchain 0.36.1. Proof server 9.0.2 was not running (no Docker). Deployed Preview cell bytecode identity is not proven identical to these artifacts; the sources are public and reproducible. Verifier-key hashes below are of the files produced by this compile.",
+  "sources": {
+    "epoch-commit.compact": {
+      "path": "/papers/epoch-commit.compact",
+      "circuits": ["commit"],
+      "verifierKeyHash": "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2"
+    },
+    "member-allowlist.compact": {
+      "path": "/papers/member-allowlist.compact",
+      "circuits": ["enroll", "proveOnce"],
+      "verifierKeyHashes": {
+        "enroll": "28357b889e1421a4a5cc828e3bf41eb992ea4604abf63fe6c9c4ddde7d259ece",
+        "proveOnce": "bb6a4871373a0d3bbf14c4db0162922744c6528b842cc9740110e625e634af07"
+      }
+    }
+  },
+  "deployedCell": {
+    "address": "6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17",
+    "storedDigest": "6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b",
+    "preimage": "qvitrn/midnight-epoch-commit@1\\nThe public SHA-256 of this sentence is the contract state.",
+    "identityProven": false,
+    "reason": "Live cell was deployed from an earlier source; full proof-server replay not executed here."
+  }
+}
