@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
 import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
 import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
+import { ProofServerPanel } from "@/components/qvitrn/proof-server";
 
 const FAUCET = "https://midnight-tmnight-preview.nethermind.dev/";
 const SPECK = 10n ** 15n;
@@ -41,6 +42,66 @@ type View = {
 };
 
 let kept: { api: Connected; view: View } | null = null;
+
+type AnchorGate = { ready: boolean; line: string; height: number | null; dustSpeck: bigint | null };
+let gate: AnchorGate = {
+  ready: false,
+  line: "Connect a Preview wallet before anchoring.",
+  height: null,
+  dustSpeck: null,
+};
+let watchTimer = 0;
+
+export function midnightAnchorGate(): AnchorGate {
+  return gate;
+}
+
+function publishGate(next: AnchorGate) {
+  gate = next;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("qvitrn-midnight-wallet"));
+}
+
+async function pollAnchorGate() {
+  let height: number | null = null;
+  let indexerOk = false;
+  try {
+    const sent = await fetch("/api/midnight-status", { cache: "no-store" });
+    const body = (await sent.json()) as { ok?: boolean; height?: number | null };
+    if (body.ok && typeof body.height === "number") {
+      height = body.height;
+      indexerOk = true;
+    }
+  } catch {
+    indexerOk = false;
+  }
+  if (kept) {
+    try {
+      const next = await readView(kept.api, { name: kept.view.label, rdns: kept.view.rdns, apiVersion: kept.view.apiVersion, connect: async () => kept!.api }, "preview");
+      kept = { api: kept.api, view: next };
+    } catch {
+      /* keep the last reading */
+    }
+  }
+  const dust = kept?.view.dustSpeck ?? null;
+  const dustReady = typeof dust === "bigint" && dust > 0n;
+  const ready = Boolean(kept) && dustReady && indexerOk;
+  const line = !kept
+    ? indexerOk
+      ? `Connect a Preview wallet before anchoring. Indexer at block ${height}.`
+      : "Waiting for the Preview indexer. The anchor stays off."
+    : !indexerOk
+      ? "Waiting for the Preview indexer. The anchor stays off."
+      : !dustReady
+        ? `waiting for DUST, indexer at block ${height}`
+        : `DUST is above zero. Indexer at block ${height}.`;
+  publishGate({ ready, line, height, dustSpeck: dust });
+}
+
+export function ensureMidnightWatch() {
+  if (typeof window === "undefined" || watchTimer) return;
+  void pollAnchorGate();
+  watchTimer = window.setInterval(() => void pollAnchorGate(), 8_000);
+}
 
 function bytesToHex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -109,8 +170,9 @@ function CommitmentFacts() {
       <p className="mt-2">
         The Compact source is public: <a className="underline" href={COMMITMENT.source}>epoch-commit.compact</a> and <a className="underline" href={COMMITMENT.memberSource}>member-allowlist.compact</a>.
         The recorded cell is <a className="underline" href={COMMITMENT.evidence}>midnight-commitment.json</a>.
-        This repository did not recompile those sources, so the bytecode on Preview is not proven identical to the file by a build here.
-        Compact persistentHash is SHA-256. The membership desk on this site uses a different SHA-256 and is not that circuit.
+        This repository compiles those sources with Compact toolchain 0.36.1. The record is <a className="underline" href={COMMITMENT.build}>compact-build.json</a>.
+        Run <span className="font-mono">node scripts/verify-build.mjs</span> to recompile and check the hashes.
+        Address {COMMITMENT.address} is a legacy build, source match unproven. The indexed state contains this sentence's digest. It does not contain the verifier key from the current build. No new cell was deployed, because that needs proof server 9.0.2 and Docker.
       </p>
       <p className="mt-2">
         <a className="underline" href={`https://preview.midnightexplorer.com/tx/${COMMITMENT.callTx}`} target="_blank" rel="noreferrer">Indexed call {COMMITMENT.callTx.slice(0, 16)}…</a>
@@ -127,16 +189,13 @@ export async function submitAnchorFromWallet(digest: string): Promise<{ ok: bool
   if (!kept) {
     return {
       ok: false,
-      detail: "No Preview wallet is connected. Install Lace or 1AM on a desktop browser, switch it to Midnight Preview, and press Connect. A phone browser cannot inject that extension. Nothing was submitted.",
+      detail: `${gate.line} Nothing was submitted.`,
     };
+  }
+  if (!gate.ready) {
+    return { ok: false, detail: `${gate.line} Nothing was submitted.` };
   }
   const api = kept.api;
-  if (kept.view.dustSpeck === 0n) {
-    return {
-      ok: false,
-      detail: "DUST is zero, so this transfer was not sent. Copy the unshielded address, request tNIGHT at the Preview faucet, then press Generate tDUST in the wallet and confirm. Q-VITRN does not request faucet funds or generate DUST. Refresh balances, then try again.",
-    };
-  }
   if (typeof api.makeTransfer !== "function" || typeof api.submitTransaction !== "function") {
     return { ok: false, detail: "This wallet does not expose makeTransfer and submitTransaction. The address can still be copied. A native transfer needs a current Lace or 1AM build on Preview. Nothing was submitted." };
   }
@@ -175,8 +234,10 @@ export function MidnightWallet({ statement }: { statement?: string }) {
   const [signed, setSigned] = useState("");
   const [browserWallet, setBrowserWallet] = useState<{ phrase: string; address: string } | null>(null);
   const [browserNote, setBrowserNote] = useState("");
+  const [anchorLine, setAnchorLine] = useState(gate.line);
 
   useEffect(() => {
+    ensureMidnightWatch();
     const scan = () => {
       const found = classifyWallets(injectedBag());
       setWallets(found.compatible as Found[]);
@@ -184,7 +245,15 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     };
     scan();
     const timer = window.setInterval(scan, 1500);
-    return () => window.clearInterval(timer);
+    const onGate = () => {
+      setAnchorLine(midnightAnchorGate().line);
+      if (kept) setView(kept.view);
+    };
+    window.addEventListener("qvitrn-midnight-wallet", onGate);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("qvitrn-midnight-wallet", onGate);
+    };
   }, []);
 
   async function connect(wallet: Found) {
@@ -206,7 +275,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
       const next = await readView(api, wallet, "preview");
       kept = { api, view: next };
       setView(next);
-      window.dispatchEvent(new Event("qvitrn-midnight-wallet"));
+      void pollAnchorGate();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The wallet did not connect. If no popup appeared, allow popups for this site and press Connect again from this button.");
     } finally {
@@ -219,7 +288,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     setView(null);
     setSigned("");
     setNote("Disconnected in this page. The browser session is cleared. The extension keeps its own approval until you revoke it there.");
-    window.dispatchEvent(new Event("qvitrn-midnight-wallet"));
+    void pollAnchorGate();
   }
 
   async function refresh() {
@@ -238,6 +307,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
       const next = await readView(kept.api, { name: kept.view.label, rdns: kept.view.rdns, apiVersion: kept.view.apiVersion, connect: async () => kept!.api }, "preview");
       kept = { api: kept.api, view: next };
       setView(next);
+      void pollAnchorGate();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The wallet did not refresh.");
     } finally {
@@ -306,11 +376,13 @@ export function MidnightWallet({ statement }: { statement?: string }) {
           <p>DUST balance {view.balance} · cap {view.cap}</p>
           <p className="break-all font-mono text-xs">Unshielded balances {view.night || "none read"}</p>
           <p className="font-mono text-xs">signData {view.signData ? "yes" : "no"} · makeTransfer {view.makeTransfer ? "yes" : "no"} · submitTransaction {view.submitTransaction ? "yes" : "no"}</p>
-          {dustEmpty ? (
+          {dustEmpty || view?.dustSpeck == null ? (
             <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="midnight-dust-empty">
-              DUST is zero. Transfers and contract calls need DUST. In Lace or 1AM (switched to Preview): copy the unshielded address above, request tNIGHT from the Preview faucet (captcha is in the faucet), then press <strong>Generate tDUST</strong> in the wallet and confirm. Holding tNIGHT does not generate DUST until that registration lands. Refresh balances here after the wallet shows DUST above zero. Q-VITRN does not call the faucet or register DUST for you.
+              {anchorLine}
             </p>
-          ) : null}
+          ) : (
+            <p className="mt-2 text-sm" data-testid="midnight-dust-ready">{anchorLine}</p>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-md border border-line px-2 py-1 font-mono text-[11px]" disabled={!view.unshielded || busy !== ""} onClick={() => void copy(view.unshielded)}>Copy address</button>
             <button type="button" className="min-h-11 rounded-md border border-line px-2 py-1 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void refresh()}>{busy === "refresh" ? "Refreshing" : "Refresh balances"}</button>
@@ -359,6 +431,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
       </ol>
       <p className="mt-3 text-sm text-muted">Preview is not mainnet. Disconnect clears only this page's memory of an extension session. Browser-created phrases must be imported into Lace or 1AM to connect and spend. This page never asks you to paste a recovery phrase.</p>
       <CommitmentFacts />
+      <ProofServerPanel />
       {note ? <p className="mt-2 text-sm" data-testid="midnight-wallet-note">{note}</p> : null}
     </section>
   );

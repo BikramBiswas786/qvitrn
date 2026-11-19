@@ -2,9 +2,8 @@
  * What the Preview commitment cell actually stores.
  * The circuit takes a caller-supplied 32-byte digest. It does not hash a seal JSON.
  * Compact persistentHash is SHA-256, and this sentence's SHA-256 is the cell.
- * Public sources compiled with Compact toolchain 0.36.1 (language 0.28.0).
- * See /papers/compact-build.json for the build record and verifier-key hashes.
- * Deployed cell bytecode identity is not proven (proof server not run in deployment).
+ * The public sources compile with toolchain 0.36.1. See public/papers/compact-build.json.
+ * The indexed cell is a legacy deployment: the digest matches, the verifier key does not.
  */
 
 export const COMMITMENT_ADDRESS = "6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17";
@@ -25,4 +24,5 @@ export const COMMITMENT = {
   memberSource: "/papers/member-allowlist.compact",
   evidence: "/papers/midnight-commitment.json",
   build: "/papers/compact-build.json",
+  label: "legacy build, source match unproven",
 };

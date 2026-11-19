@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { checkMembershipPack, hex, memberLeaf, MEMBERSHIP, openMembership, random32, STANDARD } from "@/lib/midnight/membership.mjs";
 import { useSeat } from "@/components/qvitrn/seat-bar";
 import { writeSeat } from "@/lib/rail/client";
+import { ProofServerPanel } from "@/components/qvitrn/proof-server";
 
 export const Route = createFileRoute("/membership")({
   head: () => ({ meta: [{ title: "Membership · Midnight Preview · Q-VITRN" }] }),
@@ -101,11 +102,14 @@ function MembershipPage() {
         A project uses it like this. Enroll the people allowed to act. Give each person a member card, and do not publish the card.
         They prove once and hand you the public receipt. Your checker posts the verifier pack to <span className="font-mono">/api/membership</span>.
         The published circuit is <a className="underline" href="/papers/member-allowlist.compact">member-allowlist.compact</a>.
-        It is source. It has not been compiled here and it has no Preview address.
-        This desk uses SHA-256. Compact’s persistentHash is a different hash. Do not treat a match here as a chain proof.
+        It compiles with toolchain 0.36.1. The hashes are in <a className="underline" href="/papers/compact-build.json">compact-build.json</a>.
+        It has no Preview address. This page stays a rehearsal, not an on-chain call, until a proof server is reachable and a contract from that source is deployed.
+        This desk uses SHA-256. Compact persistentHash is a different hash. Do not treat a match here as a chain proof.
         A checker who holds the verifier pack can see the leaf. The public receipt does not include it.
         Hiding the leaf from the checker needs that circuit, which is not deployed.
       </p>
+      <p className="text-sm" data-testid="membership-mode">Rehearsal, not on-chain. A reachable proof server does not deploy this circuit.</p>
+      <ProofServerPanel />
       <section className="flex flex-col gap-3 border border-line p-4">
         <h2 className="font-serif text-2xl">1. Enroll the roll</h2>
         <p className="text-sm">Each press adds one secret in this tab and one public leaf. Depth {MEMBERSHIP.depth}, up to {MEMBERSHIP.leaves} leaves. The role name is a label for you. It is not inside the leaf.</p>

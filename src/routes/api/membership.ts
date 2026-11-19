@@ -16,7 +16,7 @@ export const Route = createFileRoute("/api/membership")({
           deployed: false,
           depth: 8,
           op: "POST { leaf, root, nullifier, path: [{ side: 'L' | 'R', sibling }], spent?: string[] }",
-          detail: "SHA-256 rehearsal. Compact persistentHash is a different hash. Preview has not checked this proof. The path check does not bind the nullifier to the leaf.",
+          detail: "SHA-256 rehearsal, not on-chain. The Compact source compiles with toolchain 0.36.1 and has no Preview address. A proof server on localhost:6300 does not by itself submit this circuit.",
         }),
       POST: async ({ request }) => {
         if (Number(request.headers.get("content-length") ?? 0) > 64_000) return json({ ok: false, chainChecked: false, detail: "Body too large." }, 413);

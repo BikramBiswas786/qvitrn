@@ -7,7 +7,7 @@ import { FaucetPanel, useUserWallet, WalletBar } from "@/components/qvitrn/quick
 import { runRecipe } from "@/lib/qvitrn/recipe-runner";
 import { EvidenceLinks } from "@/components/qvitrn/evidence";
 import { RECIPES, type Evidence, type RecipeResult } from "@/lib/qvitrn/recipes";
-import { MidnightWallet, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
+import { MidnightWallet, ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
 import { epochSeal } from "@/lib/midnight/epoch.mjs";
 import { postRail, readSeat, sha384Hex, SEATS, writeSeat, type Seat } from "@/lib/rail/client";
 
@@ -49,12 +49,20 @@ function StartPage() {
   const [allBusy, setAllBusy] = useState(false);
   const [seat, setSeat] = useState<Seat>(SEATS[0]);
   const [walletOn, setWalletOn] = useState(false);
+  const [anchorReady, setAnchorReady] = useState(false);
+  const [anchorLine, setAnchorLine] = useState("");
 
   useEffect(() => {
     const sync = () => setSeat(readSeat());
     sync();
     window.addEventListener("qvitrn-seat", sync);
-    const syncWallet = () => setWalletOn(midnightWalletConnected());
+    const syncWallet = () => {
+      setWalletOn(midnightWalletConnected());
+      const next = midnightAnchorGate();
+      setAnchorReady(next.ready);
+      setAnchorLine(next.line);
+    };
+    ensureMidnightWatch();
     syncWallet();
     window.addEventListener("qvitrn-midnight-wallet", syncWallet);
     return () => {
@@ -257,7 +265,7 @@ function StartPage() {
       <section className="flex flex-col gap-3 border border-line p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-serif text-2xl">{hedera ? "3. Run a service" : `Run a service on ${network}`}</h2>
-          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!ready || busy !== "" || allBusy || (seat.chain === "midnight" && !walletOn)} onClick={() => void runAll()}>
+          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!ready || busy !== "" || allBusy || (seat.chain === "midnight" && !anchorReady)} onClick={() => void runAll()}>
             {allBusy ? `Running… ${passed}/${hedera ? RECIPES.length : 1}` : hedera ? `Run all ${RECIPES.length}` : seat.chain === "midnight" ? "Anchor once on Preview" : "Anchor every service once"}
           </button>
         </div>
@@ -268,7 +276,7 @@ function StartPage() {
         ) : null}
         {seat.chain === "midnight" ? (
           <p className="text-sm text-muted" data-testid="midnight-run-note">
-            Each Run cuts one epoch in this browser and does not wait for Preview. Anchor on Preview is a separate button, and it stays off until Lace or 1AM reports connected. A phone browser cannot inject a desktop extension.
+            Each Run cuts one epoch in this browser and does not wait for Preview. Anchor stays off until DUST is above zero and the indexer answers. {anchorLine}
           </p>
         ) : null}
         {seat.chain === "starknet" ? (
@@ -294,7 +302,7 @@ function StartPage() {
                       {run.state === "running" ? "Running…" : run.state === "ok" ? "Run again" : run.state === "fail" ? "Retry" : "Run"}
                     </button>
                     {seat.chain === "midnight" ? (
-                      <button type="button" className="border border-line px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-anchor" disabled={!walletOn || run.state === "running"} title={walletOn ? "Ask the connected wallet for one native transfer" : "Connect Lace or 1AM on Preview first"} onClick={() => void runOnChain(r.id, r.name)}>
+                      <button type="button" className="border border-line px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-anchor" disabled={!anchorReady || run.state === "running"} title={anchorReady ? "Ask the connected wallet for one native transfer" : anchorLine || "Waiting for DUST and the indexer"} onClick={() => void runOnChain(r.id, r.name)}>
                         Anchor
                       </button>
                     ) : null}

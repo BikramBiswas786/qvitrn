@@ -1,0 +1,33 @@
+/** Local proof server setting. Witnesses leave the browser only when this URL is called. */
+
+export const DEFAULT_PROOF_SERVER = "http://localhost:6300";
+const KEY = "qvitrn.proofServerUrl";
+
+export function isLocalProofServer(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  } catch {
+    return false;
+  }
+}
+
+export function readProofServerUrl() {
+  try {
+    const stored = globalThis.localStorage?.getItem(KEY) || "";
+    if (/^https?:\/\//.test(stored)) return stored;
+  } catch {
+    /* private mode */
+  }
+  return DEFAULT_PROOF_SERVER;
+}
+
+export function writeProofServerUrl(url) {
+  const next = String(url || "").trim() || DEFAULT_PROOF_SERVER;
+  try {
+    globalThis.localStorage?.setItem(KEY, next);
+  } catch {
+    /* private mode */
+  }
+  return next;
+}

@@ -6,28 +6,52 @@
   "proofServer": "9.0.2",
   "ledger": "9",
   "network": "preview",
-  "compiledAt": "2026-11-19T11:30:00Z",
-  "note": "Compiled in this environment with the pinned Compact toolchain 0.36.1. Proof server 9.0.2 was not running (no Docker). Deployed Preview cell bytecode identity is not proven identical to these artifacts; the sources are public and reproducible. Verifier-key hashes below are of the files produced by this compile.",
+  "compiledAt": "2026-11-19T13:16:00Z",
+  "verify": "node scripts/verify-build.mjs",
+  "note": "Compiled from public/papers with Compact toolchain 0.36.1. scripts/verify-build.mjs recompiles and checks these hashes. The live Preview cell is a legacy deployment. Its stored digest matches the sentence, but the verifier key from this build is not the raw key inside that cell, so bytecode identity is unproven. No fresh deploy was made: proof server 9.0.2 needs Docker, which this deployment does not run.",
+  "sentenceSha256": "6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b",
   "sources": {
     "epoch-commit.compact": {
       "path": "/papers/epoch-commit.compact",
+      "sha256": "bdbf9a3123f5cb56f438a3f8ebf827e192ddac332450325878825d2a40e84958",
       "circuits": ["commit"],
-      "verifierKeyHash": "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2"
+      "verifierKeyHash": "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2",
+      "artifacts": {
+        "keys/commit.verifier": "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2",
+        "zkir/commit.zkir": "da0f2ffa107e6099a72a48d738937abe4b234ae207a0fc984077ce35fb3e2e06",
+        "contract/index.js": "33aae0d1c7762bbf12a907793eca62733eb21d0797fffd22693ba0564bcefb39",
+        "compiler/contract-info.json": "bdf28719bd967590eae9fa38b6daf0ee778faa4c2cc459458d6eea4181354d6a"
+      }
     },
     "member-allowlist.compact": {
       "path": "/papers/member-allowlist.compact",
+      "sha256": "064c9f1d4fa6cede139ac64beaf22408c258695fb7170ceec7c549de82d62709",
       "circuits": ["enroll", "proveOnce"],
       "verifierKeyHashes": {
         "enroll": "28357b889e1421a4a5cc828e3bf41eb992ea4604abf63fe6c9c4ddde7d259ece",
         "proveOnce": "bb6a4871373a0d3bbf14c4db0162922744c6528b842cc9740110e625e634af07"
+      },
+      "artifacts": {
+        "keys/enroll.verifier": "28357b889e1421a4a5cc828e3bf41eb992ea4604abf63fe6c9c4ddde7d259ece",
+        "keys/proveOnce.verifier": "bb6a4871373a0d3bbf14c4db0162922744c6528b842cc9740110e625e634af07",
+        "zkir/enroll.zkir": "72256224b8e3d8816d7d7c40858461b234c74560c6a068971ebc1958ffc31a85",
+        "zkir/proveOnce.zkir": "0b8bce7edf095869f6e9b605d558240bfb044bf6afa26a6d8100f7262ed0c349",
+        "contract/index.js": "8cdf182e12f7363d4934e88b09ec16f1533b59f589bb1a51a4fe957eab1b3c79",
+        "compiler/contract-info.json": "3f49655228396bc0edc92ea9e969923c7466917bb86a5550fcce370cbf808843"
       }
     }
   },
   "deployedCell": {
     "address": "6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17",
+    "label": "legacy build, source match unproven",
+    "network": "preview",
     "storedDigest": "6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b",
     "preimage": "qvitrn/midnight-epoch-commit@1\\nThe public SHA-256 of this sentence is the contract state.",
+    "digestInIndexedState": true,
+    "verifierKeyInIndexedState": false,
     "identityProven": false,
-    "reason": "Live cell was deployed from an earlier source; full proof-server replay not executed here."
+    "deployTxId": null,
+    "reason": "No redeploy. Docker is required for proof server 9.0.2, and this environment cannot run it. The indexed state contains the sentence digest and does not contain this build's verifier key file.",
+    "indexerQuery": "query ($a: HexEncoded!) { contract(address: $a) { address state } }"
   }
 }

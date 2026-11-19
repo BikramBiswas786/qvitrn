@@ -23,7 +23,38 @@ The circuit `commit(digest: Bytes<32>)` writes the 32 bytes the caller supplies.
 - `/papers/member-allowlist.compact` (membership rehearsal)
 - `/papers/compact-build.json` (this compile record)
 
-The live cell was deployed from an earlier source. This repository now compiles the public sources with the pinned toolchain. Full verifier-key identity to the deployed bytecode requires a proof server 9.0.2 replay, which is not executed in the public deployment (no Docker in the build environment). The sources and the build record are public so any developer can reproduce the compile.
+The live cell `6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17` is a **legacy build, source match unproven**.
+
+The indexed contract state contains the sentence digest above. It does not contain the verifier key produced by the current 0.36.1 build. No replacement cell was deployed: proof server 9.0.2 needs Docker, and this deployment cannot run Docker. Earlier anchors remain readable against the legacy address. Do not delete it.
+
+Anyone can check the published sources without asking us:
+
+```bash
+node scripts/verify-build.mjs
+printf 'qvitrn/midnight-epoch-commit@1\nThe public SHA-256 of this sentence is the contract state.' | sha256sum
+```
+
+Expected sentence digest: `6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b`.
+
+The indexer query for the live cell is `contract(address: $a) { address state }` on `https://indexer.preview.midnight.network/api/v4/graphql`. A verifier-key hash in `compact-build.json` proves the build matches the record. It does not prove the legacy cell was built from that record.
+
+## Local proof server (default)
+
+Vercel cannot run Docker. The proof server runs on your machine. Do not send real private witnesses to a shared server.
+
+1. Install Docker.
+2. Start proof server 9.0.2:
+
+```bash
+docker run -p 6300:6300 midnightntwrk/proof-server:9.0.2
+```
+
+3. Open http://localhost:6300 . The desk checks this URL and shows reachable or not.
+4. Leave the desk setting at `http://localhost:6300`. It is stored in this browser only (`localStorage`, key `qvitrn.proofServerUrl`).
+5. If you point it at any other host, the desk warns: remote proof server, it will see your private inputs, demo data only.
+6. A site served over HTTPS may block `http://localhost` in some browsers. If the check stays red, use a local checkout of the desk.
+
+Membership stays labelled **rehearsal, not on-chain** until that server is up and a contract from `member-allowlist.compact` is deployed. A green check does not submit a circuit by itself.
 
 ## Versions (Preview, ledger 9)
 
