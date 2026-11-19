@@ -86,8 +86,8 @@ function GuidePage() {
       ]
     : midnight
       ? [
-          ["1. Read the Midnight manual", "Scroll to the full Midnight onboarding guide below. It covers private wallet setup (desk or Lace), faucet, DUST registration, and every test."],
-          ["2. Seal without a wallet", "Open Start and press Run, or open Seal and press Cut epoch. This browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s. Download the public JSON."],
+          ["1. Read the Midnight manual", "The local proof server steps are at the top of the manual below. Cell 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17 is a legacy build, source match unproven."],
+          ["2. What the cell stores", "One 32-byte SHA-256 of this sentence, including the newline: qvitrn/midnight-epoch-commit@1 then The public SHA-256 of this sentence is the contract state. Digest 6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e7654fe66a2b. This repository did recompile the public sources with toolchain 0.36.1. That compile does not prove the legacy cell."],
           ["3. Verify", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
           ["4. Connect, fund, register DUST, test", "Generate a desk wallet or connect Lace/1AM. Fund at the Preview faucet. Generate tDUST. Then run any anchor. The commitment stores only a 32-byte SHA-256 of one sentence. Sources and compile record are public."],
         ]
