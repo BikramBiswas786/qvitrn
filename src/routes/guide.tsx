@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Children, isValidElement, type ReactNode } from "react";
 import guideMd from "../../public/guide/USER-GUIDE.md?raw";
+import midnightMd from "../../public/guide/MIDNIGHT.md?raw";
 import { ALL_SERVICES, DEMOS, FEATURED, PRODUCTS, START } from "@/components/site/site-map";
 import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
 import { networkName, useSeat } from "@/components/qvitrn/seat-bar";
@@ -85,10 +86,10 @@ function GuidePage() {
       ]
     : midnight
       ? [
-          ["1. Run without a wallet", "Open Start and press Run, or open Seal and press Cut epoch. This browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s. Download the public JSON."],
-          ["2. Check it", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
-          ["3. Allowlist", "Open Membership. Enroll leaves. Prove once. Download the public receipt. Your checker posts the verifier pack to /api/membership. Preview has not checked this proof. The Compact source is public at /papers/member-allowlist.compact. It is not compiled here and it has no Preview address."],
-          ["4. Optional wallet", "Lace or 1AM, API 4, network Preview. Connect from the button. Or paste a 24-word phrase to read the public tNIGHT balance. The phrase stays in the tab and does not submit. Generate DUST in the wallet. The commitment contract stores SHA-256 of one sentence, not a seal JSON. The source is public at /papers/epoch-commit.compact."],
+          ["1. Read the Midnight manual", "Scroll to the full Midnight onboarding guide below. It covers private wallet setup (desk or Lace), faucet, DUST registration, and every test."],
+          ["2. Seal without a wallet", "Open Start and press Run, or open Seal and press Cut epoch. This browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s. Download the public JSON."],
+          ["3. Verify", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
+          ["4. Connect, fund, register DUST, test", "Generate a desk wallet or connect Lace/1AM. Fund at the Preview faucet. Generate tDUST. Then run any anchor. The commitment stores only a 32-byte SHA-256 of one sentence. Sources and compile record are public."],
         ]
       : [
           ["1. This seat", "The bar says Starknet Sepolia. Nothing here is mainnet."],
@@ -214,6 +215,48 @@ function GuidePage() {
         Also in the repository as <code>docs/qvitrn/USER-GUIDE.md</code>. Missing something? Every product page also has a link back here.
       </p>
         </>
+      ) : midnight ? (
+        <article className="guide-md mt-8 space-y-4 text-sm leading-6" data-testid="midnight-guide">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              h1: ({ children }) => <h1 className="mt-8 font-serif text-4xl">{children}</h1>,
+              h2: ({ children }) => (
+                <h2 id={slug(textOf(children))} className="mt-12 scroll-mt-20 border-t border-line pt-6 font-serif text-3xl">
+                  {children}
+                </h2>
+              ),
+              h3: ({ children }) => (
+                <h3 id={slug(textOf(children))} className="mt-10 scroll-mt-20 font-serif text-2xl">
+                  {children}
+                </h3>
+              ),
+              p: ({ children }) => <div className="text-base leading-7">{children}</div>,
+              ul: ({ children }) => <ul className="list-disc space-y-1 pl-5 text-base">{children}</ul>,
+              ol: ({ children }) => <ol className="list-decimal space-y-1.5 pl-5 text-base">{children}</ol>,
+              li: ({ children }) => <li className="leading-7">{children}</li>,
+              a: ({ href, children }) => (
+                <a href={href} className="underline" target={href?.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+                  {children}
+                </a>
+              ),
+              code: ({ children }) => <code className="rounded bg-panel-2 px-1 font-mono text-[0.85em]">{children}</code>,
+              pre: ({ children }) => <pre className="overflow-x-auto rounded-lg bg-panel p-3 font-mono text-xs">{children}</pre>,
+              table: ({ children }) => (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">{children}</table>
+                </div>
+              ),
+              th: ({ children }) => <th className="border-b border-line px-2 py-1 font-mono">{children}</th>,
+              td: ({ children }) => <td className="border-b border-line/60 px-2 py-1 align-top">{children}</td>,
+              hr: () => <hr className="border-line" />,
+              blockquote: ({ children }) => <blockquote className="rounded-lg border-l-4 border-[#e85d04] bg-panel px-4 py-2 text-sm">{children}</blockquote>,
+              strong: ({ children }) => <strong className="font-semibold text-[#ffb072]">{children}</strong>,
+            }}
+          >
+            {midnightMd}
+          </ReactMarkdown>
+        </article>
       ) : (
         <p className="mt-8 text-sm" data-testid="guide-other-chain">The steps above are the whole manual for this seat.</p>
       )}
