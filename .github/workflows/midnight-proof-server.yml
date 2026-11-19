@@ -1,0 +1,27 @@
+name: Midnight proof server 9.0.2
+
+# Manual only. Starts the official image as a service container and checks /version.
+# Do not point the website at this URL. The proof server sees private witnesses.
+# User proving stays in 1AM, or on the user's own localhost for Lace.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      proof-server:
+        image: midnightntwrk/proof-server:9.0.2
+        ports:
+          - 6300:6300
+        env:
+          MIDNIGHT_PROOF_SERVER_VERBOSE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Require 9.0.2 on loopback
+        env:
+          PROOF_SERVER_URL: http://127.0.0.1:6300
+        run: node scripts/midnight-proof-server-check.mjs

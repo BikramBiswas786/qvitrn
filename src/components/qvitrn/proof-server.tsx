@@ -40,7 +40,7 @@ export function ProofServerPanel() {
       <p className="mt-1">Compact calls send private witnesses to this URL. The default is your own machine. This site does not run a proof server.</p>
       {remote ? (
         <p className="mt-2 border border-line px-2 py-2" data-testid="proof-server-remote">
-          Remote proof server. It will see your private inputs. Use demo data only.
+          Remote proof server refused for witnesses. It would see your private inputs. Use 1AM, or localhost:6300. A hosted box is only for a deploy job you control.
         </p>
       ) : null}
       <label className="mt-2 block">

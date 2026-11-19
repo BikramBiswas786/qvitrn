@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
 import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
 import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
+import { provingDecision } from "@/lib/midnight/proving.mjs";
+import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
 import { ProofServerPanel } from "@/components/qvitrn/proof-server";
 
 const FAUCET = "https://midnight-tmnight-preview.nethermind.dev/";
@@ -23,6 +25,7 @@ type Connected = {
   signData?: (data: Uint8Array | string, options?: { encoding?: string; keyType?: string }) => Promise<unknown>;
   makeTransfer?: (outputs: Array<{ kind: string; type: string; value: bigint; recipient: string }>, options?: { payFees?: boolean }) => Promise<{ tx?: string } | string>;
   submitTransaction?: (tx: string | { tx?: string }) => Promise<unknown>;
+  getProvingProvider?: () => Promise<unknown>;
 };
 
 type View = {
@@ -39,6 +42,7 @@ type View = {
   signData: boolean;
   makeTransfer: boolean;
   submitTransaction: boolean;
+  walletProver: boolean;
 };
 
 let kept: { api: Connected; view: View } | null = null;
@@ -150,6 +154,7 @@ async function readView(api: Connected, wallet: Found, networkId: string): Promi
     signData: typeof api.signData === "function",
     makeTransfer: typeof api.makeTransfer === "function",
     submitTransaction: typeof api.submitTransaction === "function",
+    walletProver: typeof api.getProvingProvider === "function",
   };
 }
 
@@ -241,6 +246,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
   const [browserWallet, setBrowserWallet] = useState<{ phrase: string; address: string } | null>(null);
   const [browserNote, setBrowserNote] = useState("");
   const [anchorLine, setAnchorLine] = useState(gate.line);
+  const [provingLine, setProvingLine] = useState("");
 
   useEffect(() => {
     ensureMidnightWatch();
@@ -279,8 +285,10 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         return;
       }
       const next = await readView(api, wallet, "preview");
+      const proving = provingDecision({ hasWalletProver: next.walletProver, proofServerUrl: readProofServerUrl() });
       kept = { api, view: next };
       setView(next);
+      setProvingLine(proving.line);
       void pollAnchorGate();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The wallet did not connect. If no popup appeared, allow popups for this site and press Connect again from this button.");
@@ -293,6 +301,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     kept = null;
     setView(null);
     setSigned("");
+    setProvingLine("");
     setNote("Disconnected in this page. The browser session is cleared. The extension keeps its own approval until you revoke it there.");
     void pollAnchorGate();
   }
@@ -381,7 +390,8 @@ export function MidnightWallet({ statement }: { statement?: string }) {
           <p className="break-all font-mono text-xs">DUST address {view.dustAddress || "unread"}</p>
           <p>DUST balance {view.balance} · cap {view.cap}</p>
           <p className="break-all font-mono text-xs">Unshielded balances {view.night || "none read"}</p>
-          <p className="font-mono text-xs">signData {view.signData ? "yes" : "no"} · makeTransfer {view.makeTransfer ? "yes" : "no"} · submitTransaction {view.submitTransaction ? "yes" : "no"}</p>
+          <p className="font-mono text-xs">signData {view.signData ? "yes" : "no"} · makeTransfer {view.makeTransfer ? "yes" : "no"} · submitTransaction {view.submitTransaction ? "yes" : "no"} · wallet prover {view.walletProver ? "yes" : "no"}</p>
+          {provingLine ? <p className="mt-2 text-sm" data-testid="midnight-proving">{provingLine}</p> : null}
           {dustEmpty || view?.dustSpeck == null ? (
             <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="midnight-dust-empty">
               {anchorLine}

@@ -1,22 +1,26 @@
 # Midnight Preview onboarding · Q-VITRN
 
-## Local proof server (do this first)
+## Proof server (team path)
 
-Vercel cannot run Docker. The proof server runs on your machine. Do not send real private witnesses to a shared server.
+Vercel cannot run Docker. Do not move the site to Railway to fix that. Three paths, and they are not the same:
 
-1. Install Docker and start it.
-2. Start proof server 9.0.2. Confirm this image against the current Midnight docs if the name changes:
+| Who | Proving | Witness |
+| --- | --- | --- |
+| 1AM user | Wallet `getProvingProvider` (WASM in the wallet) | Stays in the wallet. No Docker. |
+| Lace user | `http://localhost:6300` only | That person's machine. Lace has no other setting. |
+| Deploy job | GitHub Actions service `midnightntwrk/proof-server:9.0.2` on `127.0.0.1:6300` | No user witness. Manual workflow only. |
+
+A remote proof server is refused. It sees private inputs. Use 9.0.2, not 9.0.1.
+
+Local Lace command:
 
 ```bash
 docker run -p 6300:6300 -e MIDNIGHT_PROOF_SERVER_VERBOSE=true midnightntwrk/proof-server:9.0.2
 ```
 
-3. Check it is up: open http://localhost:6300 . The desk pings this URL and shows a green or red indicator.
-4. Leave the desk setting at `http://localhost:6300`. It is stored in this browser only (`localStorage`, key `qvitrn.proofServerUrl`).
-5. If you point it at any other host, the desk warns: Remote proof server. It will see your private inputs. Use demo data only.
-6. A site served over HTTPS may block plain `http://localhost` in some browsers. If the indicator stays red, serve the desk from a local checkout.
+The deploy check is **Actions → Midnight proof server 9.0.2 → Run workflow**. It curls `/version` and stops. It does not call `commit(digest)` and it does not replace cell `6847a6bf…0e17`.
 
-Membership stays labelled **rehearsal, not on-chain** until that server is up and a contract from `member-allowlist.compact` is deployed. A green check does not submit a circuit by itself.
+Membership stays labelled **rehearsal, not on-chain** until a contract from `member-allowlist.compact` is deployed from that loopback job. A green check does not submit a circuit by itself.
 
 Midnight Preview (ledger 9) is the only seat that uses native tNIGHT + DUST. Other chains on this desk do not. This guide is only for Person 1.
 
