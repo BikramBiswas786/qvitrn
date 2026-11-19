@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
+import { midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
 import { useSeat } from "@/components/qvitrn/seat-bar";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
@@ -63,6 +66,7 @@ type Evidence = {
     headCommit: string;
     decision: string;
     createdAt: string;
+    network?: string;
   };
   previous?: { decision: string; reasonCodes: string[]; patchDigest: string; headCommitSha: string };
   limits: string[];
@@ -117,9 +121,16 @@ function noteHeld(account: string, item: Evidence) {
   }
 }
 
+
+function midnightStatement(parts: string[]) {
+  return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/midnight-action-guard@1", ...parts].join("\n"))));
+}
+
 export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
   const seat = useSeat();
-  const localSeat = seat.chain !== "hedera";
+  const hederaSeat = seat.chain === "hedera";
+  const midnightSeat = seat.chain === "midnight";
+  const localSeat = !hederaSeat && !midnightSeat;
   const [status, setStatus] = useState<Status | null>(null);
   const [note, setNote] = useState(deskId ? "This repository desk has no GitHub connection yet." : "Open a repository desk before connecting GitHub.");
   const [repos, setRepos] = useState<Repo[]>([]);
@@ -320,8 +331,52 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     return { subject, pair, checked };
   }
 
+
+  async function anchorMidnight(source: { repository?: string; decision?: string; digest: string; head?: string }) {
+    if (!midnightWalletConnected()) {
+      throw new Error("Connect a Preview wallet on this Midnight desk first. Nothing was submitted.");
+    }
+    const gate = midnightAnchorGate();
+    if (!gate.ready) throw new Error(`${gate.line} Nothing was submitted.`);
+    const statement = midnightStatement([source.repository || "", source.decision || "", source.head || "", source.digest]);
+    const sent = await submitAnchorFromWallet(statement);
+    if (!sent.ok) throw new Error(sent.detail);
+    return {
+      topicId: "",
+      sequence: "",
+      transactionId: sent.tx || "",
+      transactionUrl: sent.url || "",
+      mirrorUrl: sent.url || "",
+      evidenceDigest: statement,
+      patchDigest: source.digest,
+      baseCommit: "",
+      headCommit: source.head || "",
+      decision: source.decision || "",
+      createdAt: new Date().toISOString(),
+      network: "midnight-preview",
+    };
+  }
+
   async function sealClassic() {
     await run("classic", async () => {
+      if (midnightSeat) {
+        if (!analysis?.bundleDigest) {
+          writeSeal("classic", "Classic has no report. Analyze first.");
+          return;
+        }
+        try {
+          const sent = await anchorMidnight({
+            repository: analysis.repository,
+            decision: analysis.consensus?.decision,
+            digest: analysis.bundleDigest,
+            head: analysis.headSha,
+          });
+          writeSeal("classic", `Midnight Preview transfer ${sent.transactionId || "submitted"}. Statement ${sent.evidenceDigest}. This is not a Hedera topic and it is not a Compact commit. The statement is not inside the extrinsic.`);
+        } catch (error) {
+          writeSeal("classic", `Midnight did not anchor. ${error instanceof Error ? error.message : "The wallet refused."}`);
+        }
+        return;
+      }
       if (localSeat) {
         writeSeal("classic", "Classic stays in this browser on this seat. No topic was called.");
         return;
@@ -386,6 +441,24 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function sealHybrid() {
     await run("hybrid", async () => {
+      if (midnightSeat) {
+        if (!analysis?.bundleDigest) {
+          writeSeal("hybrid", "Hybrid has no report. Analyze first.");
+          return;
+        }
+        try {
+          const sent = await anchorMidnight({
+            repository: analysis.repository,
+            decision: analysis.consensus?.decision,
+            digest: analysis.bundleDigest,
+            head: analysis.headSha,
+          });
+          writeSeal("hybrid", `Midnight Preview transfer ${sent.transactionId || "submitted"}. Statement ${sent.evidenceDigest}. The category-5 signatures stay in this browser. This is not a Hedera topic.`);
+        } catch (error) {
+          writeSeal("hybrid", `Midnight did not anchor. ${error instanceof Error ? error.message : "The wallet refused."}`);
+        }
+        return;
+      }
       if (localSeat) {
         writeSeal("hybrid", "Hybrid stays in this browser on this seat. No topic was called.");
         return;
@@ -576,7 +649,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         Permissions: contents read, pull requests write (a review only when you press Approve), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
       </p>
       <p className="mt-2 text-sm">
-        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk. Secret patch text is dropped before it is hashed. {localSeat ? "This seat keeps the decision in this browser. A topic write is not part of this desk." : "The topic receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures."}
+        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk. Secret patch text is dropped before it is hashed. {midnightSeat ? "This Midnight desk authorizes one Preview tNIGHT transfer of the statement. It does not write a Hedera topic." : localSeat ? "This seat keeps the decision in this browser. A topic write is not part of this desk." : "The topic receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures."}
       </p>
       {status?.connected && status.account ? <DeskNotices account={status.account} /> : null}
       {!!repos.length && (
@@ -699,7 +772,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. {localSeat ? "Approve commit signs the report in this browser. It does not publish a topic record." : "Approve commit writes the report to the topic and publishes a check."} Approve pull request posts a GitHub review when a pull request is selected. Allow merge records the allowance and does not press GitHub’s merge button. A secret path and a critical finding refuse the allowance.
+        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. {midnightSeat ? "Approve commit signs the report in this browser. Anchor uses the Preview wallet, not a Hedera topic." : localSeat ? "Approve commit signs the report in this browser. It does not publish a topic record." : "Approve commit writes the report to the topic and publishes a check."} Approve pull request posts a GitHub review when a pull request is selected. Allow merge records the allowance and does not press GitHub’s merge button. A secret path and a critical finding refuse the allowance.
       </p>
       {analysis && (
         <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
@@ -753,7 +826,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
         <p className="mt-2 text-sm">
-          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {localSeat ? "On this seat the signed record stays in this browser." : "The topic is the ordered log. A database, when DATABASE_URL is set, is the years-long index. Writing is opt-in because the ledger is public and permanent."}
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {midnightSeat ? "On Midnight the signed record stays in this browser. The optional anchor is a Preview transfer of a 32-byte statement." : localSeat ? "On this seat the signed record stays in this browser." : "The topic is the ordered log. A database, when DATABASE_URL is set, is the years-long index. Writing is opt-in because the ledger is public and permanent."}
         </p>
         <p className="mt-2 text-sm">{archiveNote}</p>
         {archive.length === 0 ? (
@@ -804,12 +877,16 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
             <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus} · category 5</dd>
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
-            <dt className="font-mono text-xs text-muted">{localSeat ? "Seat record" : "Topic proof"}</dt>
+            <dt className="font-mono text-xs text-muted">{midnightSeat ? "Preview transfer" : localSeat ? "Seat record" : "Topic proof"}</dt>
             <dd>{evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : "not anchored"}</dd>
-            {evidence.chainAnchor && <>
+            {evidence.chainAnchor && midnightSeat ? (
+              <><dt className="font-mono text-xs text-muted">Statement</dt><dd className="break-all font-mono text-xs">{evidence.chainAnchor.evidenceDigest}</dd></>
+            ) : evidence.chainAnchor ? (
+              <>
               <dt className="font-mono text-xs text-muted">Topic record</dt><dd>{evidence.chainAnchor.topicId} #{evidence.chainAnchor.sequence} · <a className="underline" href={evidence.chainAnchor.mirrorUrl}>mirror record</a></dd>
               <dt className="font-mono text-xs text-muted">Evidence digest</dt><dd className="break-all font-mono text-xs">{evidence.chainAnchor.evidenceDigest}</dd>
-            </>}
+              </>
+            ) : null}
           </dl>
           <ul className="mt-3 divide-y divide-line border border-line">
             {evidence.files.map((file) => (

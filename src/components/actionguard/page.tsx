@@ -131,7 +131,7 @@ export function ActionGuardPage() {
         </ul>
         <dl className="mt-3 grid gap-1 text-sm sm:grid-cols-[8rem_1fr]">
           <dt className="font-mono text-xs text-muted">Classic</dt>
-          <dd>{seat.chain === "hedera" ? "Not submitted. No transaction id. Topic would be 0.0.11345042." : "Not submitted. This seat does not write that record from the synthetic desk."}</dd>
+          <dd>{seat.chain === "hedera" ? "Not submitted. No transaction id. Topic would be 0.0.11345042." : seat.chain === "midnight" ? "Not submitted. A Midnight anchor is a Preview wallet transfer of a 32-byte statement, not a Hedera topic." : "Not submitted. This seat does not write that record from the synthetic desk."}</dd>
           <dt className="font-mono text-xs text-muted">New</dt>
           <dd>Category-5 pair verifies for each path. No ledger.</dd>
           <dt className="font-mono text-xs text-muted">Both</dt>

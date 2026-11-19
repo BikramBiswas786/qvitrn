@@ -28,8 +28,10 @@ function ActionGuardRoute() {
         <p className="mt-3 text-sm">
           GitHub checks are published only after the GitHub App is installed with check-write permission. The synthetic buttons never call GitHub.
           {seat.chain === "midnight"
-            ? " The optional Preview anchor below records a digest from the connected wallet. It does not approve a patch and it does not verify ML-DSA on Midnight."
-            : " The optional anchor below is a separate testnet write. It does not approve a patch."}
+            ? " This Midnight desk is separate from Hedera. Anchor authorizes one Preview tNIGHT transfer of a 32-byte statement. It does not write topic 0.0.11345042 and it does not call commit(digest)."
+            : seat.chain === "hedera"
+              ? " The optional anchor below writes Hedera testnet topic 0.0.11345042. It does not approve a patch."
+              : " The optional anchor below is a separate testnet write. It does not approve a patch."}
         </p>
         <RailAnchor kind="action-guard" label="Action Guard digest" />
       </div>
