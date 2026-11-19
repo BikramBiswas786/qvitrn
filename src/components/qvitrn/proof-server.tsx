@@ -27,13 +27,15 @@ export function ProofServerPanel() {
   }, [url]);
 
   const remote = !isLocalProofServer(url);
+  const tone = live === "up" ? "bg-[#1f7a3a]" : live === "down" ? "bg-[#9a4030]" : "bg-[#8a7a55]";
+  const label = live === "up" ? "green · reachable" : live === "down" ? "red · not reachable" : "checking";
   return (
     <section className="mt-3 border border-line p-3 text-sm" data-testid="proof-server">
       <p className="font-serif text-lg">Proof server</p>
-      <p className="mt-1">
-        Active URL <span className="break-all font-mono text-xs" data-testid="proof-server-url">{url}</span>
-        {" · "}
-        <span data-testid="proof-server-live">{live === "up" ? "reachable" : live === "down" ? "not reachable" : "checking"}</span>
+      <p className="mt-1 flex flex-wrap items-center gap-2">
+        <span className={`inline-block h-3 w-3 rounded-full ${tone}`} data-testid="proof-server-dot" aria-hidden="true" />
+        <span data-testid="proof-server-live">{label}</span>
+        <span className="break-all font-mono text-xs" data-testid="proof-server-url">{url}</span>
       </p>
       <p className="mt-1">Compact calls send private witnesses to this URL. The default is your own machine. This site does not run a proof server.</p>
       {remote ? (
