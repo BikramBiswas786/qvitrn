@@ -146,7 +146,7 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
     let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
     try {
       opened = await openWallet(seedHex);
-      const deadline = Date.now() + 250_000;
+      const deadline = Date.now() + 45_000;
       let snap: DustSnap | null = null;
       while (Date.now() < deadline) {
         snap = await dustSnapshot(opened.wallet);
