@@ -212,7 +212,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {hedera
             ? "Person 3 · Hedera testnet · free test credit · not yet independently audited · "
             : seat.chain === "midnight"
-              ? "Person 1 · Midnight Preview · cut the epoch in this browser · a Preview transfer is optional · not mainnet · "
+              ? "Person 1 · Midnight Preview · two NIST signatures in this browser · the chain stores the 32-byte statement · not mainnet · "
               : "Person 2 · Starknet Sepolia · the desk account submits · the signature stays in this browser · not mainnet · "}
           <Link className="text-[#1a0d09] underline" to="/start">
             {hedera ? "Start free" : "Open the steps"}
@@ -224,7 +224,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {hedera
               ? "Person 3 demo on Hedera testnet. "
               : seat.chain === "midnight"
-                ? "Person 1 demo. The epoch is cut in this browser. A Preview transfer is optional and does not verify ML-DSA. "
+                ? "Person 1 · Midnight Preview. The browser verifies ML-DSA and SLH-DSA. The button asks Preview to index the 32-byte statement. Hedera is not called. "
                 : `${seat.name} demo anchors on ${network}. `}
             Want the file itself protected?{" "}
             <Link className="text-copper underline" to="/vault">
@@ -269,7 +269,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {hedera
               ? "Person 3 · Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false. Not mainnet."
               : seat.chain === "midnight"
-                ? "Person 1 · Midnight Preview. Run cuts an epoch in this browser: two signatures, one wrap, one hash chain. A Preview transfer is optional and does not verify those signatures. Not mainnet. provesHardware = false · qrng = false."
+                ? "Person 1 · Midnight Preview. The receipt is ML-DSA-87 and SLH-DSA-SHA2-256f over one statement. Preview indexes that 32-byte statement and not the file. Checking the receipt needs no wallet. Not mainnet. provesHardware = false · qrng = false."
                 : "Person 2 · Starknet Sepolia. A Run asks the desk account to submit. The post-quantum signature stays in this browser. Not mainnet. provesHardware = false · qrng = false."}
           </p>
         </footer>

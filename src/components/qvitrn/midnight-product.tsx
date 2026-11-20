@@ -19,7 +19,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   stamp: {
     title: "Stamp the text in this browser.",
-    body: "The text never leaves this tab. The epoch signs its SHA-384 with both families. There is no price on this seat. The optional anchor is one Preview transfer of the digest, and only if the indexer lists it.",
+    body: "The text never leaves this tab. The epoch signs its SHA-384 with both families. There is no QVUSD price on this seat. The button asks Midnight Preview to index that digest.",
     seed: "stamp on Midnight Preview",
   },
   verify: {
@@ -49,7 +49,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   products: {
     title: "Midnight products are the epoch, not a credit balance.",
-    body: "Every tool on Person 1 cuts a fresh dual-family seal in this browser. A forger has to break the lattice signature and the hash-based signature. One leaked wrap does not open the next epoch. The chain anchor is optional and is only a native transfer.",
+    body: "Every tool on Person 1 cuts a fresh dual-family seal in this browser. A forger has to break the lattice signature and the hash-based signature. One leaked wrap does not open the next epoch. The Preview transfer is the public index of that statement.",
     seed: "products on Midnight Preview",
   },
   batch: {
@@ -59,7 +59,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   rollup: {
     title: "One root, then one membership line.",
-    body: "The statement is the root you type and the line you claim. Both families sign that pair. This page does not post a token. The optional Preview transfer carries only the digest.",
+    body: "The statement is the root you type and the line you claim. Both families sign that pair. This page does not post a token. The Preview transfer indexes only the digest.",
     seed: "root claim on Midnight Preview",
   },
   segwit: {
@@ -119,7 +119,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   relay: {
     title: "Relay a sealed note, not a balance.",
-    body: "Write who the note is for. The epoch signs it. Person 1 does not send a token. The optional Preview transfer is of the digest only.",
+    body: "Write who the note is for. The epoch signs it. Person 1 does not send a token. The Preview transfer indexes the digest only.",
     seed: "note for the other desk",
   },
   "royalty-gate": {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { postRail, readSeat, type RailResult, type Seat, SEATS } from "@/lib/rail/client";
+import { readSeat, type RailResult, type Seat, SEATS } from "@/lib/rail/client";
 import { ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
 
 function statementOf(kind: string, label: string, extra = "") {
@@ -33,35 +33,32 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
   }, []);
 
   async function submit(bound: string, tag: string): Promise<RailResult> {
-    if (seat.chain === "midnight") {
-      if (midnightWalletConnected()) {
-        try {
-          const sent = await submitAnchorFromWallet(bound);
-          if (sent.ok && sent.tx) {
-            return { ok: true, chain: "midnight", kind, seat: seat.id, digest: bound, detail: sent.detail || "Browser wallet authorized the Preview transfer. Hedera was not called.", tx: sent.tx, url: sent.url };
-          }
-        } catch {
-          /* fall through to the desk wallet */
+    if (midnightWalletConnected()) {
+      try {
+        const sent = await submitAnchorFromWallet(bound);
+        if (sent.ok && sent.tx) {
+          return { ok: true, chain: "midnight", kind, seat: "1", digest: bound, detail: sent.detail || "Browser wallet authorized the Preview transfer. Hedera was not called.", tx: sent.tx, url: sent.url };
         }
+      } catch {
+        /* desk wallet next */
       }
-      const sent = await fetch("/api/rail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: seat.id, kind, label: tag, digest: bound, amount: 1 }),
-      });
-      const body = (await sent.json()) as RailResult;
-      return {
-        ok: Boolean(body.ok && body.tx),
-        chain: "midnight",
-        kind,
-        seat: seat.id,
-        digest: bound,
-        detail: body.detail || "Midnight did not return a hash. Hedera was not called.",
-        tx: body.tx,
-        url: body.url,
-      };
     }
-    return postRail({ action: "anchor", kind, label: tag, digest: bound, amount: 1 });
+    const sent = await fetch("/api/rail", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind, label: tag, digest: bound, amount: 1 }),
+    });
+    const body = (await sent.json()) as RailResult;
+    return {
+      ok: Boolean(body.ok && body.tx),
+      chain: "midnight",
+      kind,
+      seat: "1",
+      digest: bound,
+      detail: body.detail || "Midnight did not return a hash. Hedera was not called.",
+      tx: body.tx,
+      url: body.url,
+    };
   }
 
   async function go(everything = false) {
@@ -79,14 +76,12 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
     }
   }
 
-  const network = seat.chain === "midnight" ? "Midnight Preview" : seat.chain === "starknet" ? "Starknet Sepolia" : "Hedera testnet";
+  const network = "Midnight Preview";
   return (
     <section className="rounded-md border border-line-dark p-3" data-testid={`rail-${kind}`}>
       <p className="font-mono text-[11px] tracking-widest text-copper uppercase">On-chain · {network}</p>
       <p className="mt-1 text-sm">
-        {seat.chain === "midnight"
-          ? "These buttons ask Midnight Preview for one 1-unit tNIGHT self-transfer of a 32-byte statement. No epoch cut is required. A connected wallet is used first; otherwise the desk wallet is asked. Hedera is not called. The Compact cell is not updated."
-          : `${seat.name} writes ${label} on ${network}. The desk account submits this. A link appears only after that network lists the transaction. Nothing here is mainnet.`}
+        These buttons ask Midnight Preview only. One 1-unit tNIGHT self-transfer indexes the 32-byte statement. Hedera and Starknet are not called. The two NIST signatures stay in the receipt. Compact commit(digest) still needs a proof server on loopback.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={!!busy} onClick={() => void go(false)} data-testid={`onchain-${kind}`}>
@@ -96,7 +91,7 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
           {busy === "all" ? "Asking the chain…" : "Anchor everything"}
         </button>
       </div>
-      {seat.chain === "midnight" ? <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{anchorLine || (walletOn ? "Wallet connected. The desk wallet is the fallback." : "No browser wallet. The desk wallet is asked.")}</p> : null}
+      <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{anchorLine || (walletOn ? "Wallet connected. The desk wallet is the fallback." : "No browser wallet. The desk wallet is asked.")}</p>
       {result ? (
         <p className="mt-2 break-all text-sm" data-testid={`onchain-result-${kind}`}>
           {result.detail}{" "}
