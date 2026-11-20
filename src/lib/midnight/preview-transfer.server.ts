@@ -146,24 +146,12 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
     let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
     try {
       opened = await openWallet(seedHex);
-      const deadline = Date.now() + 20_000;
-      let snap: DustSnap | null = null;
-      while (Date.now() < deadline) {
-        snap = await dustSnapshot(opened.wallet);
-        const progress = snap?.progress;
-        const version = (snap as { protocolVersion?: unknown } | null)?.protocolVersion;
-        if (version != null) opened.bumpVersion(version);
-        if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
-        await sleep(2_000);
-      }
-      const progress = snap?.progress;
-      const applied = progress?.appliedIndex?.toString() ?? "0";
-      const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
-      // Attempt the transfer even if sync is incomplete. The account is funded;
-      // the node will reject if fees cannot be paid.
-      if (!(progress?.isConnected && progress.isCompleteWithin?.(2_000n))) {
-        last = `DUST sync reached ${applied} of ${target}. Attempting transfer anyway.`;
-      }
+      // Minimal wait so the wallet can see the funded UTXO, then attempt submit.
+      await sleep(3_000);
+      const snap = await dustSnapshot(opened.wallet);
+      const version = (snap as { protocolVersion?: unknown } | null)?.protocolVersion;
+      if (version != null) opened.bumpVersion(version);
+      // Proceed to transfer. The account is funded.
       const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
       const bech = opened.keystore.getBech32Address();
       let receiverAddress;
