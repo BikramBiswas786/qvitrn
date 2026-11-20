@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
-import { midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
+import { midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
 import { useSeat } from "@/components/qvitrn/seat-bar";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
@@ -304,17 +304,6 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
-  async function anchorEvidence() {
-    const connected = Boolean(status?.connected && selected);
-    const body = await call(connected
-      ? { op: "anchor-evidence", model: "all", ...target(), previous: null }
-      : { op: "anchor-public", model: "all", owner: publicOwner.trim(), repo: publicRepo.trim(), base: base || "main", head, pullNumber: null });
-    const next = body.evidence as Evidence;
-    setEvidence(next);
-    onEvidence?.(next);
-    return next;
-  }
-
   async function signSubject(mode: "new" | "both" | "hybrid", ledger: string) {
     if (!analysis) throw new Error("No report is loaded.");
     const current = analysis;
@@ -334,58 +323,49 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   }
 
 
-  async function anchorMidnight(source: { repository?: string; decision?: string; digest: string; head?: string }) {
-    if (!midnightWalletConnected()) {
-      throw new Error("Connect a Preview wallet on this Midnight desk first. Nothing was submitted.");
+  async function submitSelected(statement: string, label: string) {
+    if (anchorChain === "none") {
+      return { ok: false, tx: "", url: "", detail: "No chain is selected. The record stays in this browser. Hedera was not called." };
     }
-    const gate = midnightAnchorGate();
-    if (!gate.ready) throw new Error(`${gate.line} Nothing was submitted.`);
-    const statement = midnightStatement([source.repository || "", source.decision || "", source.head || "", source.digest]);
-    const sent = await submitAnchorFromWallet(statement);
-    if (!sent.ok) throw new Error(sent.detail);
-    return {
-      topicId: "",
-      sequence: "",
-      transactionId: sent.tx || "",
-      transactionUrl: sent.url || "",
-      mirrorUrl: sent.url || "",
-      evidenceDigest: statement,
-      patchDigest: source.digest,
-      baseCommit: "",
-      headCommit: source.head || "",
-      decision: source.decision || "",
-      createdAt: new Date().toISOString(),
-      network: "midnight-preview",
-    };
+    if (anchorChain === "midnight" || (midnightSeat && anchorChain !== "hedera")) {
+      if (midnightWalletConnected()) {
+        try {
+          const sent = await submitAnchorFromWallet(statement);
+          if (sent.ok && sent.tx) return { ok: true, tx: sent.tx, url: sent.url || "", detail: "Browser wallet authorized the Preview transfer. Hedera was not called." };
+        } catch {
+          /* desk wallet next */
+        }
+      }
+      const response = await fetch("/api/rail", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label, digest: statement, amount: 1 }),
+      });
+      const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string };
+      return { ok: Boolean(body.ok && body.tx), tx: body.tx || "", url: body.url || "", detail: body.detail || "Midnight did not return a hash. Hedera was not called." };
+    }
+    const response = await fetch("/api/rail", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "anchor", chain: "hedera", seat: "3", kind: "action-guard", label, digest: statement, amount: 1 }),
+    });
+    const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string };
+    return { ok: Boolean(body.ok && body.tx), tx: body.tx || "", url: body.url || "", detail: body.detail || "Hedera did not return a hash. Midnight was not called." };
+  }
+
+  function sourceOf(tag: string) {
+    if (analysis?.bundleDigest) return { repository: analysis.repository || "", decision: analysis.consensus?.decision || "", digest: analysis.bundleDigest, head: analysis.headSha || "" };
+    if (evidence?.patchDigest) return { repository: `${evidence.owner}/${evidence.repository}`, decision: evidence.decision, digest: evidence.patchDigest, head: evidence.headCommitSha };
+    return { repository: publicOwner && publicRepo ? `${publicOwner}/${publicRepo}` : "action-guard", decision: tag, digest: midnightStatement([tag, deskId, String(Date.now())]), head: "" };
   }
 
   async function sealClassic() {
     await run("classic", async () => {
-      if (anchorChain === "midnight" || midnightSeat) {
-        await onChainMidnight();
-        return;
-      }
-      if (localSeat) {
-        writeSeal("classic", "Classic stays in this browser on this seat. No topic was called.");
-        return;
-      }
-      if (!analysis?.bundleDigest) {
-        writeSeal("classic", "Classic has no report. Analyze first. Verify this bundle stays the report check.");
-        return;
-      }
-      try {
-        const next = await anchorEvidence();
-        const anchor = next.chainAnchor;
-        const hits = quantumHits(analysis);
-        const reports = analysis.reports || [];
-        const inv = reports.find((r) => r.model === "inventory");
-        const surf = reports.find((r) => r.model === "surface");
-        writeSeal("classic", anchor
-          ? `Classic for ${next.owner}/${next.repository}, decision ${next.decision}, head ${clip(next.headCommitSha, 12)}. Inventory hits: ${inv?.findings?.length ?? 0}. Surface hits: ${surf?.findings?.length ?? 0}. Quantum inventory: ${hits}. Topic ${anchor.topicId} sequence ${anchor.sequence}. Transaction ${anchor.transactionId}. Digest ${clip(anchor.evidenceDigest, 28)}. Source text was not written. This click did not attach ML-DSA-87 or SLH-DSA bytes.`
-          : `Classic for ${analysis.repository} returned no sequence. Quantum inventory: ${hits}.`);
-      } catch (error) {
-        writeSeal("classic", `Classic did not anchor. ${error instanceof Error ? error.message : "The request failed."}`);
-      }
+      const source = sourceOf("classic");
+      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "classic"]);
+      const sent = await submitSelected(statement, "classic");
+      setMidnightTx(anchorChain === "midnight" ? { tx: sent.tx, url: sent.url, statement, detail: sent.detail } : midnightTx);
+      writeSeal("classic", `Classic for ${source.repository || "this desk"}, decision ${source.decision || "unset"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`);
     });
   }
 
@@ -404,67 +384,45 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function sealBoth() {
     await run("both", async () => {
-      if (anchorChain === "midnight" || midnightSeat) {
-        await onChainMidnight();
-        return;
+      const source = sourceOf("both");
+      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "both"]);
+      const sent = await submitSelected(statement, "both");
+      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      let signedNote = "";
+      if (analysis?.bundleDigest) {
+        const signed = await signSubject("both", sent.tx || "");
+        signedNote = ` ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}).`;
       }
-      if (localSeat || anchorChain === "none") {
-        writeSeal("both", "Both stays in this browser on this seat. The category-5 pair can still be signed here. No topic was called.");
-        return;
-      }
-      if (!analysis?.bundleDigest) {
-        writeSeal("both", "Both has no report. Analyze first.");
-        return;
-      }
-      let chain = "";
-      try {
-        const next = await anchorEvidence();
-        const anchor = next.chainAnchor;
-        chain = anchor ? `Topic ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.` : "The topic returned no sequence.";
-      } catch (error) {
-        chain = `The topic refused: ${error instanceof Error ? error.message : "anchor failed"}.`;
-      }
-      const signed = await signSubject("both", "");
-      const reports = analysis.reports || [];
-      const total = reports.reduce((n: number, r) => n + (r.findings?.length || 0), 0);
-      writeSeal("both", `Both ran two separate acts for ${analysis.repository || "this repository"}. ${chain} Total findings across four engines: ${total}. The category-5 pair signs ${analysis.bundleDigest} and the ledger field inside that pair is empty, so it does not name a sequence. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). ${signed.checked.detail}`);
+      writeSeal("both", `Both for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
     });
   }
 
   async function sealHybrid() {
     await run("hybrid", async () => {
-      if (anchorChain === "midnight" || midnightSeat) {
-        await onChainMidnight();
-        return;
+      const source = sourceOf("hybrid");
+      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "hybrid"]);
+      const sent = await submitSelected(statement, "hybrid");
+      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      let signedNote = "";
+      if (analysis?.bundleDigest) {
+        const signed = await signSubject("hybrid", sent.tx || "");
+        signedNote = ` The category-5 subject names ${signed.subject.ledger || "no ledger id"}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}).`;
       }
-      if (localSeat) {
-        writeSeal("hybrid", "Hybrid stays in this browser on this seat. No topic was called.");
-        return;
-      }
-      if (!analysis?.bundleDigest) {
-        writeSeal("hybrid", "Hybrid has no report. Analyze first.");
-        return;
-      }
-      let ledger = "";
-      let chain = "";
-      try {
-        const next = await anchorEvidence();
-        const anchor = next.chainAnchor;
-        if (!anchor?.sequence) {
-          writeSeal("hybrid", `Hybrid stopped. No sequence came back, so no category-5 pair was made. ${analysis.repository || ""} ${analysis.bundleDigest}`);
-          return;
-        }
-        ledger = `${anchor.topicId}#${anchor.sequence}`;
-        chain = `Topic ${anchor.topicId} sequence ${anchor.sequence}, transaction ${anchor.transactionId}.`;
-      } catch (error) {
-        writeSeal("hybrid", `Hybrid stopped before signing. ${error instanceof Error ? error.message : "Anchor failed."}`);
-        return;
-      }
-      const signed = await signSubject("hybrid", ledger);
-      const namesIt = signed.subject.ledger === ledger && ledger.length > 0;
-      const reports = analysis.reports || [];
-      const inv = reports.find((r) => r.model === "inventory");
-      writeSeal("hybrid", `Hybrid for ${analysis.repository || "this repository"}. ${chain} Inventory findings: ${inv?.findings?.length ?? 0}. The category-5 subject names ${signed.subject.ledger}. That ${namesIt ? "is" : "is not"} the sequence just written. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}). Bundle ${analysis.bundleDigest}. ${signed.checked.detail}`);
+      writeSeal("hybrid", `Hybrid for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
+    });
+  }
+
+  async function anchorEverything() {
+    await run("everything", async () => {
+      const source = sourceOf("everything");
+      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "classic", "both", "hybrid"]);
+      const sent = await submitSelected(statement, "everything");
+      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      const line = `Everything for ${source.repository || "this desk"}. One chain record covers classic, both, and hybrid. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`;
+      writeSeal("classic", line);
+      writeSeal("both", line);
+      writeSeal("hybrid", line);
+      setNote(line);
     });
   }
 
@@ -542,40 +500,12 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   }
 
   async function onChainMidnight() {
-    const source = analysis?.bundleDigest
-      ? { repository: analysis.repository, decision: analysis.consensus?.decision, digest: analysis.bundleDigest, head: analysis.headSha }
-      : evidence?.patchDigest
-        ? { repository: `${evidence.owner}/${evidence.repository}`, decision: evidence.decision, digest: evidence.patchDigest, head: evidence.headCommitSha }
-        : null;
-    if (!source) {
-      setNote("Analyze a pull request or a commit first. Nothing was submitted.");
-      return;
-    }
+    const source = sourceOf("on-chain");
     await run("midnight-onchain", async () => {
-      const statement = midnightStatement([source.repository || "", source.decision || "", source.head || "", source.digest]);
-      if (midnightWalletConnected()) {
-        try {
-          const sent = await anchorMidnight(source);
-          setMidnightTx({ tx: sent.transactionId, url: sent.transactionUrl, statement: sent.evidenceDigest, detail: "Browser wallet authorized the Preview transfer." });
-          setNote(`Midnight Preview ${sent.transactionId || "submitted"}. Statement ${sent.evidenceDigest}. Hedera was not called.`);
-          return;
-        } catch (error) {
-          setNote(`Browser wallet refused. Trying the desk wallet. ${error instanceof Error ? error.message : ""}`);
-        }
-      }
-      const response = await fetch("/api/rail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label: source.repository || "guard", digest: statement, amount: 1 }),
-      });
-      const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string };
-      if (!body.ok || !body.tx) {
-        setMidnightTx(null);
-        setNote(`Midnight did not produce a transaction. ${body.detail || "The Preview node refused."} Hedera was not called.`);
-        return;
-      }
-      setMidnightTx({ tx: body.tx, url: body.url, statement, detail: body.detail || "Desk wallet authorized a Preview self-transfer." });
-      setNote(`Midnight Preview transaction ${body.tx}. Statement ${statement}. This is not a Hedera topic and not a Compact commit.`);
+      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "on-chain"]);
+      const sent = await submitSelected(statement, "on-chain");
+      setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. Hedera was not called.` : `Midnight did not produce a transaction. ${sent.detail}`);
     });
   }
 
@@ -804,10 +734,31 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
             </button>
           ))}
         </div>
-        <button type="button" className={`${btn} mt-3 bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainMidnight()} data-testid="onchain-midnight">
-          {busy === "midnight-onchain" ? "Asking Midnight…" : "On-chain Midnight"}
-        </button>
-        <p className="mt-2 font-mono text-xs text-muted">This button only asks Midnight Preview for a 1-unit tNIGHT self-transfer of the 32-byte statement. It does not call Hedera, and it does not update the Compact cell. A Compact commit still needs a proof server on loopback; the statement stays in the receipt.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainMidnight()} data-testid="onchain-midnight">
+            {busy === "midnight-onchain" ? "Asking Midnight…" : "On-chain Midnight"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealClassic()} data-testid="seal-classic-chain">
+            {busy === "classic" ? "Asking…" : "Seal classic"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealBoth()} data-testid="seal-both-chain">
+            {busy === "both" ? "Asking…" : "Seal both"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealHybrid()} data-testid="seal-hybrid-chain">
+            {busy === "hybrid" ? "Asking…" : "Seal hybrid"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void anchorEverything()} data-testid="anchor-everything">
+            {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
+          </button>
+        </div>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons work on this desk and on a public read. Classic, both, and hybrid each ask the chain you picked. Anchor everything covers all three in one record. Midnight never writes a Hedera topic. A Compact commit still needs a proof server on loopback.</p>
+        {sealOut.classic || sealOut.both || sealOut.hybrid ? (
+          <div className="mt-2 space-y-1 text-sm">
+            {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
+            {sealOut.both ? <p data-testid="seal-both-out">{sealOut.both}</p> : null}
+            {sealOut.hybrid ? <p data-testid="seal-hybrid-out">{sealOut.hybrid}</p> : null}
+          </div>
+        ) : null}
         {midnightTx ? (
           <p className="mt-2 break-all text-sm" data-testid="midnight-tx">
             Midnight {midnightTx.tx ? <a className="underline" href={midnightTx.url || `https://preview.midnightexplorer.com/tx/${midnightTx.tx}`}>transaction {midnightTx.tx}</a> : "did not return a hash"}. Statement {midnightTx.statement}. {midnightTx.detail}

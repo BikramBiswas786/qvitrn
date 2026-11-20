@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-import { postRail, readSeat, sha384Hex, type RailResult, type Seat, SEATS } from "@/lib/rail/client";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { postRail, readSeat, type RailResult, type Seat, SEATS } from "@/lib/rail/client";
 import { ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
+
+function statementOf(kind: string, label: string, extra = "") {
+  return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/onchain@1", kind, label, extra].join("\n"))));
+}
 
 export function RailAnchor({ kind, label, statement }: { kind: string; label: string; statement?: string }) {
   const [seat, setSeat] = useState<Seat>(SEATS[0]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [walletOn, setWalletOn] = useState(false);
-  const [anchorReady, setAnchorReady] = useState(false);
   const [anchorLine, setAnchorLine] = useState("");
   const [result, setResult] = useState<RailResult | null>(null);
 
@@ -16,9 +21,7 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
     window.addEventListener("qvitrn-seat", sync);
     const syncWallet = () => {
       setWalletOn(midnightWalletConnected());
-      const next = midnightAnchorGate();
-      setAnchorReady(next.ready);
-      setAnchorLine(next.line);
+      setAnchorLine(midnightAnchorGate().line);
     };
     ensureMidnightWatch();
     syncWallet();
@@ -29,57 +32,78 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
     };
   }, []);
 
-  async function go() {
-    setBusy(true);
+  async function submit(bound: string, tag: string): Promise<RailResult> {
+    if (seat.chain === "midnight") {
+      if (midnightWalletConnected()) {
+        try {
+          const sent = await submitAnchorFromWallet(bound);
+          if (sent.ok && sent.tx) {
+            return { ok: true, chain: "midnight", kind, seat: seat.id, digest: bound, detail: sent.detail || "Browser wallet authorized the Preview transfer. Hedera was not called.", tx: sent.tx, url: sent.url };
+          }
+        } catch {
+          /* fall through to the desk wallet */
+        }
+      }
+      const sent = await fetch("/api/rail", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: seat.id, kind, label: tag, digest: bound, amount: 1 }),
+      });
+      const body = (await sent.json()) as RailResult;
+      return {
+        ok: Boolean(body.ok && body.tx),
+        chain: "midnight",
+        kind,
+        seat: seat.id,
+        digest: bound,
+        detail: body.detail || "Midnight did not return a hash. Hedera was not called.",
+        tx: body.tx,
+        url: body.url,
+      };
+    }
+    return postRail({ action: "anchor", kind, label: tag, digest: bound, amount: 1 });
+  }
+
+  async function go(everything = false) {
+    setBusy(everything ? "all" : "one");
     setResult(null);
     try {
-      const bound = (statement || "").trim().toLowerCase();
-      if (seat.chain === "midnight") {
-        if (!/^[0-9a-f]{64}$/.test(bound)) {
-          setResult({ ok: false, chain: "midnight", kind, seat: seat.id, digest: "", detail: "Cut the epoch first. The anchor binds that 32-byte statement. Nothing was submitted." });
-          return;
-        }
-        const walletResult = await submitAnchorFromWallet(bound);
-        setResult({
-          ok: walletResult.ok,
-          chain: "midnight",
-          kind,
-          seat: seat.id,
-          digest: bound,
-          detail: walletResult.detail,
-          tx: walletResult.tx,
-          url: walletResult.url,
-        });
-      } else {
-        const digest = await sha384Hex(`${kind}|${seat.id}|${seat.chain}|${label}|${Date.now()}`);
-        setResult(await postRail({ action: "anchor", kind, label, digest }));
-      }
+      const given = (statement || "").trim().toLowerCase();
+      const bound = /^[0-9a-f]{64}$/.test(given) ? given : statementOf(kind, label, everything ? "classic|both|hybrid" : String(Date.now()));
+      const tag = everything ? `${label} · classic + both + hybrid` : label;
+      setResult(await submit(bound, tag));
     } catch {
-      setResult({ ok: false, chain: seat.chain, kind, seat: seat.id, digest: "", detail: "The desk could not reach the rail." });
+      setResult({ ok: false, chain: seat.chain, kind, seat: seat.id, digest: "", detail: "The desk could not reach the rail. Nothing was submitted." });
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
   const network = seat.chain === "midnight" ? "Midnight Preview" : seat.chain === "starknet" ? "Starknet Sepolia" : "Hedera testnet";
   return (
     <section className="rounded-md border border-line-dark p-3" data-testid={`rail-${kind}`}>
-      <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Anchor on the selected chain</p>
+      <p className="font-mono text-[11px] tracking-widest text-copper uppercase">On-chain · {network}</p>
       <p className="mt-1 text-sm">
         {seat.chain === "midnight"
-          ? "This button uses the wallet you connected above. It authorizes one 1-STAR unshielded tNIGHT self-transfer. The bound value is the epoch statement from the cut above: that is the 32 bytes commit(digest) would store. The legacy cell is not updated. The statement is not inside the extrinsic. Nothing here is mainnet."
-          : `${seat.name} runs ${label} on ${network}. The desk account submits this, not a wallet in this browser. The amount is 1 raw unit unless the request names another whole number from 1 to 100. A link appears only after that network lists the transaction. Nothing here is mainnet.`}
+          ? "These buttons ask Midnight Preview for one 1-unit tNIGHT self-transfer of a 32-byte statement. No epoch cut is required. A connected wallet is used first; otherwise the desk wallet is asked. Hedera is not called. The Compact cell is not updated."
+          : `${seat.name} writes ${label} on ${network}. The desk account submits this. A link appears only after that network lists the transaction. Nothing here is mainnet.`}
       </p>
-      <button type="button" className="mt-2 min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={busy || (seat.chain === "midnight" && (!anchorReady || !/^[0-9a-f]{64}$/i.test(statement || "")))} onClick={() => void go()}>
-        {busy ? "Waiting for the wallet" : seat.chain === "midnight" && !/^[0-9a-f]{64}$/i.test(statement || "") ? "Cut an epoch first" : seat.chain === "midnight" && !anchorReady ? "Waiting for DUST and the indexer" : `Anchor ${label}`}
-      </button>
-      {seat.chain === "midnight" ? <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{anchorLine || (walletOn ? "Checking DUST and the indexer." : "Connect a Preview wallet before anchoring.")}</p> : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={!!busy} onClick={() => void go(false)} data-testid={`onchain-${kind}`}>
+          {busy === "one" ? "Asking the chain…" : `On-chain ${label}`}
+        </button>
+        <button type="button" className="min-h-11 rounded-md border border-ink px-3 font-mono text-xs disabled:opacity-50" disabled={!!busy} onClick={() => void go(true)} data-testid={`onchain-all-${kind}`}>
+          {busy === "all" ? "Asking the chain…" : "Anchor everything"}
+        </button>
+      </div>
+      {seat.chain === "midnight" ? <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{anchorLine || (walletOn ? "Wallet connected. The desk wallet is the fallback." : "No browser wallet. The desk wallet is asked.")}</p> : null}
       {result ? (
-        <p className="mt-2 text-sm">
+        <p className="mt-2 break-all text-sm" data-testid={`onchain-result-${kind}`}>
           {result.detail}{" "}
-          {result.ok && result.url && result.tx ? (
-            <a className="break-all underline" href={result.url} target="_blank" rel="noreferrer">{result.tx}</a>
-          ) : null}
+          {result.ok && result.tx ? (
+            <a className="underline" href={result.url || (result.chain === "midnight" ? `https://midnight-preview.subscan.io/extrinsic/0x${result.tx}` : result.url)} target="_blank" rel="noreferrer">{result.tx}</a>
+          ) : "No transaction hash."}
+          {result.digest ? ` Statement ${result.digest}.` : ""}
         </p>
       ) : null}
     </section>

@@ -32,8 +32,8 @@ function RecoveryRoute() {
         </ul>
         <p className="mt-3 text-sm">
           {seat.chain === "midnight"
-            ? "The Preview anchor below is optional and separate. It can record a digest if a wallet is connected. It is not the recovery, and it does not open a wrap."
-            : "The chain anchor below is optional and separate from the rehearsal. It does not restore a key."}
+            ? "The buttons below ask Midnight Preview for one 1-unit tNIGHT self-transfer of this rehearsal. No epoch cut is required. Hedera is not called. This is not the recovery, and it does not open a wrap."
+            : "The buttons below write this rehearsal on the selected chain. They do not restore a key."}
         </p>
         <RailAnchor kind="recovery" label="Recovery rehearsal digest" />
       </div>
