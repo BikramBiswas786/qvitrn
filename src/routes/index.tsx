@@ -52,7 +52,7 @@ function Home() {
       ? [
           { n: "1", title: "Pick Person 1", body: "The orange bar is the chain. These words change with it. Person 1 is Midnight Preview. Not mainnet." },
           { n: "2", title: "Run it in this browser", body: "Open Start and press Run, or open Seal and press Cut epoch. You get a public seal. No extension is required. Membership enrolls a roll and proves once on the same seat." },
-          { n: "3", title: "Anchor only if you ask the wallet", body: "A Preview transfer is optional. A link appears only after the indexer lists that hash. The transfer does not verify ML-DSA. Faucet funds and DUST are created in the wallet, not by this site." },
+          { n: "3", title: "A transfer is not the seal", body: "A Preview transfer spends tNIGHT. It does not carry the digest and it does not verify ML-DSA. The receipt is the file you download. Faucet funds and DUST are created in the wallet, not by this site." },
         ]
       : [
           { n: "1", title: "Pick Person 2", body: "The orange bar is the chain. These words change with it. Person 2 is Starknet Sepolia. Not mainnet." },
@@ -78,7 +78,7 @@ function Home() {
           {hedera
             ? " Person 3 writes the receipt to Hedera testnet. Lock the file so only you can open it, or prove every byte so anyone can check it."
             : midnight
-              ? " Person 1 signs in this browser with two families, ML-DSA-65 and SLH-DSA-SHA2-128s, wraps one epoch key, and binds the public objects with a one-time SHA-256 chain. Preview can list one native transfer of that digest."
+              ? " Person 1 signs in this browser with two families, ML-DSA-65 and SLH-DSA-SHA2-128s. That is the Midnight epoch profile. A Preview transfer can show that the desk wallet spent tNIGHT. The transfer does not carry the digest and it does not check the signatures."
               : " Person 2 asks the desk account to submit on Starknet Sepolia. The signature stays in this browser."}
         </p>
         <div className="flex flex-wrap gap-3" data-testid="home-ctas">
@@ -157,7 +157,7 @@ function Home() {
           </p>
           <p>
             {midnight
-              ? "Person 1 signs that fingerprint twice: ML-DSA-65 and SLH-DSA-SHA2-128s. A fresh ML-KEM-768 wrap covers one epoch key. A one-time SHA-256 chain binds the public objects, which is the relation Midnight can recompute. The optional Preview anchor is one native transfer of the digest. The cut itself is not that transfer, and it is not a claim that every future attack fails."
+              ? "Person 1 signs that fingerprint twice: ML-DSA-65 and SLH-DSA-SHA2-128s. A fresh ML-KEM-768 wrap covers one epoch key. A one-time SHA-256 chain binds the public objects. A Preview transfer spends tNIGHT and does not carry the digest. The cut itself is not that transfer, and it is not a claim that every future attack fails."
               : hedera
                 ? "Q-VITRN signs that fingerprint with ML-DSA-65, a signature standard NIST published for the post-quantum era, and writes it to Hedera, a public ledger where each entry gets a fixed place and time."
                 : "Q-VITRN signs that fingerprint with ML-DSA-65 in this browser. Person 2 anchors a digest on Starknet Sepolia. The signature stays here."}

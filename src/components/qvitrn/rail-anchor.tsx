@@ -85,7 +85,7 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
       <p className="font-mono text-[11px] tracking-widest text-copper uppercase">On-chain · {network}</p>
       <p className="mt-1 text-sm">
         {seat.chain === "midnight"
-          ? "These buttons ask Midnight Preview only. One 1-unit tNIGHT self-transfer indexes the 32-byte statement. A connected wallet is used first; otherwise the desk wallet is asked. Hedera and Starknet are not called on this seat. The two NIST signatures stay in the receipt. Compact commit(digest) still needs a proof server on loopback."
+          ? "These buttons ask Midnight Preview only. One 1-unit tNIGHT self-transfer spends tNIGHT from the desk wallet. It does not carry the 32-byte statement and it does not check the signatures. A connected wallet is used first; otherwise the desk wallet is asked. Hedera and Starknet are not called on this seat. Compact commit(digest) is not this button."
           : `${seat.name} writes ${label} on ${network}. The desk account submits this. A link appears only after that network lists the transaction. Nothing here is mainnet.`}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">

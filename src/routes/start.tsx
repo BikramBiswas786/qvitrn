@@ -12,7 +12,7 @@ import { epochSeal } from "@/lib/midnight/epoch.mjs";
 import { postRail, readSeat, sha384Hex, SEATS, writeSeat, type Seat } from "@/lib/rail/client";
 
 const MIDNIGHT_WHAT: Record<string, string> = {
-  stamp: "Sign the text in this browser with both families. The optional anchor is one Preview transfer of the digest.",
+  stamp: "Sign the text in this browser with both families. A Preview transfer spends tNIGHT and does not carry the digest.",
   desk: "Seal the circuit note with a fresh epoch. This page does not claim a quantum device.",
   batch: "Fold the lines into one statement. Both signatures have to verify.",
   rollup: "Seal the root and the membership line together. No token is posted.",

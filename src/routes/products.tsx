@@ -43,6 +43,7 @@ function ProductsPage() {
           )) : midnight ? (
             <>
               <Link to="/seal" className="rounded-md border border-ink px-3 py-2 font-mono text-xs no-underline">Cut a seal</Link>
+              <Link to="/receipt" className="rounded-md border border-ink px-3 py-2 font-mono text-xs no-underline">Portable receipt</Link>
               <Link to="/membership" className="rounded-md border border-line px-3 py-2 font-mono text-xs no-underline">Allowlist desk</Link>
               <Link to="/verify" className="rounded-md border border-line px-3 py-2 font-mono text-xs no-underline">Check an epoch</Link>
             </>

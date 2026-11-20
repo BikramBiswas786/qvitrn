@@ -56,7 +56,7 @@ function DemosPage() {
           <p className="mt-3 text-sm text-mist">The desk account submits on Starknet Sepolia. A browser wallet is not required. Open Start and press Run. Nothing here is mainnet.</p>
         )}
       </header>
-      <RailAnchor kind="demos" label="24 demos" />
+      <RailAnchor kind="demos" label={seat.chain === "midnight" ? `${DEMOS.length} demos` : "24 demos"} />
 
 
       <section className="rounded-xl border border-[#9a3412] bg-panel p-4" data-testid="demos-featured">
@@ -86,7 +86,9 @@ function DemosPage() {
       <p className="rounded-md border border-line-dark px-3 py-2 font-mono text-xs text-mist" data-testid="demos-chain-note">
         {hedera
           ? "Person 3. Demos run on Hedera testnet with test credit and desk test keys. They show how a mechanism works. They are not separate products, and none of them moves real money."
-          : `${seat.name}. Each Run on Start is one ${network} transaction. The cards below still describe the Hedera mechanism. The anchor button on this page is the chain action. Not mainnet. Not real money.`}
+          : seat.chain === "midnight"
+            ? `Person 1. ${DEMOS.length} demos stay on this page. Each one can still cut an epoch in the browser. The anchor is a 1-unit tNIGHT self-transfer. It does not carry the statement. Wallet relay, payment ladder, price quote, royalty gate, escrow, and header attest do not move a token on this seat.`
+            : `${seat.name}. Each Run on Start is one ${network} transaction. The cards below still describe the Hedera mechanism. The anchor button on this page is the chain action. Not mainnet. Not real money.`}
       </p>
     </main>
   );

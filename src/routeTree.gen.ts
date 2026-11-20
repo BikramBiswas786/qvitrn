@@ -48,6 +48,7 @@ import { Route as ProductsRouteImport } from './routes/products'
 import { Route as RailsRouteImport } from './routes/rails'
 import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as RecoveryRouteImport } from './routes/recovery'
+import { Route as ReceiptRouteImport } from './routes/receipt'
 import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
 import { Route as RoyaltyGateRouteImport } from './routes/royalty-gate'
@@ -294,6 +295,11 @@ const ReadyRoute = ReadyRouteImport.update({
 const RecoveryRoute = RecoveryRouteImport.update({
   id: '/recovery',
   path: '/recovery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReceiptRoute = ReceiptRouteImport.update({
+  id: '/receipt',
+  path: '/receipt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RelayRoute = RelayRouteImport.update({
@@ -597,6 +603,7 @@ export interface FileRoutesByFullPath {
   '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
   '/recovery': typeof RecoveryRoute
+  '/receipt': typeof ReceiptRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -689,6 +696,7 @@ export interface FileRoutesByTo {
   '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
   '/recovery': typeof RecoveryRoute
+  '/receipt': typeof ReceiptRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -783,6 +791,7 @@ export interface FileRoutesById {
   '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
   '/recovery': typeof RecoveryRoute
+  '/receipt': typeof ReceiptRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -878,6 +887,7 @@ export interface FileRouteTypes {
     | '/rails'
     | '/ready'
     | '/recovery'
+    | '/receipt'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -970,6 +980,7 @@ export interface FileRouteTypes {
     | '/rails'
     | '/ready'
     | '/recovery'
+    | '/receipt'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -1063,6 +1074,7 @@ export interface FileRouteTypes {
     | '/rails'
     | '/ready'
     | '/recovery'
+    | '/receipt'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -1157,6 +1169,7 @@ export interface RootRouteChildren {
   RailsRoute: typeof RailsRoute
   ReadyRoute: typeof ReadyRoute
   RecoveryRoute: typeof RecoveryRoute
+  ReceiptRoute: typeof ReceiptRoute
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   RoyaltyGateRoute: typeof RoyaltyGateRoute
@@ -1482,6 +1495,13 @@ declare module '@tanstack/react-router' {
       path: '/recovery'
       fullPath: '/recovery'
       preLoaderRoute: typeof RecoveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/receipt': {
+      id: '/receipt'
+      path: '/receipt'
+      fullPath: '/receipt'
+      preLoaderRoute: typeof ReceiptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relay': {
@@ -1905,6 +1925,7 @@ const rootRouteChildren: RootRouteChildren = {
   RailsRoute: RailsRoute,
   ReadyRoute: ReadyRoute,
   RecoveryRoute: RecoveryRoute,
+  ReceiptRoute: ReceiptRoute,
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   RoyaltyGateRoute: RoyaltyGateRoute,

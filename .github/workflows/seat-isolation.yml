@@ -1,0 +1,28 @@
+name: seat-isolation
+
+on:
+  pull_request:
+
+jobs:
+  hedera-starknet-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fail if Hedera or Starknet paths change without approval
+        run: |
+          set -euo pipefail
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > /tmp/changed.txt
+          if grep -E '(^|/)(hedera|starknet)|jobbatch-stark' /tmp/changed.txt; then
+            body="${{ github.event.pull_request.body }}"
+            case "$body" in
+              *seat-change-approved*) echo "Approved in the pull request body." ;;
+              *)
+                echo "A Hedera or Starknet path changed. Add seat-change-approved to the pull request body, or leave those files untouched."
+                exit 1
+                ;;
+            esac
+          else
+            echo "No Hedera or Starknet path in this pull request."
+          fi

@@ -212,7 +212,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {hedera
             ? "Person 3 · Hedera testnet · free test credit · not yet independently audited · "
             : seat.chain === "midnight"
-              ? "Person 1 · Midnight Preview · two NIST signatures in this browser · the chain stores the 32-byte statement · not mainnet · "
+              ? "Person 1 · Midnight Preview · two NIST signatures in this browser · a transfer spends tNIGHT and does not carry the statement · not mainnet · "
               : "Person 2 · Starknet Sepolia · the desk account submits · the signature stays in this browser · not mainnet · "}
           <Link className="text-[#1a0d09] underline" to="/start">
             {hedera ? "Start free" : "Open the steps"}
@@ -224,7 +224,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {hedera
               ? "Person 3 demo on Hedera testnet. "
               : seat.chain === "midnight"
-                ? "Person 1 · Midnight Preview. The browser verifies ML-DSA and SLH-DSA. The button asks Preview to index the 32-byte statement. Hedera is not called on this seat. "
+                ? "Person 1 · Midnight Preview. The browser verifies ML-DSA and SLH-DSA. The button asks for a 1-unit tNIGHT self-transfer. That transfer does not carry the statement. Hedera is not called on this seat. "
                 : `${seat.name} demo anchors on ${network}. `}
             Want the file itself protected?{" "}
             <Link className="text-copper underline" to="/vault">

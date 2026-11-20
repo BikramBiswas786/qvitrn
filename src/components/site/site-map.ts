@@ -144,6 +144,7 @@ export const FOOTER: { title: string; links: FooterLink[] }[] = [
   {
     title: "Learn",
     links: [
+      { label: "Portable receipt", to: "/receipt" },
       { label: "Guide", to: "/guide" },
       { label: "Why post-quantum", to: "/why" },
       { label: "How the seal works", to: "/method" },

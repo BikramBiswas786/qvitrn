@@ -19,7 +19,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   stamp: {
     title: "Stamp the text in this browser.",
-    body: "The text never leaves this tab. The epoch signs its SHA-384 with both families. There is no QVUSD price on this seat. The button asks Midnight Preview to index that digest.",
+    body: "The text never leaves this tab. The epoch signs its SHA-384 with both families. There is no QVUSD price on this seat. The button spends 1 tNIGHT. It does not carry the digest.",
     seed: "stamp on Midnight Preview",
   },
   verify: {
@@ -29,12 +29,12 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   demos: {
     title: "One epoch covers the whole demo set.",
-    body: "These twenty-four names are the statement. Cut once. Both signature families and the hash chain have to hold. Each demo page on this seat is the same desk, with that demo's own statement, not a token charge.",
+    body: "These names are the statement. The count is the list on this page, not a separate set of 24. Cut once. Both signature families and the hash chain have to hold. Each demo page on this seat is the same desk, with that demo's own statement, not a token charge.",
     seed: "",
   },
   "action-guard": {
     title: "The policy digest is an epoch.",
-    body: "Action Guard still decides in this browser: a secret path is refused, and a changed byte is a different digest. This seat seals that digest with both families and the one-time chain. The anchor is a Preview transfer of the digest.",
+    body: "Action Guard still decides in this browser: a secret path is refused, and a changed byte is a different digest. FROST is a classical threshold signature, kept beside the category-5 pair. This seat seals the digest with both families and the one-time chain. The anchor spends tNIGHT and does not check those signatures.",
     seed: "action-guard policy on Midnight Preview",
   },
   recovery: {
@@ -44,12 +44,12 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   swap: {
     title: "Seal a transfer intent. There is no token on this seat.",
-    body: "Person 1 does not buy credit. Write the intent below. The epoch signs it with both families and wraps a fresh key. Preview can list one native transfer of the digest. That transfer is not a swap and not a balance.",
+    body: "Person 1 does not buy credit. Write the intent below. The epoch signs it with both families and wraps a fresh key. A Preview transfer spends tNIGHT. It is not a swap, not a balance, and it does not carry the statement.",
     seed: "transfer intent on Midnight Preview",
   },
   products: {
     title: "Midnight products are the epoch, not a credit balance.",
-    body: "Every tool on Person 1 cuts a fresh dual-family seal in this browser. A forger has to break the lattice signature and the hash-based signature. One leaked wrap does not open the next epoch. The Preview transfer is the public index of that statement.",
+    body: "Every tool on Person 1 cuts a fresh dual-family seal in this browser. Both signatures have to verify. That is defense in depth, not a guarantee that every future attack fails, and not two-person approval. The Preview transfer spends tNIGHT. It is not an index of the statement.",
     seed: "products on Midnight Preview",
   },
   batch: {
@@ -119,7 +119,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   relay: {
     title: "Relay a sealed note, not a balance.",
-    body: "Write who the note is for. The epoch signs it. Person 1 does not send a token. The Preview transfer indexes the digest only.",
+    body: "Write who the note is for. The epoch signs it. Person 1 does not send a token. A Preview transfer spends tNIGHT and does not carry the note.",
     seed: "note for the other desk",
   },
   "royalty-gate": {
@@ -209,7 +209,7 @@ type Live = ReturnType<typeof epochSeal>["live"];
 export function MidnightProduct({ kind }: { kind: string }) {
   const copy = COPY[kind] ?? {
     title: "Seal this page in the browser.",
-    body: "Person 1 cuts a fresh epoch over the text below. Both signature families have to verify. The hash chain binds them. The anchor above is a Preview transfer of a digest, and only after the indexer lists it.",
+    body: "Person 1 cuts a fresh epoch over the text below. Both signature families have to verify. The hash chain binds them. The anchor above spends 1 tNIGHT. It does not carry this statement.",
     seed: `${kind} on Midnight Preview`,
   };
   const [text, setText] = useState(kind === "demos" ? DEMOS.join("\n") : copy.seed);
@@ -430,7 +430,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
       ) : null}
       <section className="flex flex-col gap-3 border border-line p-3">
         <h2 className="font-serif text-2xl">Optional Preview wallet</h2>
-        <p className="text-sm">The cut above does not need this. Connect only if you want one native transfer of the digest. That transfer does not verify the signatures.</p>
+        <p className="text-sm">The cut above does not need this. Connect only if you want a 1-unit tNIGHT self-transfer. That transfer does not carry the statement and does not verify the signatures.</p>
         <MidnightWallet statement={seal?.statement} />
         <RailAnchor kind={kind} label={kind} statement={seal?.statement} />
       </section>
