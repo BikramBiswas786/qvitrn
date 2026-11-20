@@ -150,6 +150,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
+  const [anchorChain, setAnchorChain] = useState<"midnight" | "hedera" | "none">(midnightSeat ? "midnight" : hederaSeat ? "hedera" : "none");
+  const [midnightTx, setMidnightTx] = useState<{ tx?: string; url?: string; statement: string; detail: string } | null>(null);
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -359,22 +361,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function sealClassic() {
     await run("classic", async () => {
-      if (midnightSeat) {
-        if (!analysis?.bundleDigest) {
-          writeSeal("classic", "Classic has no report. Analyze first.");
-          return;
-        }
-        try {
-          const sent = await anchorMidnight({
-            repository: analysis.repository,
-            decision: analysis.consensus?.decision,
-            digest: analysis.bundleDigest,
-            head: analysis.headSha,
-          });
-          writeSeal("classic", `Midnight Preview transfer ${sent.transactionId || "submitted"}. Statement ${sent.evidenceDigest}. This is not a Hedera topic and it is not a Compact commit. The statement is not inside the extrinsic.`);
-        } catch (error) {
-          writeSeal("classic", `Midnight did not anchor. ${error instanceof Error ? error.message : "The wallet refused."}`);
-        }
+      if (anchorChain === "midnight" || midnightSeat) {
+        await onChainMidnight();
         return;
       }
       if (localSeat) {
@@ -416,7 +404,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function sealBoth() {
     await run("both", async () => {
-      if (localSeat) {
+      if (anchorChain === "midnight" || midnightSeat) {
+        await onChainMidnight();
+        return;
+      }
+      if (localSeat || anchorChain === "none") {
         writeSeal("both", "Both stays in this browser on this seat. The category-5 pair can still be signed here. No topic was called.");
         return;
       }
@@ -441,22 +433,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
 
   async function sealHybrid() {
     await run("hybrid", async () => {
-      if (midnightSeat) {
-        if (!analysis?.bundleDigest) {
-          writeSeal("hybrid", "Hybrid has no report. Analyze first.");
-          return;
-        }
-        try {
-          const sent = await anchorMidnight({
-            repository: analysis.repository,
-            decision: analysis.consensus?.decision,
-            digest: analysis.bundleDigest,
-            head: analysis.headSha,
-          });
-          writeSeal("hybrid", `Midnight Preview transfer ${sent.transactionId || "submitted"}. Statement ${sent.evidenceDigest}. The category-5 signatures stay in this browser. This is not a Hedera topic.`);
-        } catch (error) {
-          writeSeal("hybrid", `Midnight did not anchor. ${error instanceof Error ? error.message : "The wallet refused."}`);
-        }
+      if (anchorChain === "midnight" || midnightSeat) {
+        await onChainMidnight();
         return;
       }
       if (localSeat) {
@@ -563,7 +541,53 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
+  async function onChainMidnight() {
+    const source = analysis?.bundleDigest
+      ? { repository: analysis.repository, decision: analysis.consensus?.decision, digest: analysis.bundleDigest, head: analysis.headSha }
+      : evidence?.patchDigest
+        ? { repository: `${evidence.owner}/${evidence.repository}`, decision: evidence.decision, digest: evidence.patchDigest, head: evidence.headCommitSha }
+        : null;
+    if (!source) {
+      setNote("Analyze a pull request or a commit first. Nothing was submitted.");
+      return;
+    }
+    await run("midnight-onchain", async () => {
+      const statement = midnightStatement([source.repository || "", source.decision || "", source.head || "", source.digest]);
+      if (midnightWalletConnected()) {
+        try {
+          const sent = await anchorMidnight(source);
+          setMidnightTx({ tx: sent.transactionId, url: sent.transactionUrl, statement: sent.evidenceDigest, detail: "Browser wallet authorized the Preview transfer." });
+          setNote(`Midnight Preview ${sent.transactionId || "submitted"}. Statement ${sent.evidenceDigest}. Hedera was not called.`);
+          return;
+        } catch (error) {
+          setNote(`Browser wallet refused. Trying the desk wallet. ${error instanceof Error ? error.message : ""}`);
+        }
+      }
+      const response = await fetch("/api/rail", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label: source.repository || "guard", digest: statement, amount: 1 }),
+      });
+      const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string };
+      if (!body.ok || !body.tx) {
+        setMidnightTx(null);
+        setNote(`Midnight did not produce a transaction. ${body.detail || "The Preview node refused."} Hedera was not called.`);
+        return;
+      }
+      setMidnightTx({ tx: body.tx, url: body.url, statement, detail: body.detail || "Desk wallet authorized a Preview self-transfer." });
+      setNote(`Midnight Preview transaction ${body.tx}. Statement ${statement}. This is not a Hedera topic and not a Compact commit.`);
+    });
+  }
+
   async function approve(kind: "commit" | "pull-request" | "merge-allowed") {
+    if (kind === "merge-allowed" && anchorChain === "midnight") {
+      await onChainMidnight();
+      return;
+    }
+    if (kind === "merge-allowed" && anchorChain === "none") {
+      setNote("No chain is selected. The allowance stays in this browser. Hedera was not called.");
+      return;
+    }
     await run(kind, async () => {
       const connected = Boolean(status?.connected && selected);
       const payload = connected
@@ -760,6 +784,36 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           {busy === "archive" ? "Loading archive…" : "Load this desk's archive"}
         </button>
       </div>
+      <div className="mt-4 border border-ink p-3" data-testid="anchor-chain">
+        <p className="font-mono text-xs tracking-widest text-seal uppercase">Anchor chain</p>
+        <p className="mt-2 text-sm">Pick the chain before recording. Midnight never writes a Hedera topic. Hedera never pretends to be a Preview transfer.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([
+            ["midnight", "Midnight Preview"],
+            ["hedera", "Hedera testnet"],
+            ["none", "Browser only"],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`${btn} ${anchorChain === id ? "bg-ink text-paper" : ""}`}
+              onClick={() => setAnchorChain(id)}
+              data-testid={`anchor-chain-${id}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className={`${btn} mt-3 bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainMidnight()} data-testid="onchain-midnight">
+          {busy === "midnight-onchain" ? "Asking Midnight…" : "On-chain Midnight"}
+        </button>
+        <p className="mt-2 font-mono text-xs text-muted">This button only asks Midnight Preview for a self-transfer. It does not call Hedera. A Compact commit still needs a proof server; the statement stays in the receipt.</p>
+        {midnightTx ? (
+          <p className="mt-2 break-all text-sm" data-testid="midnight-tx">
+            Midnight {midnightTx.tx ? <a className="underline" href={midnightTx.url || `https://preview.midnightexplorer.com/tx/${midnightTx.tx}`}>transaction {midnightTx.tx}</a> : "did not return a hash"}. Statement {midnightTx.statement}. {midnightTx.detail}
+          </p>
+        ) : null}
+      </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("commit")}>
           {busy === "commit" ? "Filing commit report…" : "Approve commit"}
@@ -767,12 +821,12 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("pull-request")}>
           {busy === "pull-request" ? "Filing pull request report…" : "Approve pull request"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("merge-allowed")}>
-          {busy === "merge-allowed" ? "Recording allowance…" : "Allow merge — record on chain"}
+        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
+          {busy === "merge-allowed" || busy === "midnight-onchain" ? "Recording…" : anchorChain === "midnight" ? "Allow merge — Midnight Preview" : anchorChain === "none" ? "Allow merge — browser only" : "Allow merge — Hedera topic"}
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. {midnightSeat ? "Approve commit signs the report in this browser. Anchor uses the Preview wallet, not a Hedera topic." : localSeat ? "Approve commit signs the report in this browser. It does not publish a topic record." : "Approve commit writes the report to the topic and publishes a check."} Approve pull request posts a GitHub review when a pull request is selected. Allow merge records the allowance and does not press GitHub’s merge button. A secret path and a critical finding refuse the allowance.
+        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. Approve commit signs the report in this browser. Allow merge uses the chain you picked above. On Midnight it asks for a Preview transfer and does not write a Hedera topic. On Hedera it writes the topic. Browser only keeps the record here. A secret path and a critical finding refuse the allowance.
       </p>
       {analysis && (
         <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
@@ -877,16 +931,11 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
             <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus} · category 5</dd>
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
-            <dt className="font-mono text-xs text-muted">{midnightSeat ? "Preview transfer" : localSeat ? "Seat record" : "Topic proof"}</dt>
-            <dd>{evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : "not anchored"}</dd>
-            {evidence.chainAnchor && midnightSeat ? (
-              <><dt className="font-mono text-xs text-muted">Statement</dt><dd className="break-all font-mono text-xs">{evidence.chainAnchor.evidenceDigest}</dd></>
-            ) : evidence.chainAnchor ? (
-              <>
-              <dt className="font-mono text-xs text-muted">Topic record</dt><dd>{evidence.chainAnchor.topicId} #{evidence.chainAnchor.sequence} · <a className="underline" href={evidence.chainAnchor.mirrorUrl}>mirror record</a></dd>
-              <dt className="font-mono text-xs text-muted">Evidence digest</dt><dd className="break-all font-mono text-xs">{evidence.chainAnchor.evidenceDigest}</dd>
-              </>
-            ) : null}
+            <dt className="font-mono text-xs text-muted">Midnight transfer</dt>
+            <dd>{midnightTx?.tx ? <a className="underline" href={midnightTx.url || `https://preview.midnightexplorer.com/tx/${midnightTx.tx}`}>Transaction {midnightTx.tx}</a> : "not anchored on Midnight"}</dd>
+            {midnightTx?.statement ? <><dt className="font-mono text-xs text-muted">Midnight statement</dt><dd className="break-all font-mono text-xs">{midnightTx.statement}</dd></> : null}
+            <dt className="font-mono text-xs text-muted">{anchorChain === "hedera" ? "Hedera topic" : "Other chain"}</dt>
+            <dd>{anchorChain === "hedera" && evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : "Hedera was not used for this record"}</dd>
           </dl>
           <ul className="mt-3 divide-y divide-line border border-line">
             {evidence.files.map((file) => (
