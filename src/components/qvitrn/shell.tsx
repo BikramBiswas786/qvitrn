@@ -224,7 +224,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {hedera
               ? "Person 3 demo on Hedera testnet. "
               : seat.chain === "midnight"
-                ? "Person 1 · Midnight Preview. The browser verifies ML-DSA and SLH-DSA. The button asks Preview to index the 32-byte statement. Hedera is not called. "
+                ? "Person 1 · Midnight Preview. The browser verifies ML-DSA and SLH-DSA. The button asks Preview to index the 32-byte statement. Hedera is not called on this seat. "
                 : `${seat.name} demo anchors on ${network}. `}
             Want the file itself protected?{" "}
             <Link className="text-copper underline" to="/vault">
