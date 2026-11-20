@@ -146,8 +146,8 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
     let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
     try {
       opened = await openWallet(seedHex);
-      // Minimal wait so the wallet can see the funded UTXO, then attempt submit.
-      await sleep(3_000);
+      // Give the wallet a short window to see the funded tNIGHT UTXO.
+      await sleep(8_000);
       const snap = await dustSnapshot(opened.wallet);
       const version = (snap as { protocolVersion?: unknown } | null)?.protocolVersion;
       if (version != null) opened.bumpVersion(version);
