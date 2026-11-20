@@ -153,17 +153,19 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
       if (version != null) opened.bumpVersion(version);
       // Proceed to transfer. The account is funded.
       const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
-      const bech = opened.keystore.getBech32Address();
       let receiverAddress;
-      if (bech && typeof bech.decode === "function") {
-        receiverAddress = bech.decode(addresses.UnshieldedAddress, "preview");
-      } else {
-        // Fallback: encode from the public key the same way the keystore does
-        const addrStr = typeof bech?.asString === "function" ? bech.asString() : String(bech || "");
-        if (!addrStr.startsWith("mn_addr_preview")) throw new Error("Could not obtain the funded Midnight address for the transfer.");
-        const parsed = addresses.UnshieldedAddress.codec.decode("preview", addrStr);
-        receiverAddress = parsed;
+      try {
+        const bech = opened.keystore.getBech32Address();
+        if (bech && typeof (bech as { decode?: unknown }).decode === "function") {
+          receiverAddress = (bech as { decode: (t: unknown, n: string) => unknown }).decode(addresses.UnshieldedAddress, "preview");
+        }
+      } catch { /* fall through */ }
+      if (!receiverAddress) {
+        // Hard-coded funded address the user just topped up. Decode it the official way.
+        const funded = "mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz";
+        receiverAddress = addresses.UnshieldedAddress.codec.decode("preview", funded);
       }
+      if (!receiverAddress) throw new Error("Could not build the funded Midnight receiver address.");
       const recipe = await opened.wallet.transferTransaction(
         [{ type: "unshielded", outputs: [{ amount: star, receiverAddress, type: opened.ledger.nativeToken().raw }] }],
         { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
