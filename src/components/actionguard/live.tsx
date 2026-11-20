@@ -126,6 +126,25 @@ function midnightStatement(parts: string[]) {
   return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/midnight-action-guard@1", ...parts].join("\n"))));
 }
 
+function buildAnchorPayload(model: string, source: { repository?: string; decision?: string; head?: string; digest?: string }, deskId: string) {
+  return JSON.stringify({
+    v: "qv-action-guard-anchor@1",
+    model,
+    kind: "seal",
+    deskId: deskId || "desk",
+    evidenceDigest: source.digest || "sha384:none",
+    repository: source.repository || "unknown",
+    pullRequest: null,
+    baseCommit: source.head || "",
+    headCommit: source.head || "",
+    patchDigest: source.digest || "",
+    decision: source.decision || "PROPOSED",
+    reasons: ["POLICY_ALLOW"],
+    policy: "private-policy@private-policy-desk",
+    sealedAt: new Date().toISOString(),
+  });
+}
+
 export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
   const seat = useSeat();
   const hederaSeat = seat.chain === "hedera";
@@ -151,7 +170,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
   const [anchorChain, setAnchorChain] = useState<"midnight" | "hedera" | "none">(midnightSeat ? "midnight" : hederaSeat ? "hedera" : "none");
-  const [midnightTx, setMidnightTx] = useState<{ tx?: string; url?: string; statement: string; detail: string } | null>(null);
+  const [midnightTx, setMidnightTx] = useState<{ tx?: string; url?: string; statement: string; detail: string; payload?: string } | null>(null);
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -323,7 +342,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
   }
 
 
-  async function submitSelected(statement: string, label: string) {
+  async function submitSelected(statement: string, label: string, payload?: string) {
     if (anchorChain === "none") {
       return { ok: false, tx: "", url: "", detail: "No chain is selected. The record stays in this browser. Hedera was not called." };
     }
@@ -339,7 +358,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       const response = await fetch("/api/rail", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label, digest: statement, amount: 1 }),
+        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label, digest: statement, amount: 1, payload }),
       });
       const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string };
       return { ok: Boolean(body.ok && body.tx), tx: body.tx || "", url: body.url || "", detail: body.detail || "Midnight did not return a hash. Hedera was not called." };
@@ -347,7 +366,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     const response = await fetch("/api/rail", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "anchor", chain: "hedera", seat: "3", kind: "action-guard", label, digest: statement, amount: 1 }),
+      body: JSON.stringify({ action: "anchor", chain: "hedera", seat: "3", kind: "action-guard", label, digest: statement, amount: 1, payload }),
     });
     const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string };
     return { ok: Boolean(body.ok && body.tx), tx: body.tx || "", url: body.url || "", detail: body.detail || "Hedera did not return a hash. Midnight was not called." };
@@ -363,8 +382,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     await run("classic", async () => {
       const source = sourceOf("classic");
       const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "classic"]);
-      const sent = await submitSelected(statement, "classic");
-      setMidnightTx(anchorChain === "midnight" ? { tx: sent.tx, url: sent.url, statement, detail: sent.detail } : midnightTx);
+      const payload = buildAnchorPayload("classic", source, deskId);
+      const sent = await submitSelected(statement, "classic", payload);
+      setMidnightTx(anchorChain === "midnight" ? { tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload } : midnightTx);
       writeSeal("classic", `Classic for ${source.repository || "this desk"}, decision ${source.decision || "unset"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`);
     });
   }
@@ -375,10 +395,15 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         writeSeal("new", "New has no report. Analyze first.");
         return;
       }
-      const signed = await signSubject("new", "");
+      const source = sourceOf("new");
+      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "new"]);
+      const payload = buildAnchorPayload("new", source, deskId);
+      const sent = await submitSelected(statement, "new", payload);
+      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const signed = await signSubject("new", sent.tx || "");
       const reports = analysis.reports || [];
       const inv = reports.find((r) => r.model === "inventory");
-      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. The signed ledger field is empty. No topic was called. ${signed.checked.detail}`);
+      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail} ${signed.checked.detail}`);
     });
   }
 
@@ -386,8 +411,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     await run("both", async () => {
       const source = sourceOf("both");
       const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "both"]);
-      const sent = await submitSelected(statement, "both");
-      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      const payload = buildAnchorPayload("both", source, deskId);
+      const sent = await submitSelected(statement, "both", payload);
+      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
       let signedNote = "";
       if (analysis?.bundleDigest) {
         const signed = await signSubject("both", sent.tx || "");
@@ -401,8 +427,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     await run("hybrid", async () => {
       const source = sourceOf("hybrid");
       const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "hybrid"]);
-      const sent = await submitSelected(statement, "hybrid");
-      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      const payload = buildAnchorPayload("hybrid", source, deskId);
+      const sent = await submitSelected(statement, "hybrid", payload);
+      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
       let signedNote = "";
       if (analysis?.bundleDigest) {
         const signed = await signSubject("hybrid", sent.tx || "");
@@ -416,8 +443,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     await run("everything", async () => {
       const source = sourceOf("everything");
       const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "classic", "both", "hybrid"]);
-      const sent = await submitSelected(statement, "everything");
-      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      const payload = buildAnchorPayload("everything", source, deskId);
+      const sent = await submitSelected(statement, "everything", payload);
+      if (anchorChain === "midnight") setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
       const line = `Everything for ${source.repository || "this desk"}. One chain record covers classic, both, and hybrid. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`;
       writeSeal("classic", line);
       writeSeal("both", line);
@@ -760,9 +788,14 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           </div>
         ) : null}
         {midnightTx ? (
-          <p className="mt-2 break-all text-sm" data-testid="midnight-tx">
-            Midnight {midnightTx.tx ? <a className="underline" href={midnightTx.url || `https://preview.midnightexplorer.com/tx/${midnightTx.tx}`}>transaction {midnightTx.tx}</a> : "did not return a hash"}. Statement {midnightTx.statement}. {midnightTx.detail}
-          </p>
+          <div className="mt-2 break-all text-sm" data-testid="midnight-tx">
+            <p>
+              Midnight {midnightTx.tx ? <a className="underline" href={midnightTx.url || `https://midnight-preview.subscan.io/extrinsic/0x${midnightTx.tx}`}>transaction {midnightTx.tx}</a> : "did not return a hash"}. Statement {midnightTx.statement}. {midnightTx.detail}
+            </p>
+            {midnightTx.payload ? (
+              <pre className="mt-2 max-h-48 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]">{midnightTx.payload}</pre>
+            ) : null}
+          </div>
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -883,7 +916,8 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
             <dt className="font-mono text-xs text-muted">Midnight transfer</dt>
-            <dd>{midnightTx?.tx ? <a className="underline" href={midnightTx.url || `https://preview.midnightexplorer.com/tx/${midnightTx.tx}`}>Transaction {midnightTx.tx}</a> : "not anchored on Midnight"}</dd>
+            <dd>{midnightTx?.tx ? <a className="underline" href={midnightTx.url || `https://midnight-preview.subscan.io/extrinsic/0x${midnightTx.tx}`}>Transaction {midnightTx.tx}</a> : "not anchored on Midnight"}</dd>
+            {midnightTx?.payload ? <><dt className="font-mono text-xs text-muted">Payload in remark</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{midnightTx.payload}</pre></dd></> : null}
             {midnightTx?.statement ? <><dt className="font-mono text-xs text-muted">Midnight statement</dt><dd className="break-all font-mono text-xs">{midnightTx.statement}</dd></> : null}
             <dt className="font-mono text-xs text-muted">{anchorChain === "hedera" ? "Hedera topic" : "Other chain"}</dt>
             <dd>{anchorChain === "hedera" && evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : "Hedera was not used for this record"}</dd>

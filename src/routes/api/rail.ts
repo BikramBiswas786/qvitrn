@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { previewSelfTransfer } from "@/lib/midnight/preview-transfer.server";
+import { submitRemark } from "@/lib/midnight/remark.server";
 import { buildIntent, canonicalIntent, intentDigest, sealIntent, verifyIntent, type Rail } from "@/lib/qvitrn/pq-bridge";
 
 export const config = { maxDuration: 300 };
@@ -22,6 +23,7 @@ type Body = {
   signature?: string;
   publicKey?: string;
   dryRun?: boolean;
+  payload?: string;
 };
 type Receipt = { ok: boolean; chain: Chain; kind: string; seat: string; digest: string; detail: string; tx?: string; url?: string };
 
@@ -42,9 +44,24 @@ function rawUnits(amount: number | undefined): bigint {
   return BigInt(n);
 }
 
-async function midnight(kind: string, seat: string, digest: string, label: string, units: bigint): Promise<Receipt> {
+async function midnight(kind: string, seat: string, digest: string, label: string, units: bigint, payload?: string): Promise<Receipt> {
+  // When a payload is present, submit only via remarkWithEvent so the full JSON is visible
+  // in the extrinsic call arguments on Subscan. Do not fall back to the transfer path
+  // (it requires a long DUST sync that times out on Vercel).
+  if (payload && payload.length > 0 && payload.length < 16_000) {
+    const remarked = await submitRemark(payload);
+    return receipt(
+      "midnight",
+      kind,
+      seat,
+      digest,
+      remarked.detail,
+      remarked.hash,
+      remarked.url,
+    );
+  }
   const moved = await previewSelfTransfer(units);
-  if (!moved.ok || !moved.hash) return receipt("midnight", kind, seat, digest, moved.detail);
+  if (!moved.ok || !moved.hash) return receipt("midnight", kind, seat, digest, moved.detail || "Midnight did not accept the transfer.");
   return receipt(
     "midnight",
     kind,
@@ -186,7 +203,7 @@ export const Route = createFileRoute("/api/rail")({
         const label = String(body.label || kind).slice(0, 80);
         try {
           const units = rawUnits(body.amount);
-          if (chain === "midnight") return json(await midnight(kind, seat, digest, label, units));
+          if (chain === "midnight") return json(await midnight(kind, seat, digest, label, units, body.payload));
           if (chain === "starknet") return json(await starknet(kind, seat, digest, label, units));
           return json(await hedera(kind, seat, digest, label, units));
         } catch (error) {
