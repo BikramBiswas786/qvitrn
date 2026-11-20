@@ -165,7 +165,17 @@ export async function previewSelfTransfer(star: bigint): Promise<{ ok: boolean; 
         last = `DUST sync reached ${applied} of ${target}. Attempting transfer anyway.`;
       }
       const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
-      const receiverAddress = opened.keystore.getBech32Address().decode(addresses.UnshieldedAddress, "preview");
+      const bech = opened.keystore.getBech32Address();
+      let receiverAddress;
+      if (bech && typeof bech.decode === "function") {
+        receiverAddress = bech.decode(addresses.UnshieldedAddress, "preview");
+      } else {
+        // Fallback: encode from the public key the same way the keystore does
+        const addrStr = typeof bech?.asString === "function" ? bech.asString() : String(bech || "");
+        if (!addrStr.startsWith("mn_addr_preview")) throw new Error("Could not obtain the funded Midnight address for the transfer.");
+        const parsed = addresses.UnshieldedAddress.codec.decode("preview", addrStr);
+        receiverAddress = parsed;
+      }
       const recipe = await opened.wallet.transferTransaction(
         [{ type: "unshielded", outputs: [{ amount: star, receiverAddress, type: opened.ledger.nativeToken().raw }] }],
         { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
