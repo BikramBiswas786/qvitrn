@@ -26,11 +26,22 @@ export async function submitRemark(payload: string): Promise<{ ok: boolean; hash
   }
 
   let address = "";
+  let midnightAddr = "";
   try {
     const keyring = new Keyring({ type: "sr25519", ss58Format: 42 });
     const seedBytes = hexToU8a(seedHex.length % 2 === 0 ? "0x" + seedHex : seedHex);
     const pair = keyring.addFromSeed(seedBytes.slice(0, 32));
     address = pair.address;
+
+    // Also derive the real Midnight unshielded address from the same seed (Schnorr / mn_addr_preview)
+    try {
+      const sdk = await import("@midnightntwrk/wallet-sdk");
+      const seeds = sdk.WalletSeeds.fromMasterSeed(Buffer.from(seedHex.replace(/^0x/, ""), "hex"));
+      const keystore = sdk.createKeystore({ kind: "schnorr", secret: seeds.unshielded }, "preview");
+      midnightAddr = keystore.getBech32Address().asString();
+    } catch {
+      // ignore if SDK fails
+    }
 
     const connected = await getApi();
 
@@ -41,7 +52,7 @@ export async function submitRemark(payload: string): Promise<{ ok: boolean; hash
       if (free && typeof free.toBigInt === "function" && free.toBigInt() === 0n) {
         return {
           ok: false,
-          detail: `Fund this address once: ${address} (sr25519 from MIDNIGHT_SEED_HEX). It has zero free balance. After the faucet transfer, every Classic/New/Both/Hybrid/On-chain button returns a real extrinsic with the JSON in the call arguments.`,
+          detail: `Midnight Preview only. Fund the Substrate account once: ${address} (ss58-42 from MIDNIGHT_SEED_HEX). Unshielded Midnight address from same seed: ${midnightAddr || "unavailable"}. After funding, remarkWithEvent returns a real extrinsic with the JSON in the call arguments.`,
         };
       }
     } catch {
@@ -60,7 +71,8 @@ export async function submitRemark(payload: string): Promise<{ ok: boolean; hash
     };
   } catch (error) {
     const msg = error instanceof Error ? error.message.slice(0, 240) : "Remark submission failed.";
-    const addr = address ? ` Address to fund: ${address}.` : "";
-    return { ok: false, detail: `Remark failed: ${msg}.${addr} The JSON payload is still shown in the UI.` };
+    const addr = address ? ` Substrate account (ss58-42): ${address}.` : "";
+    const mid = midnightAddr ? ` Midnight unshielded: ${midnightAddr}.` : "";
+    return { ok: false, detail: `Midnight only. Remark failed: ${msg}.${addr}${mid} The JSON payload is still shown in the UI.` };
   }
 }
