@@ -531,8 +531,9 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     const source = sourceOf("on-chain");
     await run("midnight-onchain", async () => {
       const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "on-chain"]);
-      const sent = await submitSelected(statement, "on-chain");
-      setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
+      const payload = buildAnchorPayload("on-chain", source, deskId);
+      const sent = await submitSelected(statement, "on-chain", payload);
+      setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
       setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. Hedera was not called.` : `Midnight did not produce a transaction. ${sent.detail}`);
     });
   }

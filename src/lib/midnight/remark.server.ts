@@ -31,18 +31,18 @@ export async function submitRemark(payload: string): Promise<{ ok: boolean; hash
     const seedBytes = hexToU8a(seedHex.length % 2 === 0 ? "0x" + seedHex : seedHex);
     const pair = keyring.addFromSeed(seedBytes.slice(0, 32)); // first 32 bytes
 
-    // Optional balance check so the error is clear
+    // Balance check so the error names the exact address to fund
     try {
       const account = await connected.query.system.account(pair.address);
       const free = (account as any)?.data?.free;
       if (free && typeof free.toBigInt === "function" && free.toBigInt() === 0n) {
         return {
           ok: false,
-          detail: `Remark account ${pair.address} has zero free balance. Fund it with tNIGHT (or use a seed whose sr25519 address is already funded) so the JSON can be written on-chain.`,
+          detail: `Remark account ${pair.address} has zero free balance. Fund this address once from the Preview faucet, then every Classic/New/Both/Hybrid/On-chain button will return a real extrinsic with the JSON in the call arguments.`,
         };
       }
     } catch {
-      // ignore balance query failure
+      // ignore
     }
 
     const remark = connected.tx.system.remarkWithEvent(payload);
