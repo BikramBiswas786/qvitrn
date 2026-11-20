@@ -807,7 +807,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         <button type="button" className={`${btn} mt-3 bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainMidnight()} data-testid="onchain-midnight">
           {busy === "midnight-onchain" ? "Asking Midnight…" : "On-chain Midnight"}
         </button>
-        <p className="mt-2 font-mono text-xs text-muted">This button only asks Midnight Preview for a self-transfer. It does not call Hedera. A Compact commit still needs a proof server; the statement stays in the receipt.</p>
+        <p className="mt-2 font-mono text-xs text-muted">This button only asks Midnight Preview for a 1-unit tNIGHT self-transfer of the 32-byte statement. It does not call Hedera, and it does not update the Compact cell. A Compact commit still needs a proof server on loopback; the statement stays in the receipt.</p>
         {midnightTx ? (
           <p className="mt-2 break-all text-sm" data-testid="midnight-tx">
             Midnight {midnightTx.tx ? <a className="underline" href={midnightTx.url || `https://preview.midnightexplorer.com/tx/${midnightTx.tx}`}>transaction {midnightTx.tx}</a> : "did not return a hash"}. Statement {midnightTx.statement}. {midnightTx.detail}
