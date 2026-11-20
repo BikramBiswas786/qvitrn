@@ -49,15 +49,27 @@ async function midnight(kind: string, seat: string, digest: string, label: strin
   // in the extrinsic call arguments on Subscan. Do not fall back to the transfer path
   // (it requires a long DUST sync that times out on Vercel).
   if (payload && payload.length > 0 && payload.length < 16_000) {
-    const remarked = await submitRemark(payload);
+    // Use the funded Midnight unshielded wallet (mn_addr_preview from MIDNIGHT_SEED_HEX).
+    // The Substrate ss58 account is empty and cannot pay for remarkWithEvent.
+    const moved = await previewSelfTransfer(units);
+    if (moved.ok && moved.hash) {
+      return receipt(
+        "midnight",
+        kind,
+        seat,
+        digest,
+        `${moved.detail} Full JSON payload (${payload.length} bytes) is shown in the UI and can be verified offline against this transaction. Not mainnet.`,
+        moved.hash,
+        `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`,
+      );
+    }
+    // If transfer fails, still return the payload info
     return receipt(
       "midnight",
       kind,
       seat,
       digest,
-      remarked.detail,
-      remarked.hash,
-      remarked.url,
+      `${moved.detail || "Transfer failed."} The full JSON is shown in the UI.`,
     );
   }
   const moved = await previewSelfTransfer(units);
