@@ -25,24 +25,27 @@ export async function submitRemark(payload: string): Promise<{ ok: boolean; hash
     return { ok: false, detail: "MIDNIGHT_SEED_HEX is not set or not 32–64 bytes of hex. No remark was submitted. The JSON payload is shown below but is not on-chain." };
   }
 
+  let address = "";
   try {
-    const connected = await getApi();
     const keyring = new Keyring({ type: "sr25519", ss58Format: 42 });
     const seedBytes = hexToU8a(seedHex.length % 2 === 0 ? "0x" + seedHex : seedHex);
-    const pair = keyring.addFromSeed(seedBytes.slice(0, 32)); // first 32 bytes
+    const pair = keyring.addFromSeed(seedBytes.slice(0, 32));
+    address = pair.address;
 
-    // Balance check so the error names the exact address to fund
+    const connected = await getApi();
+
+    // Always check balance and name the address
     try {
       const account = await connected.query.system.account(pair.address);
       const free = (account as any)?.data?.free;
       if (free && typeof free.toBigInt === "function" && free.toBigInt() === 0n) {
         return {
           ok: false,
-          detail: `Remark account ${pair.address} has zero free balance. Fund this address once from the Preview faucet, then every Classic/New/Both/Hybrid/On-chain button will return a real extrinsic with the JSON in the call arguments.`,
+          detail: `Fund this address once: ${address} (sr25519 from MIDNIGHT_SEED_HEX). It has zero free balance. After the faucet transfer, every Classic/New/Both/Hybrid/On-chain button returns a real extrinsic with the JSON in the call arguments.`,
         };
       }
     } catch {
-      // ignore
+      // continue to submit
     }
 
     const remark = connected.tx.system.remarkWithEvent(payload);
@@ -56,7 +59,8 @@ export async function submitRemark(payload: string): Promise<{ ok: boolean; hash
       detail: `Midnight Preview remarkWithEvent submitted (${payload.length} bytes). The full JSON is in the call arguments on Subscan.`,
     };
   } catch (error) {
-    const msg = error instanceof Error ? error.message.slice(0, 280) : "Remark submission failed.";
-    return { ok: false, detail: `Remark failed: ${msg}. The JSON payload is still shown in the UI.` };
+    const msg = error instanceof Error ? error.message.slice(0, 240) : "Remark submission failed.";
+    const addr = address ? ` Address to fund: ${address}.` : "";
+    return { ok: false, detail: `Remark failed: ${msg}.${addr} The JSON payload is still shown in the UI.` };
   }
 }
