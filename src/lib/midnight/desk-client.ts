@@ -1,0 +1,89 @@
+/**
+ * Browser client for the Midnight desk. Midnight only: it calls /api/rail/midnight and nothing else.
+ * No browser-wallet fallback and no fee cursor in browser storage. A failure is reported, not retried elsewhere.
+ */
+import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
+import { midnightSealStatement, normalizeSealFields } from "./desk-statement.mjs";
+
+export type MidnightSealInput = {
+  deskId: string;
+  kind: string;
+  label: string;
+  repository?: string;
+  decision?: string;
+  head?: string;
+  evidenceDigest?: string;
+};
+
+export type MidnightSealResult = {
+  ok: boolean;
+  status: number;
+  dryRun?: boolean;
+  pending?: boolean;
+  tx?: string;
+  url?: string;
+  statement: string;
+  payload?: string;
+  signatures?: { mlDsa87: string; slhDsa: string };
+  keys?: { mlDsa87: { fingerprint: string }; slhDsa: { fingerprint: string } };
+  detail: string;
+};
+
+const HEADERS = { "content-type": "application/json", "x-midnight-desk": "1" };
+
+async function call(path: string, body: unknown): Promise<{ status: number; body: Record<string, any> }> {
+  const sent = await fetch(path, { method: "POST", headers: HEADERS, credentials: "same-origin", body: JSON.stringify(body) });
+  const parsed = (await sent.json().catch(() => ({}))) as Record<string, any>;
+  return { status: sent.status, body: parsed };
+}
+
+/** Statement the server will check, computed here so the page shows the same 32 bytes. */
+export function midnightStatementFor(input: MidnightSealInput & { nonce: string }) {
+  const normalized = normalizeSealFields(input);
+  if (!normalized.ok) return { ok: false as const, detail: normalized.detail };
+  return { ok: true as const, fields: normalized.fields, statement: midnightSealStatement(normalized.fields) };
+}
+
+/**
+ * Seal on Midnight Preview through the Midnight desk only.
+ * @param live false asks for a signed dry run; true deploys after a Midnight session is issued.
+ */
+export async function sealOnMidnight(input: MidnightSealInput, live = true): Promise<MidnightSealResult> {
+  const nonce = bytesToHex(randomBytes(16));
+  const built = midnightStatementFor({ ...input, nonce });
+  if (!built.ok) return { ok: false, status: 0, statement: "", detail: built.detail };
+  if (live) {
+    const session = await call("/api/rail/midnight/session", { deskId: built.fields.deskId, chain: "midnight", seat: "1" });
+    if (session.status !== 200 || session.body.ok === false) {
+      return { ok: false, status: session.status, statement: built.statement, detail: String(session.body.detail || "No Midnight session. Nothing was sent.") };
+    }
+  }
+  const sent = await call("/api/rail/midnight", {
+    chain: "midnight",
+    seat: "1",
+    fields: built.fields,
+    statement: built.statement,
+    confirm: live ? "midnight-preview-move" : undefined,
+    dryRun: !live,
+  });
+  const body = sent.body;
+  return {
+    ok: sent.status === 200 && body.ok === true,
+    status: sent.status,
+    dryRun: body.dryRun,
+    pending: body.pending,
+    tx: body.tx,
+    url: body.url,
+    statement: String(body.statement || built.statement),
+    payload: body.payload,
+    signatures: body.signatures,
+    keys: body.keys,
+    detail: String(body.detail || `Midnight answered HTTP ${sent.status}.`),
+  };
+}
+
+/** Verify a Midnight seal under the desk's pinned keys. Keys are never sent. */
+export async function verifyMidnightSeal(statement: string, signatures: { mlDsa87: string; slhDsa: string }, payload?: string) {
+  const sent = await call("/api/rail/midnight/verify", { statement, signatures, payload });
+  return { ok: sent.status === 200 && sent.body.ok === true, detail: String(sent.body.detail || `HTTP ${sent.status}`) };
+}

@@ -7,7 +7,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 
 export const MIDNIGHT_SESSION_COOKIE = "mn_desk_session";
-export const MIDNIGHT_COOKIE_PATH = "/api/midnight";
+export const MIDNIGHT_COOKIE_PATH = "/api/rail/midnight";
 export const MIDNIGHT_SESSION_MS = 15 * 60 * 1000;
 export const MIDNIGHT_HEADER = "x-midnight-desk";
 

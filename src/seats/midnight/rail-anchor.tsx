@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { anchorOnMidnight } from "./rail";
-import { ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "./wallet";
+import { sealOnMidnight } from "./rail";
+import { ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected } from "./wallet";
 
 type Result = { ok: boolean; detail: string; tx?: string; url?: string; digest: string };
 
@@ -29,18 +29,9 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
   }, []);
 
   async function submit(bound: string, tag: string): Promise<Result> {
-    if (midnightWalletConnected()) {
-      try {
-        const sent = await submitAnchorFromWallet(bound);
-        if (sent.ok && sent.tx) {
-          return { ok: true, digest: bound, detail: sent.detail || "Your wallet authorized a Preview self-transfer. The transfer does not carry the statement.", tx: sent.tx, url: sent.url };
-        }
-      } catch {
-        /* the desk wallet is next */
-      }
-    }
-    const body = await anchorOnMidnight({ kind, label: tag, digest: bound }, true);
-    return { ok: Boolean(body.ok && (body.tx || body.dryRun)), digest: bound, detail: body.detail || "The desk did not return a hash.", tx: body.tx, url: body.url };
+    // The Midnight desk binds this digest into a signed 32-byte statement inside the deploy. No wallet fallback.
+    const sealed = await sealOnMidnight({ deskId: "public", kind: "public", label: tag.slice(0, 80), evidenceDigest: bound }, true);
+    return { ok: sealed.ok, digest: sealed.statement || bound, detail: sealed.detail, tx: sealed.tx, url: sealed.url };
   }
 
   async function go(everything = false) {
@@ -61,7 +52,7 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
     <section className="rounded-md border border-line-dark p-3" data-testid={`rail-${kind}`}>
       <p className="font-mono text-[11px] tracking-widest text-copper uppercase">On-chain · Midnight Preview</p>
       <p className="mt-1 text-sm">
-        One press asks for a 1-unit tNIGHT self-transfer. It is a fee-paying transfer from your wallet or the desk wallet. It does not carry the 32-byte statement inside the transaction, and it does not check the signatures. The statement is shown beside the hash so you can match it to your download.
+        One press asks the Midnight desk to seal this digest. The desk signs a 32-byte statement that binds it with ML-DSA-87 and SLH-DSA-SHA2-256f, then deploys a Preview contract whose state carries the statement and both signature digests. A browser wallet is not used here, and a failure is reported, not retried elsewhere.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={!!busy} onClick={() => void go(false)} data-testid={`onchain-${kind}`}>
@@ -71,7 +62,7 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
           {busy === "all" ? "Asking Midnight…" : "Anchor everything"}
         </button>
       </div>
-      <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{anchorLine || (walletOn ? "Wallet connected. The desk wallet is the fallback." : "No browser wallet. The desk wallet is asked.")}</p>
+      <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{walletOn ? "A browser wallet is connected, but these buttons use the Midnight desk so the statement is inside the transaction." : anchorLine || "The Midnight desk signs and deploys."}</p>
       {result ? (
         <p className="mt-2 break-all text-sm" data-testid={`onchain-result-${kind}`}>
           {result.detail}{" "}

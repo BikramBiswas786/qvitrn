@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
-import { midnightWalletConnected, submitAnchorFromWallet } from "./wallet";
 import { networkName } from "@/lib/actionguard/seats/ids.mjs";
-import { submitMidnightAnchor } from "@/lib/actionguard/seats/session-client";
+import { sealOnMidnight, verifyMidnightSeal } from "./rail";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
 type Finding = { id?: string; path?: string; line?: number | string };
@@ -127,28 +126,6 @@ function deskStatement(parts: string[]) {
   return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/midnight-action-guard@1", ...parts].join("\n"))));
 }
 
-function buildAnchorPayload(model: string, source: { repository?: string; decision?: string; head?: string; digest?: string }, deskId: string) {
-  return JSON.stringify({
-    v: "qv-action-guard-anchor@1",
-    model,
-    kind: "seal",
-    deskId: deskId || "desk",
-    evidenceDigest: source.digest || "sha384:none",
-    repository: source.repository || "unknown",
-    pullRequest: null,
-    baseCommit: source.head || "",
-    headCommit: source.head || "",
-    patchDigest: source.digest || "",
-    decision: source.decision || "PROPOSED",
-    reasons: ["POLICY_ALLOW"],
-    policy: "private-policy@private-policy-desk",
-    sealedAt: new Date().toISOString(),
-    contract: "preview-deploy",
-    publicState: "this-json",
-    sealedBy: "desk-wallet",
-    signerDisclosed: false,
-  });
-}
 
 /** Midnight repository desk only. This file can reach /api/rail/midnight and nothing else. */
 export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
@@ -171,7 +148,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
-  const [chainTx, setChainTx] = useState<{ tx?: string; url?: string; statement: string; detail: string; payload?: string } | null>(null);
+  const [chainTx, setChainTx] = useState<{ tx?: string; url?: string; statement: string; detail: string; payload?: string; signatures?: { mlDsa87: string; slhDsa: string } } | null>(null);
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -302,6 +279,16 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   
 
   async function verifyBundle() {
+    // A Midnight seal is verified under the desk's pinned keys. Keys are never sent from the page.
+    const last = chainTx;
+    if (last?.signatures && /^[0-9a-f]{64}$/.test(last.statement)) {
+      const signatures = last.signatures;
+      await run("verify", async () => {
+        const checked = await verifyMidnightSeal(last.statement, signatures, last.payload || undefined);
+        setVerifyText(`${checked.ok ? "Verified" : "Refused"}: statement ${last.statement}. ${checked.detail}`);
+      });
+      return;
+    }
     if (!analysis?.signature) {
       setVerifyText("No report is loaded. Analyze a pull request, commit, or merge first.");
       return;
@@ -315,57 +302,42 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       const ml = signature.mlDsa87?.status || "missing";
       const slh = signature.slhDsa?.status || "missing";
       setVerifyText(body.ok
-        ? `Verify rechecked the report signature over ${bundleDigest}. Repository ${repository || "unknown"}. Head ${clip(headSha, 12) || "not named"}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. The pair matches this bundle.`
+        ? `Verify rechecked the report signature over ${bundleDigest}. Repository ${repository || "unknown"}. Head ${clip(headSha, 12) || "not named"}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. The pair matches this bundle. Those keys were made for that response, so this is self-consistent only; seal on Midnight to verify under the pinned desk keys.`
         : `Verify refused ${bundleDigest}. ML-DSA-87 ${ml}. SLH-DSA-SHA2-256f ${slh}. ${body.detail || "The pair does not match."}`);
     });
   }
 
-  async function signSubject(mode: "new" | "both" | "hybrid", ledger: string) {
-    if (!analysis) throw new Error("No report is loaded.");
-    const current = analysis;
-    const { createCat5Signer, makeCat5, verifyCat5 } = await import("@/lib/models/models.mjs");
-    const signer = createCat5Signer();
-    const subject = {
-      v: `qv-ag-${mode}@1`,
-      bundle: current.bundleDigest,
-      repository: current.repository || "",
-      decision: current.consensus?.decision || "",
-      head: current.headSha || "",
-      ledger,
-    };
-    const pair = makeCat5(signer, subject);
-    const checked = verifyCat5(pair, signer.trust, subject);
-    return { subject, pair, checked };
-  }
+  type SealSource = { repository?: string; decision?: string; head?: string; digest?: string };
+  type Sent = { ok: boolean; tx: string; url: string; detail: string; statement: string; payload: string; signatures?: { mlDsa87: string; slhDsa: string } };
 
-
-  async function submitSelected(statement: string, label: string, payload?: string) {
-    if (midnightWalletConnected()) {
-      try {
-        const sent = await submitAnchorFromWallet(statement);
-        if (sent.ok && sent.tx) {
-          return { ok: true, tx: sent.tx, url: sent.url || "", detail: "Browser wallet authorized the Preview transfer. The transfer does not carry the statement JSON. No other chain was called." };
-        }
-      } catch {
-        /* desk wallet next */
-      }
-    }
-    
-    const body = await submitMidnightAnchor({
-      action: "anchor",
-      kind: "action-guard",
-      label,
-      digest: statement,
-      amount: 1,
-      payload,
+  /**
+   * Midnight desk only. The server rebuilds the 32-byte statement from these fields, refuses an empty desk,
+   * signs it with the desk's ML-DSA-87 and SLH-DSA-SHA2-256f keys, then deploys the bound seal JSON.
+   * No browser-wallet fallback, no other chain.
+   */
+  async function submitSelected(label: string, source: SealSource): Promise<Sent> {
+    const sealed = await sealOnMidnight({
       deskId,
+      kind: label,
+      label,
+      repository: source.repository,
+      decision: source.decision,
+      head: source.head,
+      evidenceDigest: source.digest,
     }, true);
     return {
-      ok: Boolean(body.ok && (body.tx || body.dryRun)),
-      tx: body.tx || "",
-      url: body.url || "",
-      detail: body.detail || "The desk did not return a hash. No other chain was called.",
+      ok: sealed.ok,
+      tx: sealed.tx || "",
+      url: sealed.url || "",
+      detail: sealed.detail,
+      statement: sealed.statement || "none (nothing was sent)",
+      payload: sealed.payload ?? "",
+      signatures: sealed.signatures,
     };
+  }
+
+  function pairNote(sent: Sent) {
+    return sent.signatures ? ` ML-DSA-87 and SLH-DSA-SHA2-256f signed statement ${sent.statement} with the Midnight desk keys before it was sent (${clip(sent.signatures.mlDsa87, 16)}, ${clip(sent.signatures.slhDsa, 16)}).` : "";
   }
 
   function sourceOf(tag: string) {
@@ -377,10 +349,9 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   async function sealClassic() {
     await run("classic", async () => {
       const source = sourceOf("classic");
-      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "classic"]);
-      const payload = buildAnchorPayload("classic", source, deskId);
-      const sent = await submitSelected(statement, "classic", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected("classic", source);
+      const statement = sent.statement;
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
       writeSeal("classic", `Classic for ${source.repository || "this desk"}, decision ${source.decision || "unset"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`);
     });
   }
@@ -392,29 +363,22 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         return;
       }
       const source = sourceOf("new");
-      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "new"]);
-      const payload = buildAnchorPayload("new", source, deskId);
-      const sent = await submitSelected(statement, "new", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
-      const signed = await signSubject("new", sent.tx || "");
+      const sent = await submitSelected("new", source);
+      const statement = sent.statement;
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
       const reports = analysis.reports || [];
       const inv = reports.find((r) => r.model === "inventory");
-      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.mlDsa87.value, 16)}. SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"}, signature ${clip(signed.pair.slhDsa.value, 16)}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail} ${signed.checked.detail}`);
+      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${pairNote(sent)}`);
     });
   }
 
   async function sealBoth() {
     await run("both", async () => {
       const source = sourceOf("both");
-      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "both"]);
-      const payload = buildAnchorPayload("both", source, deskId);
-      const sent = await submitSelected(statement, "both", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
-      let signedNote = "";
-      if (analysis?.bundleDigest) {
-        const signed = await signSubject("both", sent.tx || "");
-        signedNote = ` ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}).`;
-      }
+      const sent = await submitSelected("both", source);
+      const statement = sent.statement;
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      const signedNote = pairNote(sent);
       writeSeal("both", `Both for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
     });
   }
@@ -422,15 +386,10 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   async function sealHybrid() {
     await run("hybrid", async () => {
       const source = sourceOf("hybrid");
-      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "hybrid"]);
-      const payload = buildAnchorPayload("hybrid", source, deskId);
-      const sent = await submitSelected(statement, "hybrid", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
-      let signedNote = "";
-      if (analysis?.bundleDigest) {
-        const signed = await signSubject("hybrid", sent.tx || "");
-        signedNote = ` The category-5 subject names ${signed.subject.ledger || "no ledger id"}. ML-DSA-87 ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.mlDsa87.value, 16)}). SLH-DSA-SHA2-256f ${signed.checked.ok ? "verifies" : "refused"} (${clip(signed.pair.slhDsa.value, 16)}).`;
-      }
+      const sent = await submitSelected("hybrid", source);
+      const statement = sent.statement;
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      const signedNote = pairNote(sent);
       writeSeal("hybrid", `Hybrid for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
     });
   }
@@ -438,10 +397,9 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   async function anchorEverything() {
     await run("everything", async () => {
       const source = sourceOf("everything");
-      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "classic", "both", "hybrid"]);
-      const payload = buildAnchorPayload("everything", source, deskId);
-      const sent = await submitSelected(statement, "everything", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected("everything", source);
+      const statement = sent.statement;
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
       const line = `Everything for ${source.repository || "this desk"}. One chain record covers classic, both, and hybrid. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`;
       writeSeal("classic", line);
       writeSeal("both", line);
@@ -526,11 +484,10 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   async function onChainSeat(label = "on-chain") {
     const source = sourceOf(label);
     await run("seat-onchain", async () => {
-      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, label]);
-      const payload = buildAnchorPayload(label, source, deskId);
-      const sent = await submitSelected(statement, label, payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
-      setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. No other chain was called.` : `Midnight Preview did not produce a transaction. ${sent.detail}`);
+      const sent = await submitSelected(label, source);
+      const statement = sent.statement;
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. No other chain was called.${pairNote(sent)}` : `Midnight Preview did not produce a transaction. ${sent.detail}`);
     });
   }
 
@@ -739,7 +696,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the wallet deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction, including the desk id and the evidence digest. No other chain is called.</p>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
@@ -824,7 +781,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
         <p className="mt-2 text-sm">
-          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). Both are at NIST security category 5. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {"On Midnight the signed record stays in this browser. The anchor deploys a Preview contract whose state is the seal JSON, so the desk id and the evidence digest are inside the transaction."}
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). Both are at NIST security category 5. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {"On Midnight the desk signs the 32-byte statement with its pinned ML-DSA-87 and SLH-DSA-SHA2-256f keys before anything is sent. The anchor deploys a Preview contract whose state is the seal JSON: statement, desk id, evidence digest, and both signature digests. Verify checks a seal against those keys only."}
         </p>
         <p className="mt-2 text-sm">{archiveNote}</p>
         {archive.length === 0 ? (
@@ -877,7 +834,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
             <dt className="font-mono text-xs text-muted">Midnight Preview transaction</dt>
             <dd>{chainTx?.tx ? <a className="underline" href={chainTx.url || `https://midnight-preview.subscan.io/extrinsic/0x${chainTx.tx}`}>Transaction {chainTx.tx}</a> : "not anchored on Midnight Preview"}</dd>
-            {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Statement JSON (contract state)</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
+            {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Seal JSON (contract state in this transaction)</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
             {chainTx?.statement ? <><dt className="font-mono text-xs text-muted">Statement</dt><dd className="break-all font-mono text-xs">{chainTx.statement}</dd></> : null}
             <dt className="font-mono text-xs text-muted">{networkName("midnight")}</dt>
             <dd>{`This ${networkName("midnight")} desk writes only this network. No other chain is called.`}</dd>

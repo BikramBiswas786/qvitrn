@@ -1,5 +1,5 @@
 /**
- * HTTP handlers for the Midnight desk: /api/midnight/session, /anchor, /verify, /keys.
+ * HTTP handlers for the Midnight desk: POST /api/rail/midnight (seal), GET /api/rail/midnight (keys), POST /api/rail/midnight/session, POST /api/rail/midnight/verify.
  * Midnight only. Imports nothing from Starknet, Hedera, the shared rail, or the shared seat code.
  * Dependencies (database, chain submit) are passed in so tests never touch a chain.
  */
@@ -116,7 +116,7 @@ async function sqlOf(deps) {
   return deps.sql();
 }
 
-/** POST /api/midnight/session */
+/** POST /api/rail/midnight/session */
 /** @param {Request} request @param {MidnightDeps} [deps] */
 export async function handleMidnightSession(request, deps = {}) {
   if (request.method !== "POST") return json({ ok: false, detail: "Method not allowed." }, 405);
@@ -137,7 +137,7 @@ export async function handleMidnightSession(request, deps = {}) {
   return json({ ok: true, seat: "1", deskId, path: MIDNIGHT_COOKIE_PATH, detail: "A Midnight write session for this desk only. No other rail reads it." }, 200, [cookie]);
 }
 
-/** POST /api/midnight/anchor */
+/** POST /api/rail/midnight */
 /** @param {Request} request @param {MidnightDeps} [deps] */
 export async function handleMidnightAnchor(request, deps = {}) {
   if (request.method !== "POST") return json({ ok: false, detail: "Method not allowed." }, 405);
@@ -198,7 +198,7 @@ export async function handleMidnightAnchor(request, deps = {}) {
   return json({ ok: false, ...base, pending: Boolean(moved.pending), detail: `${moved.detail || "Midnight did not accept the seal."} No other chain was called.` }, moved.pending ? 503 : 502);
 }
 
-/** POST /api/midnight/verify — verify under the desk keys only. */
+/** POST /api/rail/midnight/verify — verify under the desk keys only. */
 /** @param {Request} request @param {MidnightDeps} [deps] */
 export async function handleMidnightVerify(request, deps = {}) {
   if (request.method !== "POST") return json({ ok: false, detail: "Method not allowed." }, 405);
@@ -217,7 +217,7 @@ export async function handleMidnightVerify(request, deps = {}) {
   return json({ ...result, keys: midnightPublicKeys(keys), ignored: read.body.publicKey || read.body.keys ? "Keys in the request were ignored." : undefined }, result.ok ? 200 : 400);
 }
 
-/** GET /api/midnight/keys — the pinned public keys. */
+/** GET /api/rail/midnight — the pinned public keys. */
 /** @param {Request} _request @param {MidnightDeps} [deps] */
 export async function handleMidnightKeys(_request, deps = {}) {
   const keys = deskKeys({ ...deps, env: deps.env ?? process.env });

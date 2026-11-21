@@ -107,15 +107,15 @@ test("anchor: forged origin, missing desk header, and other chains are refused b
   const deps = { env: ENV, submit: async () => { submits += 1; return { ok: true, hash: "ab".repeat(32), detail: "ok" }; } };
   const f = normalizeSealFields(fields()).fields;
   const body = { fields: f, statement: midnightSealStatement(f), confirm: "midnight-preview-move" };
-  assert.equal((await handleMidnightAnchor(req("/api/midnight/anchor", body, { origin: "https://evil.example" }), deps)).status, 403);
-  assert.equal((await handleMidnightAnchor(req("/api/midnight/anchor", body, { origin: "" }), deps)).status, 403);
-  assert.equal((await handleMidnightAnchor(req("/api/midnight/anchor", body, { header: false }), deps)).status, 403);
+  assert.equal((await handleMidnightAnchor(req("/api/rail/midnight", body, { origin: "https://evil.example" }), deps)).status, 403);
+  assert.equal((await handleMidnightAnchor(req("/api/rail/midnight", body, { origin: "" }), deps)).status, 403);
+  assert.equal((await handleMidnightAnchor(req("/api/rail/midnight", body, { header: false }), deps)).status, 403);
   for (const chain of ["hedera", "starknet"]) {
-    const res = await handleMidnightAnchor(req("/api/midnight/anchor", { ...body, chain }), deps);
+    const res = await handleMidnightAnchor(req("/api/rail/midnight", { ...body, chain }), deps);
     assert.equal(res.status, 403);
     assert.match((await res.json()).detail, /does not write/);
   }
-  assert.equal((await handleMidnightAnchor(req("/api/midnight/anchor", { ...body, seat: "3" }), deps)).status, 403);
+  assert.equal((await handleMidnightAnchor(req("/api/rail/midnight", { ...body, seat: "3" }), deps)).status, 403);
   assert.equal(submits, 0);
 });
 
@@ -124,10 +124,10 @@ test("anchor: statement must be exactly 32 bytes and match the fields", async ()
   const f = normalizeSealFields(fields()).fields;
   const s = midnightSealStatement(f);
   for (const statement of [s.slice(0, 62), `${s}aa`, s.toUpperCase(), "11".repeat(32)]) {
-    const res = await handleMidnightAnchor(req("/api/midnight/anchor", { fields: f, statement, confirm: "midnight-preview-move" }), deps);
+    const res = await handleMidnightAnchor(req("/api/rail/midnight", { fields: f, statement, confirm: "midnight-preview-move" }), deps);
     assert.equal(res.status, 400);
   }
-  const empty = await handleMidnightAnchor(req("/api/midnight/anchor", { fields: { ...f, evidenceDigest: "" }, statement: s }), deps);
+  const empty = await handleMidnightAnchor(req("/api/rail/midnight", { fields: { ...f, evidenceDigest: "" }, statement: s }), deps);
   assert.equal(empty.status, 422);
 });
 
@@ -137,7 +137,7 @@ test("anchor: dry run is the default and signs before anything is sent", async (
   const deps = { env: ENV, submit: async () => { submits += 1; return { ok: true, hash: "ab".repeat(32), detail: "ok" }; } };
   const f = normalizeSealFields(fields()).fields;
   const s = midnightSealStatement(f);
-  const res = await handleMidnightAnchor(req("/api/midnight/anchor", { fields: f, statement: s }), deps);
+  const res = await handleMidnightAnchor(req("/api/rail/midnight", { fields: f, statement: s }), deps);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.dryRun, true);
@@ -156,27 +156,27 @@ test("anchor: live needs a Midnight session for the same desk; the payload sent 
   const s = midnightSealStatement(f);
   const live = { fields: f, statement: s, confirm: "midnight-preview-move" };
 
-  const noSession = await handleMidnightAnchor(req("/api/midnight/anchor", live), deps);
+  const noSession = await handleMidnightAnchor(req("/api/rail/midnight", live), deps);
   assert.equal(noSession.status, 401);
   // A cookie from another rail is not a Midnight session.
-  assert.equal((await handleMidnightAnchor(req("/api/midnight/anchor", live, { cookie: "ag_rail_midnight=raw.e30" }), deps)).status, 401);
+  assert.equal((await handleMidnightAnchor(req("/api/rail/midnight", live, { cookie: "ag_rail_midnight=raw.e30" }), deps)).status, 401);
 
-  const forgedSession = await handleMidnightSession(req("/api/midnight/session", { deskId: "ada/ledger" }, { origin: "https://evil.example" }), deps);
+  const forgedSession = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "ada/ledger" }, { origin: "https://evil.example" }), deps);
   assert.equal(forgedSession.status, 403);
-  const otherSeat = await handleMidnightSession(req("/api/midnight/session", { deskId: "ada/ledger", chain: "hedera" }), deps);
+  const otherSeat = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "ada/ledger", chain: "hedera" }), deps);
   assert.equal(otherSeat.status, 403);
-  const issued = await handleMidnightSession(req("/api/midnight/session", { deskId: "ada/ledger" }), deps);
+  const issued = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "ada/ledger" }), deps);
   assert.equal(issued.status, 200);
   const setCookie = issued.headers.get("set-cookie");
-  assert.match(setCookie, /mn_desk_session=.*HttpOnly; SameSite=Strict; Path=\/api\/midnight/);
+  assert.match(setCookie, /mn_desk_session=.*HttpOnly; SameSite=Strict; Path=\/api\/rail\/midnight/);
   assert.match(setCookie, /Secure/);
   const cookie = setCookie.split(";")[0];
 
-  const otherDesk = await handleMidnightSession(req("/api/midnight/session", { deskId: "eve/other" }), deps);
+  const otherDesk = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "eve/other" }), deps);
   const otherCookie = otherDesk.headers.get("set-cookie").split(";")[0];
-  assert.equal((await handleMidnightAnchor(req("/api/midnight/anchor", live, { cookie: otherCookie }), deps)).status, 403);
+  assert.equal((await handleMidnightAnchor(req("/api/rail/midnight", live, { cookie: otherCookie }), deps)).status, 403);
 
-  const ok = await handleMidnightAnchor(req("/api/midnight/anchor", live, { cookie }), deps);
+  const ok = await handleMidnightAnchor(req("/api/rail/midnight", live, { cookie }), deps);
   assert.equal(ok.status, 200);
   const okBody = await ok.json();
   assert.equal(okBody.tx, "cd".repeat(32));
@@ -184,13 +184,13 @@ test("anchor: live needs a Midnight session for the same desk; the payload sent 
   assert.equal(checkMidnightPayload(sent[0], s).ok, true);
   assert.equal(JSON.parse(sent[0]).statement, s);
 
-  const replay = await handleMidnightAnchor(req("/api/midnight/anchor", live, { cookie }), deps);
+  const replay = await handleMidnightAnchor(req("/api/rail/midnight", live, { cookie }), deps);
   assert.equal(replay.status, 409);
   assert.equal(sent.length, 1);
 
   fail = true;
   const f2 = normalizeSealFields(fields({ nonce: "1e".repeat(16) })).fields;
-  const failed = await handleMidnightAnchor(req("/api/midnight/anchor", { fields: f2, statement: midnightSealStatement(f2), confirm: "midnight-preview-move" }, { cookie }), deps);
+  const failed = await handleMidnightAnchor(req("/api/rail/midnight", { fields: f2, statement: midnightSealStatement(f2), confirm: "midnight-preview-move" }, { cookie }), deps);
   assert.equal(failed.status, 502);
   assert.equal((await failed.json()).ok, false);
 });
@@ -199,12 +199,12 @@ test("anchor: per-address quota returns 429 without submitting", async () => {
   resetMidnightMemory();
   let submits = 0;
   const deps = { env: ENV, submit: async () => { submits += 1; return { ok: true, hash: "ef".repeat(32), detail: "ok" }; } };
-  const issued = await handleMidnightSession(req("/api/midnight/session", { deskId: "ada/ledger" }, { ip: "198.51.100.9" }), deps);
+  const issued = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "ada/ledger" }, { ip: "198.51.100.9" }), deps);
   const cookie = issued.headers.get("set-cookie").split(";")[0];
   let last;
   for (let i = 0; i <= MIDNIGHT_IP_WRITES; i += 1) {
     const f = normalizeSealFields(fields({ nonce: i.toString(16).padStart(32, "0") })).fields;
-    last = await handleMidnightAnchor(req("/api/midnight/anchor", { fields: f, statement: midnightSealStatement(f), confirm: "midnight-preview-move" }, { cookie, ip: "198.51.100.9" }), deps);
+    last = await handleMidnightAnchor(req("/api/rail/midnight", { fields: f, statement: midnightSealStatement(f), confirm: "midnight-preview-move" }, { cookie, ip: "198.51.100.9" }), deps);
   }
   assert.equal(last.status, 429);
   assert.equal(submits, MIDNIGHT_IP_WRITES);
@@ -216,16 +216,16 @@ test("verify rejects foreign keys and tampered payloads; keys endpoint publishes
   const s = midnightSealStatement(f);
   const signed = signMidnightStatement(keys, s);
   const payload = buildMidnightPayload(f, s, signed.pq);
-  const good = await handleMidnightVerify(req("/api/midnight/verify", { statement: s, signatures: signed.signatures, payload }), deps);
+  const good = await handleMidnightVerify(req("/api/rail/midnight/verify", { statement: s, signatures: signed.signatures, payload }), deps);
   assert.equal(good.status, 200);
   const bytes = midnightSignBytes(s);
   const foreign = { dsa: ml_dsa87.keygen(), slh: slh_dsa_sha2_256f.keygen() };
   const forged = { mlDsa87: Buffer.from(ml_dsa87.sign(bytes, foreign.dsa.secretKey)).toString("base64"), slhDsa: Buffer.from(slh_dsa_sha2_256f.sign(bytes, foreign.slh.secretKey)).toString("base64") };
-  const bad = await handleMidnightVerify(req("/api/midnight/verify", { statement: s, signatures: forged, publicKey: Buffer.from(foreign.dsa.publicKey).toString("base64") }), deps);
+  const bad = await handleMidnightVerify(req("/api/rail/midnight/verify", { statement: s, signatures: forged, publicKey: Buffer.from(foreign.dsa.publicKey).toString("base64") }), deps);
   assert.equal(bad.status, 400);
-  const tampered = await handleMidnightVerify(req("/api/midnight/verify", { statement: s, signatures: signed.signatures, payload: payload.replace("classic", "hybrid") }), deps);
+  const tampered = await handleMidnightVerify(req("/api/rail/midnight/verify", { statement: s, signatures: signed.signatures, payload: payload.replace("classic", "hybrid") }), deps);
   assert.equal(tampered.status, 400);
-  const published = await (await handleMidnightKeys(req("/api/midnight/keys", null, { method: "GET" }), deps)).json();
+  const published = await (await handleMidnightKeys(req("/api/rail/midnight (GET)", null, { method: "GET" }), deps)).json();
   assert.equal(published.keys.mlDsa87.publicKey, Buffer.from(keys.dsa.publicKey).toString("base64"));
   assert.equal(JSON.stringify(published).includes(ENV.MIDNIGHT_SEED_HEX), false);
 });
@@ -233,7 +233,7 @@ test("verify rejects foreign keys and tampered payloads; keys endpoint publishes
 test("no desk seed: nothing is signed or sent", async () => {
   resetMidnightKeyCache();
   const f = normalizeSealFields(fields()).fields;
-  const res = await handleMidnightAnchor(req("/api/midnight/anchor", { fields: f, statement: midnightSealStatement(f) }), { env: {}, submit: async () => assert.fail("no submit") });
+  const res = await handleMidnightAnchor(req("/api/rail/midnight", { fields: f, statement: midnightSealStatement(f) }), { env: {}, submit: async () => assert.fail("no submit") });
   assert.equal(res.status, 503);
   resetMidnightKeyCache();
 });

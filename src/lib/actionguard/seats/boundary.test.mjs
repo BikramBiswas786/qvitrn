@@ -8,17 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)));
 
 const FORBIDDEN = {
-  midnight: [
-    /seats\/starknet/,
-    /seats\/hedera/,
-    /@hashgraph/,
-    /@starknet-io/,
-    /lib\/starknet/,
-    /STARKNET_PRIVATE_KEY/,
-    /HEDERA_OPERATOR/,
-    /anchorHedera/,
-    /anchorStarknet/,
-  ],
+  // Midnight has no folder here: its rail lives in src/lib/midnight and src/routes/api/rail.midnight*.ts.
   starknet: [
     /seats\/midnight/,
     /seats\/hedera/,

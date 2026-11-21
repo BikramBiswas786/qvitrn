@@ -28,6 +28,7 @@ export type TransferResult = {
   hash?: string;
   block?: number;
   detail: string;
+  pending?: boolean;
   applied?: string;
   target?: string;
 };
@@ -313,7 +314,18 @@ function dustTotal(snap: DustSnap | null): bigint {
   }
 }
 
-export async function previewSelfTransfer(star: bigint, payload?: string): Promise<TransferResult> {
+/**
+ * The only Midnight write this module exports: deploy one checked seal JSON as contract state.
+ * The payload is built and checked by src/lib/midnight/desk-statement.mjs before it gets here.
+ */
+export async function previewDeploySeal(payload: string): Promise<TransferResult> {
+  if (typeof payload !== "string" || payload.length < 3 || payload.length > 2048) {
+    return { ok: false, detail: "The seal payload must be 3 to 2048 bytes. Nothing was submitted." };
+  }
+  return previewSelfTransfer(1n, payload);
+}
+
+async function previewSelfTransfer(star: bigint, payload?: string): Promise<TransferResult> {
   if (star < 1n || star > 100n) return { ok: false, detail: "Midnight amount must be 1 to 100 raw units. Nothing was submitted." };
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
   if (!/^[0-9a-f]{64}$/.test(seedHex)) {
@@ -347,6 +359,7 @@ export async function previewSelfTransfer(star: bigint, payload?: string): Promi
       return {
         ok: false,
         detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`,
+        pending: true,
         ...keepCursor(next, applied),
         applied,
         target,
