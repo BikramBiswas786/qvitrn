@@ -27,7 +27,7 @@ export function MidnightProductsPage() {
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Products · Person 1 · Midnight Preview</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Seal, check and prove, all in this browser.</h1>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Every tool on Person 1 cuts a fresh dual-family seal in this browser. There is no token and no price on this seat. A Preview seal is optional. It carries the digest in a statement signed by the desk keys; the chain does not verify the signatures.</p>
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Every tool on Person 1 cuts a fresh dual-family seal in this browser. There is no token and no price on this seat. A Preview seal is optional. The Compact contract stores the 32-byte epoch statement, not the seal JSON. The source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. The chain does not verify the signatures.</p>
       </header>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tools.map(([to, name, line]) => (
@@ -49,7 +49,7 @@ export function MidnightDemosPage() {
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Demos · {MIDNIGHT_DEMOS.length} · Person 1</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Pick a mechanism. This browser seals it.</h1>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Opening a demo cuts an epoch on that page, in this browser. A wallet is not required for the cut. A Preview transfer is optional and does not verify the signatures.</p>
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Opening a demo cuts an epoch on that page, in this browser. A wallet is not required for the cut. The Compact contract stores the 32-byte statement. The source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. A Preview transfer is optional and does not verify the signatures.</p>
       </header>
       <RailAnchor kind="demos" label={`${MIDNIGHT_DEMOS.length} demos`} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

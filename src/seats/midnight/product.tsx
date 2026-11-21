@@ -382,7 +382,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>ML-KEM-768 ciphertext {seal.mlKem768.cipherTextBytes} bytes · secret stays in this tab</p>
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="epoch-statement">Statement {seal.statement}</p>
-          <p className="mt-2 text-sm">This hex is the epoch statement. It is the 32 bytes <span className="font-mono">commit(digest)</span> should store. It is not the downloaded JSON, and it is not the sentence digest in the legacy cell.</p>
+          <p className="mt-2 text-sm">This hex is the epoch statement. <span className="font-mono">commit(digest)</span> stores these 32 bytes and nothing else. It is not the downloaded seal JSON. The Compact source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. The legacy Preview cell still holds the sentence digest; a new cell needs proof server 9.0.2 on this machine.</p>
           <dl className="mt-3 grid gap-2 text-sm" data-testid="midnight-layers">
             {(() => {
               const layers = fiveLayers(seal);
@@ -408,7 +408,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
               setTimeout(() => URL.revokeObjectURL(url), 1000);
             }}>Download five-layer pattern</button>
           </div>
-          <p className="mt-2 text-sm">Same pattern for file integrity (hash of file + signatures), AI-agent approval (hash of prompt+model+output), research receipts, or recovery (hash of recovery statement). The browser signs, the app verifies, Compact would commit the 32-byte statement, the wallet only authorizes a transfer, and the ledger records the transfer.</p>
+          <p className="mt-2 text-sm">Same pattern for file integrity (hash of file + signatures), AI-agent approval (hash of prompt+model+output), research receipts, or recovery (hash of recovery statement). The browser signs, the app verifies, the Compact contract commits the 32-byte statement, the wallet only authorizes a transfer, and the ledger records the transfer. Press On-chain below to put this statement in a Preview contract. Action Guard anchoring is a separate desk.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("lattice")}>Flip lattice byte</button>
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("slh")}>Flip hash-signature byte</button>
