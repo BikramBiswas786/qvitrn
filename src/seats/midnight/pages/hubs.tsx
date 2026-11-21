@@ -27,7 +27,7 @@ export function MidnightProductsPage() {
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Products · Person 1 · Midnight Preview</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Seal, check and prove, all in this browser.</h1>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Every tool on Person 1 cuts a fresh dual-family seal in this browser. There is no token and no price on this seat. A Preview transfer is optional and does not verify the signatures.</p>
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Every tool on Person 1 cuts a fresh dual-family seal in this browser. There is no token and no price on this seat. A Preview seal is optional. It carries the digest in a statement signed by the desk keys; the chain does not verify the signatures.</p>
       </header>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tools.map(([to, name, line]) => (
@@ -88,10 +88,10 @@ export function MidnightRecoveryPage() {
         <h2 className="mt-1 font-serif text-3xl">Rehearse a lost key. This does not restore a wallet.</h2>
         <ul className="mt-3 list-disc pl-5 text-sm">
           <li>It does not recover a Lace or 1AM phrase.</li>
-          <li>It does not move tNIGHT unless you press the transfer button below.</li>
+          <li>It does not spend tNIGHT unless you press the seal button below.</li>
           <li>A production deployment would still need separate devices, a real provider, and an operator you trust. This page is not that deployment.</li>
         </ul>
-        <p className="mt-3 text-sm">The buttons below ask Midnight Preview for one 1-unit tNIGHT self-transfer next to this rehearsal's statement. This is not the recovery, and it does not open a wrap.</p>
+        <p className="mt-3 text-sm">The buttons below ask the Midnight desk to seal this rehearsal's digest in a Preview contract. This is not the recovery, and it does not open a wrap.</p>
         <RailAnchor kind="recovery" label="Recovery rehearsal digest" />
       </div>
       <RecoveryPage models={false} />
@@ -119,7 +119,7 @@ export function MidnightDemoPage({ kind }: { kind: string }) {
   return (
     <>
       <p className="mx-auto w-full max-w-3xl px-4 pt-6 text-sm" data-midnight-boundary={kind}>
-        {NAMES[kind] ?? kind} on Midnight Preview is a browser-local epoch. A Preview transfer, if you ask for one, sits next to the digest. It does not verify ML-DSA.
+        {NAMES[kind] ?? kind} on Midnight Preview is a browser-local epoch. A Preview seal, if you ask for one, carries the digest in a signed statement. The chain does not verify ML-DSA; the desk keys do.
       </p>
       <MidnightProduct kind={kind} />
     </>

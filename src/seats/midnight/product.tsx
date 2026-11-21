@@ -44,7 +44,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   swap: {
     title: "Seal a transfer intent. There is no token on this seat.",
-    body: "Person 1 does not buy credit. Write the intent below. The epoch signs it with both families and wraps a fresh key. A Preview transfer spends tNIGHT. It is not a swap, not a balance, and it does not carry the statement.",
+    body: "Person 1 does not buy credit. Write the intent below. The epoch signs it with both families and wraps a fresh key. A Preview wallet transfer spends tNIGHT and does not carry the statement. The desk seal below does carry it. Neither is a swap or a balance.",
     seed: "transfer intent on Midnight Preview",
   },
   products: {
@@ -59,7 +59,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   rollup: {
     title: "One root, then one membership line.",
-    body: "The statement is the root you type and the line you claim. Both families sign that pair. This page does not post a token. The Preview transfer indexes only the digest.",
+    body: "The statement is the root you type and the line you claim. Both families sign that pair. This page does not post a token. A desk seal below puts the digest inside a signed Preview contract.",
     seed: "root claim on Midnight Preview",
   },
   segwit: {
@@ -119,7 +119,7 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
   },
   relay: {
     title: "Relay a sealed note, not a balance.",
-    body: "Write who the note is for. The epoch signs it. Person 1 does not send a token. A Preview transfer spends tNIGHT and does not carry the note.",
+    body: "Write who the note is for. The epoch signs it. Person 1 does not send a token. A Preview wallet transfer spends tNIGHT and does not carry the note.",
     seed: "note for the other desk",
   },
   "royalty-gate": {
@@ -430,7 +430,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
       ) : null}
       <section className="flex flex-col gap-3 border border-line p-3">
         <h2 className="font-serif text-2xl">Optional Preview wallet</h2>
-        <p className="text-sm">The cut above does not need this. Connect only if you want a 1-unit tNIGHT self-transfer. That transfer does not carry the statement and does not verify the signatures.</p>
+        <p className="text-sm">The cut above does not need this. Connect only if you want a 1-unit tNIGHT self-transfer from your own wallet. That transfer does not carry the statement and does not verify the signatures. The desk seal below is separate: it signs the statement and puts it inside a Preview contract.</p>
         <MidnightWallet statement={seal?.statement} />
         <RailAnchor kind={kind} label={kind} statement={seal?.statement} />
       </section>

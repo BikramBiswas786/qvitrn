@@ -91,7 +91,7 @@ export function MidnightStartPage() {
       statement = "";
     }
     if (!/^[0-9a-f]{64}$/.test(statement)) {
-      setRuns((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { state: "idle" }), anchor: "Cut the epoch first. The anchor binds that 32-byte statement. Nothing was submitted." } }));
+      setRuns((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { state: "idle" }), anchor: "Cut the epoch first. The anchor is shown next to that 32-byte statement; the wallet transfer does not carry it. Nothing was submitted." } }));
       return;
     }
     setRuns((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { state: "idle" }), anchor: "Asking the connected wallet" } }));
