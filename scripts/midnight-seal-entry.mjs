@@ -341,23 +341,37 @@ async function walletOf(seedHex) {
   return globalThis.__qvSealWallet;
 }
 
-async function seal(payload) {
-  const beats = setInterval(() => console.log("SEAL tick", rss()), 5_000);
-  try {
-  const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
-  if (!/^[0-9a-f]{64}$/.test(seedHex)) throw new Error("Midnight seed is not set on the server. Nothing was submitted.");
-  const opened = await walletOf(seedHex);
-  const deadline = Date.now() + 90_000;
+function dropWallet() {
+  globalThis.__qvSealWallet = undefined;
+}
+
+let sealQueue = Promise.resolve();
+function enqueueSeal(work) {
+  const run = sealQueue.then(work, work);
+  sealQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+function spentDust(error) {
+  const text = error instanceof Error ? error.message : String(error);
+  return /custom error:\s*196/i.test(text) || /DustDoubleSpend/i.test(text);
+}
+
+async function waitForFreshDust(opened, budgetMs) {
+  const start = Date.now();
+  const deadline = start + budgetMs;
   let view = null;
   while (Date.now() < deadline) {
     view = await dustView(opened);
     console.log("SEAL dust", view.applied, view.target, view.caught, view.silent ? "silent" : String(view.dust > 0n), rss());
-    if (view.caught || view.dust > 0n) break;
+    // A restored cursor still reports the old coins. Spend only after the live sync has had time to drop them.
+    if (view.caught && view.dust > 0n && Date.now() - start >= 8_000) return view;
     await sleep(2_000);
   }
-  if (!view || (view.dust <= 0n && !view.caught)) {
-    return { ok: false, applied: view?.applied, target: view?.target, detail: `Fee cursor ${view?.applied ?? "0"} of ${view?.target ?? "?"}. No transfer was submitted.` };
-  }
+  return view;
+}
+
+async function submitOnce(opened, payload, view) {
   const ledger = await import("@midnightntwrk/wallet-sdk/ledger/v9");
   const abstractions = await import("@midnightntwrk/wallet-sdk-abstractions");
   const built = deployTx(ledger, payload);
@@ -374,14 +388,16 @@ async function seal(payload) {
   const sent = await opened.wallet.submitTransaction(finalized);
   const bare = String(sent).replace(/^0x/i, "").toLowerCase();
   let hit = null;
-  const indexedBy = Date.now() + 45_000;
+  const indexedBy = Date.now() + 25_000;
   while (Date.now() < indexedBy) {
     hit = await indexed(bare);
     if (hit?.hash && /^[0-9a-f]{64}$/.test(String(hit.hash).replace(/^0x/i, ""))) break;
     hit = null;
     await sleep(3_000);
   }
-  if (!hit?.hash) return { ok: false, pending: true, applied: view.applied, target: view.target, detail: "Midnight accepted the seal but the indexer has not published its hash yet. Nothing else was submitted." };
+  if (!hit?.hash) {
+    return { ok: false, pending: true, applied: view.applied, target: view.target, detail: "Midnight accepted the seal but the indexer has not published its hash yet. Nothing else was submitted." };
+  }
   const hash = String(hit.hash).replace(/^0x/i, "").toLowerCase();
   return {
     ok: true,
@@ -391,6 +407,37 @@ async function seal(payload) {
     target: view.target,
     detail: `Midnight Preview deployed contract ${String(built.deploy.address)} at block ${hit?.block?.height ?? "?"}. The seal JSON is the contract state inside the transaction.`,
   };
+}
+
+async function seal(payload) {
+  const beats = setInterval(() => console.log("SEAL tick", rss()), 5_000);
+  try {
+  const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
+  if (!/^[0-9a-f]{64}$/.test(seedHex)) throw new Error("Midnight seed is not set on the server. Nothing was submitted.");
+  let lastSpent = null;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    if (attempt > 1) {
+      dropWallet();
+      await sleep(10_000);
+    }
+    const opened = await walletOf(seedHex);
+    const view = await waitForFreshDust(opened, attempt === 1 ? 30_000 : 40_000);
+    if (!view || !view.caught || view.dust <= 0n) {
+      return { ok: false, applied: view?.applied, target: view?.target, detail: `Fee cursor ${view?.applied ?? "0"} of ${view?.target ?? "?"}. The dust wallet is still syncing, so nothing was submitted. Press the button again in a moment.` };
+    }
+    try {
+      return await submitOnce(opened, payload, view);
+    } catch (error) {
+      if (attempt < 2 && spentDust(error)) {
+        lastSpent = error;
+        console.error("SEAL dust coin already spent, syncing a fresh one");
+        dropWallet();
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastSpent ?? new Error("The dust fee coin was already spent. Nothing was submitted.");
   } finally {
     clearInterval(beats);
   }
@@ -403,7 +450,7 @@ async function seal(payload) {
  */
 async function submit(payload) {
   try {
-    const moved = await seal(payload);
+    const moved = await enqueueSeal(() => seal(payload));
     return { ok: Boolean(moved.ok), hash: moved.tx, detail: moved.detail, pending: !moved.ok && moved.applied != null };
   } catch (error) {
     console.error("SEAL", error);
