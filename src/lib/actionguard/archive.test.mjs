@@ -22,7 +22,7 @@ const evidence = {
 test("archive record is per desk, signed, and carries no patch text", () => {
   const ada = makeArchiveRecord(evidence, deskIdForArchive("ada", "ada", "ledger"));
   const text = JSON.stringify(ada);
-  assert.equal(ada.deskId, "github:ada");
+  assert.equal(ada.deskId, "hedera:github:ada");
   assert.equal(ada.quantum.zeroKnowledge, false);
   assert.equal(ada.quantum.category, 5);
   assert.ok(ada.quantum.algorithms.includes("ML-DSA-87 (FIPS 204)"));

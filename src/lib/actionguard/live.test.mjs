@@ -221,7 +221,7 @@ test("GitHub App manifest uses only valid least-privilege permissions", async ()
   const response = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
     method: "POST",
     headers: { origin: "https://qvitrn.vercel.app", "content-type": "application/json" },
-    body: JSON.stringify({ op: "connect-start" }),
+    body: JSON.stringify({ op: "connect-start", seat: "hedera" }),
   }));
   assert.equal(response.status, 200);
   const payload = await response.json();
@@ -268,7 +268,7 @@ test("the GitHub App manifest does not request workflows", async () => {
   const response = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
     method: "POST",
     headers: { origin: "https://qvitrn.vercel.app", "content-type": "application/json" },
-    body: JSON.stringify({ op: "connect-start" }),
+    body: JSON.stringify({ op: "connect-start", seat: "hedera" }),
   }));
   const body = await response.json();
   assert.equal(response.status, 200);
@@ -299,7 +299,7 @@ test("anchor note is a classic commitment and carries no patch text", () => {
   });
   const text = JSON.stringify(note);
   assert.equal(note.model, "classic");
-  assert.equal(note.v, "qv-action-guard-anchor@1");
+  assert.equal(note.v, "qv-action-guard-anchor@2");
   assert.equal(text.includes("BEGIN"), false);
   assert.equal(text.includes("secret"), false);
   assert.equal(note.changedFileCount, 1);

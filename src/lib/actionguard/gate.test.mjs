@@ -15,16 +15,16 @@ function memory() {
 
 test("a repository desk stays sealed from another repository and a wrong passphrase", async () => {
   const storage = memory();
-  const created = await createDesk(storage, "Ada/Ledger", "correct horse battery");
+  const created = await createDesk(storage, "Ada/Ledger", "correct horse battery", "hedera");
   assert.equal(created.ok, true);
   assert.equal(created.deskId, "ada/ledger");
   assert.equal(created.box.reviews[0].repository, "ada/ledger");
-  const wrong = await unlockDesk(storage, "ada/ledger", "correct horse batterx");
+  const wrong = await unlockDesk(storage, "ada/ledger", "correct horse batterx", "hedera");
   assert.equal(wrong.ok, false);
-  const other = await unlockDesk(storage, "ada/other", "correct horse battery");
+  const other = await unlockDesk(storage, "ada/other", "correct horse battery", "hedera");
   assert.equal(other.ok, false);
   assert.equal(other.missing, true);
-  const opened = await unlockDesk(storage, "ada/ledger", "correct horse battery");
+  const opened = await unlockDesk(storage, "ada/ledger", "correct horse battery", "hedera");
   assert.equal(opened.ok, true);
   assert.equal(opened.box.archive.length, 0);
   const filed = rememberEvidence(opened.box, {
@@ -41,9 +41,9 @@ test("a repository desk stays sealed from another repository and a wrong passphr
   assert.equal(filed.ok, true);
   const approved = approveReview(opened.box, opened.box.reviews.find((row) => row.ref === "#43").id, opened.deskId);
   assert.equal(approved.ok, true);
-  const saved = await writeDesk(storage, opened.deskId, opened.key, opened.box);
+  const saved = await writeDesk(storage, opened.deskId, opened.key, opened.box, "hedera");
   assert.equal(saved.ok, true);
-  const again = await unlockDesk(storage, "ada/ledger", "correct horse battery");
+  const again = await unlockDesk(storage, "ada/ledger", "correct horse battery", "hedera");
   assert.equal(again.box.archive.length, 1);
   assert.equal(again.box.reviews.some((row) => row.ref === "#7"), true);
   const dumped = storage.dump();
