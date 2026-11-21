@@ -87,12 +87,12 @@ function idleWallet(rx, label) {
   });
 }
 
-function loggingKeyMaterial() {
+function keyMaterial() {
   return {
     lookupKey: async (keyLocation) => {
       console.log("SEAL lookupKey", keyLocation, rss());
       const { makeKeyMaterialProvider, V9KeyMaterial } = await import("@midnightntwrk/wallet-sdk-prover-client/effect");
-      const provider = loggingKeyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
+      const provider = keyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
       const found = await provider.lookupKey(keyLocation);
       const size = found?.proverKey?.byteLength ?? found?.proverKey?.length ?? 0;
       console.log("SEAL lookupKey done", keyLocation, size, rss());
@@ -101,7 +101,7 @@ function loggingKeyMaterial() {
     getParams: async (k) => {
       console.log("SEAL getParams", String(k), rss());
       const { makeKeyMaterialProvider, V9KeyMaterial } = await import("@midnightntwrk/wallet-sdk-prover-client/effect");
-      const provider = loggingKeyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
+      const provider = keyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
       const bytes = await provider.getParams(k);
       console.log("SEAL getParams done", String(k), bytes?.byteLength ?? bytes?.length ?? 0, rss());
       return bytes;
@@ -122,6 +122,27 @@ async function httpSubmit(tx) {
   const body = await sent.json().catch(() => null);
   if (!body?.result) throw new Error(body?.error?.message || "Midnight HTTP submit was refused. Nothing was submitted.");
   return body.result;
+}
+
+async function proveInProcess(transaction) {
+  console.log("SEAL prove", rss());
+  const [{ prove, check }, ledger] = await Promise.all([
+    import("@midnightntwrk/zkir-v2"),
+    import("@midnightntwrk/ledger-v9"),
+  ]);
+  const km = keyMaterial();
+  const provider = {
+    lookupKey: (keyLocation) => km.lookupKey(keyLocation),
+    getParams: (k) => km.getParams(k),
+    check: (preimage) => check(preimage, km),
+    prove: (preimage, keyLocation, overwrite) => {
+      console.log("SEAL circuit", keyLocation, rss());
+      return prove(preimage, km, overwrite);
+    },
+  };
+  const unbound = await transaction.prove(provider, ledger.CostModel.initialCostModel());
+  console.log("SEAL prove done", rss());
+  return unbound;
 }
 
 async function openWallet(seedHex, dustSnapshot) {
@@ -145,50 +166,64 @@ async function openWallet(seedHex, dustSnapshot) {
       },
     });
   };
+  // Preview is ledger 9. Answering here skips the indexer probe, which does not time out inside WalletFacade.init.
+  const chainVersionProbe = async () => 2000000n;
   console.log("SEAL wallet open", rss(), "cursor", Boolean(dustSnapshot));
-  const wallet = await sdk.WalletFacade.init({
-    configuration: {
-      networkId: "preview",
-      costParameters: { feeBlocksMargin: 5, additionalFeeOverhead: 300_000_000_000_000n },
-      indexerClientConnection: { indexerHttpUrl: INDEXER, indexerWsUrl: INDEXER_WS, keepAlive: 5_000 },
-      txHistoryStorage: history,
-      provers: { v9: { kind: "wasm", keyMaterialProvider: loggingKeyMaterial() } },
-    },
-    // HTTP submit. The default service opens a Polkadot websocket at startup and that process does not fit this function.
-    submissionService: async () => ({
-      submitTransaction: httpSubmit,
-      close: async () => undefined,
-    }),
-    shielded: async () => idleWallet(rx, "shielded"),
-    unshielded: async (resolved) => {
-      const opened = await sdk.UnshieldedWallet(resolved).startWithPublicKey(publicKey);
-      const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => lift(walletState, forced)));
-      return new Proxy(opened, {
-        get(target, prop, receiver) {
-          if (prop === "state") return state;
-          const value = Reflect.get(target, prop, receiver);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-    },
-    dust: async (resolved) => {
-      const built = dustSdk.DustWallet({ ...resolved, skipLedgerV8DustHistory: true });
-      if (dustSnapshot) {
-        try {
-          const restored = built.restore(dustSnapshot);
-          console.log("SEAL dust cursor restored", rss());
-          return restored;
-        } catch (error) {
-          console.error("SEAL dust cursor restore failed", error instanceof Error ? error.message : error);
-          throw new Error("The dust cursor on this function did not open. No transfer was submitted.");
+  const wallet = await Promise.race([
+    sdk.WalletFacade.init({
+      configuration: {
+        networkId: "preview",
+        costParameters: { feeBlocksMargin: 5, additionalFeeOverhead: 300_000_000_000_000n },
+        indexerClientConnection: { indexerHttpUrl: INDEXER, indexerWsUrl: INDEXER_WS, keepAlive: 5_000 },
+        txHistoryStorage: history,
+        chainVersionProbe,
+      },
+      // HTTP submit, no relay socket. The Polkadot client does not fit beside this function.
+      submissionService: async () => ({
+        submitTransaction: httpSubmit,
+        close: async () => undefined,
+      }),
+      // In-process dust/zswap proofs. The worker copies parameters a second time and that is what crossed the cap.
+      provingService: async () => ({ prove: proveInProcess }),
+      shielded: async () => {
+        console.log("SEAL init shielded", rss());
+        return idleWallet(rx, "shielded");
+      },
+      unshielded: async (resolved) => {
+        console.log("SEAL init unshielded", rss());
+        const opened = await sdk.UnshieldedWallet({ ...resolved, chainVersionProbe }).startWithPublicKey(publicKey);
+        console.log("SEAL init unshielded done", rss());
+        const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => lift(walletState, forced)));
+        return new Proxy(opened, {
+          get(target, prop, receiver) {
+            if (prop === "state") return state;
+            const value = Reflect.get(target, prop, receiver);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      },
+      dust: async (resolved) => {
+        console.log("SEAL init dust", rss());
+        const built = dustSdk.DustWallet({ ...resolved, skipLedgerV8DustHistory: true, chainVersionProbe });
+        if (dustSnapshot) {
+          try {
+            const restored = built.restore(dustSnapshot);
+            console.log("SEAL dust cursor restored", rss());
+            return restored;
+          } catch (error) {
+            console.error("SEAL dust cursor restore failed", error instanceof Error ? error.message : error);
+            throw new Error("The dust cursor on this function did not open. No transfer was submitted.");
+          }
         }
-      }
-      throw new Error("The dust cursor is not on this function. No transfer was submitted.");
-    },
-  });
+        throw new Error("The dust cursor is not on this function. No transfer was submitted.");
+      },
+    }),
+    sleep(40_000).then(() => { throw new Error("Midnight wallet init timed out. No transfer was submitted."); }),
+  ]);
+  console.log("SEAL wallet init", rss());
   await Promise.race([
     wallet.start(seeds),
-    sleep(60_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
+    sleep(45_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
   ]);
   console.log("SEAL wallet started", rss());
   return { wallet, keystore, bump: (version) => forcedVersion.next(version) };
@@ -248,6 +283,7 @@ async function seal(payload) {
   let view = null;
   while (Date.now() < deadline) {
     view = await dustView(opened);
+    console.log("SEAL dust", view.applied, view.target, view.caught, view.silent ? "silent" : String(view.dust > 0n), rss());
     if (view.caught || view.dust > 0n) break;
     await sleep(2_000);
   }

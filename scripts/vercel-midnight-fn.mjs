@@ -14,6 +14,7 @@ rmSync(dest, { recursive: true, force: true });
 mkdirSync(dest, { recursive: true });
 cpSync(join(server, "node_modules"), join(dest, "node_modules"), { recursive: true, dereference: true });
 cpSync(join(root, "node_modules/@midnightntwrk/zkir-v3"), join(dest, "node_modules/@midnightntwrk/zkir-v3"), { recursive: true, dereference: true });
+cpSync(join(root, "node_modules/@midnightntwrk/zkir-v2"), join(dest, "node_modules/@midnightntwrk/zkir-v2"), { recursive: true, dereference: true });
 
 // One file: the desk handlers (session, statement, nonce, quota) and the wallet submit.
 // Packages already copied into node_modules stay external; the rest is bundled.
