@@ -101,8 +101,65 @@ import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVaultRouteImport } from './routes/api/vault'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
+import { Route as MidnightIndexRouteImport } from './routes/midnight.index'
+import { Route as MidnightActionGuardRouteImport } from './routes/midnight.action-guard'
+import { Route as MidnightAttestRouteImport } from './routes/midnight.attest'
+import { Route as MidnightAuction2RouteImport } from './routes/midnight.auction2'
+import { Route as MidnightBatchRouteImport } from './routes/midnight.batch'
+import { Route as MidnightBridgeFraudRouteImport } from './routes/midnight.bridge-fraud'
+import { Route as MidnightBuildRouteImport } from './routes/midnight.build'
+import { Route as MidnightCageRouteImport } from './routes/midnight.cage'
+import { Route as MidnightCardRouteImport } from './routes/midnight.card'
+import { Route as MidnightCheckRouteImport } from './routes/midnight.check'
+import { Route as MidnightConsumeRouteImport } from './routes/midnight.consume'
+import { Route as MidnightCustodyRouteImport } from './routes/midnight.custody'
+import { Route as MidnightDemosRouteImport } from './routes/midnight.demos'
+import { Route as MidnightDeskRouteImport } from './routes/midnight.desk'
+import { Route as MidnightEscrowRouteImport } from './routes/midnight.escrow'
+import { Route as MidnightFaultRouteImport } from './routes/midnight.fault'
+import { Route as MidnightGuardRouteImport } from './routes/midnight.guard'
+import { Route as MidnightGuideRouteImport } from './routes/midnight.guide'
+import { Route as MidnightJobRouteImport } from './routes/midnight.job'
+import { Route as MidnightJobbatchRouteImport } from './routes/midnight.jobbatch'
+import { Route as MidnightLadderRouteImport } from './routes/midnight.ladder'
+import { Route as MidnightMembershipRouteImport } from './routes/midnight.membership'
+import { Route as MidnightMigrateRouteImport } from './routes/midnight.migrate'
+import { Route as MidnightModelsRouteImport } from './routes/midnight.models'
+import { Route as MidnightOfferRouteImport } from './routes/midnight.offer'
+import { Route as MidnightProductsRouteImport } from './routes/midnight.products'
+import { Route as MidnightRailsRouteImport } from './routes/midnight.rails'
+import { Route as MidnightReceiptRouteImport } from './routes/midnight.receipt'
+import { Route as MidnightRecoveryRouteImport } from './routes/midnight.recovery'
+import { Route as MidnightRelayRouteImport } from './routes/midnight.relay'
+import { Route as MidnightRollupRouteImport } from './routes/midnight.rollup'
+import { Route as MidnightRoyaltyGateRouteImport } from './routes/midnight.royalty-gate'
+import { Route as MidnightSealRouteImport } from './routes/midnight.seal'
+import { Route as MidnightSegwitRouteImport } from './routes/midnight.segwit'
+import { Route as MidnightStampRouteImport } from './routes/midnight.stamp'
+import { Route as MidnightStartRouteImport } from './routes/midnight.start'
+import { Route as MidnightSwapRouteImport } from './routes/midnight.swap'
+import { Route as MidnightTescrowRouteImport } from './routes/midnight.tescrow'
+import { Route as MidnightTimelineRouteImport } from './routes/midnight.timeline'
+import { Route as MidnightTthresholdRouteImport } from './routes/midnight.tthreshold'
+import { Route as MidnightVaultRouteImport } from './routes/midnight.vault'
+import { Route as MidnightVerifyRouteImport } from './routes/midnight.verify'
+import { Route as StarknetIndexRouteImport } from './routes/starknet.index'
+import { Route as StarknetActionGuardRouteImport } from './routes/starknet.action-guard'
+import { Route as StarknetDemosRouteImport } from './routes/starknet.demos'
+import { Route as StarknetGuideRouteImport } from './routes/starknet.guide'
+import { Route as StarknetProductsRouteImport } from './routes/starknet.products'
+import { Route as StarknetRailsRouteImport } from './routes/starknet.rails'
+import { Route as StarknetRecoveryRouteImport } from './routes/starknet.recovery'
+import { Route as StarknetSealRouteImport } from './routes/starknet.seal'
+import { Route as StarknetStampRouteImport } from './routes/starknet.stamp'
+import { Route as StarknetStartRouteImport } from './routes/starknet.start'
+import { Route as StarknetSwapRouteImport } from './routes/starknet.swap'
+import { Route as StarknetVaultRouteImport } from './routes/starknet.vault'
+import { Route as StarknetVerifyRouteImport } from './routes/starknet.verify'
 import { Route as ActionGuardDeskIndexRouteImport } from './routes/action-guard.desk.index'
-import { Route as ActionGuardDeskChainRouteImport } from './routes/action-guard.desk.$chain'
+import { Route as ActionGuardDeskHederaRouteImport } from './routes/action-guard.desk.hedera'
+import { Route as ActionGuardDeskMidnightRouteImport } from './routes/action-guard.desk.midnight'
+import { Route as ActionGuardDeskStarknetRouteImport } from './routes/action-guard.desk.starknet'
 import { Route as ApiRailHederaRouteImport } from './routes/api/rail.hedera'
 import { Route as ApiRailMidnightRouteImport } from './routes/api/rail.midnight'
 import { Route as ApiRailSessionRouteImport } from './routes/api/rail.session'
@@ -568,14 +625,299 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
   path: '/api/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MidnightIndexRoute = MidnightIndexRouteImport.update({
+  id: '/midnight/',
+  path: '/midnight/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightActionGuardRoute = MidnightActionGuardRouteImport.update({
+  id: '/midnight/action-guard',
+  path: '/midnight/action-guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightAttestRoute = MidnightAttestRouteImport.update({
+  id: '/midnight/attest',
+  path: '/midnight/attest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightAuction2Route = MidnightAuction2RouteImport.update({
+  id: '/midnight/auction2',
+  path: '/midnight/auction2',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightBatchRoute = MidnightBatchRouteImport.update({
+  id: '/midnight/batch',
+  path: '/midnight/batch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightBridgeFraudRoute = MidnightBridgeFraudRouteImport.update({
+  id: '/midnight/bridge-fraud',
+  path: '/midnight/bridge-fraud',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightBuildRoute = MidnightBuildRouteImport.update({
+  id: '/midnight/build',
+  path: '/midnight/build',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightCageRoute = MidnightCageRouteImport.update({
+  id: '/midnight/cage',
+  path: '/midnight/cage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightCardRoute = MidnightCardRouteImport.update({
+  id: '/midnight/card',
+  path: '/midnight/card',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightCheckRoute = MidnightCheckRouteImport.update({
+  id: '/midnight/check',
+  path: '/midnight/check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightConsumeRoute = MidnightConsumeRouteImport.update({
+  id: '/midnight/consume',
+  path: '/midnight/consume',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightCustodyRoute = MidnightCustodyRouteImport.update({
+  id: '/midnight/custody',
+  path: '/midnight/custody',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightDemosRoute = MidnightDemosRouteImport.update({
+  id: '/midnight/demos',
+  path: '/midnight/demos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightDeskRoute = MidnightDeskRouteImport.update({
+  id: '/midnight/desk',
+  path: '/midnight/desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightEscrowRoute = MidnightEscrowRouteImport.update({
+  id: '/midnight/escrow',
+  path: '/midnight/escrow',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightFaultRoute = MidnightFaultRouteImport.update({
+  id: '/midnight/fault',
+  path: '/midnight/fault',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightGuardRoute = MidnightGuardRouteImport.update({
+  id: '/midnight/guard',
+  path: '/midnight/guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightGuideRoute = MidnightGuideRouteImport.update({
+  id: '/midnight/guide',
+  path: '/midnight/guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightJobRoute = MidnightJobRouteImport.update({
+  id: '/midnight/job',
+  path: '/midnight/job',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightJobbatchRoute = MidnightJobbatchRouteImport.update({
+  id: '/midnight/jobbatch',
+  path: '/midnight/jobbatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightLadderRoute = MidnightLadderRouteImport.update({
+  id: '/midnight/ladder',
+  path: '/midnight/ladder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightMembershipRoute = MidnightMembershipRouteImport.update({
+  id: '/midnight/membership',
+  path: '/midnight/membership',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightMigrateRoute = MidnightMigrateRouteImport.update({
+  id: '/midnight/migrate',
+  path: '/midnight/migrate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightModelsRoute = MidnightModelsRouteImport.update({
+  id: '/midnight/models',
+  path: '/midnight/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightOfferRoute = MidnightOfferRouteImport.update({
+  id: '/midnight/offer',
+  path: '/midnight/offer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightProductsRoute = MidnightProductsRouteImport.update({
+  id: '/midnight/products',
+  path: '/midnight/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightRailsRoute = MidnightRailsRouteImport.update({
+  id: '/midnight/rails',
+  path: '/midnight/rails',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightReceiptRoute = MidnightReceiptRouteImport.update({
+  id: '/midnight/receipt',
+  path: '/midnight/receipt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightRecoveryRoute = MidnightRecoveryRouteImport.update({
+  id: '/midnight/recovery',
+  path: '/midnight/recovery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightRelayRoute = MidnightRelayRouteImport.update({
+  id: '/midnight/relay',
+  path: '/midnight/relay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightRollupRoute = MidnightRollupRouteImport.update({
+  id: '/midnight/rollup',
+  path: '/midnight/rollup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightRoyaltyGateRoute = MidnightRoyaltyGateRouteImport.update({
+  id: '/midnight/royalty-gate',
+  path: '/midnight/royalty-gate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightSealRoute = MidnightSealRouteImport.update({
+  id: '/midnight/seal',
+  path: '/midnight/seal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightSegwitRoute = MidnightSegwitRouteImport.update({
+  id: '/midnight/segwit',
+  path: '/midnight/segwit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightStampRoute = MidnightStampRouteImport.update({
+  id: '/midnight/stamp',
+  path: '/midnight/stamp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightStartRoute = MidnightStartRouteImport.update({
+  id: '/midnight/start',
+  path: '/midnight/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightSwapRoute = MidnightSwapRouteImport.update({
+  id: '/midnight/swap',
+  path: '/midnight/swap',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightTescrowRoute = MidnightTescrowRouteImport.update({
+  id: '/midnight/tescrow',
+  path: '/midnight/tescrow',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightTimelineRoute = MidnightTimelineRouteImport.update({
+  id: '/midnight/timeline',
+  path: '/midnight/timeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightTthresholdRoute = MidnightTthresholdRouteImport.update({
+  id: '/midnight/tthreshold',
+  path: '/midnight/tthreshold',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightVaultRoute = MidnightVaultRouteImport.update({
+  id: '/midnight/vault',
+  path: '/midnight/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightVerifyRoute = MidnightVerifyRouteImport.update({
+  id: '/midnight/verify',
+  path: '/midnight/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetIndexRoute = StarknetIndexRouteImport.update({
+  id: '/starknet/',
+  path: '/starknet/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetActionGuardRoute = StarknetActionGuardRouteImport.update({
+  id: '/starknet/action-guard',
+  path: '/starknet/action-guard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetDemosRoute = StarknetDemosRouteImport.update({
+  id: '/starknet/demos',
+  path: '/starknet/demos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetGuideRoute = StarknetGuideRouteImport.update({
+  id: '/starknet/guide',
+  path: '/starknet/guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetProductsRoute = StarknetProductsRouteImport.update({
+  id: '/starknet/products',
+  path: '/starknet/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetRailsRoute = StarknetRailsRouteImport.update({
+  id: '/starknet/rails',
+  path: '/starknet/rails',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetRecoveryRoute = StarknetRecoveryRouteImport.update({
+  id: '/starknet/recovery',
+  path: '/starknet/recovery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetSealRoute = StarknetSealRouteImport.update({
+  id: '/starknet/seal',
+  path: '/starknet/seal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetStampRoute = StarknetStampRouteImport.update({
+  id: '/starknet/stamp',
+  path: '/starknet/stamp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetStartRoute = StarknetStartRouteImport.update({
+  id: '/starknet/start',
+  path: '/starknet/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetSwapRoute = StarknetSwapRouteImport.update({
+  id: '/starknet/swap',
+  path: '/starknet/swap',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetVaultRoute = StarknetVaultRouteImport.update({
+  id: '/starknet/vault',
+  path: '/starknet/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarknetVerifyRoute = StarknetVerifyRouteImport.update({
+  id: '/starknet/verify',
+  path: '/starknet/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ActionGuardDeskIndexRoute = ActionGuardDeskIndexRouteImport.update({
   id: '/desk/',
   path: '/desk/',
   getParentRoute: () => ActionGuardRoute,
 } as any)
-const ActionGuardDeskChainRoute = ActionGuardDeskChainRouteImport.update({
-  id: '/desk/$chain',
-  path: '/desk/$chain',
+const ActionGuardDeskHederaRoute = ActionGuardDeskHederaRouteImport.update({
+  id: '/desk/hedera',
+  path: '/desk/hedera',
+  getParentRoute: () => ActionGuardRoute,
+} as any)
+const ActionGuardDeskMidnightRoute = ActionGuardDeskMidnightRouteImport.update({
+  id: '/desk/midnight',
+  path: '/desk/midnight',
+  getParentRoute: () => ActionGuardRoute,
+} as any)
+const ActionGuardDeskStarknetRoute = ActionGuardDeskStarknetRouteImport.update({
+  id: '/desk/starknet',
+  path: '/desk/starknet',
   getParentRoute: () => ActionGuardRoute,
 } as any)
 const ApiRailHederaRoute = ApiRailHederaRouteImport.update({
@@ -691,8 +1033,65 @@ export interface FileRoutesByFullPath {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/midnight/action-guard': typeof MidnightActionGuardRoute
+  '/midnight/attest': typeof MidnightAttestRoute
+  '/midnight/auction2': typeof MidnightAuction2Route
+  '/midnight/batch': typeof MidnightBatchRoute
+  '/midnight/bridge-fraud': typeof MidnightBridgeFraudRoute
+  '/midnight/build': typeof MidnightBuildRoute
+  '/midnight/cage': typeof MidnightCageRoute
+  '/midnight/card': typeof MidnightCardRoute
+  '/midnight/check': typeof MidnightCheckRoute
+  '/midnight/consume': typeof MidnightConsumeRoute
+  '/midnight/custody': typeof MidnightCustodyRoute
+  '/midnight/demos': typeof MidnightDemosRoute
+  '/midnight/desk': typeof MidnightDeskRoute
+  '/midnight/escrow': typeof MidnightEscrowRoute
+  '/midnight/fault': typeof MidnightFaultRoute
+  '/midnight/guard': typeof MidnightGuardRoute
+  '/midnight/guide': typeof MidnightGuideRoute
+  '/midnight/job': typeof MidnightJobRoute
+  '/midnight/jobbatch': typeof MidnightJobbatchRoute
+  '/midnight/ladder': typeof MidnightLadderRoute
+  '/midnight/membership': typeof MidnightMembershipRoute
+  '/midnight/migrate': typeof MidnightMigrateRoute
+  '/midnight/models': typeof MidnightModelsRoute
+  '/midnight/offer': typeof MidnightOfferRoute
+  '/midnight/products': typeof MidnightProductsRoute
+  '/midnight/rails': typeof MidnightRailsRoute
+  '/midnight/receipt': typeof MidnightReceiptRoute
+  '/midnight/recovery': typeof MidnightRecoveryRoute
+  '/midnight/relay': typeof MidnightRelayRoute
+  '/midnight/rollup': typeof MidnightRollupRoute
+  '/midnight/royalty-gate': typeof MidnightRoyaltyGateRoute
+  '/midnight/seal': typeof MidnightSealRoute
+  '/midnight/segwit': typeof MidnightSegwitRoute
+  '/midnight/stamp': typeof MidnightStampRoute
+  '/midnight/start': typeof MidnightStartRoute
+  '/midnight/swap': typeof MidnightSwapRoute
+  '/midnight/tescrow': typeof MidnightTescrowRoute
+  '/midnight/timeline': typeof MidnightTimelineRoute
+  '/midnight/tthreshold': typeof MidnightTthresholdRoute
+  '/midnight/vault': typeof MidnightVaultRoute
+  '/midnight/verify': typeof MidnightVerifyRoute
+  '/starknet/action-guard': typeof StarknetActionGuardRoute
+  '/starknet/demos': typeof StarknetDemosRoute
+  '/starknet/guide': typeof StarknetGuideRoute
+  '/starknet/products': typeof StarknetProductsRoute
+  '/starknet/rails': typeof StarknetRailsRoute
+  '/starknet/recovery': typeof StarknetRecoveryRoute
+  '/starknet/seal': typeof StarknetSealRoute
+  '/starknet/stamp': typeof StarknetStampRoute
+  '/starknet/start': typeof StarknetStartRoute
+  '/starknet/swap': typeof StarknetSwapRoute
+  '/starknet/vault': typeof StarknetVaultRoute
+  '/starknet/verify': typeof StarknetVerifyRoute
   '/action-guard/': typeof ActionGuardIndexRoute
-  '/action-guard/desk/$chain': typeof ActionGuardDeskChainRoute
+  '/midnight/': typeof MidnightIndexRoute
+  '/starknet/': typeof StarknetIndexRoute
+  '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
+  '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
+  '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
   '/api/rail/hedera': typeof ApiRailHederaRoute
   '/api/rail/midnight': typeof ApiRailMidnightRoute
   '/api/rail/session': typeof ApiRailSessionRoute
@@ -790,8 +1189,65 @@ export interface FileRoutesByTo {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/midnight/action-guard': typeof MidnightActionGuardRoute
+  '/midnight/attest': typeof MidnightAttestRoute
+  '/midnight/auction2': typeof MidnightAuction2Route
+  '/midnight/batch': typeof MidnightBatchRoute
+  '/midnight/bridge-fraud': typeof MidnightBridgeFraudRoute
+  '/midnight/build': typeof MidnightBuildRoute
+  '/midnight/cage': typeof MidnightCageRoute
+  '/midnight/card': typeof MidnightCardRoute
+  '/midnight/check': typeof MidnightCheckRoute
+  '/midnight/consume': typeof MidnightConsumeRoute
+  '/midnight/custody': typeof MidnightCustodyRoute
+  '/midnight/demos': typeof MidnightDemosRoute
+  '/midnight/desk': typeof MidnightDeskRoute
+  '/midnight/escrow': typeof MidnightEscrowRoute
+  '/midnight/fault': typeof MidnightFaultRoute
+  '/midnight/guard': typeof MidnightGuardRoute
+  '/midnight/guide': typeof MidnightGuideRoute
+  '/midnight/job': typeof MidnightJobRoute
+  '/midnight/jobbatch': typeof MidnightJobbatchRoute
+  '/midnight/ladder': typeof MidnightLadderRoute
+  '/midnight/membership': typeof MidnightMembershipRoute
+  '/midnight/migrate': typeof MidnightMigrateRoute
+  '/midnight/models': typeof MidnightModelsRoute
+  '/midnight/offer': typeof MidnightOfferRoute
+  '/midnight/products': typeof MidnightProductsRoute
+  '/midnight/rails': typeof MidnightRailsRoute
+  '/midnight/receipt': typeof MidnightReceiptRoute
+  '/midnight/recovery': typeof MidnightRecoveryRoute
+  '/midnight/relay': typeof MidnightRelayRoute
+  '/midnight/rollup': typeof MidnightRollupRoute
+  '/midnight/royalty-gate': typeof MidnightRoyaltyGateRoute
+  '/midnight/seal': typeof MidnightSealRoute
+  '/midnight/segwit': typeof MidnightSegwitRoute
+  '/midnight/stamp': typeof MidnightStampRoute
+  '/midnight/start': typeof MidnightStartRoute
+  '/midnight/swap': typeof MidnightSwapRoute
+  '/midnight/tescrow': typeof MidnightTescrowRoute
+  '/midnight/timeline': typeof MidnightTimelineRoute
+  '/midnight/tthreshold': typeof MidnightTthresholdRoute
+  '/midnight/vault': typeof MidnightVaultRoute
+  '/midnight/verify': typeof MidnightVerifyRoute
+  '/starknet/action-guard': typeof StarknetActionGuardRoute
+  '/starknet/demos': typeof StarknetDemosRoute
+  '/starknet/guide': typeof StarknetGuideRoute
+  '/starknet/products': typeof StarknetProductsRoute
+  '/starknet/rails': typeof StarknetRailsRoute
+  '/starknet/recovery': typeof StarknetRecoveryRoute
+  '/starknet/seal': typeof StarknetSealRoute
+  '/starknet/stamp': typeof StarknetStampRoute
+  '/starknet/start': typeof StarknetStartRoute
+  '/starknet/swap': typeof StarknetSwapRoute
+  '/starknet/vault': typeof StarknetVaultRoute
+  '/starknet/verify': typeof StarknetVerifyRoute
   '/action-guard': typeof ActionGuardIndexRoute
-  '/action-guard/desk/$chain': typeof ActionGuardDeskChainRoute
+  '/midnight': typeof MidnightIndexRoute
+  '/starknet': typeof StarknetIndexRoute
+  '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
+  '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
+  '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
   '/api/rail/hedera': typeof ApiRailHederaRoute
   '/api/rail/midnight': typeof ApiRailMidnightRoute
   '/api/rail/session': typeof ApiRailSessionRoute
@@ -891,8 +1347,65 @@ export interface FileRoutesById {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/midnight/action-guard': typeof MidnightActionGuardRoute
+  '/midnight/attest': typeof MidnightAttestRoute
+  '/midnight/auction2': typeof MidnightAuction2Route
+  '/midnight/batch': typeof MidnightBatchRoute
+  '/midnight/bridge-fraud': typeof MidnightBridgeFraudRoute
+  '/midnight/build': typeof MidnightBuildRoute
+  '/midnight/cage': typeof MidnightCageRoute
+  '/midnight/card': typeof MidnightCardRoute
+  '/midnight/check': typeof MidnightCheckRoute
+  '/midnight/consume': typeof MidnightConsumeRoute
+  '/midnight/custody': typeof MidnightCustodyRoute
+  '/midnight/demos': typeof MidnightDemosRoute
+  '/midnight/desk': typeof MidnightDeskRoute
+  '/midnight/escrow': typeof MidnightEscrowRoute
+  '/midnight/fault': typeof MidnightFaultRoute
+  '/midnight/guard': typeof MidnightGuardRoute
+  '/midnight/guide': typeof MidnightGuideRoute
+  '/midnight/job': typeof MidnightJobRoute
+  '/midnight/jobbatch': typeof MidnightJobbatchRoute
+  '/midnight/ladder': typeof MidnightLadderRoute
+  '/midnight/membership': typeof MidnightMembershipRoute
+  '/midnight/migrate': typeof MidnightMigrateRoute
+  '/midnight/models': typeof MidnightModelsRoute
+  '/midnight/offer': typeof MidnightOfferRoute
+  '/midnight/products': typeof MidnightProductsRoute
+  '/midnight/rails': typeof MidnightRailsRoute
+  '/midnight/receipt': typeof MidnightReceiptRoute
+  '/midnight/recovery': typeof MidnightRecoveryRoute
+  '/midnight/relay': typeof MidnightRelayRoute
+  '/midnight/rollup': typeof MidnightRollupRoute
+  '/midnight/royalty-gate': typeof MidnightRoyaltyGateRoute
+  '/midnight/seal': typeof MidnightSealRoute
+  '/midnight/segwit': typeof MidnightSegwitRoute
+  '/midnight/stamp': typeof MidnightStampRoute
+  '/midnight/start': typeof MidnightStartRoute
+  '/midnight/swap': typeof MidnightSwapRoute
+  '/midnight/tescrow': typeof MidnightTescrowRoute
+  '/midnight/timeline': typeof MidnightTimelineRoute
+  '/midnight/tthreshold': typeof MidnightTthresholdRoute
+  '/midnight/vault': typeof MidnightVaultRoute
+  '/midnight/verify': typeof MidnightVerifyRoute
+  '/starknet/action-guard': typeof StarknetActionGuardRoute
+  '/starknet/demos': typeof StarknetDemosRoute
+  '/starknet/guide': typeof StarknetGuideRoute
+  '/starknet/products': typeof StarknetProductsRoute
+  '/starknet/rails': typeof StarknetRailsRoute
+  '/starknet/recovery': typeof StarknetRecoveryRoute
+  '/starknet/seal': typeof StarknetSealRoute
+  '/starknet/stamp': typeof StarknetStampRoute
+  '/starknet/start': typeof StarknetStartRoute
+  '/starknet/swap': typeof StarknetSwapRoute
+  '/starknet/vault': typeof StarknetVaultRoute
+  '/starknet/verify': typeof StarknetVerifyRoute
   '/action-guard/': typeof ActionGuardIndexRoute
-  '/action-guard/desk/$chain': typeof ActionGuardDeskChainRoute
+  '/midnight/': typeof MidnightIndexRoute
+  '/starknet/': typeof StarknetIndexRoute
+  '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
+  '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
+  '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
   '/api/rail/hedera': typeof ApiRailHederaRoute
   '/api/rail/midnight': typeof ApiRailMidnightRoute
   '/api/rail/session': typeof ApiRailSessionRoute
@@ -993,8 +1506,65 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/midnight/action-guard'
+    | '/midnight/attest'
+    | '/midnight/auction2'
+    | '/midnight/batch'
+    | '/midnight/bridge-fraud'
+    | '/midnight/build'
+    | '/midnight/cage'
+    | '/midnight/card'
+    | '/midnight/check'
+    | '/midnight/consume'
+    | '/midnight/custody'
+    | '/midnight/demos'
+    | '/midnight/desk'
+    | '/midnight/escrow'
+    | '/midnight/fault'
+    | '/midnight/guard'
+    | '/midnight/guide'
+    | '/midnight/job'
+    | '/midnight/jobbatch'
+    | '/midnight/ladder'
+    | '/midnight/membership'
+    | '/midnight/migrate'
+    | '/midnight/models'
+    | '/midnight/offer'
+    | '/midnight/products'
+    | '/midnight/rails'
+    | '/midnight/receipt'
+    | '/midnight/recovery'
+    | '/midnight/relay'
+    | '/midnight/rollup'
+    | '/midnight/royalty-gate'
+    | '/midnight/seal'
+    | '/midnight/segwit'
+    | '/midnight/stamp'
+    | '/midnight/start'
+    | '/midnight/swap'
+    | '/midnight/tescrow'
+    | '/midnight/timeline'
+    | '/midnight/tthreshold'
+    | '/midnight/vault'
+    | '/midnight/verify'
+    | '/starknet/action-guard'
+    | '/starknet/demos'
+    | '/starknet/guide'
+    | '/starknet/products'
+    | '/starknet/rails'
+    | '/starknet/recovery'
+    | '/starknet/seal'
+    | '/starknet/stamp'
+    | '/starknet/start'
+    | '/starknet/swap'
+    | '/starknet/vault'
+    | '/starknet/verify'
     | '/action-guard/'
-    | '/action-guard/desk/$chain'
+    | '/midnight/'
+    | '/starknet/'
+    | '/action-guard/desk/hedera'
+    | '/action-guard/desk/midnight'
+    | '/action-guard/desk/starknet'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
@@ -1092,8 +1662,65 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/midnight/action-guard'
+    | '/midnight/attest'
+    | '/midnight/auction2'
+    | '/midnight/batch'
+    | '/midnight/bridge-fraud'
+    | '/midnight/build'
+    | '/midnight/cage'
+    | '/midnight/card'
+    | '/midnight/check'
+    | '/midnight/consume'
+    | '/midnight/custody'
+    | '/midnight/demos'
+    | '/midnight/desk'
+    | '/midnight/escrow'
+    | '/midnight/fault'
+    | '/midnight/guard'
+    | '/midnight/guide'
+    | '/midnight/job'
+    | '/midnight/jobbatch'
+    | '/midnight/ladder'
+    | '/midnight/membership'
+    | '/midnight/migrate'
+    | '/midnight/models'
+    | '/midnight/offer'
+    | '/midnight/products'
+    | '/midnight/rails'
+    | '/midnight/receipt'
+    | '/midnight/recovery'
+    | '/midnight/relay'
+    | '/midnight/rollup'
+    | '/midnight/royalty-gate'
+    | '/midnight/seal'
+    | '/midnight/segwit'
+    | '/midnight/stamp'
+    | '/midnight/start'
+    | '/midnight/swap'
+    | '/midnight/tescrow'
+    | '/midnight/timeline'
+    | '/midnight/tthreshold'
+    | '/midnight/vault'
+    | '/midnight/verify'
+    | '/starknet/action-guard'
+    | '/starknet/demos'
+    | '/starknet/guide'
+    | '/starknet/products'
+    | '/starknet/rails'
+    | '/starknet/recovery'
+    | '/starknet/seal'
+    | '/starknet/stamp'
+    | '/starknet/start'
+    | '/starknet/swap'
+    | '/starknet/vault'
+    | '/starknet/verify'
     | '/action-guard'
-    | '/action-guard/desk/$chain'
+    | '/midnight'
+    | '/starknet'
+    | '/action-guard/desk/hedera'
+    | '/action-guard/desk/midnight'
+    | '/action-guard/desk/starknet'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
@@ -1192,8 +1819,65 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/midnight/action-guard'
+    | '/midnight/attest'
+    | '/midnight/auction2'
+    | '/midnight/batch'
+    | '/midnight/bridge-fraud'
+    | '/midnight/build'
+    | '/midnight/cage'
+    | '/midnight/card'
+    | '/midnight/check'
+    | '/midnight/consume'
+    | '/midnight/custody'
+    | '/midnight/demos'
+    | '/midnight/desk'
+    | '/midnight/escrow'
+    | '/midnight/fault'
+    | '/midnight/guard'
+    | '/midnight/guide'
+    | '/midnight/job'
+    | '/midnight/jobbatch'
+    | '/midnight/ladder'
+    | '/midnight/membership'
+    | '/midnight/migrate'
+    | '/midnight/models'
+    | '/midnight/offer'
+    | '/midnight/products'
+    | '/midnight/rails'
+    | '/midnight/receipt'
+    | '/midnight/recovery'
+    | '/midnight/relay'
+    | '/midnight/rollup'
+    | '/midnight/royalty-gate'
+    | '/midnight/seal'
+    | '/midnight/segwit'
+    | '/midnight/stamp'
+    | '/midnight/start'
+    | '/midnight/swap'
+    | '/midnight/tescrow'
+    | '/midnight/timeline'
+    | '/midnight/tthreshold'
+    | '/midnight/vault'
+    | '/midnight/verify'
+    | '/starknet/action-guard'
+    | '/starknet/demos'
+    | '/starknet/guide'
+    | '/starknet/products'
+    | '/starknet/rails'
+    | '/starknet/recovery'
+    | '/starknet/seal'
+    | '/starknet/stamp'
+    | '/starknet/start'
+    | '/starknet/swap'
+    | '/starknet/vault'
+    | '/starknet/verify'
     | '/action-guard/'
-    | '/action-guard/desk/$chain'
+    | '/midnight/'
+    | '/starknet/'
+    | '/action-guard/desk/hedera'
+    | '/action-guard/desk/midnight'
+    | '/action-guard/desk/starknet'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
@@ -1293,6 +1977,61 @@ export interface RootRouteChildren {
   ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVaultRoute: typeof ApiVaultRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
+  MidnightActionGuardRoute: typeof MidnightActionGuardRoute
+  MidnightAttestRoute: typeof MidnightAttestRoute
+  MidnightAuction2Route: typeof MidnightAuction2Route
+  MidnightBatchRoute: typeof MidnightBatchRoute
+  MidnightBridgeFraudRoute: typeof MidnightBridgeFraudRoute
+  MidnightBuildRoute: typeof MidnightBuildRoute
+  MidnightCageRoute: typeof MidnightCageRoute
+  MidnightCardRoute: typeof MidnightCardRoute
+  MidnightCheckRoute: typeof MidnightCheckRoute
+  MidnightConsumeRoute: typeof MidnightConsumeRoute
+  MidnightCustodyRoute: typeof MidnightCustodyRoute
+  MidnightDemosRoute: typeof MidnightDemosRoute
+  MidnightDeskRoute: typeof MidnightDeskRoute
+  MidnightEscrowRoute: typeof MidnightEscrowRoute
+  MidnightFaultRoute: typeof MidnightFaultRoute
+  MidnightGuardRoute: typeof MidnightGuardRoute
+  MidnightGuideRoute: typeof MidnightGuideRoute
+  MidnightJobRoute: typeof MidnightJobRoute
+  MidnightJobbatchRoute: typeof MidnightJobbatchRoute
+  MidnightLadderRoute: typeof MidnightLadderRoute
+  MidnightMembershipRoute: typeof MidnightMembershipRoute
+  MidnightMigrateRoute: typeof MidnightMigrateRoute
+  MidnightModelsRoute: typeof MidnightModelsRoute
+  MidnightOfferRoute: typeof MidnightOfferRoute
+  MidnightProductsRoute: typeof MidnightProductsRoute
+  MidnightRailsRoute: typeof MidnightRailsRoute
+  MidnightReceiptRoute: typeof MidnightReceiptRoute
+  MidnightRecoveryRoute: typeof MidnightRecoveryRoute
+  MidnightRelayRoute: typeof MidnightRelayRoute
+  MidnightRollupRoute: typeof MidnightRollupRoute
+  MidnightRoyaltyGateRoute: typeof MidnightRoyaltyGateRoute
+  MidnightSealRoute: typeof MidnightSealRoute
+  MidnightSegwitRoute: typeof MidnightSegwitRoute
+  MidnightStampRoute: typeof MidnightStampRoute
+  MidnightStartRoute: typeof MidnightStartRoute
+  MidnightSwapRoute: typeof MidnightSwapRoute
+  MidnightTescrowRoute: typeof MidnightTescrowRoute
+  MidnightTimelineRoute: typeof MidnightTimelineRoute
+  MidnightTthresholdRoute: typeof MidnightTthresholdRoute
+  MidnightVaultRoute: typeof MidnightVaultRoute
+  MidnightVerifyRoute: typeof MidnightVerifyRoute
+  StarknetActionGuardRoute: typeof StarknetActionGuardRoute
+  StarknetDemosRoute: typeof StarknetDemosRoute
+  StarknetGuideRoute: typeof StarknetGuideRoute
+  StarknetProductsRoute: typeof StarknetProductsRoute
+  StarknetRailsRoute: typeof StarknetRailsRoute
+  StarknetRecoveryRoute: typeof StarknetRecoveryRoute
+  StarknetSealRoute: typeof StarknetSealRoute
+  StarknetStampRoute: typeof StarknetStampRoute
+  StarknetStartRoute: typeof StarknetStartRoute
+  StarknetSwapRoute: typeof StarknetSwapRoute
+  StarknetVaultRoute: typeof StarknetVaultRoute
+  StarknetVerifyRoute: typeof StarknetVerifyRoute
+  MidnightIndexRoute: typeof MidnightIndexRoute
+  StarknetIndexRoute: typeof StarknetIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1941,6 +2680,391 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/midnight/': {
+      id: '/midnight/'
+      path: '/midnight'
+      fullPath: '/midnight/'
+      preLoaderRoute: typeof MidnightIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/action-guard': {
+      id: '/midnight/action-guard'
+      path: '/midnight/action-guard'
+      fullPath: '/midnight/action-guard'
+      preLoaderRoute: typeof MidnightActionGuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/attest': {
+      id: '/midnight/attest'
+      path: '/midnight/attest'
+      fullPath: '/midnight/attest'
+      preLoaderRoute: typeof MidnightAttestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/auction2': {
+      id: '/midnight/auction2'
+      path: '/midnight/auction2'
+      fullPath: '/midnight/auction2'
+      preLoaderRoute: typeof MidnightAuction2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/batch': {
+      id: '/midnight/batch'
+      path: '/midnight/batch'
+      fullPath: '/midnight/batch'
+      preLoaderRoute: typeof MidnightBatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/bridge-fraud': {
+      id: '/midnight/bridge-fraud'
+      path: '/midnight/bridge-fraud'
+      fullPath: '/midnight/bridge-fraud'
+      preLoaderRoute: typeof MidnightBridgeFraudRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/build': {
+      id: '/midnight/build'
+      path: '/midnight/build'
+      fullPath: '/midnight/build'
+      preLoaderRoute: typeof MidnightBuildRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/cage': {
+      id: '/midnight/cage'
+      path: '/midnight/cage'
+      fullPath: '/midnight/cage'
+      preLoaderRoute: typeof MidnightCageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/card': {
+      id: '/midnight/card'
+      path: '/midnight/card'
+      fullPath: '/midnight/card'
+      preLoaderRoute: typeof MidnightCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/check': {
+      id: '/midnight/check'
+      path: '/midnight/check'
+      fullPath: '/midnight/check'
+      preLoaderRoute: typeof MidnightCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/consume': {
+      id: '/midnight/consume'
+      path: '/midnight/consume'
+      fullPath: '/midnight/consume'
+      preLoaderRoute: typeof MidnightConsumeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/custody': {
+      id: '/midnight/custody'
+      path: '/midnight/custody'
+      fullPath: '/midnight/custody'
+      preLoaderRoute: typeof MidnightCustodyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/demos': {
+      id: '/midnight/demos'
+      path: '/midnight/demos'
+      fullPath: '/midnight/demos'
+      preLoaderRoute: typeof MidnightDemosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/desk': {
+      id: '/midnight/desk'
+      path: '/midnight/desk'
+      fullPath: '/midnight/desk'
+      preLoaderRoute: typeof MidnightDeskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/escrow': {
+      id: '/midnight/escrow'
+      path: '/midnight/escrow'
+      fullPath: '/midnight/escrow'
+      preLoaderRoute: typeof MidnightEscrowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/fault': {
+      id: '/midnight/fault'
+      path: '/midnight/fault'
+      fullPath: '/midnight/fault'
+      preLoaderRoute: typeof MidnightFaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/guard': {
+      id: '/midnight/guard'
+      path: '/midnight/guard'
+      fullPath: '/midnight/guard'
+      preLoaderRoute: typeof MidnightGuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/guide': {
+      id: '/midnight/guide'
+      path: '/midnight/guide'
+      fullPath: '/midnight/guide'
+      preLoaderRoute: typeof MidnightGuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/job': {
+      id: '/midnight/job'
+      path: '/midnight/job'
+      fullPath: '/midnight/job'
+      preLoaderRoute: typeof MidnightJobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/jobbatch': {
+      id: '/midnight/jobbatch'
+      path: '/midnight/jobbatch'
+      fullPath: '/midnight/jobbatch'
+      preLoaderRoute: typeof MidnightJobbatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/ladder': {
+      id: '/midnight/ladder'
+      path: '/midnight/ladder'
+      fullPath: '/midnight/ladder'
+      preLoaderRoute: typeof MidnightLadderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/membership': {
+      id: '/midnight/membership'
+      path: '/midnight/membership'
+      fullPath: '/midnight/membership'
+      preLoaderRoute: typeof MidnightMembershipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/migrate': {
+      id: '/midnight/migrate'
+      path: '/midnight/migrate'
+      fullPath: '/midnight/migrate'
+      preLoaderRoute: typeof MidnightMigrateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/models': {
+      id: '/midnight/models'
+      path: '/midnight/models'
+      fullPath: '/midnight/models'
+      preLoaderRoute: typeof MidnightModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/offer': {
+      id: '/midnight/offer'
+      path: '/midnight/offer'
+      fullPath: '/midnight/offer'
+      preLoaderRoute: typeof MidnightOfferRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/products': {
+      id: '/midnight/products'
+      path: '/midnight/products'
+      fullPath: '/midnight/products'
+      preLoaderRoute: typeof MidnightProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/rails': {
+      id: '/midnight/rails'
+      path: '/midnight/rails'
+      fullPath: '/midnight/rails'
+      preLoaderRoute: typeof MidnightRailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/receipt': {
+      id: '/midnight/receipt'
+      path: '/midnight/receipt'
+      fullPath: '/midnight/receipt'
+      preLoaderRoute: typeof MidnightReceiptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/recovery': {
+      id: '/midnight/recovery'
+      path: '/midnight/recovery'
+      fullPath: '/midnight/recovery'
+      preLoaderRoute: typeof MidnightRecoveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/relay': {
+      id: '/midnight/relay'
+      path: '/midnight/relay'
+      fullPath: '/midnight/relay'
+      preLoaderRoute: typeof MidnightRelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/rollup': {
+      id: '/midnight/rollup'
+      path: '/midnight/rollup'
+      fullPath: '/midnight/rollup'
+      preLoaderRoute: typeof MidnightRollupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/royalty-gate': {
+      id: '/midnight/royalty-gate'
+      path: '/midnight/royalty-gate'
+      fullPath: '/midnight/royalty-gate'
+      preLoaderRoute: typeof MidnightRoyaltyGateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/seal': {
+      id: '/midnight/seal'
+      path: '/midnight/seal'
+      fullPath: '/midnight/seal'
+      preLoaderRoute: typeof MidnightSealRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/segwit': {
+      id: '/midnight/segwit'
+      path: '/midnight/segwit'
+      fullPath: '/midnight/segwit'
+      preLoaderRoute: typeof MidnightSegwitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/stamp': {
+      id: '/midnight/stamp'
+      path: '/midnight/stamp'
+      fullPath: '/midnight/stamp'
+      preLoaderRoute: typeof MidnightStampRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/start': {
+      id: '/midnight/start'
+      path: '/midnight/start'
+      fullPath: '/midnight/start'
+      preLoaderRoute: typeof MidnightStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/swap': {
+      id: '/midnight/swap'
+      path: '/midnight/swap'
+      fullPath: '/midnight/swap'
+      preLoaderRoute: typeof MidnightSwapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/tescrow': {
+      id: '/midnight/tescrow'
+      path: '/midnight/tescrow'
+      fullPath: '/midnight/tescrow'
+      preLoaderRoute: typeof MidnightTescrowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/timeline': {
+      id: '/midnight/timeline'
+      path: '/midnight/timeline'
+      fullPath: '/midnight/timeline'
+      preLoaderRoute: typeof MidnightTimelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/tthreshold': {
+      id: '/midnight/tthreshold'
+      path: '/midnight/tthreshold'
+      fullPath: '/midnight/tthreshold'
+      preLoaderRoute: typeof MidnightTthresholdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/vault': {
+      id: '/midnight/vault'
+      path: '/midnight/vault'
+      fullPath: '/midnight/vault'
+      preLoaderRoute: typeof MidnightVaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/verify': {
+      id: '/midnight/verify'
+      path: '/midnight/verify'
+      fullPath: '/midnight/verify'
+      preLoaderRoute: typeof MidnightVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/': {
+      id: '/starknet/'
+      path: '/starknet'
+      fullPath: '/starknet/'
+      preLoaderRoute: typeof StarknetIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/action-guard': {
+      id: '/starknet/action-guard'
+      path: '/starknet/action-guard'
+      fullPath: '/starknet/action-guard'
+      preLoaderRoute: typeof StarknetActionGuardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/demos': {
+      id: '/starknet/demos'
+      path: '/starknet/demos'
+      fullPath: '/starknet/demos'
+      preLoaderRoute: typeof StarknetDemosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/guide': {
+      id: '/starknet/guide'
+      path: '/starknet/guide'
+      fullPath: '/starknet/guide'
+      preLoaderRoute: typeof StarknetGuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/products': {
+      id: '/starknet/products'
+      path: '/starknet/products'
+      fullPath: '/starknet/products'
+      preLoaderRoute: typeof StarknetProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/rails': {
+      id: '/starknet/rails'
+      path: '/starknet/rails'
+      fullPath: '/starknet/rails'
+      preLoaderRoute: typeof StarknetRailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/recovery': {
+      id: '/starknet/recovery'
+      path: '/starknet/recovery'
+      fullPath: '/starknet/recovery'
+      preLoaderRoute: typeof StarknetRecoveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/seal': {
+      id: '/starknet/seal'
+      path: '/starknet/seal'
+      fullPath: '/starknet/seal'
+      preLoaderRoute: typeof StarknetSealRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/stamp': {
+      id: '/starknet/stamp'
+      path: '/starknet/stamp'
+      fullPath: '/starknet/stamp'
+      preLoaderRoute: typeof StarknetStampRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/start': {
+      id: '/starknet/start'
+      path: '/starknet/start'
+      fullPath: '/starknet/start'
+      preLoaderRoute: typeof StarknetStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/swap': {
+      id: '/starknet/swap'
+      path: '/starknet/swap'
+      fullPath: '/starknet/swap'
+      preLoaderRoute: typeof StarknetSwapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/vault': {
+      id: '/starknet/vault'
+      path: '/starknet/vault'
+      fullPath: '/starknet/vault'
+      preLoaderRoute: typeof StarknetVaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/starknet/verify': {
+      id: '/starknet/verify'
+      path: '/starknet/verify'
+      fullPath: '/starknet/verify'
+      preLoaderRoute: typeof StarknetVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/action-guard/desk/': {
       id: '/action-guard/desk/'
       path: '/desk'
@@ -1948,11 +3072,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ActionGuardDeskIndexRouteImport
       parentRoute: typeof ActionGuardRoute
     }
-    '/action-guard/desk/$chain': {
-      id: '/action-guard/desk/$chain'
-      path: '/desk/$chain'
-      fullPath: '/action-guard/desk/$chain'
-      preLoaderRoute: typeof ActionGuardDeskChainRouteImport
+    '/action-guard/desk/hedera': {
+      id: '/action-guard/desk/hedera'
+      path: '/desk/hedera'
+      fullPath: '/action-guard/desk/hedera'
+      preLoaderRoute: typeof ActionGuardDeskHederaRouteImport
+      parentRoute: typeof ActionGuardRoute
+    }
+    '/action-guard/desk/midnight': {
+      id: '/action-guard/desk/midnight'
+      path: '/desk/midnight'
+      fullPath: '/action-guard/desk/midnight'
+      preLoaderRoute: typeof ActionGuardDeskMidnightRouteImport
+      parentRoute: typeof ActionGuardRoute
+    }
+    '/action-guard/desk/starknet': {
+      id: '/action-guard/desk/starknet'
+      path: '/desk/starknet'
+      fullPath: '/action-guard/desk/starknet'
+      preLoaderRoute: typeof ActionGuardDeskStarknetRouteImport
       parentRoute: typeof ActionGuardRoute
     }
     '/api/rail/hedera': {
@@ -1988,13 +3126,17 @@ declare module '@tanstack/react-router' {
 
 interface ActionGuardRouteChildren {
   ActionGuardIndexRoute: typeof ActionGuardIndexRoute
-  ActionGuardDeskChainRoute: typeof ActionGuardDeskChainRoute
+  ActionGuardDeskHederaRoute: typeof ActionGuardDeskHederaRoute
+  ActionGuardDeskMidnightRoute: typeof ActionGuardDeskMidnightRoute
+  ActionGuardDeskStarknetRoute: typeof ActionGuardDeskStarknetRoute
   ActionGuardDeskIndexRoute: typeof ActionGuardDeskIndexRoute
 }
 
 const ActionGuardRouteChildren: ActionGuardRouteChildren = {
   ActionGuardIndexRoute: ActionGuardIndexRoute,
-  ActionGuardDeskChainRoute: ActionGuardDeskChainRoute,
+  ActionGuardDeskHederaRoute: ActionGuardDeskHederaRoute,
+  ActionGuardDeskMidnightRoute: ActionGuardDeskMidnightRoute,
+  ActionGuardDeskStarknetRoute: ActionGuardDeskStarknetRoute,
   ActionGuardDeskIndexRoute: ActionGuardDeskIndexRoute,
 }
 
@@ -2111,7 +3253,71 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVaultRoute: ApiVaultRoute,
   ApiVerifyRoute: ApiVerifyRoute,
+  MidnightActionGuardRoute: MidnightActionGuardRoute,
+  MidnightAttestRoute: MidnightAttestRoute,
+  MidnightAuction2Route: MidnightAuction2Route,
+  MidnightBatchRoute: MidnightBatchRoute,
+  MidnightBridgeFraudRoute: MidnightBridgeFraudRoute,
+  MidnightBuildRoute: MidnightBuildRoute,
+  MidnightCageRoute: MidnightCageRoute,
+  MidnightCardRoute: MidnightCardRoute,
+  MidnightCheckRoute: MidnightCheckRoute,
+  MidnightConsumeRoute: MidnightConsumeRoute,
+  MidnightCustodyRoute: MidnightCustodyRoute,
+  MidnightDemosRoute: MidnightDemosRoute,
+  MidnightDeskRoute: MidnightDeskRoute,
+  MidnightEscrowRoute: MidnightEscrowRoute,
+  MidnightFaultRoute: MidnightFaultRoute,
+  MidnightGuardRoute: MidnightGuardRoute,
+  MidnightGuideRoute: MidnightGuideRoute,
+  MidnightJobRoute: MidnightJobRoute,
+  MidnightJobbatchRoute: MidnightJobbatchRoute,
+  MidnightLadderRoute: MidnightLadderRoute,
+  MidnightMembershipRoute: MidnightMembershipRoute,
+  MidnightMigrateRoute: MidnightMigrateRoute,
+  MidnightModelsRoute: MidnightModelsRoute,
+  MidnightOfferRoute: MidnightOfferRoute,
+  MidnightProductsRoute: MidnightProductsRoute,
+  MidnightRailsRoute: MidnightRailsRoute,
+  MidnightReceiptRoute: MidnightReceiptRoute,
+  MidnightRecoveryRoute: MidnightRecoveryRoute,
+  MidnightRelayRoute: MidnightRelayRoute,
+  MidnightRollupRoute: MidnightRollupRoute,
+  MidnightRoyaltyGateRoute: MidnightRoyaltyGateRoute,
+  MidnightSealRoute: MidnightSealRoute,
+  MidnightSegwitRoute: MidnightSegwitRoute,
+  MidnightStampRoute: MidnightStampRoute,
+  MidnightStartRoute: MidnightStartRoute,
+  MidnightSwapRoute: MidnightSwapRoute,
+  MidnightTescrowRoute: MidnightTescrowRoute,
+  MidnightTimelineRoute: MidnightTimelineRoute,
+  MidnightTthresholdRoute: MidnightTthresholdRoute,
+  MidnightVaultRoute: MidnightVaultRoute,
+  MidnightVerifyRoute: MidnightVerifyRoute,
+  StarknetActionGuardRoute: StarknetActionGuardRoute,
+  StarknetDemosRoute: StarknetDemosRoute,
+  StarknetGuideRoute: StarknetGuideRoute,
+  StarknetProductsRoute: StarknetProductsRoute,
+  StarknetRailsRoute: StarknetRailsRoute,
+  StarknetRecoveryRoute: StarknetRecoveryRoute,
+  StarknetSealRoute: StarknetSealRoute,
+  StarknetStampRoute: StarknetStampRoute,
+  StarknetStartRoute: StarknetStartRoute,
+  StarknetSwapRoute: StarknetSwapRoute,
+  StarknetVaultRoute: StarknetVaultRoute,
+  StarknetVerifyRoute: StarknetVerifyRoute,
+  MidnightIndexRoute: MidnightIndexRoute,
+  StarknetIndexRoute: StarknetIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}
