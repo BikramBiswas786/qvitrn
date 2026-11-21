@@ -325,13 +325,27 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
     }
     if (!receiverAddress) throw new Error("Could not build a valid UnshieldedAddress for the funded wallet.");
 
-    const recipe = await Promise.race([
-      opened.wallet.transferTransaction(
-        [{ type: "unshielded", outputs: [{ amount: star, receiverAddress, type: opened.ledger.nativeToken().raw }] }],
-        { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
-      ),
-      sleep(110_000).then(() => { throw new Error("Building the Midnight transfer timed out. No transfer was submitted."); }),
-    ]);
+    const recipe = await (async () => {
+      const coinDeadline = Date.now() + 25_000;
+      let last = "Insufficient funds";
+      while (Date.now() < coinDeadline) {
+        try {
+          return await Promise.race([
+            opened!.wallet.transferTransaction(
+              [{ type: "unshielded", outputs: [{ amount: star, receiverAddress, type: opened!.ledger.nativeToken().raw }] }],
+              { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
+            ),
+            sleep(90_000).then(() => { throw new Error("Building the Midnight transfer timed out. No transfer was submitted."); }),
+          ]);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Midnight did not build the transfer.";
+          if (!/insufficient funds/i.test(message)) throw error;
+          last = message;
+          await sleep(2_000);
+        }
+      }
+      throw new Error(`${last} Wallet ${opened.keystore.getBech32Address().asString()} had no spendable tNIGHT in time.`);
+    })();
     const signed = await opened.wallet.signRecipe(recipe, (data: Uint8Array) => opened!.keystore.signDataAsync(data));
     const finalized = await opened.wallet.finalizeRecipe(signed);
     const hashed = (finalized as { transactionHash?: () => { toString(): string } }).transactionHash?.();
