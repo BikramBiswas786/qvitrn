@@ -172,7 +172,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
     opened = await openWallet(seedHex, dustSnapshot);
-    const deadline = Date.now() + 220_000;
+    const deadline = Date.now() + 70_000;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
       snap = await dustSnapshotOf(opened.wallet);
@@ -221,17 +221,23 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
     }
     if (!receiverAddress) throw new Error("Could not build a valid UnshieldedAddress for the funded wallet.");
 
-    const recipe = await opened.wallet.transferTransaction(
-      [{ type: "unshielded", outputs: [{ amount: star, receiverAddress, type: opened.ledger.nativeToken().raw }] }],
-      { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
-    );
+    const recipe = await Promise.race([
+      opened.wallet.transferTransaction(
+        [{ type: "unshielded", outputs: [{ amount: star, receiverAddress, type: opened.ledger.nativeToken().raw }] }],
+        { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
+      ),
+      sleep(40_000).then(() => { throw new Error("Building the Midnight transfer timed out. No transfer was submitted."); }),
+    ]);
     const signed = await opened.wallet.signRecipe(recipe, (data: Uint8Array) => opened!.keystore.signDataAsync(data));
     const finalized = await opened.wallet.finalizeRecipe(signed);
     const hashed = (finalized as { transactionHash?: () => { toString(): string } }).transactionHash?.();
     const expected = hashed ? String(hashed).replace(/^0x/i, "").toLowerCase() : "";
     let submitted = /^[0-9a-f]{64}$/.test(expected) ? expected : "";
     try {
-      const sent = await opened.wallet.submitTransaction(finalized);
+      const sent = await Promise.race([
+        opened.wallet.submitTransaction(finalized),
+        sleep(20_000).then(() => { throw new Error("Midnight submit timed out."); }),
+      ]);
       const ident = String(sent).replace(/^0x/i, "").toLowerCase();
       if (/^[0-9a-f]{32,128}$/.test(ident)) submitted = ident;
     } catch {
