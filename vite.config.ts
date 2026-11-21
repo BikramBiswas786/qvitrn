@@ -189,7 +189,9 @@ export default defineConfig(({ command, isPreview }) => ({
     ...(command === "build" || isPreview
       ? [
           nitro({
-            preset: "vercel",
+            // Netlify sets NETLIFY during its own build. Vercel does not, so the
+            // same repo keeps the Vercel function when that platform is open.
+            preset: process.env.NETLIFY ? "netlify" : "vercel",
             // Auto-registers server/middleware/* (the PWA install page +
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
@@ -217,7 +219,7 @@ export default defineConfig(({ command, isPreview }) => ({
               // (ENOENT /var/task/_libs/pglite.data), so keep the package whole.
               "@electric-sql/pglite*",
             ],
-            vercel: { functions: { maxDuration: 300, memory: 3008 } },
+            ...(process.env.NETLIFY ? {} : { vercel: { functions: { maxDuration: 300, memory: 3008 } } }),
           }),
         ]
       : []),

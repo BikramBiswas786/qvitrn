@@ -6,6 +6,7 @@
 .grok
 .venv
 .vercel
+.netlify
 artifacts
 dist
 native/threshold-mldsa-cli/target/
