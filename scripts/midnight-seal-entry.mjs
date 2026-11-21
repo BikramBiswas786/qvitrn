@@ -89,22 +89,26 @@ function idleWallet(rx, label) {
   });
 }
 
+async function keyProvider() {
+  if (!keyProvider.current) {
+    const { WasmProver } = await import("@midnightntwrk/wallet-sdk-prover-client/effect");
+    keyProvider.current = WasmProver.makeV9KeyMaterialProvider();
+  }
+  return keyProvider.current;
+}
+
 function keyMaterial() {
   return {
     lookupKey: async (keyLocation) => {
       console.log("SEAL lookupKey", keyLocation, rss());
-      const { makeKeyMaterialProvider, V9KeyMaterial } = await import("@midnightntwrk/wallet-sdk-prover-client/effect");
-      const provider = keyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
-      const found = await provider.lookupKey(keyLocation);
+      const found = await (await keyProvider()).lookupKey(keyLocation);
       const size = found?.proverKey?.byteLength ?? found?.proverKey?.length ?? 0;
       console.log("SEAL lookupKey done", keyLocation, size, rss());
       return found;
     },
     getParams: async (k) => {
       console.log("SEAL getParams", String(k), rss());
-      const { makeKeyMaterialProvider, V9KeyMaterial } = await import("@midnightntwrk/wallet-sdk-prover-client/effect");
-      const provider = keyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
-      const bytes = await provider.getParams(k);
+      const bytes = await (await keyProvider()).getParams(k);
       console.log("SEAL getParams done", String(k), bytes?.byteLength ?? bytes?.length ?? 0, rss());
       return bytes;
     },
