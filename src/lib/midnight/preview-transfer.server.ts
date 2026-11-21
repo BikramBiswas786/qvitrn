@@ -1,3 +1,5 @@
+import "@midnightntwrk/zkir-v2";
+
 /**
  * One native Preview self-transfer.
  * Dust uses the ledger-v9 projections sync (collapsed trees), not a replay of every fee event.

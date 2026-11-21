@@ -170,6 +170,8 @@ export default defineConfig(({ command, isPreview }) => ({
       "@midnightntwrk/wallet-sdk-indexer-client",
       "@midnightntwrk/wallet-sdk-runtime",
       "@midnightntwrk/wallet-sdk-utilities",
+      "@midnightntwrk/zkir-v2",
+      "@midnightntwrk/zkir-v3",
       "@midnightntwrk/ledger-v8",
       "@midnightntwrk/ledger-v9",
     ],
