@@ -4,13 +4,13 @@ import { dustCursorApplied, dustCursorCipher } from "@/lib/midnight/dust-cursor.
 
 /**
  * One native Preview self-transfer from the funded unshielded desk address.
- * A dust cursor (shipped, remembered, or sent by the desk) skips the fee-tree replay.
+ * A dust cursor (shipped encrypted, remembered in this process, or stored in the database)
+ * skips the fee-tree replay. The cursor never goes to, or comes from, the browser.
  */
 
 const INDEXER = "https://indexer.preview.midnight.network/api/v4/graphql";
 const INDEXER_WS = "wss://indexer.preview.midnight.network/api/v4/graphql/ws";
 const RPC_HTTP = "https://rpc.preview.midnight.network";
-const FUNDED = "mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz";
 
 type DustSnap = {
   progress?: {
@@ -28,7 +28,6 @@ export type TransferResult = {
   hash?: string;
   block?: number;
   detail: string;
-  dustSnapshot?: string;
   applied?: string;
   target?: string;
 };
@@ -56,21 +55,6 @@ function bundledCursor(seedHex: string): HeldCursor | null {
   } catch {
     return null;
   }
-}
-
-function parseClientCursor(raw?: string): HeldCursor | null {
-  if (!raw || raw.length < 20) return null;
-  if (raw.startsWith("{")) {
-    try {
-      const body = JSON.parse(raw) as { applied?: number; snapshot?: string };
-      if (typeof body.snapshot === "string" && body.snapshot.length > 20) {
-        return { applied: Number(body.applied || 0), snapshot: body.snapshot };
-      }
-    } catch {
-      /* older clients sent the raw snapshot */
-    }
-  }
-  return { applied: 0, snapshot: raw };
 }
 
 function chooseCursor(candidates: Array<HeldCursor | null>): HeldCursor | null {
@@ -122,11 +106,11 @@ function saveDb(snapshot: string | undefined, applied: string) {
   })();
 }
 
-function publishCursor(snapshot: string | undefined, applied: string): string | undefined {
+/** Keep the cursor on the server (process memory and database). Nothing is returned to the client. */
+function keepCursor(snapshot: string | undefined, applied: string): Record<string, never> {
   remember(snapshot, applied);
   saveDb(snapshot, applied);
-  if (!snapshot || snapshot.length > 350_000) return undefined;
-  return JSON.stringify({ applied: Number(applied) || 0, snapshot });
+  return {};
 }
 
 export async function indexerBlock(): Promise<{ ok: boolean; height?: number; detail: string }> {
@@ -228,7 +212,7 @@ async function openWallet(seedHex: string, dustSnapshot?: string) {
       });
     },
     dust: async (resolved) => {
-      const built = dustSdk.DustWallet({ ...(resolved as object), skipLedgerV8DustHistory: true });
+      const built = dustSdk.DustWallet({ ...(resolved as object), skipLedgerV8DustHistory: true } as never);
       if (dustSnapshot && dustSnapshot.length > 20) {
         try {
           return built.restore(dustSnapshot);
@@ -329,7 +313,7 @@ function dustTotal(snap: DustSnap | null): bigint {
   }
 }
 
-export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, payload?: string): Promise<TransferResult> {
+export async function previewSelfTransfer(star: bigint, payload?: string): Promise<TransferResult> {
   if (star < 1n || star > 100n) return { ok: false, detail: "Midnight amount must be 1 to 100 raw units. Nothing was submitted." };
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
   if (!/^[0-9a-f]{64}$/.test(seedHex)) {
@@ -338,7 +322,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, p
   const health = await indexerBlock();
   if (!health.ok) return { ok: false, detail: health.detail };
 
-  const cursor = chooseCursor([parseClientCursor(dustSnapshot), held.__qvitrnDust ?? null, bundledCursor(seedHex), await dbCursor()]);
+  const cursor = chooseCursor([held.__qvitrnDust ?? null, bundledCursor(seedHex), await dbCursor()]);
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
     opened = await openWallet(seedHex, cursor?.snapshot);
@@ -363,16 +347,16 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, p
       return {
         ok: false,
         detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`,
-        dustSnapshot: publishCursor(next, applied),
+        ...keepCursor(next, applied),
         applied,
         target,
       };
     }
 
     if (payload && payload.length > 2) {
-      const deployed = await deployEvidence(opened, payload);
+      const deployed = await deployEvidence(opened as never, payload);
       const next = await saveDust(opened.wallet);
-      return { ...deployed, dustSnapshot: publishCursor(next, applied), applied, target };
+      return { ...deployed, ...keepCursor(next, applied), applied, target };
     }
 
     const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
@@ -383,17 +367,13 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, p
         receiverAddress = bech.decode(addresses.UnshieldedAddress, "preview");
       }
     } catch { /* fall through */ }
-    if (!receiverAddress) {
-      const parsed = addresses.MidnightBech32m.parse(FUNDED);
-      receiverAddress = parsed.decode(addresses.UnshieldedAddress, "preview");
-    }
-    if (!receiverAddress) throw new Error("Could not build a valid UnshieldedAddress for the funded wallet.");
+    if (!receiverAddress) throw new Error("The desk keystore did not give an unshielded Preview address. Nothing was submitted.");
 
     const coinsReady = await (async () => {
       const rx = await import("rxjs");
       const coinDeadline = Date.now() + 12_000;
       while (Date.now() < coinDeadline) {
-        const state = await rx.firstValueFrom(opened!.wallet.unshielded.state) as { availableCoins?: unknown[] | (() => unknown[]) };
+        const state = await rx.firstValueFrom(opened!.wallet.unshielded.state) as unknown as { availableCoins?: unknown[] | (() => unknown[]) };
         const coins = typeof state?.availableCoins === "function" ? state.availableCoins() : state?.availableCoins;
         if (Array.isArray(coins) && coins.length > 0) return true;
         await sleep(1_000);
@@ -405,7 +385,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, p
       return {
         ok: false,
         detail: `Dust can pay, but no tNIGHT coin is visible yet on ${opened.keystore.getBech32Address().asString()}. Nothing was submitted.`,
-        dustSnapshot: publishCursor(next, applied),
+        ...keepCursor(next, applied),
         applied,
         target,
       };
@@ -453,13 +433,13 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, p
     const next = await saveDust(opened.wallet);
     const hash = (hit?.hash || (/^[0-9a-f]{64}$/.test(bare) ? bare : submitted)).replace(/^0x/i, "");
     if (!/^[0-9a-f]{32,128}$/.test(hash)) {
-      return { ok: false, detail: "Midnight did not return a transaction id.", dustSnapshot: publishCursor(next, applied), applied, target };
+      return { ok: false, detail: "Midnight did not return a transaction id.", ...keepCursor(next, applied), applied, target };
     }
     return {
       ok: true,
       hash,
       block: hit?.block?.height,
-      dustSnapshot: publishCursor(next, applied),
+      ...keepCursor(next, applied),
       applied,
       target,
       detail: hit
@@ -469,7 +449,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, p
   } catch (error) {
     const next = opened ? await saveDust(opened.wallet) : undefined;
     const message = error instanceof Error ? error.message.slice(0, 400) : "Midnight did not accept the transfer.";
-    return { ok: false, detail: message, dustSnapshot: publishCursor(next, "0") };
+    return { ok: false, detail: message, ...keepCursor(next, "0") };
   } finally {
     try {
       await opened?.wallet.stop?.();

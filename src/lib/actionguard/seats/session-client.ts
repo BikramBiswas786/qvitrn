@@ -24,7 +24,6 @@ export type SeatRailResult = {
   tx?: string;
   url?: string;
   dryRun?: boolean;
-  dustSnapshot?: string;
   applied?: string;
   target?: string;
   sequence?: string;

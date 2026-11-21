@@ -18,7 +18,6 @@ export type RailBody = {
   confirm?: string;
   dryRun?: boolean;
   payload?: string;
-  dustSnapshot?: string;
   signature?: string;
   publicKey?: string;
   nonce?: string;

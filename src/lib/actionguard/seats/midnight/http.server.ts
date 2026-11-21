@@ -19,7 +19,6 @@ export async function handleMidnightRail(request: Request) {
       label,
       units: rawUnits(body.amount),
       payload: body.payload,
-      dustSnapshot: body.dustSnapshot,
       live: gated.gate.live,
     });
     return railJson(result, result.ok || result.dryRun ? 200 : 200);

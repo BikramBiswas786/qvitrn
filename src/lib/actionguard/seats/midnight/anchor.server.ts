@@ -11,7 +11,6 @@ export type MidnightAnchorInput = {
   label: string;
   units: bigint;
   payload?: string;
-  dustSnapshot?: string;
   live: boolean;
 };
 
@@ -25,7 +24,6 @@ export type MidnightAnchorResult = {
   tx?: string;
   url?: string;
   dryRun?: boolean;
-  dustSnapshot?: string;
   applied?: string;
   target?: string;
 };
@@ -40,8 +38,8 @@ export async function anchorMidnight(input: MidnightAnchorInput): Promise<Midnig
       detail: `Dry run on Midnight Preview for ${input.label}. No contract was deployed. A live press deploys a contract whose state is the seal JSON (${input.payload?.length ?? 0} bytes).`,
     };
   }
-  const moved = await previewSelfTransfer(input.units, input.dustSnapshot, input.payload);
-  const extra = { dustSnapshot: moved.dustSnapshot, applied: moved.applied, target: moved.target };
+  const moved = await previewSelfTransfer(input.units, input.payload);
+  const extra = { applied: moved.applied, target: moved.target };
   if (moved.ok && moved.hash) {
     return {
       ...base,
