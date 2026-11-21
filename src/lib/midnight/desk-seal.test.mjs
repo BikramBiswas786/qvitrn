@@ -243,7 +243,7 @@ test("database quota and nonce are atomic upserts (PGlite)", async () => {
   await db.exec(fs.readFileSync(path.join(here, "../../../migrations/0006_midnight_desk.sql"), "utf8"));
   const sql = { query: async (text, params) => (await db.query(text, params)).rows };
   const now = Date.now();
-  const results = await Promise.all(Array.from({ length: 10 }, () => takeMidnightWrite({ sql, ip: "192.0.2.1", now })));
+  const results = await Promise.all(Array.from({ length: MIDNIGHT_IP_WRITES + 4 }, () => takeMidnightWrite({ sql, ip: "192.0.2.1", now })));
   assert.equal(results.filter((r) => r.ok).length, MIDNIGHT_IP_WRITES);
   const later = await takeMidnightWrite({ sql, ip: "192.0.2.1", now: now + 61 * 60 * 1000 });
   assert.equal(later.ok, true);

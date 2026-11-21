@@ -4,7 +4,7 @@
  * The quota is one atomic upsert per key: a row is returned only when the write fits.
  * If a database is configured and the query fails, the write is refused (fail closed).
  */
-export const MIDNIGHT_IP_WRITES = 6;
+export const MIDNIGHT_IP_WRITES = 12;
 export const MIDNIGHT_GLOBAL_WRITES = 30;
 export const MIDNIGHT_WINDOW_MS = 60 * 60 * 1000;
 

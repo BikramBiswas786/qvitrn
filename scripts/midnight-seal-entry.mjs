@@ -1,7 +1,6 @@
 import { createDecipheriv, createHash } from "node:crypto";
 import { dustCursorApplied, dustCursorCipher } from "../src/lib/midnight/dust-cursor.enc.ts";
 import { handleMidnightAnchor, handleMidnightKeys } from "../src/lib/midnight/desk-http.mjs";
-import { functionSql } from "./midnight-fn-db.mjs";
 
 const INDEXER = "https://indexer.preview.midnight.network/api/v4/graphql";
 const INDEXER_WS = "wss://indexer.preview.midnight.network/api/v4/graphql/ws";
@@ -43,6 +42,53 @@ async function indexed(idOrHash) {
   return null;
 }
 
+function rss() {
+  const used = process.memoryUsage();
+  return `rss=${Math.round(used.rss / 1e6)}MB heap=${Math.round(used.heapUsed / 1e6)}MB`;
+}
+
+function shieldedStandIn(rx) {
+  // This seal spends dust only. The shielded wallet would sync the whole shielded chain into this process.
+  const value = {
+    protocolVersion: 2000000n,
+    progress: {
+      isConnected: true,
+      isStrictlyComplete: () => true,
+      isCompleteWithin: () => true,
+      appliedIndex: 0n,
+      highestRelevantWalletIndex: 0n,
+    },
+    balance: () => ({ total: 0n }),
+  };
+  const state = new rx.BehaviorSubject(value);
+  return {
+    state,
+    start: async () => undefined,
+    stop: async () => undefined,
+    waitForSyncedState: async () => value,
+    revertTransaction: async () => undefined,
+    revertFailedSegments: async () => undefined,
+    balanceTransaction: async () => { throw new Error("This seal does not spend shielded coins."); },
+    transferTransaction: async () => { throw new Error("This seal does not spend shielded coins."); },
+    initSwap: async () => { throw new Error("This seal does not spend shielded coins."); },
+  };
+}
+
+async function httpSubmit(tx) {
+  const bytes = typeof tx?.serialize === "function" ? tx.serialize() : null;
+  if (!bytes) throw new Error("The finalized transaction had no bytes. Nothing was submitted.");
+  const hex = `0x${Buffer.from(bytes).toString("hex")}`;
+  const sent = await fetch("https://rpc.preview.midnight.network", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "author_submitExtrinsic", params: [hex] }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const body = await sent.json().catch(() => null);
+  if (!body?.result) throw new Error(body?.error?.message || "Midnight HTTP submit was refused. Nothing was submitted.");
+  return body.result;
+}
+
 async function openWallet(seedHex, dustSnapshot) {
   const sdk = await import("@midnightntwrk/wallet-sdk");
   const dustSdk = await import("@midnightntwrk/wallet-sdk-dust-wallet");
@@ -64,6 +110,7 @@ async function openWallet(seedHex, dustSnapshot) {
       },
     });
   };
+  console.log("SEAL wallet open", rss(), "cursor", Boolean(dustSnapshot));
   const wallet = await sdk.WalletFacade.init({
     configuration: {
       networkId: "preview",
@@ -73,18 +120,12 @@ async function openWallet(seedHex, dustSnapshot) {
       txHistoryStorage: history,
       provers: { v9: { kind: "wasm" } },
     },
-    shielded: async (resolved) => {
-      const opened = await sdk.ShieldedWallet(resolved).startWithSeed(seeds.shielded);
-      const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => lift(walletState, forced)));
-      return new Proxy(opened, {
-        get(target, prop, receiver) {
-          if (prop === "start") return async () => undefined;
-          if (prop === "state") return state;
-          const value = Reflect.get(target, prop, receiver);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-    },
+    // HTTP submit. The default service opens a Polkadot websocket at startup and that process does not fit this function.
+    submissionService: async () => ({
+      submitTransaction: httpSubmit,
+      close: async () => undefined,
+    }),
+    shielded: async () => shieldedStandIn(rx),
     unshielded: async (resolved) => {
       const opened = await sdk.UnshieldedWallet(resolved).startWithPublicKey(publicKey);
       const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => lift(walletState, forced)));
@@ -99,15 +140,23 @@ async function openWallet(seedHex, dustSnapshot) {
     dust: async (resolved) => {
       const built = dustSdk.DustWallet({ ...resolved, skipLedgerV8DustHistory: true });
       if (dustSnapshot) {
-        try { return built.restore(dustSnapshot); } catch { /* cold start */ }
+        try {
+          const restored = built.restore(dustSnapshot);
+          console.log("SEAL dust cursor restored", rss());
+          return restored;
+        } catch (error) {
+          console.error("SEAL dust cursor restore failed", error instanceof Error ? error.message : error);
+          throw new Error("The dust cursor on this function did not open. No transfer was submitted.");
+        }
       }
-      return built.startWithSeed(seeds.dust);
+      throw new Error("The dust cursor is not on this function. No transfer was submitted.");
     },
   });
   await Promise.race([
     wallet.start(seeds),
-    sleep(25_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
+    sleep(60_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
   ]);
+  console.log("SEAL wallet started", rss());
   return { wallet, keystore, bump: (version) => forcedVersion.next(version) };
 }
 
@@ -214,6 +263,6 @@ async function submit(payload) {
 export default {
   async fetch(request) {
     if (request.method === "GET") return handleMidnightKeys(request);
-    return handleMidnightAnchor(request, { sql: functionSql, submit });
+    return handleMidnightAnchor(request, { submit });
   },
 };
