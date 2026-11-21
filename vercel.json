@@ -1,9 +1,5 @@
 {
-  "functions": {
-    "src/routes/api/**/*.ts": {
-      "maxDuration": 300
-    }
-  },
+  "framework": "tanstack-start",
   "installCommand": "npm install --no-audit --no-fund",
   "buildCommand": "npm run build",
   "headers": [
