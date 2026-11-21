@@ -4,7 +4,7 @@ import test from "node:test";
 import { asChain, asSeatId, seatMatchesChain, CHAIN_BY_SEAT } from "./ids.mjs";
 import { cookieKeyMissingInProduction, isLiveRequested, rejectMismatchedSeat } from "./guard.mjs";
 import { tokenCookieName, appCookieName, handshakeDeskCookie, railSessionCookie, legacyTokenCookieName } from "./cookies.mjs";
-import { sealKey, pendingKey, openKey, dustKey, LEGACY_SEAL_PREFIX, clearAllOpenDesks } from "./storage.mjs";
+import { sealKey, pendingKey, openKey, LEGACY_SEAL_PREFIX, clearAllOpenDesks } from "./storage.mjs";
 import { createDesk, unlockDesk } from "../gate.mjs";
 import { deskIdFor, noticeKey, rememberNotice, readNotices } from "../notices.mjs";
 import { deskIdForArchive } from "../archive.mjs";
@@ -37,7 +37,6 @@ test("storage keys and cookies include the chain and do not collide across seats
   assert.notEqual(sealKey("midnight", "ada/ledger"), sealKey("hedera", "ada/ledger"));
   assert.notEqual(pendingKey("midnight"), pendingKey("starknet"));
   assert.notEqual(openKey("midnight"), openKey("hedera"));
-  assert.equal(dustKey("midnight"), "qvitrn-midnight-dust@2:midnight");
   assert.equal(tokenCookieName("midnight", "ada/ledger"), "ag_gh_midnight_ada_ledger");
   assert.equal(tokenCookieName("hedera", "ada/ledger"), "ag_gh_hedera_ada_ledger");
   assert.notEqual(tokenCookieName("1", "ada/ledger"), tokenCookieName("3", "ada/ledger"));

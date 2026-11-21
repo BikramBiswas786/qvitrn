@@ -5,8 +5,8 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 const RAILS = [
   { id: "hedera", name: "Hedera testnet" },
   { id: "starknet", name: "Starknet Sepolia" },
-  { id: "midnight", name: "Midnight Preview" },
 ] as const;
+// Midnight Preview is a separate seat. It is not offered here; the intent only names it as the witness label.
 
 type Rail = (typeof RAILS)[number]["id"];
 type Reply = { ok?: boolean; detail?: string; digest?: string; canonical?: string; verified?: boolean; signedBy?: string };
@@ -24,7 +24,7 @@ export function PqBridgeForm() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string>("");
 
-  const witness = RAILS.find((rail) => rail.id !== source && rail.id !== dest)?.name ?? "Pick two different rails";
+  const witness = source !== dest ? "Midnight Preview (a label in the intent only; never written from here)" : "Pick two different rails";
 
   async function seal() {
     setBusy(true);

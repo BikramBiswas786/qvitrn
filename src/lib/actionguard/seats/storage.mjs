@@ -53,12 +53,6 @@ export const LEGACY_BROWSER_ID_KEY = "qv-desk-id@1";
 export const LEGACY_PENDING_KEY = "qv-desk-pending@1";
 export const LEGACY_OPEN_KEY = "qv-desk-open@1";
 
-/** @param {unknown} seat */
-export function dustKey(seat) {
-  const chain = asChain(seat);
-  return chain === "midnight" ? "qvitrn-midnight-dust@2:midnight" : "";
-}
-
 /** @param {{ removeItem?(key: string): void }} storage @param {unknown} seat */
 export function clearOpenDesk(storage, seat) {
   const key = openKey(seat);

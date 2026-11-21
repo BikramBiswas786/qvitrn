@@ -15,6 +15,9 @@ function intentCheck(request: Request, body: RailBody) {
   const built = buildIntent(body);
   if (!built.ok) return railJson({ ok: false, writes: [], detail: built.detail }, 400);
   const intent = built.intent;
+  if (intent.source === "midnight" || intent.dest === "midnight") {
+    return railJson({ ok: false, writes: [], detail: "Midnight Preview is a separate seat and is not part of the shared intent check. Pick Hedera and Starknet." }, 403);
+  }
   const canonical = canonicalIntent(intent);
   const digest = intentDigest(intent);
   const base = { dryRun: true, mainnet: false, atomic: false, writes: [] as never[], intent, canonical, digest };

@@ -30,7 +30,7 @@ export type SeatRailResult = {
   topicId?: string;
 };
 
-async function postChain(chain: "midnight" | "starknet" | "hedera", input: Record<string, unknown>, live: boolean): Promise<SeatRailResult> {
+async function postChain(chain: "starknet" | "hedera", input: Record<string, unknown>, live: boolean): Promise<SeatRailResult> {
   await ensureRailSession(chain, String(input.deskId || ""));
   const sent = await fetch(`/api/rail/${chain}`, {
     method: "POST",
@@ -38,7 +38,7 @@ async function postChain(chain: "midnight" | "starknet" | "hedera", input: Recor
     body: JSON.stringify({
       ...input,
       chain,
-      seat: chain === "midnight" ? "1" : chain === "starknet" ? "2" : "3",
+      seat: chain === "starknet" ? "2" : "3",
       confirm: live ? "testnet-move" : undefined,
       dryRun: !live,
     }),
@@ -49,10 +49,6 @@ async function postChain(chain: "midnight" | "starknet" | "hedera", input: Recor
   return body;
 }
 
-export function submitMidnightAnchor(input: Record<string, unknown>, live = true) {
-  return postChain("midnight", input, live);
-}
-
 export function submitStarknetAnchor(input: Record<string, unknown>, live = true) {
   return postChain("starknet", input, live);
 }
@@ -61,9 +57,8 @@ export function submitHederaAnchor(input: Record<string, unknown>, live = true) 
   return postChain("hedera", input, live);
 }
 
-/** Dispatch to exactly one chain. Never falls back to another. */
-export function submitSeatAnchor(chain: "midnight" | "starknet" | "hedera", input: Record<string, unknown>, live = true) {
-  if (chain === "midnight") return submitMidnightAnchor(input, live);
+/** Dispatch to exactly one chain. Never falls back to another. Midnight Preview has its own client in its seat. */
+export function submitSeatAnchor(chain: "starknet" | "hedera", input: Record<string, unknown>, live = true) {
   if (chain === "starknet") return submitStarknetAnchor(input, live);
   return submitHederaAnchor(input, live);
 }
