@@ -1,46 +1,13 @@
 import { createDecipheriv, createHash } from "node:crypto";
-import { dustCursorApplied, dustCursorCipher } from "./dust-cursor.mjs";
+import { dustCursorApplied, dustCursorCipher } from "../src/lib/midnight/dust-cursor.enc.ts";
+import { handleMidnightAnchor, handleMidnightKeys } from "../src/lib/midnight/desk-http.mjs";
+import { functionSql } from "./midnight-fn-db.mjs";
 
 const INDEXER = "https://indexer.preview.midnight.network/api/v4/graphql";
 const INDEXER_WS = "wss://indexer.preview.midnight.network/api/v4/graphql/ws";
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function json(body, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-}
-
-function cookieKey() {
-  const raw = process.env.ACTION_GUARD_COOKIE_KEY;
-  if (!raw) return null;
-  return createHash("sha256").update(raw).digest();
-}
-
-function readCookie(header, name) {
-  if (!header) return "";
-  for (const part of header.split(";")) {
-    const trimmed = part.trim();
-    const eq = trimmed.indexOf("=");
-    if (eq !== -1 && trimmed.slice(0, eq) === name) return decodeURIComponent(trimmed.slice(eq + 1));
-  }
-  return "";
-}
-
-function openPayload(value) {
-  if (!value?.startsWith("v1.")) return null;
-  const key = cookieKey();
-  if (!key) return null;
-  const buf = Buffer.from(value.slice(3), "base64url");
-  if (buf.length < 28) return null;
-  try {
-    const decipher = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12));
-    decipher.setAuthTag(buf.subarray(12, 28));
-    return JSON.parse(Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8"));
-  } catch {
-    return null;
-  }
 }
 
 function bundledCursor(seedHex) {
@@ -226,38 +193,27 @@ async function seal(payload) {
   };
 }
 
+/**
+ * The Midnight desk, in its own function so the wallet does not share a process with the app.
+ * It runs the same handlers as src/routes/api/rail.midnight.ts: desk origin, Midnight
+ * session cookie, signed statement, nonce, quota. Only the submit step lives here.
+ */
+async function submit(payload) {
+  try {
+    const moved = await seal(payload);
+    return { ok: Boolean(moved.ok), hash: moved.tx, detail: moved.detail, pending: !moved.ok && moved.applied != null };
+  } catch (error) {
+    console.error("SEAL", error);
+    const bits = [error instanceof Error ? error.message : String(error)];
+    const cause = error?.cause;
+    if (cause) bits.push(typeof cause === "string" ? cause : (cause.message || String(cause)));
+    return { ok: false, detail: bits.join(" | ").slice(0, 400) };
+  }
+}
+
 export default {
   async fetch(request) {
-    const origin = request.headers.get("origin") || "";
-    const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    let originHost = "";
-    try { originHost = new URL(origin).host; } catch { originHost = ""; }
-    if (!originHost || originHost !== host.split(",")[0].trim()) {
-      return json({ ok: false, chain: "midnight", detail: "This request did not come from this site." }, 403);
-    }
-    if (request.method !== "POST") return json({ ok: false, detail: "POST only." }, 405);
-    let body;
-    try { body = await request.json(); } catch { return json({ ok: false, chain: "midnight", detail: "The request was not JSON." }, 400); }
-    const session = openPayload(readCookie(request.headers.get("cookie") || "", "ag_rail_midnight"));
-    if (!session?.exp || session.exp <= Date.now() || session.chain !== "midnight") {
-      return json({ ok: false, chain: "midnight", dryRun: true, detail: "Live writes on this desk need a write session for this chain. Nothing was submitted." }, 401);
-    }
-    if (body.confirm !== "testnet-move" || body.dryRun === true) {
-      return json({ ok: true, chain: "midnight", dryRun: true, detail: "Dry run. No contract was deployed." });
-    }
-    const digest = String(body.digest || "").toLowerCase();
-    if (!/^[0-9a-f]{64,96}$/.test(digest)) return json({ ok: false, chain: "midnight", detail: "The digest must be hex." }, 400);
-    const payload = typeof body.payload === "string" && body.payload.length > 2 ? body.payload.slice(0, 12_000) : "";
-    if (!payload.includes("deskId")) return json({ ok: false, chain: "midnight", digest, detail: "The seal JSON has no desk id. Nothing was submitted." }, 400);
-    try {
-      const moved = await seal(payload);
-      return json({ chain: "midnight", kind: String(body.kind || "action-guard"), seat: "1", digest, ...moved });
-    } catch (error) {
-      console.error("SEAL", error);
-      const bits = [error instanceof Error ? error.message : String(error)];
-      const cause = error?.cause;
-      if (cause) bits.push(typeof cause === "string" ? cause : (cause.message || cause.toString?.() || JSON.stringify(cause).slice(0, 200)));
-      return json({ ok: false, chain: "midnight", kind: "action-guard", seat: "1", digest, detail: bits.join(" | ").slice(0, 500) });
-    }
+    if (request.method === "GET") return handleMidnightKeys(request);
+    return handleMidnightAnchor(request, { sql: functionSql, submit });
   },
 };
