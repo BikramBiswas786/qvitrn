@@ -197,6 +197,7 @@ export default defineConfig(({ command, isPreview }) => ({
             // function. A trailing * copies every file in that package.
             traceDeps: [
               "@midnightntwrk/wallet-sdk*",
+              "@midnightntwrk/wallet-sdk-prover-client*",
               "@midnightntwrk/ledger-v9*",
               "@midnightntwrk/ledger-v8*",
               "ws*",
