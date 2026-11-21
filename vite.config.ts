@@ -198,6 +198,8 @@ export default defineConfig(({ command, isPreview }) => ({
             traceDeps: [
               "@midnightntwrk/wallet-sdk*",
               "@midnightntwrk/wallet-sdk-prover-client*",
+              "@midnightntwrk/zkir-v2*",
+              "@midnightntwrk/zkir-v3*",
               "@midnightntwrk/ledger-v9*",
               "@midnightntwrk/ledger-v8*",
               "ws*",
