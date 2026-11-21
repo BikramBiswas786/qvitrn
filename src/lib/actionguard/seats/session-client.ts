@@ -57,8 +57,10 @@ export function submitStarknetAnchor(input: Record<string, unknown>, live = true
   return postChain("starknet", input, live);
 }
 
-export function submitHederaAnchor(input: Record<string, unknown>, live = true) {
-  return postChain("hedera", input, live);
+/** Hedera has its own owner session and rail client (Person 3 only). */
+export async function submitHederaAnchor(input: Record<string, unknown>, live = true): Promise<SeatRailResult> {
+  const { submitHederaRail } = await import("./hedera/session-client");
+  return submitHederaRail(input, live);
 }
 
 /** Dispatch to exactly one chain. Never falls back to another. */

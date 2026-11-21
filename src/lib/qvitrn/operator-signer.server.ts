@@ -29,13 +29,21 @@ export function operatorReady(): boolean {
   return Boolean(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID) && (externalSignerConfigured() || operatorKeyInEnv());
 }
 
-/** Submit a topic message. Prefers the external signer when configured. */
-export async function submitTopicMessage(message: string): Promise<TopicSubmitResult> {
+const TOPIC_RE = /^0\.0\.[1-9][0-9]{0,9}$/;
+
+/**
+ * Submit a topic message. Prefers the external signer when configured.
+ * The external signer writes the main topic only; another topic uses the local key.
+ */
+export async function submitTopicMessage(message: string, opts: { topicId?: string; maxFeeHbar?: number } = {}): Promise<TopicSubmitResult> {
   const bytes = Buffer.byteLength(message);
   if (bytes > 1024) return { ok: false, detail: `message too long: ${bytes}` };
+  const topicId = opts.topicId ?? TOPIC_ID;
+  if (!TOPIC_RE.test(topicId)) return { ok: false, detail: "topic id is not valid" };
+  const maxFee = Math.min(5, Math.max(0.01, opts.maxFeeHbar ?? 5));
 
   const signerUrl = process.env.HEDERA_SIGNER_URL?.replace(/\/$/, "").trim();
-  if (signerUrl) {
+  if (signerUrl && topicId === TOPIC_ID) {
     try {
       const headers: Record<string, string> = { "content-type": "application/json" };
       const token = process.env.SIGNER_TOKEN?.trim();
@@ -44,6 +52,7 @@ export async function submitTopicMessage(message: string): Promise<TopicSubmitRe
         method: "POST",
         headers,
         body: JSON.stringify({ message }),
+        signal: AbortSignal.timeout(20_000),
       });
       const body = (await res.json()) as { ok?: boolean; sequence?: string | null; tx?: string; detail?: string };
       if (!body.ok || !body.tx) return { ok: false, detail: body.detail ?? "external signer refused" };
@@ -64,10 +73,10 @@ export async function submitTopicMessage(message: string): Promise<TopicSubmitRe
       sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
       sdk.PrivateKey.fromStringECDSA(hex),
     );
-    client.setDefaultMaxTransactionFee(new sdk.Hbar(5));
+    client.setDefaultMaxTransactionFee(new sdk.Hbar(maxFee));
     try {
       const tx = await new sdk.TopicMessageSubmitTransaction()
-        .setTopicId(TOPIC_ID)
+        .setTopicId(topicId)
         .setMessage(message)
         .execute(client);
       const receipt = await tx.getReceipt(client);

@@ -13,6 +13,7 @@ import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
 import { asChain } from "./seats/ids.mjs";
 import { appCookieName, handshakeDeskCookie, legacyAppCookieName, legacyTokenCookieName, tokenCookieName } from "./seats/cookies.mjs";
 import { ACTION_GUARD_SCHEMA, LEGACY_ACTION_GUARD_SCHEMA, actionGuardTopicId } from "./seats/hedera/schema.mjs";
+import { isTrustedTopicWriter, messagePayer } from "./seats/hedera/config.mjs";
 import { normalizeRepo } from "./lead.mjs";
 import { analyze as runAnalysis, stampSeals } from "./engines.mjs";
 import { dealPq, signPq, verifyPq } from "./pq.mjs";
@@ -678,6 +679,8 @@ async function listTopic(fetchImpl, limit) {
   const body = await response.json();
   const out = [];
   for (const message of body.messages ?? []) {
+    // The topic has no submit key: only desk accounts write Action Guard records.
+    if (!isTrustedTopicWriter(messagePayer(message))) continue;
     try {
       const raw = Buffer.from(message.message, "base64").toString("utf8");
       const note = JSON.parse(raw);

@@ -9,6 +9,9 @@ export async function assertPayerSigned(input: {
   if (!input.signatureHex) {
     return { ok: false, detail: "The payee has not signed the mint. Nothing was minted." };
   }
+  if (!/^[0-9A-Za-z_-]{8,96}$/.test(input.nonce)) {
+    return { ok: false, detail: "The payee signature needs a job nonce. Nothing was minted." };
+  }
   const recovered = recoverPersonalSign(
     transferAuthorizationMessage(input.accountId, input.grossMicroUsd, input.nonce),
     input.signatureHex,
@@ -18,7 +21,7 @@ export async function assertPayerSigned(input: {
   }
   let body: { key?: { _type?: string; key?: string } | null; evm_address?: string };
   try {
-    const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${input.accountId}`);
+    const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${input.accountId}`, { signal: AbortSignal.timeout(8000) });
     if (!response.ok) return { ok: false, detail: "That payee is not on testnet." };
     body = (await response.json()) as { key?: { _type?: string; key?: string } | null; evm_address?: string };
   } catch {

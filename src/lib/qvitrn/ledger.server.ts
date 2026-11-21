@@ -8,6 +8,7 @@ import { verifyMlDsa65 } from "./mldsa";
 import { sha384Hex, sha384Text } from "./hash";
 import { toHex, utf8 } from "./bytes";
 import { judgeReceipt, receiptCanonical } from "./fault";
+import { isTrustedTopicWriter, messagePayer } from "@/lib/actionguard/seats/hedera/config.mjs";
 
 type SdkClient = { close(): void };
 type SdkReceipt = {
@@ -58,17 +59,30 @@ export async function readMaterial(mat: string): Promise<Uint8Array | null> {
   if (total < 1 || total > 20) return null;
   const res = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?sequencenumber=gte:${first}&limit=${total + 10}&order=asc`);
   if (!res.ok) return null;
-  const body = (await res.json()) as { messages?: { message?: string; chunk_info?: { number?: number; total?: number; initial_transaction_id?: { transaction_valid_start?: string } } | null }[] };
+  const body = (await res.json()) as {
+    messages?: {
+      message?: string;
+      sequence_number?: number;
+      payer_account_id?: string;
+      chunk_info?: { number?: number; total?: number; initial_transaction_id?: { transaction_valid_start?: string; account_id?: string } } | null;
+    }[];
+  };
   const rows: { n: number; b: Buffer }[] = [];
+  const seen = new Set<number>();
   for (const row of body.messages ?? []) {
     const info = row.chunk_info;
     if (!row.message) continue;
+    // Only desk accounts write Q-VITRN material.
+    if (!isTrustedTopicWriter(messagePayer(row))) continue;
     if (total === 1 && (!info || info.total === 1)) {
-      if (!info || info.initial_transaction_id?.transaction_valid_start === validStart) rows.push({ n: 1, b: Buffer.from(row.message, "base64") });
+      const matches = info ? info.initial_transaction_id?.transaction_valid_start === validStart : row.sequence_number === Number(first);
+      if (matches) rows.push({ n: 1, b: Buffer.from(row.message, "base64") });
       if (rows.length) break;
       continue;
     }
     if (!info || info.total !== total || info.initial_transaction_id?.transaction_valid_start !== validStart || !info.number) continue;
+    if (seen.has(info.number)) return null; // a duplicate chunk number means the material is ambiguous
+    seen.add(info.number);
     rows.push({ n: info.number, b: Buffer.from(row.message, "base64") });
   }
   if (rows.length !== total) return null;
@@ -248,6 +262,15 @@ export async function submitJob(input: {
       signatureHex: input.payerSignatureHex ?? "",
     });
     if (!gate.ok) return { status: "rejected", detail: gate.detail };
+    // A payee signature authorizes one job: its nonce is used once.
+    try {
+      const { hederaStore } = await import("@/lib/actionguard/seats/hedera/runtime.server");
+      const store = await hederaStore();
+      const fresh = await store.claimOnce(`payer:${prepared.prepared.payeeAccountId}:${nonce}`, 30 * 24 * 60 * 60 * 1000);
+      if (!fresh) return { status: "rejected", detail: "This payee signature was already used for a job. Sign a new job. Nothing was minted." };
+    } catch {
+      return { status: "rejected", detail: "The replay guard did not answer. Nothing was minted." };
+    }
   }
   return publish(prepared.prepared, input.deskKey === true);
 }
@@ -518,9 +541,12 @@ export async function verifyRollup(input: {
       `https://testnet.mirrornode.hedera.com/api/v1/topics/${TOPIC_ID}/messages/${input.sequence}`,
     );
     if (!response.ok) return { ok: false, detail: "That sequence is not on the topic." };
-    const row = (await response.json()) as { sequence_number?: number; message?: string };
+    const row = (await response.json()) as { sequence_number?: number; message?: string; payer_account_id?: string };
     if (typeof row.message !== "string" || typeof row.sequence_number !== "number") {
       return { ok: false, detail: "The mirror did not return a message." };
+    }
+    if (!isTrustedTopicWriter(messagePayer(row))) {
+      return { ok: false, detail: `That sequence was written by ${messagePayer(row) || "an unknown account"}, not a Q-VITRN desk account. It is not a desk rollup root.` };
     }
     const text = Buffer.from(row.message, "base64").toString("utf8");
     let body: { v?: string; root?: string };
@@ -559,7 +585,7 @@ export async function readVerified(sequence: string): Promise<
   try {
     const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${TOPIC_ID}/messages/${sequence}`);
     if (!response.ok) return { ok: false, detail: "That sequence is not on the topic." };
-    const row = (await response.json()) as { sequence_number?: number; consensus_timestamp?: string; message?: string };
+    const row = (await response.json()) as { sequence_number?: number; consensus_timestamp?: string; message?: string; payer_account_id?: string };
     if (typeof row.message !== "string" || typeof row.sequence_number !== "number") {
       return { ok: false, detail: "The mirror did not return a message." };
     }
@@ -569,6 +595,17 @@ export async function readVerified(sequence: string): Promise<
       anchor = JSON.parse(text) as { v?: string; intent?: string; sig?: string; pk?: string; file?: string; mat?: string };
     } catch {
       return { ok: false, detail: "That sequence is not JSON." };
+    }
+    const payer = messagePayer(row);
+    if (!isTrustedTopicWriter(payer)) {
+      return {
+        ok: true,
+        sequence: row.sequence_number,
+        consensus: row.consensus_timestamp ?? "",
+        anchor,
+        verified: false,
+        detail: `Written by ${payer || "an unknown account"}, not a Q-VITRN desk account. The topic is open to anyone, so this is not a desk record.`,
+      };
     }
     if (anchor.v === "q-vitrn/rollup@1" && anchor.mat) {
       const bytes = await readMaterial(anchor.mat);
