@@ -48,8 +48,9 @@ function rss() {
   return `rss=${Math.round(used.rss / 1e6)}MB heap=${Math.round(used.heapUsed / 1e6)}MB`;
 }
 
-function shieldedStandIn(rx) {
-  // This seal spends dust only. The shielded wallet would sync the whole shielded chain into this process.
+function idleWallet(rx, label) {
+  // Shielded and unshielded sync are not needed for a dust-paid contract deploy, and the unshielded
+  // sync opens a Polkadot socket that does not fit beside the prover.
   const value = {
     protocolVersion: 2000000n,
     progress: {
@@ -60,18 +61,51 @@ function shieldedStandIn(rx) {
       highestRelevantWalletIndex: 0n,
     },
     balance: () => ({ total: 0n }),
+    availableCoins: [],
   };
   const state = new rx.BehaviorSubject(value);
-  return {
+  const known = {
     state,
     start: async () => undefined,
     stop: async () => undefined,
     waitForSyncedState: async () => value,
     revertTransaction: async () => undefined,
     revertFailedSegments: async () => undefined,
-    balanceTransaction: async () => { throw new Error("This seal does not spend shielded coins."); },
-    transferTransaction: async () => { throw new Error("This seal does not spend shielded coins."); },
-    initSwap: async () => { throw new Error("This seal does not spend shielded coins."); },
+    releaseRestoredPending: async () => undefined,
+    balanceTransaction: async () => undefined,
+    serializeState: async () => "",
+  };
+  return new Proxy(known, {
+    get(target, prop, receiver) {
+      if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+      if (typeof prop !== "string") return undefined;
+      return (...args) => {
+        console.log("SEAL idle", label, prop, args.length);
+        return undefined;
+      };
+    },
+  });
+}
+
+function loggingKeyMaterial() {
+  return {
+    lookupKey: async (keyLocation) => {
+      console.log("SEAL lookupKey", keyLocation, rss());
+      const { makeKeyMaterialProvider, V9KeyMaterial } = await import("@midnightntwrk/wallet-sdk-prover-client/effect");
+      const provider = loggingKeyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
+      const found = await provider.lookupKey(keyLocation);
+      const size = found?.proverKey?.byteLength ?? found?.proverKey?.length ?? 0;
+      console.log("SEAL lookupKey done", keyLocation, size, rss());
+      return found;
+    },
+    getParams: async (k) => {
+      console.log("SEAL getParams", String(k), rss());
+      const { makeKeyMaterialProvider, V9KeyMaterial } = await import("@midnightntwrk/wallet-sdk-prover-client/effect");
+      const provider = loggingKeyMaterial.provider ??= makeKeyMaterialProvider(V9KeyMaterial, { source: new URL("https://srs.midnight.network/") });
+      const bytes = await provider.getParams(k);
+      console.log("SEAL getParams done", String(k), bytes?.byteLength ?? bytes?.length ?? 0, rss());
+      return bytes;
+    },
   };
 }
 
@@ -119,25 +153,15 @@ async function openWallet(seedHex, dustSnapshot) {
       relayURL: new URL("wss://rpc.preview.midnight.network"),
       indexerClientConnection: { indexerHttpUrl: INDEXER, indexerWsUrl: INDEXER_WS, keepAlive: 5_000 },
       txHistoryStorage: history,
-      provers: { v9: { kind: "wasm" } },
+      provers: { v9: { kind: "wasm", keyMaterialProvider: loggingKeyMaterial() } },
     },
     // HTTP submit. The default service opens a Polkadot websocket at startup and that process does not fit this function.
     submissionService: async () => ({
       submitTransaction: httpSubmit,
       close: async () => undefined,
     }),
-    shielded: async () => shieldedStandIn(rx),
-    unshielded: async (resolved) => {
-      const opened = await sdk.UnshieldedWallet(resolved).startWithPublicKey(publicKey);
-      const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => lift(walletState, forced)));
-      return new Proxy(opened, {
-        get(target, prop, receiver) {
-          if (prop === "state") return state;
-          const value = Reflect.get(target, prop, receiver);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-    },
+    shielded: async () => idleWallet(rx, "shielded"),
+    unshielded: async () => idleWallet(rx, "unshielded"),
     dust: async (resolved) => {
       const built = dustSdk.DustWallet({ ...resolved, skipLedgerV8DustHistory: true });
       if (dustSnapshot) {
@@ -202,6 +226,8 @@ async function walletOf(seedHex) {
 }
 
 async function seal(payload) {
+  const beats = setInterval(() => console.log("SEAL tick", rss()), 5_000);
+  try {
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
   if (!/^[0-9a-f]{64}$/.test(seedHex)) throw new Error("Midnight seed is not set on the server. Nothing was submitted.");
   const opened = await walletOf(seedHex);
@@ -241,6 +267,9 @@ async function seal(payload) {
     target: view.target,
     detail: `Midnight Preview deployed contract ${String(built.deploy.address)} at block ${hit?.block?.height ?? "?"}. The seal JSON is the contract state inside the transaction.`,
   };
+  } finally {
+    clearInterval(beats);
+  }
 }
 
 /**
