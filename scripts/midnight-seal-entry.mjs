@@ -134,6 +134,39 @@ function midnightExtrinsic(txBytes) {
   return Buffer.concat([compactUint(inner.length), inner]);
 }
 
+async function rpcCall(hex) {
+  const payload = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "author_submitExtrinsic", params: [hex] });
+  const posted = await fetch("https://rpc.preview.midnight.network", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: payload,
+    signal: AbortSignal.timeout(12_000),
+  }).catch(() => null);
+  if (posted?.ok) {
+    const body = await posted.json().catch(() => null);
+    if (body) return body;
+  }
+  // Preview's HTTP front rejects this function's address. The websocket is the same RPC and does accept it.
+  const ws = new WebSocket("wss://rpc.preview.midnight.network");
+  const text = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      try { ws.close(); } catch { /* already closed */ }
+      reject(new Error(`Midnight websocket submit timed out (HTTP ${posted?.status ?? "unreachable"}).`));
+    }, 20_000);
+    ws.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error(`Midnight websocket submit failed (HTTP ${posted?.status ?? "unreachable"}).`));
+    });
+    ws.addEventListener("open", () => ws.send(payload));
+    ws.addEventListener("message", (event) => {
+      clearTimeout(timer);
+      resolve(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8"));
+      try { ws.close(); } catch { /* already closed */ }
+    });
+  });
+  return JSON.parse(text);
+}
+
 async function httpSubmit(tx) {
   const serialized = typeof tx?.serialize === "function" ? tx.serialize() : null;
   if (!serialized) throw new Error("The finalized transaction had no bytes. Nothing was submitted.");
@@ -141,16 +174,10 @@ async function httpSubmit(tx) {
     ? Buffer.from(serialized.replace(/^0x/, ""), "hex")
     : serialized;
   const hex = `0x${midnightExtrinsic(raw).toString("hex")}`;
-  const sent = await fetch("https://rpc.preview.midnight.network", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "author_submitExtrinsic", params: [hex] }),
-    signal: AbortSignal.timeout(20_000),
-  });
-  const body = await sent.json().catch(() => null);
+  const body = await rpcCall(hex);
   if (!body?.result) {
-    const reason = body?.error?.data || body?.error?.message || `HTTP ${sent.status}`;
-    throw new Error(`Midnight HTTP submit was refused: ${String(reason).slice(0, 240)}. Nothing was submitted.`);
+    const reason = body?.error?.data || body?.error?.message || "no result";
+    throw new Error(`Midnight submit was refused: ${String(reason).slice(0, 240)}. Nothing was submitted.`);
   }
   return body.result;
 }
