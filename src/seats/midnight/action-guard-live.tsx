@@ -331,18 +331,44 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   type SealSource = { repository?: string; decision?: string; head?: string; digest?: string };
   type Sent = { ok: boolean; tx: string; url: string; detail: string; statement: string; payload: string; signatures?: { mlDsa87: string; slhDsa: string } };
 
+  async function ensureReceipt() {
+    if (memberReceipt) return true;
+    let cards = roll;
+    if (!cards.length) {
+      const secret = random32();
+      const nonce = random32();
+      const leaf = await memberLeaf(secret, nonce);
+      cards = [{ secret, nonce, leaf }];
+      setRoll(cards);
+      setMemberNote(`Signer 1 is on the roll. The public leaf starts ${hex(leaf).slice(0, 16)}. The secret stays in this tab. It is not the thing you publish.`);
+    }
+    const opened = await openMembership({
+      secret: cards[0].secret,
+      nonce: cards[0].nonce,
+      index: 0,
+      leaves: cards.map((card) => card.leaf),
+      spent: spentNullifiers,
+    });
+    setMemberNote(opened.detail || "");
+    if (!opened.ok || !opened.nullifier || !opened.root) return false;
+    setMemberReceipt({ root: opened.root, nullifier: opened.nullifier });
+    setSpentNullifiers((prev) => new Set(prev).add(opened.nullifier as string));
+    return true;
+  }
+
   /**
    * Midnight desk only. The server rebuilds the 32-byte statement from these fields, refuses an empty desk,
    * signs it with the desk's ML-DSA-87 and SLH-DSA-SHA2-256f keys, then deploys the bound seal JSON.
    * No browser-wallet fallback, no other chain.
    */
   async function submitSelected(label: string, source: SealSource): Promise<Sent> {
-    if (!memberReceipt) {
+    const proved = await ensureReceipt();
+    if (!proved) {
       return {
         ok: false,
         tx: "",
         url: "",
-        detail: "Prove once first. The browser holds the secret. This page checks the path and spends the nullifier. The contract was not asked, and it would not have checked which leaf. Nothing was sent.",
+        detail: "The membership check refused. The browser holds the secret. Nothing was sent.",
         statement: "none (nothing was sent)",
         payload: "",
       };
@@ -591,7 +617,6 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   }
 
   const allowanceOpen = Boolean(analysis?.bundleDigest) && analysis?.consensus?.decision === "PROPOSED" && analysis?.consensus?.blockMerge !== true;
-  const rollReady = Boolean(memberReceipt);
 
   return (
     <section className="mt-6 border border-ink bg-paper p-4" data-testid="action-guard-live">
@@ -797,12 +822,12 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
               ["hybrid", "Seal hybrid", sealHybrid],
             ] as const).map(([id, label, action]) => (
               <div key={id} className="border border-line px-3 py-2" data-testid={`seal-${id}`}>
-                <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={action}>{busy === id ? "Working…" : label}</button>
+                <button type="button" className={btn} disabled={!!busy} onClick={action}>{busy === id ? "Working…" : label}</button>
                 {sealOut[id] ? <p className="mt-2 text-sm">{sealOut[id]}</p> : null}
               </div>
             ))}
             <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
-            <p className="font-mono text-xs text-muted">These seals stay off until Prove once, in the Midnight section below, has a receipt. That receipt is not sent as the transaction.</p>
+            <p className="font-mono text-xs text-muted">The first press enrolls one signer and proves once, then sends the seal. The receipt is the root and the nullifier. It is not inside the transaction. A second prove with the same secret is refused.</p>
           </div>
           <ul className="mt-4 space-y-4">
             {(analysis.reports ?? []).map((report) => (
@@ -849,7 +874,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             <button type="button" className={btn} onClick={() => void enrollSigner()} data-testid="guard-enroll">Enroll one signer</button>
             <button type="button" className={btn} disabled={!roll.length} onClick={() => void proveSigner()} data-testid="guard-prove">Prove once</button>
           </div>
-          <p className="mt-2 font-mono text-xs text-muted">Roll size {roll.length}. Nullifiers spent in this tab {spentNullifiers.size}. Press Prove once a second time on the same signer and it is refused. Seal stays off until this receipt exists.</p>
+          <p className="mt-2 font-mono text-xs text-muted">Roll size {roll.length}. Nullifiers spent in this tab {spentNullifiers.size}. Press Prove once a second time on the same signer and it is refused. A seal press does this step itself when no receipt exists yet.</p>
           {memberNote ? <p className="mt-2 text-sm" data-testid="guard-member-note">{memberNote}</p> : null}
           {memberReceipt ? (
             <div className="mt-2 break-all font-mono text-xs" data-testid="guard-member-receipt">
@@ -865,23 +890,23 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           </button>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !rollReady} onClick={() => void onChainSeat()} data-testid="onchain-seat">
+          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainSeat()} data-testid="onchain-seat">
             {busy === "seat-onchain" ? "Asking the chain…" : `On-chain ${networkName("midnight")}`}
           </button>
-          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void sealClassic()} data-testid="seal-classic-chain">
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealClassic()} data-testid="seal-classic-chain">
             {busy === "classic" ? "Asking…" : "Seal classic"}
           </button>
-          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void sealBoth()} data-testid="seal-both-chain">
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealBoth()} data-testid="seal-both-chain">
             {busy === "both" ? "Asking…" : "Seal both"}
           </button>
-          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void sealHybrid()} data-testid="seal-hybrid-chain">
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealHybrid()} data-testid="seal-hybrid-chain">
             {busy === "hybrid" ? "Asking…" : "Seal hybrid"}
           </button>
-          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void anchorEverything()} data-testid="anchor-everything">
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void anchorEverything()} data-testid="anchor-everything">
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only, and only after Prove once has a receipt. Press one seal at a time. The receipt is not inside the transaction. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Press one seal at a time. The first press proves membership in this tab, then deploys the same JSON contract as before. The receipt is not inside the transaction. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
@@ -901,13 +926,13 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !allowanceOpen || !rollReady} onClick={() => approve("commit")}>
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !allowanceOpen} onClick={() => approve("commit")}>
           {busy === "seat-onchain" ? "Recording…" : "Approve commit"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !allowanceOpen || !rollReady} onClick={() => approve("pull-request")}>
+        <button type="button" className={btn} disabled={!!busy || !allowanceOpen} onClick={() => approve("pull-request")}>
           {busy === "seat-onchain" ? "Recording…" : "Approve pull request"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !allowanceOpen || !rollReady} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
+        <button type="button" className={btn} disabled={!!busy || !allowanceOpen} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
           {busy === "seat-onchain" ? "Recording…" : `Allow merge — ${networkName("midnight")}`}
         </button>
       </div>

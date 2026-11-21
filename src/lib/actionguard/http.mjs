@@ -488,6 +488,20 @@ function readOf(kind, body, base, head, files, commits, baseSha, headSha) {
   };
 }
 
+async function branchOrDefault(provider, owner, repo, asked, fallback) {
+  const name = asked || fallback;
+  try {
+    const commit = await provider.getCommit(owner, repo, name);
+    if (commit?.sha) return name;
+  } catch (error) {
+    if (error?.status !== 404 && error?.status !== 422) throw error;
+    if (name === fallback) throw error;
+  }
+  const commit = await provider.getCommit(owner, repo, fallback);
+  if (!commit?.sha) throw Object.assign(new Error(`No commit found on ${fallback}.`), { status: 422 });
+  return fallback;
+}
+
 async function evaluatePublic(body, fetchImpl) {
   const owner = safeName(body.owner, "Owner");
   const repo = safeName(body.repo, "Repository");
@@ -503,7 +517,8 @@ async function evaluatePublic(body, fetchImpl) {
   if (meta.private) {
     throw Object.assign(new Error("This repository is private. Connect GitHub. It was not read."), { status: 404 });
   }
-  let base = body.base ? safeRef(String(body.base)) : meta.defaultBranch || "main";
+  let base = body.base ? safeRef(String(body.base)) : "";
+  base = await branchOrDefault(provider, owner, repo, base, meta.defaultBranch || "main");
   let head = body.head ? safeRef(String(body.head)) : "";
   if (!head || head === base) {
     const commit = await provider.getCommit(owner, repo, head || base);
@@ -551,8 +566,19 @@ async function analyzeDesk(request, body, fetchImpl) {
     throw Object.assign(new Error("This repository is private. Connect GitHub on this desk."), { status: 404 });
   }
   const kind = body.kind === "commit" || body.kind === "history" || body.kind === "merge" ? body.kind : "pr";
-  const base = body.base ? safeRef(String(body.base)) : meta.defaultBranch || "main";
-  const head = body.head ? safeRef(String(body.head)) : base;
+  const fallback = meta.defaultBranch || "main";
+  const base = await branchOrDefault(provider, owner, repo, body.base ? safeRef(String(body.base)) : "", fallback);
+  let head = body.head ? safeRef(String(body.head)) : "";
+  if (head) {
+    try {
+      const named = await provider.getCommit(owner, repo, head);
+      if (!named?.sha) head = "";
+    } catch (error) {
+      if (error?.status !== 404 && error?.status !== 422) throw error;
+      throw Object.assign(new Error(`No commit found for ${head}. Leave Head empty to read the latest commit on ${base}.`), { status: 422 });
+    }
+  }
+  if (!head) head = base;
   let files = [];
   let commits = [];
   let baseSha = "";
