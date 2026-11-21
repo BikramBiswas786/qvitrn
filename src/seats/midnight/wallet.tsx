@@ -4,7 +4,7 @@ import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
 import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
-import { ProofServerPanel } from "@/components/qvitrn/proof-server";
+import { ProofServerPanel } from "./proof-server";
 
 const FAUCET = "https://midnight-tmnight-preview.nethermind.dev/";
 const SPECK = 10n ** 15n;

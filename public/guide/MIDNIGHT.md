@@ -22,7 +22,7 @@ The deploy check is **Actions → Midnight proof server 9.0.2 → Run workflow**
 
 Membership stays labelled **rehearsal, not on-chain** until a contract from `member-allowlist.compact` is deployed from that loopback job. A green check does not submit a circuit by itself.
 
-Midnight Preview (ledger 9) is the only seat that uses native tNIGHT + DUST. Other chains on this desk do not. This guide is only for Person 1.
+Person 1 uses Midnight Preview (ledger 9) with native tNIGHT + DUST. This guide is only for Person 1.
 
 ## Five separations developers can use today
 

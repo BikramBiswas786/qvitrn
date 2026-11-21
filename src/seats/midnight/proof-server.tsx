@@ -4,7 +4,7 @@ import { DEFAULT_PROOF_SERVER, isLocalProofServer, readProofServerUrl, writeProo
 export function ProofServerPanel() {
   const [url, setUrl] = useState(DEFAULT_PROOF_SERVER);
   const [draft, setDraft] = useState(DEFAULT_PROOF_SERVER);
-  const [live, setLive] = useState<"unknown" | "up" | "down">("unknown");
+  const [live, setLive] = useState<"unknown" | "checking" | "up" | "down">("unknown");
 
   useEffect(() => {
     const stored = readProofServerUrl();
@@ -12,23 +12,20 @@ export function ProofServerPanel() {
     setDraft(stored);
   }, []);
 
-  useEffect(() => {
+  // No request on page load. The check runs only when the visitor presses the button.
+  function probe() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 4000);
-    setLive("unknown");
+    setLive("checking");
     fetch(url, { mode: "no-cors", signal: controller.signal })
       .then(() => setLive("up"))
       .catch(() => setLive("down"))
       .finally(() => window.clearTimeout(timer));
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [url]);
+  }
 
   const remote = !isLocalProofServer(url);
   const tone = live === "up" ? "bg-[#1f7a3a]" : live === "down" ? "bg-[#9a4030]" : "bg-[#8a7a55]";
-  const label = live === "up" ? "green · reachable" : live === "down" ? "red · not reachable" : "checking";
+  const label = live === "up" ? "green · reachable" : live === "down" ? "red · not reachable" : live === "checking" ? "checking" : "not checked yet";
   return (
     <section className="mt-3 border border-line p-3 text-sm" data-testid="proof-server">
       <p className="font-serif text-lg">Proof server</p>
@@ -36,6 +33,9 @@ export function ProofServerPanel() {
         <span className={`inline-block h-3 w-3 rounded-full ${tone}`} data-testid="proof-server-dot" aria-hidden="true" />
         <span data-testid="proof-server-live">{label}</span>
         <span className="break-all font-mono text-xs" data-testid="proof-server-url">{url}</span>
+        <button type="button" className="min-h-9 border border-ink px-2 font-mono text-xs" onClick={probe} data-testid="proof-server-check">
+          Check this proof server
+        </button>
       </p>
       <p className="mt-1">Compact calls send private witnesses to this URL. The default is your own machine. This site does not run a proof server.</p>
       {remote ? (

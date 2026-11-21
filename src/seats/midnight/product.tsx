@@ -1,7 +1,7 @@
 import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
-import { MidnightWallet } from "@/components/qvitrn/midnight-wallet";
-import { RailAnchor } from "@/components/qvitrn/rail-anchor";
+import { MidnightWallet } from "./wallet";
+import { RailAnchor } from "./rail-anchor";
 import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
 import { fiveLayers } from "@/lib/midnight/layers.mjs";
 import systems from "@/lib/midnight/systems.json";
@@ -192,15 +192,15 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
 const DEMOS = ["batch", "rollup", "witness", "consume", "fault", "job-batch", "escrow", "threshold-escrow", "threshold-signature", "ladder", "custody", "spend-guard", "key-upgrade", "relay", "royalty", "desk", "attest", "fair-draw", "bridge", "cage", "quote", "stamp", "seal", "vault"];
 
 const LINKS = [
-  ["/seal", "Seal"],
-  ["/vault", "Vault"],
-  ["/verify", "Verify"],
-  ["/stamp", "Stamp"],
-  ["/demos", "Demos"],
-  ["/swap", "Intent"],
-  ["/action-guard", "Action Guard"],
-  ["/recovery", "Recovery"],
-  ["/start", "Start"],
+  ["/midnight/seal", "Seal"],
+  ["/midnight/vault", "Vault"],
+  ["/midnight/verify", "Verify"],
+  ["/midnight/stamp", "Stamp"],
+  ["/midnight/demos", "Demos"],
+  ["/midnight/swap", "Intent"],
+  ["/midnight/action-guard", "Action Guard"],
+  ["/midnight/recovery", "Recovery"],
+  ["/midnight/start", "Start"],
 ];
 
 type PublicSeal = ReturnType<typeof epochSeal>["publicSeal"];
@@ -350,7 +350,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
           </tr>
         </tbody>
       </table>
-      <p className="text-sm text-muted">A forger has to break two different assumptions. A later leak of one epoch's wrap does not open the next epoch. This is not a new hardness assumption, and it is not a claim that an AGI or a quantum computer cannot attack the code. The cut itself is not a Midnight transaction. A published sample is <a className="underline" href="/papers/midnight-epoch.json">midnight-epoch.json</a>.</p>
+      <p className="text-sm text-muted">A forger has to break two different assumptions. A later leak of one epoch's wrap does not open the next epoch. This is not a new hardness assumption, and it is not a claim that every future attack fails. The cut itself is not a Midnight transaction. A published sample is <a className="underline" href="/papers/midnight-epoch.json">midnight-epoch.json</a>.</p>
       {kind === "products" ? (
         <ul className="flex flex-col gap-2">
           {LINKS.map(([to, label]) => (
