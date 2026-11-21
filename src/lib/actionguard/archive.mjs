@@ -9,14 +9,16 @@ import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { canonical } from "../continuity/envelope.mjs";
 import { createCat5Signer, makeCat5, verifyCat5 } from "../models/models.mjs";
+import { asChain } from "./seats/ids.mjs";
 
 export const ARCHIVE_TYPE = "qv-action-guard-record@1";
 
 /** @param {string | null | undefined} account @param {string} owner @param {string} repo */
-export function deskIdForArchive(account, owner, repo) {
+export function deskIdForArchive(account, owner, repo, seat = "hedera") {
+  const chain = asChain(seat) || "hedera";
   const login = String(account ?? "").trim();
-  if (/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(login)) return `github:${login}`;
-  return `public:${owner}/${repo}`;
+  if (/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(login)) return `${chain}:github:${login}`;
+  return `${chain}:public:${owner}/${repo}`;
 }
 
 /**

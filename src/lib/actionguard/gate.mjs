@@ -6,16 +6,21 @@
  * Another repository name cannot read the box. Patch text is not stored.
  */
 import { freshDesk, normalizeRepo } from "./lead.mjs";
+import { asChain } from "./seats/ids.mjs";
+import { legacySealKey, openKey, pendingKey, sealKey } from "./seats/storage.mjs";
 
+export { openKey, pendingKey };
 export const PENDING_KEY = "qv-desk-pending@1";
 export const OPEN_KEY = "qv-desk-open@1";
-const SEAL_PREFIX = "qv-desk-seal@1:";
 const ITERATIONS = 600_000;
 const MIN_PASSPHRASE = 8;
 
-function storageKey(deskId) {
-  return `${SEAL_PREFIX}${deskId.replaceAll("/", "~")}`;
+function requireChain(seat) {
+  const chain = asChain(seat);
+  if (!chain) return "";
+  return chain;
 }
+
 
 function b64(bytes) {
   let text = "";
@@ -78,9 +83,16 @@ async function decryptBox(rawKey, record) {
   return JSON.parse(new TextDecoder().decode(clear));
 }
 
-function readRecord(storage, deskId) {
+function readRecord(storage, deskId, seat) {
+  const chain = requireChain(seat);
+  if (!chain) return null;
   try {
-    const parsed = JSON.parse(storage.getItem(storageKey(deskId)) || "null");
+    const modern = JSON.parse(storage.getItem(sealKey(chain, deskId)) || "null");
+    if (modern && modern.v === 1 && modern.deskId === deskId && (!modern.chain || modern.chain === chain)) return modern;
+  } catch { /* ignore */ }
+  if (chain !== "hedera") return null;
+  try {
+    const parsed = JSON.parse(storage.getItem(legacySealKey(deskId)) || "null");
     if (!parsed || parsed.v !== 1 || parsed.deskId !== deskId) return null;
     return parsed;
   } catch {
@@ -101,12 +113,14 @@ function passphraseError(password, creating = false) {
  * @param {string} repo
  * @param {string} password
  */
-export async function createDesk(storage, repo, password) {
+export async function createDesk(storage, repo, password, seat) {
+  const chain = requireChain(seat);
+  if (!chain) return { ok: false, detail: "Pick Person 1, Person 2, or Person 3 before opening a desk." };
   const deskId = normalizeRepo(repo);
   if (!deskId) return { ok: false, detail: "Use a repository name like owner/name." };
   const refused = passphraseError(password, true);
   if (refused) return { ok: false, detail: refused };
-  if (readRecord(storage, deskId)) return { ok: false, detail: "That repository desk already exists on this browser. Open it with its passphrase." };
+  if (readRecord(storage, deskId, chain)) return { ok: false, detail: "That repository desk already exists on this seat. Open it with its passphrase." };
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const raw = await stretch(password, salt, ITERATIONS);
   const box = freshDesk(deskId);
@@ -120,13 +134,15 @@ export async function createDesk(storage, repo, password) {
     check: await fingerprint(raw),
     ...sealed,
   };
-  storage.setItem(storageKey(deskId), JSON.stringify(record));
+  record.chain = chain;
+  storage.setItem(sealKey(chain, deskId), JSON.stringify(record));
   return {
     ok: true,
     deskId,
+    chain,
     key: b64(raw),
     box,
-    detail: `${deskId} is created on this browser. The passphrase was not sent anywhere.`,
+    detail: `${deskId} is created on the ${chain} seat in this browser. The passphrase was not sent anywhere. Another seat cannot open this desk.`,
   };
 }
 
@@ -135,19 +151,21 @@ export async function createDesk(storage, repo, password) {
  * @param {string} repo
  * @param {string} password
  */
-export async function unlockDesk(storage, repo, password) {
+export async function unlockDesk(storage, repo, password, seat) {
+  const chain = requireChain(seat);
+  if (!chain) return { ok: false, detail: "Pick Person 1, Person 2, or Person 3 before opening a desk." };
   const deskId = normalizeRepo(repo);
   if (!deskId) return { ok: false, detail: "Use a repository name like owner/name." };
   const refused = passphraseError(password);
   if (refused) return { ok: false, detail: refused };
-  const record = readRecord(storage, deskId);
-  if (!record) return { ok: false, missing: true, detail: "No desk for that repository on this browser. Create it first." };
+  const record = readRecord(storage, deskId, chain);
+  if (!record) return { ok: false, missing: true, detail: "No desk for that repository on this seat. Create it first. A desk from another person is not readable here." };
   const raw = await stretch(password, unb64(record.salt), record.iterations || 80_000);
   if (!same(await fingerprint(raw), record.check)) return { ok: false, detail: "Passphrase does not open this desk." };
   try {
     const box = await decryptBox(raw, record);
     if (box?.deskId !== deskId) return { ok: false, detail: "This sealed desk does not match that repository." };
-    return { ok: true, deskId, key: b64(raw), box, detail: `${deskId} is open in this tab only.` };
+    return { ok: true, deskId, chain, key: b64(raw), box, detail: `${deskId} is open on the ${chain} seat in this tab only.` };
   } catch {
     return { ok: false, detail: "The sealed desk could not be opened." };
   }
@@ -158,9 +176,10 @@ export async function unlockDesk(storage, repo, password) {
  * @param {string} deskId
  * @param {string} keyB64
  */
-export async function readDesk(storage, deskId, keyB64) {
+export async function readDesk(storage, deskId, keyB64, seat) {
+  const chain = requireChain(seat);
   const id = normalizeRepo(deskId);
-  const record = id ? readRecord(storage, id) : null;
+  const record = id && chain ? readRecord(storage, id, chain) : null;
   if (!record) return { ok: false, detail: "This tab has no sealed desk for that repository." };
   try {
     const box = await decryptBox(unb64(keyB64), record);
@@ -177,13 +196,14 @@ export async function readDesk(storage, deskId, keyB64) {
  * @param {string} keyB64
  * @param {any} box
  */
-export async function writeDesk(storage, deskId, keyB64, box) {
+export async function writeDesk(storage, deskId, keyB64, box, seat) {
+  const chain = requireChain(seat);
   const id = normalizeRepo(deskId);
-  const record = id ? readRecord(storage, id) : null;
-  if (!record) return { ok: false, detail: "Nothing was written. The desk is not on this browser." };
+  const record = id && chain ? readRecord(storage, id, chain) : null;
+  if (!record) return { ok: false, detail: "Nothing was written. The desk is not on this seat." };
   const raw = unb64(keyB64);
   if (!same(await fingerprint(raw), record.check)) return { ok: false, detail: "The key does not match this desk. Nothing was written." };
   const sealed = await encryptBox(raw, box);
-  storage.setItem(storageKey(id), JSON.stringify({ ...record, ...sealed }));
+  storage.setItem(sealKey(chain, id), JSON.stringify({ ...record, ...sealed, chain }));
   return { ok: true };
 }

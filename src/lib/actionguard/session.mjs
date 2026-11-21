@@ -10,6 +10,15 @@ function cookieKey() {
   return createHash("sha256").update(raw).digest();
 }
 
+export function isProductionEnv() {
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "production";
+  return process.env.NODE_ENV === "production";
+}
+
+export function cookieKeyMissingInProduction() {
+  return isProductionEnv() && !cookieKey();
+}
+
 export function tokenStorageMode() {
   return cookieKey() ? "aes-256-gcm" : "httpOnly-cookie";
 }
@@ -18,7 +27,10 @@ export function tokenStorageMode() {
 export function sealPayload(payload) {
   const json = JSON.stringify(payload);
   const key = cookieKey();
-  if (!key) return `raw.${Buffer.from(json, "utf8").toString("base64url")}`;
+  if (!key) {
+    if (isProductionEnv()) throw new Error("ACTION_GUARD_COOKIE_KEY is not set. This production deployment will not store a cookie in the clear.");
+    return `raw.${Buffer.from(json, "utf8").toString("base64url")}`;
+  }
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const ciphertext = Buffer.concat([cipher.update(json, "utf8"), cipher.final()]);
@@ -30,6 +42,7 @@ export function sealPayload(payload) {
 export function openPayload(value) {
   if (!value) return null;
   if (value.startsWith("raw.")) {
+    if (isProductionEnv()) return null;
     try {
       return JSON.parse(Buffer.from(value.slice(4), "base64url").toString("utf8"));
     } catch {

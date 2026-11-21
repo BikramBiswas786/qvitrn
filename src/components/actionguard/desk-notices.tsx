@@ -15,23 +15,23 @@ type Notice = {
   detail: string;
 };
 
-export function publishDeskNotice(account: string, notice: Notice) {
+export function publishDeskNotice(account: string, notice: Notice, seat?: string) {
   const storage = window.localStorage;
-  rememberNotice(storage, deskIdFor(account, storage), notice);
+  rememberNotice(storage, deskIdFor(account, storage, seat), notice);
   window.dispatchEvent(new Event(DESK_EVENT));
 }
 
-export function DeskNotices({ account }: { account: string }) {
+export function DeskNotices({ account, seat }: { account: string; seat?: string }) {
   const [items, setItems] = useState<Notice[]>([]);
   const [desk, setDesk] = useState("");
 
   useEffect(() => {
     const storage = window.localStorage;
-    const id = deskIdFor(account, storage);
+    const id = deskIdFor(account, storage, seat);
     setDesk(id);
     setItems(readNotices(storage, id) as Notice[]);
     const refresh = () => {
-      const nextId = deskIdFor(account, storage);
+      const nextId = deskIdFor(account, storage, seat);
       setDesk(nextId);
       setItems(readNotices(storage, nextId) as Notice[]);
     };
@@ -64,7 +64,7 @@ export function DeskNotices({ account }: { account: string }) {
                 className="mt-2 min-h-11 border border-line px-3 font-mono text-xs"
                 onClick={() => {
                   const storage = window.localStorage;
-                  const id = deskIdFor(account, storage);
+                  const id = deskIdFor(account, storage, seat);
                   setItems(dismissNotice(storage, id, item.id) as Notice[]);
                 }}
               >
