@@ -150,7 +150,6 @@ async function openWallet(seedHex, dustSnapshot) {
     configuration: {
       networkId: "preview",
       costParameters: { feeBlocksMargin: 5, additionalFeeOverhead: 300_000_000_000_000n },
-      relayURL: new URL("wss://rpc.preview.midnight.network"),
       indexerClientConnection: { indexerHttpUrl: INDEXER, indexerWsUrl: INDEXER_WS, keepAlive: 5_000 },
       txHistoryStorage: history,
       provers: { v9: { kind: "wasm", keyMaterialProvider: loggingKeyMaterial() } },
@@ -161,7 +160,17 @@ async function openWallet(seedHex, dustSnapshot) {
       close: async () => undefined,
     }),
     shielded: async () => idleWallet(rx, "shielded"),
-    unshielded: async () => idleWallet(rx, "unshielded"),
+    unshielded: async (resolved) => {
+      const opened = await sdk.UnshieldedWallet(resolved).startWithPublicKey(publicKey);
+      const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => lift(walletState, forced)));
+      return new Proxy(opened, {
+        get(target, prop, receiver) {
+          if (prop === "state") return state;
+          const value = Reflect.get(target, prop, receiver);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    },
     dust: async (resolved) => {
       const built = dustSdk.DustWallet({ ...resolved, skipLedgerV8DustHistory: true });
       if (dustSnapshot) {
@@ -187,7 +196,11 @@ async function openWallet(seedHex, dustSnapshot) {
 
 async function dustView(opened) {
   const rx = await import("rxjs");
-  const snap = await rx.firstValueFrom(opened.wallet.dust.state);
+  const snap = await Promise.race([
+    rx.firstValueFrom(opened.wallet.dust.state),
+    sleep(8_000).then(() => null),
+  ]);
+  if (!snap) return { applied: "0", target: "?", caught: false, dust: 0n, silent: true };
   if (snap?.protocolVersion != null) opened.bump(snap.protocolVersion > 2000000n ? snap.protocolVersion : 2000000n);
   const progress = snap?.progress || {};
   let dust = 0n;
