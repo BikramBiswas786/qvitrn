@@ -1,7 +1,7 @@
 /**
  * One native Preview self-transfer.
- * The fee tree is ~90k events. One serverless call cannot replay it.
- * A dust snapshot resumes the cursor on the next call.
+ * Dust uses the ledger-v9 projections sync (collapsed trees), not a replay of every fee event.
+ * A projections snapshot resumes the cursor on the next call.
  */
 
 const INDEXER = "https://indexer.preview.midnight.network/api/v4/graphql";
@@ -109,15 +109,41 @@ async function openWallet(seedHex: string, dustSnapshot?: string) {
     },
     unshielded: async (resolved: unknown) => sdk.UnshieldedWallet(resolved as never).startWithPublicKey(publicKey),
     dust: async (resolved) => {
-      const built = dustSdk.DustWallet({ ...resolved, skipLedgerV8DustHistory: true });
-      if (dustSnapshot && dustSnapshot.length > 20) {
+      const v1 = await import("@midnightntwrk/wallet-sdk-dust-wallet/v1");
+      const v2 = await import("@midnightntwrk/wallet-sdk-dust-wallet/v2");
+      const configuration = { ...(resolved as object), skipLedgerV8DustHistory: true };
+      const probed = { ...configuration, ...dustSdk.dustWalletProbes(configuration) };
+      const parts = dustSdk.dustVariantConfigurations(probed);
+      const Wallet = dustSdk.CustomForkingDustWallet(
+        probed,
+        { builder: new v1.V1Builder().withDefaults(), configuration: parts.v1 },
+        {
+          builder: new v2.V2Builder()
+            .withDefaults()
+            .withSync(v2.SyncService.makeEventLessSyncService, v2.SyncService.makeEventLessSyncCapability)
+            .withStartAuxDefaults()
+            .withMigration(parts.migration),
+          configuration: parts.v2,
+        },
+      );
+      // Event replay snapshots cannot resume a projections wallet. Only a projections cursor is restored.
+      let cursor = dustSnapshot;
+      if (cursor) {
         try {
-          return built.restore(dustSnapshot);
+          const parsed = JSON.parse(cursor) as { syncKind?: string };
+          if (parsed.syncKind !== "projections") cursor = undefined;
+        } catch {
+          cursor = undefined;
+        }
+      }
+      if (cursor && cursor.length > 20) {
+        try {
+          return Wallet.restore(cursor);
         } catch {
           /* bad cursor, start over */
         }
       }
-      return built.startWithSeed(seeds.dust);
+      return Wallet.startWithSeed(seeds.dust);
     },
   });
   await wallet.start(seeds);
@@ -172,7 +198,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
     opened = await openWallet(seedHex, dustSnapshot);
-    const deadline = Date.now() + 42_000;
+    const deadline = Date.now() + 240_000;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
       snap = await dustSnapshotOf(opened.wallet);
