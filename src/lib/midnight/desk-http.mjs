@@ -5,7 +5,7 @@
  */
 import { midnightIsProduction, midnightPqSeeds, midnightSessionKey } from "./desk-config.mjs";
 import { midnightDeskKeys, midnightPublicKeys, signMidnightStatement, verifyMidnightStatement } from "./desk-keys.mjs";
-import { takeMidnightWrite, useMidnightNonce } from "./desk-limit.mjs";
+import { releaseMidnightWrite, takeMidnightWrite, useMidnightNonce } from "./desk-limit.mjs";
 import {
   MIDNIGHT_COOKIE_PATH,
   MIDNIGHT_HEADER,
@@ -184,7 +184,10 @@ export async function handleMidnightAnchor(request, deps = {}) {
   if (!nonce.ok) return json({ ok: false, statement, detail: nonce.detail }, nonce.replay ? 409 : 503);
   const quota = await takeMidnightWrite({ sql, ip: clientIp(request), now });
   if (!quota.ok) return json({ ok: false, statement, detail: quota.detail }, 429);
-  if (!deps.submit) return json({ ok: false, statement, detail: "No Midnight submitter on this deployment. Nothing was sent." }, 503);
+  if (!deps.submit) {
+    await releaseMidnightWrite({ sql, ip: clientIp(request), now });
+    return json({ ok: false, statement, detail: "No Midnight submitter on this deployment. Nothing was sent." }, 503);
+  }
 
   let moved;
   try {
@@ -192,6 +195,8 @@ export async function handleMidnightAnchor(request, deps = {}) {
   } catch (error) {
     moved = { ok: false, detail: error instanceof Error ? error.message.slice(0, 220) : "Midnight did not accept the seal." };
   }
+  // Give the slot back only when nothing reached Midnight. A pending submit may still land, so it keeps its slot.
+  if (!(moved.ok && moved.hash) && !moved.pending) await releaseMidnightWrite({ sql, ip: clientIp(request), now });
   if (moved.ok && moved.hash) {
     return json({ ok: true, ...base, tx: moved.hash, url: `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`, detail: `${moved.detail} Statement ${statement} and both signature digests are in the contract state. Not mainnet.` });
   }
