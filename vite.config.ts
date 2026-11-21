@@ -157,6 +157,23 @@ export default defineConfig(({ command, isPreview }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
+  // One copy of the Midnight SDK. Bundling it twice breaks private transaction handles.
+  ssr: {
+    external: [
+      "@midnightntwrk/wallet-sdk",
+      "@midnightntwrk/wallet-sdk-dust-wallet",
+      "@midnightntwrk/wallet-sdk-facade",
+      "@midnightntwrk/wallet-sdk-abstractions",
+      "@midnightntwrk/wallet-sdk-address-format",
+      "@midnightntwrk/wallet-sdk-capabilities",
+      "@midnightntwrk/wallet-sdk-hd",
+      "@midnightntwrk/wallet-sdk-indexer-client",
+      "@midnightntwrk/wallet-sdk-runtime",
+      "@midnightntwrk/wallet-sdk-utilities",
+      "@midnightntwrk/ledger-v8",
+      "@midnightntwrk/ledger-v9",
+    ],
+  },
   plugins: [
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
