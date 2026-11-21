@@ -15,6 +15,12 @@ const databaseUrl =
  * sandbox), otherwise a local embedded **PGLite** (Postgres compiled to WASM) so
  * the app has a working database even with nothing configured — the live preview
  * included. Swap in Neon later by just setting `DATABASE_URL`; no code changes.
+ *
+ * On Vercel without `DATABASE_URL`, PGLite runs in memory inside each function
+ * instance. Every instance has its own copy, and it starts empty on a cold start:
+ * quotas and nonces reset then. Set `DATABASE_URL` for a store that is shared
+ * and survives restarts. `traceDeps` in vite.config.ts keeps the package whole
+ * in the function bundle so its wasm and data files are present.
  */
 export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
 
@@ -232,7 +238,8 @@ const globalBoot = globalThis as typeof globalThis & {
 if (typeof window === "undefined" && dbSource === "pglite") {
   globalBoot.__pgBootstrapPromise__ ??= ensureDbReady().catch((err) => {
     globalBoot.__pgBootstrapPromise__ = undefined;
+    // Log only. A rethrow here is an unhandled rejection that kills the
+    // instance after it has answered; getSql() retries on the next call.
     console.error("[db] PGLite bootstrap failed:", err);
-    throw err;
   });
 }

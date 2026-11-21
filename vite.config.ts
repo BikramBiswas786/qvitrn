@@ -212,6 +212,10 @@ export default defineConfig(({ command, isPreview }) => ({
               "rxjs*",
               "fflate*",
               "bn.js*",
+              // PGLite loads pglite.wasm, pglite.data and initdb.wasm from its own
+              // dist folder at runtime. Bundled into _libs those files are missing
+              // (ENOENT /var/task/_libs/pglite.data), so keep the package whole.
+              "@electric-sql/pglite*",
             ],
             vercel: { functions: { maxDuration: 300, memory: 3008 } },
           }),
