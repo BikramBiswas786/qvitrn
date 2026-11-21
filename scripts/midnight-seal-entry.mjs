@@ -77,6 +77,8 @@ function idleWallet(rx, label) {
   };
   return new Proxy(known, {
     get(target, prop, receiver) {
+      // A function at `then` makes Promise.resolve wait forever. This stand-in is a wallet, not a promise.
+      if (prop === "then") return undefined;
       if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
       if (typeof prop !== "string") return undefined;
       return (...args) => {
