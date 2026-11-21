@@ -13,6 +13,7 @@ import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
 import { asChain } from "./seats/ids.mjs";
 import { appCookieName, handshakeDeskCookie, legacyAppCookieName, legacyTokenCookieName, tokenCookieName } from "./seats/cookies.mjs";
 import { ACTION_GUARD_SCHEMA, LEGACY_ACTION_GUARD_SCHEMA, actionGuardTopicId } from "./seats/hedera/schema.mjs";
+import { isTrustedTopicWriter, messagePayer } from "../qvitrn/topic-trust.mjs";
 import { normalizeRepo } from "./lead.mjs";
 import { analyze as runAnalysis, stampSeals } from "./engines.mjs";
 import { dealPq, signPq, verifyPq } from "./pq.mjs";
@@ -125,8 +126,19 @@ async function githubFetch(url, options) {
 }
 
 /**
+ * The Hedera seat's writer, injected only by the Person 3 route /api/action-guard/hedera after it has
+ * checked a Hedera session. Without it, this module never writes the Hedera topic: the seat is decided
+ * on the server, not by the request body.
+ * @typedef {{
+ *   account: string,
+ *   authorize: () => Promise<{ ok: true } | { ok: false, status: number, detail: string }>,
+ *   writeTopic: (note: Record<string, unknown>) => Promise<{ sequence: string, tx: string }>,
+ * }} HederaDeskWriter
+ */
+
+/**
  * @param {Request} request
- * @param {{ fetch?: typeof fetch }} [deps]
+ * @param {{ fetch?: typeof fetch, hedera?: HederaDeskWriter }} [deps]
  */
 export async function handleActionGuard(request, deps = {}) {
   const fetchImpl = deps.fetch ?? githubFetch;
@@ -145,7 +157,7 @@ export async function handleActionGuard(request, deps = {}) {
     return json({ ok: false, detail: "JSON body required." }, 400);
   }
   try {
-    return await handleOp(request, body, fetchImpl);
+    return await handleOp(request, body, fetchImpl, deps.hedera ?? null);
   } catch (error) {
     const status = Number(error?.status) || 400;
     const detail = error instanceof Error ? error.message : "Request refused.";
@@ -314,8 +326,26 @@ async function ensureSession(request, asked, fetchImpl, seat) {
   }
 }
 
-/** @param {Request} request @param {any} body @param {typeof fetch} fetchImpl */
-async function handleOp(request, body, fetchImpl) {
+/**
+ * Refuse a Hedera topic write unless the Person 3 route injected the Hedera seat writer.
+ * @param {HederaDeskWriter | null} hedera
+ * @returns {HederaDeskWriter}
+ */
+function requireHederaSeat(hedera) {
+  if (!hedera || typeof hedera.writeTopic !== "function" || typeof hedera.authorize !== "function") {
+    throw Object.assign(new Error("Hedera topic writes go only through the Person 3 desk route (/api/action-guard/hedera) with a Hedera session. Nothing was written."), { status: 403 });
+  }
+  return hedera;
+}
+
+/** @param {HederaDeskWriter} hedera */
+async function authorizeHederaWrite(hedera) {
+  const allowed = await hedera.authorize();
+  if (!allowed.ok) throw Object.assign(new Error(allowed.detail), { status: allowed.status });
+}
+
+/** @param {Request} request @param {any} body @param {typeof fetch} fetchImpl @param {HederaDeskWriter | null} hedera */
+async function handleOp(request, body, fetchImpl, hedera) {
   const secure = publicOrigin(request).startsWith("https:");
   const origin = publicOrigin(request);
   if (body.op === "status") {
@@ -393,9 +423,10 @@ async function handleOp(request, body, fetchImpl) {
   if (body.op === "public-refs") return json({ ok: true, ...(await publicRefs(body, fetchImpl)) });
   if (body.op === "analyze") return analyzeDesk(request, body, fetchImpl);
   if (body.op === "verify-report") return json({ ok: verifyPq(body.proof, body.message), detail: verifyPq(body.proof, body.message) ? "Category-5 pair verifies over this bundle." : "Category-5 pair refused." });
-  if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl)) });
+  if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl, hedera)) });
   if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
-  if (body.op === "approve-report") return approveReport(request, body, fetchImpl);
+  if (body.op === "approve-report") return approveReport(request, body, fetchImpl, hedera);
+  if (body.op === "anchor-evidence") requireHederaSeat(hedera);
   const asked = askedDesk(body);
   const held = await ensureSession(request, asked, fetchImpl, askedSeat(body));
   if (!held.session || (asked && held.session.deskId !== asked)) {
@@ -408,7 +439,7 @@ async function handleOp(request, body, fetchImpl) {
   if (body.op === "pulls") return json({ ok: true, pulls: await provider.getPullRequests(body.owner, body.repo) }, 200, held.cookies);
   if (body.op === "evaluate") return json({ ok: true, evidence: await evaluateConnected(provider, body) }, 200, held.cookies);
   if (body.op === "publish-check") return json({ ok: true, ...(await publish(provider, body)) }, 200, held.cookies);
-  if (body.op === "anchor-evidence") return json({ ok: true, ...(await anchorEvidence(provider, body, session)) }, 200, held.cookies);
+  if (body.op === "anchor-evidence") return json({ ok: true, ...(await anchorEvidence(provider, body, session, requireHederaSeat(hedera))) }, 200, held.cookies);
   if (body.op === "archive") return json({ ok: true, ...(await listAccountArchive(session, body, fetchImpl)) }, 200, held.cookies);
   return json({ ok: false, detail: "Unknown operation." }, 400, held.cookies);
 }
@@ -583,9 +614,11 @@ async function publish(provider, body) {
   };
 }
 
-async function anchorEvidence(provider, body, session) {
+/** @param {HederaDeskWriter} hedera */
+async function anchorEvidence(provider, body, session, hedera) {
   const evidence = await evaluateConnected(provider, body);
-  const anchored = await writeAnchor(evidence, deskIdForArchive(session?.login, evidence.owner, evidence.repository, "hedera"), { model: body.model, kind: "evaluate" });
+  await authorizeHederaWrite(hedera);
+  const anchored = await writeAnchor(evidence, deskIdForArchive(session?.login, evidence.owner, evidence.repository, "hedera"), { model: body.model, kind: "evaluate" }, hedera);
   return anchored;
 }
 
@@ -620,12 +653,13 @@ export function anchorNote(evidence, deskId = "", extra = {}) {
   };
 }
 
-async function writeAnchor(evidence, deskId = "", extra = {}) {
-  const { anchorTopic } = await import("../qvitrn/onboard.server");
+/** The only Hedera topic write in this module. It signs nothing itself: the Hedera seat writer does. */
+async function writeAnchor(evidence, deskId = "", extra = {}, hedera = null) {
+  const writer = requireHederaSeat(hedera);
   const note = anchorNote(evidence, deskId, extra);
   const encoded = JSON.stringify(note);
   if (Buffer.byteLength(encoded, "utf8") > 1024) throw new Error("Action Guard anchor record exceeds the Hedera topic message limit.");
-  const anchored = await anchorTopic(ACTION_GUARD_TOPIC_ID, note);
+  const anchored = await writer.writeTopic(note);
   const withChain = {
     ...evidence,
     model: note.model,
@@ -678,6 +712,8 @@ async function listTopic(fetchImpl, limit) {
   const body = await response.json();
   const out = [];
   for (const message of body.messages ?? []) {
+    // The topic has no submit key: only desk accounts write Action Guard records.
+    if (!isTrustedTopicWriter(messagePayer(message))) continue;
     try {
       const raw = Buffer.from(message.message, "base64").toString("utf8");
       const note = JSON.parse(raw);
@@ -763,13 +799,16 @@ async function listAccountArchive(session, body, fetchImpl) {
   };
 }
 
-async function anchorPublic(request, body, fetchImpl) {
+/** @param {HederaDeskWriter | null} hedera */
+async function anchorPublic(request, body, fetchImpl, hedera) {
   if (askedSeat(body) && askedSeat(body) !== "hedera") {
     throw Object.assign(new Error("Public topic anchors are the Person 3 desk only. This seat does not write Hedera."), { status: 403 });
   }
   if (!allowPublicAnchor(request)) throw Object.assign(new Error("Public Hedera anchors are limited to 6 per hour from this address."), { status: 429 });
   const evidence = await evaluatePublic(body, fetchImpl);
-  return writeAnchor(evidence, deskIdForArchive("", evidence.owner, evidence.repository, "hedera"), { model: body.model, kind: "evaluate" });
+  const writer = requireHederaSeat(hedera);
+  await authorizeHederaWrite(writer);
+  return writeAnchor(evidence, deskIdForArchive("", evidence.owner, evidence.repository, "hedera"), { model: body.model, kind: "evaluate" }, writer);
 }
 
 function reviewText(evidence, kind) {
@@ -786,13 +825,16 @@ function reviewText(evidence, kind) {
   ].filter(Boolean).join("\n");
 }
 
-async function approveReport(request, body, fetchImpl) {
+/** @param {HederaDeskWriter | null} hedera */
+async function approveReport(request, body, fetchImpl, hedera) {
   const kind = body.kind === "pull-request" || body.kind === "merge-allowed" ? body.kind : "commit";
   const model = ["classic", "new", "both", "hybrid"].includes(body.model) ? body.model : "classic";
-  const seatChain = askedSeat(body);
-  if (seatChain !== "hedera") {
-    return json({ ok: false, detail: "Approve commit writes the Hedera topic only from the Person 3 desk. This seat does not write Hedera." }, 403);
+  // The seat comes from the server: only the Person 3 route, after a Hedera session check, injects `hedera`.
+  // A body that says seat "hedera" is not enough.
+  if (!hedera) {
+    return json({ ok: false, detail: "Approve commit writes the Hedera topic only from the Person 3 desk route with a Hedera session. This request does not write Hedera." }, 403);
   }
+  const seatChain = "hedera";
   if (cookieKeyMissingInProduction()) {
     return json({ ok: false, detail: "ACTION_GUARD_COOKIE_KEY is not set. This production deployment will not write from an unencrypted desk." }, 503);
   }
@@ -815,11 +857,10 @@ async function approveReport(request, body, fetchImpl) {
       detail: "New model: Hedera was not written. The category-5 pair is made in this browser over the patch digest. It is not a merge.",
     }, 200, held.cookies);
   }
-  const { consumeRailQuota } = await import("./seats/limit.server.ts");
-  const quota = await consumeRailQuota("hedera", request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown", 1);
-  if (!quota.ok) return json({ ok: false, detail: quota.detail }, 429, held.cookies);
+  const allowed = await hedera.authorize();
+  if (!allowed.ok) return json({ ok: false, detail: allowed.detail }, allowed.status, held.cookies);
   const deskId = asked || deskIdForArchive(held.session?.login || "", evidence.owner, evidence.repository, "hedera");
-  const anchored = await writeAnchor(evidence, deskId, { model, kind });
+  const anchored = await writeAnchor(evidence, deskId, { model, kind }, hedera);
   let reviewDetail = "Report is on the Hedera topic. GitHub was not written.";
   let githubReview = null;
   if (held.session && kind === "commit") {

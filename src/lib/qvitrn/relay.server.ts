@@ -1,19 +1,8 @@
 import { OPERATOR_ID, TOKEN_ID } from "./constants";
+import { relayTransferProblem } from "./relay-check.mjs";
 
 const ACCOUNT = /^0\.0\.[1-9][0-9]{0,9}$/;
 const SCHEDULE = /^0\.0\.[1-9][0-9]{0,9}$/;
-
-type TokenLeg = {
-  tokenId?: { toString(): string };
-  accountId?: { toString(): string };
-  amount?: { toNumber?: () => number } | number;
-};
-
-function legAmount(amount: TokenLeg["amount"]): number | null {
-  if (typeof amount === "number") return amount;
-  if (amount && typeof amount.toNumber === "function") return amount.toNumber();
-  return null;
-}
 
 export async function prepareTransfer(input: { from: string; to: string; amount: number }): Promise<
   | { ok: true; transactionHex: string; from: string; to: string; amount: number; tokenId: string; detail: string }
@@ -64,25 +53,8 @@ export async function submitSigned(transactionHex: string): Promise<
   } catch {
     return { ok: false, detail: "Those bytes are not a Hedera transaction." };
   }
-  const legs = (tx as { _tokenTransfers?: TokenLeg[] })._tokenTransfers ?? [];
-  if (legs.length !== 2) return { ok: false, detail: "The transaction is not a two-sided token transfer." };
-  const amounts = legs.map((leg) => ({
-    token: leg.tokenId?.toString() ?? "",
-    account: leg.accountId?.toString() ?? "",
-    amount: legAmount(leg.amount),
-  }));
-  if (amounts.some((leg) => leg.token !== TOKEN_ID || leg.amount === null || !ACCOUNT.test(leg.account))) {
-    return { ok: false, detail: "Only QVUSD can move on this route." };
-  }
-  const debit = amounts.find((leg) => (leg.amount ?? 0) < 0);
-  const credit = amounts.find((leg) => (leg.amount ?? 0) > 0);
-  if (!debit || !credit || debit.amount === null || credit.amount === null || debit.amount + credit.amount !== 0) {
-    return { ok: false, detail: "The two legs do not balance." };
-  }
-  if (Math.abs(debit.amount) > 2) return { ok: false, detail: "Amount is 1 to 2 QVUSD (testnet prices stay at 1 or 2)." };
-  const payer = tx.transactionId?.accountId?.toString() ?? "";
-  if (payer !== debit.account) return { ok: false, detail: "The payer is not the account sending the token." };
-  if (payer === OPERATOR_ID) return { ok: false, detail: "The operator does not sign a user transfer on this route." };
+  const problem = relayTransferProblem(tx, { TransferTransaction: sdk.TransferTransaction, tokenId: TOKEN_ID, operatorId: OPERATOR_ID });
+  if (problem) return { ok: false, detail: problem };
   const client = sdk.Client.forTestnet();
   try {
     const submitted = await tx.execute(client);
@@ -91,8 +63,8 @@ export async function submitSigned(transactionHex: string): Promise<
     if (status !== "SUCCESS") return { ok: false, detail: status };
     return { ok: true, transactionId: submitted.transactionId.toString(), status };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "The network rejected the transaction.";
-    return { ok: false, detail: message.slice(0, 280) };
+    console.error("[hedera-relay] submit failed:", err instanceof Error ? err.message.slice(0, 300) : "unknown");
+    return { ok: false, detail: "The Hedera testnet rejected the transaction." };
   } finally {
     client.close();
   }

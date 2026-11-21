@@ -53,8 +53,12 @@ export function submitStarknetAnchor(input: Record<string, unknown>, live = true
   return postChain("starknet", input, live);
 }
 
-export function submitHederaAnchor(input: Record<string, unknown>, live = true) {
-  return postChain("hedera", input, live);
+/**
+ * Hedera (Person 3) is not served here: it has its own session, client and endpoints in src/lib/actionguard/seats/hedera.
+ * This shared client never posts to a Hedera writer.
+ */
+export function submitHederaAnchor(_input: Record<string, unknown>, _live = true): Promise<SeatRailResult> {
+  return Promise.resolve({ ok: false, chain: "hedera", detail: "Hedera records go through /api/rail/hedera from the Person 3 pages, with a Hedera session. Nothing was submitted." });
 }
 
 /** Dispatch to exactly one chain. Never falls back to another. Midnight Preview has its own client in its seat. */

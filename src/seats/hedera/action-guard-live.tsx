@@ -3,7 +3,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
 import { networkName } from "@/lib/actionguard/seats/ids.mjs";
-import { submitHederaAnchor } from "@/lib/actionguard/seats/session-client";
+import { postHederaActionGuard, submitHederaRail } from "@/lib/actionguard/seats/hedera/session-client";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
 type Finding = { id?: string; path?: string; line?: number | string };
@@ -149,7 +149,7 @@ function buildAnchorPayload(model: string, source: { repository?: string; decisi
   });
 }
 
-/** Hedera repository desk only. This file can reach /api/rail/hedera and nothing else. */
+/** Hedera repository desk only. Writes go to /api/rail/hedera and /api/action-guard/hedera (this seat's endpoints) and nothing else. */
 export function HederaLiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [note, setNote] = useState(deskId ? "This repository desk has no GitHub connection yet." : "Open a repository desk before connecting GitHub.");
@@ -339,7 +339,7 @@ export function HederaLiveRepository({ deskId = "", onEvidence }: { deskId?: str
 
 
   async function submitSelected(statement: string, label: string, payload?: string) {
-    const body = await submitHederaAnchor({
+    const body = await submitHederaRail({
       action: "anchor",
       kind: "action-guard",
       label,
@@ -538,7 +538,8 @@ export function HederaLiveRepository({ deskId = "", onEvidence }: { deskId?: str
             head,
             pullNumber: pullNumber ? Number(pullNumber) : null,
           };
-      const body = await call(payload);
+      const body = await postHederaActionGuard({ deskId, ...payload });
+      if (body.ok === false) throw new Error(String(body.detail || "The Hedera desk refused this report."));
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);

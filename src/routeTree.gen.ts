@@ -160,10 +160,12 @@ import { Route as ActionGuardDeskIndexRouteImport } from './routes/action-guard.
 import { Route as ActionGuardDeskHederaRouteImport } from './routes/action-guard.desk.hedera'
 import { Route as ActionGuardDeskMidnightRouteImport } from './routes/action-guard.desk.midnight'
 import { Route as ActionGuardDeskStarknetRouteImport } from './routes/action-guard.desk.starknet'
+import { Route as ApiActionGuardHederaRouteImport } from './routes/api/action-guard.hedera'
 import { Route as ApiRailHederaRouteImport } from './routes/api/rail.hedera'
 import { Route as ApiRailMidnightRouteImport } from './routes/api/rail.midnight'
 import { Route as ApiRailSessionRouteImport } from './routes/api/rail.session'
 import { Route as ApiRailStarknetRouteImport } from './routes/api/rail.starknet'
+import { Route as ApiRailHederaSessionRouteImport } from './routes/api/rail.hedera.session'
 import { Route as ApiRailMidnightSessionRouteImport } from './routes/api/rail.midnight.session'
 import { Route as ApiRailMidnightVerifyRouteImport } from './routes/api/rail.midnight.verify'
 
@@ -922,6 +924,11 @@ const ActionGuardDeskStarknetRoute = ActionGuardDeskStarknetRouteImport.update({
   path: '/desk/starknet',
   getParentRoute: () => ActionGuardRoute,
 } as any)
+const ApiActionGuardHederaRoute = ApiActionGuardHederaRouteImport.update({
+  id: '/hedera',
+  path: '/hedera',
+  getParentRoute: () => ApiActionGuardRoute,
+} as any)
 const ApiRailHederaRoute = ApiRailHederaRouteImport.update({
   id: '/hedera',
   path: '/hedera',
@@ -941,6 +948,11 @@ const ApiRailStarknetRoute = ApiRailStarknetRouteImport.update({
   id: '/starknet',
   path: '/starknet',
   getParentRoute: () => ApiRailRoute,
+} as any)
+const ApiRailHederaSessionRoute = ApiRailHederaSessionRouteImport.update({
+  id: '/session',
+  path: '/session',
+  getParentRoute: () => ApiRailHederaRoute,
 } as any)
 const ApiRailMidnightSessionRoute = ApiRailMidnightSessionRouteImport.update({
   id: '/session',
@@ -1011,7 +1023,7 @@ export interface FileRoutesByFullPath {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/api/action-guard': typeof ApiActionGuardRoute
+  '/api/action-guard': typeof ApiActionGuardRouteWithChildren
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
@@ -1104,11 +1116,13 @@ export interface FileRoutesByFullPath {
   '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
   '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
   '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
-  '/api/rail/hedera': typeof ApiRailHederaRoute
+  '/api/action-guard/hedera': typeof ApiActionGuardHederaRoute
+  '/api/rail/hedera': typeof ApiRailHederaRouteWithChildren
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
   '/api/rail/starknet': typeof ApiRailStarknetRoute
   '/action-guard/desk/': typeof ActionGuardDeskIndexRoute
+  '/api/rail/hedera/session': typeof ApiRailHederaSessionRoute
   '/api/rail/midnight/session': typeof ApiRailMidnightSessionRoute
   '/api/rail/midnight/verify': typeof ApiRailMidnightVerifyRoute
 }
@@ -1169,7 +1183,7 @@ export interface FileRoutesByTo {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/api/action-guard': typeof ApiActionGuardRoute
+  '/api/action-guard': typeof ApiActionGuardRouteWithChildren
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
@@ -1262,11 +1276,13 @@ export interface FileRoutesByTo {
   '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
   '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
   '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
-  '/api/rail/hedera': typeof ApiRailHederaRoute
+  '/api/action-guard/hedera': typeof ApiActionGuardHederaRoute
+  '/api/rail/hedera': typeof ApiRailHederaRouteWithChildren
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
   '/api/rail/starknet': typeof ApiRailStarknetRoute
   '/action-guard/desk': typeof ActionGuardDeskIndexRoute
+  '/api/rail/hedera/session': typeof ApiRailHederaSessionRoute
   '/api/rail/midnight/session': typeof ApiRailMidnightSessionRoute
   '/api/rail/midnight/verify': typeof ApiRailMidnightVerifyRoute
 }
@@ -1329,7 +1345,7 @@ export interface FileRoutesById {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/api/action-guard': typeof ApiActionGuardRoute
+  '/api/action-guard': typeof ApiActionGuardRouteWithChildren
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
   '/api/auction2': typeof ApiAuction2Route
@@ -1422,11 +1438,13 @@ export interface FileRoutesById {
   '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
   '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
   '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
-  '/api/rail/hedera': typeof ApiRailHederaRoute
+  '/api/action-guard/hedera': typeof ApiActionGuardHederaRoute
+  '/api/rail/hedera': typeof ApiRailHederaRouteWithChildren
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
   '/api/rail/starknet': typeof ApiRailStarknetRoute
   '/action-guard/desk/': typeof ActionGuardDeskIndexRoute
+  '/api/rail/hedera/session': typeof ApiRailHederaSessionRoute
   '/api/rail/midnight/session': typeof ApiRailMidnightSessionRoute
   '/api/rail/midnight/verify': typeof ApiRailMidnightVerifyRoute
 }
@@ -1583,11 +1601,13 @@ export interface FileRouteTypes {
     | '/action-guard/desk/hedera'
     | '/action-guard/desk/midnight'
     | '/action-guard/desk/starknet'
+    | '/api/action-guard/hedera'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
     | '/api/rail/starknet'
     | '/action-guard/desk/'
+    | '/api/rail/hedera/session'
     | '/api/rail/midnight/session'
     | '/api/rail/midnight/verify'
   fileRoutesByTo: FileRoutesByTo
@@ -1741,11 +1761,13 @@ export interface FileRouteTypes {
     | '/action-guard/desk/hedera'
     | '/action-guard/desk/midnight'
     | '/action-guard/desk/starknet'
+    | '/api/action-guard/hedera'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
     | '/api/rail/starknet'
     | '/action-guard/desk'
+    | '/api/rail/hedera/session'
     | '/api/rail/midnight/session'
     | '/api/rail/midnight/verify'
   id:
@@ -1900,11 +1922,13 @@ export interface FileRouteTypes {
     | '/action-guard/desk/hedera'
     | '/action-guard/desk/midnight'
     | '/action-guard/desk/starknet'
+    | '/api/action-guard/hedera'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
     | '/api/rail/starknet'
     | '/action-guard/desk/'
+    | '/api/rail/hedera/session'
     | '/api/rail/midnight/session'
     | '/api/rail/midnight/verify'
   fileRoutesById: FileRoutesById
@@ -1967,7 +1991,7 @@ export interface RootRouteChildren {
   VaultRoute: typeof VaultRoute
   VerifyRoute: typeof VerifyRoute
   WhyRoute: typeof WhyRoute
-  ApiActionGuardRoute: typeof ApiActionGuardRoute
+  ApiActionGuardRoute: typeof ApiActionGuardRouteWithChildren
   ApiAttestRoute: typeof ApiAttestRoute
   ApiAuctionRoute: typeof ApiAuctionRoute
   ApiAuction2Route: typeof ApiAuction2Route
@@ -3117,6 +3141,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ActionGuardDeskStarknetRouteImport
       parentRoute: typeof ActionGuardRoute
     }
+    '/api/action-guard/hedera': {
+      id: '/api/action-guard/hedera'
+      path: '/hedera'
+      fullPath: '/api/action-guard/hedera'
+      preLoaderRoute: typeof ApiActionGuardHederaRouteImport
+      parentRoute: typeof ApiActionGuardRoute
+    }
     '/api/rail/hedera': {
       id: '/api/rail/hedera'
       path: '/hedera'
@@ -3144,6 +3175,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/rail/starknet'
       preLoaderRoute: typeof ApiRailStarknetRouteImport
       parentRoute: typeof ApiRailRoute
+    }
+    '/api/rail/hedera/session': {
+      id: '/api/rail/hedera/session'
+      path: '/session'
+      fullPath: '/api/rail/hedera/session'
+      preLoaderRoute: typeof ApiRailHederaSessionRouteImport
+      parentRoute: typeof ApiRailHederaRoute
     }
     '/api/rail/midnight/session': {
       id: '/api/rail/midnight/session'
@@ -3182,6 +3220,30 @@ const ActionGuardRouteWithChildren = ActionGuardRoute._addFileChildren(
   ActionGuardRouteChildren,
 )
 
+interface ApiActionGuardRouteChildren {
+  ApiActionGuardHederaRoute: typeof ApiActionGuardHederaRoute
+}
+
+const ApiActionGuardRouteChildren: ApiActionGuardRouteChildren = {
+  ApiActionGuardHederaRoute: ApiActionGuardHederaRoute,
+}
+
+const ApiActionGuardRouteWithChildren = ApiActionGuardRoute._addFileChildren(
+  ApiActionGuardRouteChildren,
+)
+
+interface ApiRailHederaRouteChildren {
+  ApiRailHederaSessionRoute: typeof ApiRailHederaSessionRoute
+}
+
+const ApiRailHederaRouteChildren: ApiRailHederaRouteChildren = {
+  ApiRailHederaSessionRoute: ApiRailHederaSessionRoute,
+}
+
+const ApiRailHederaRouteWithChildren = ApiRailHederaRoute._addFileChildren(
+  ApiRailHederaRouteChildren,
+)
+
 interface ApiRailMidnightRouteChildren {
   ApiRailMidnightSessionRoute: typeof ApiRailMidnightSessionRoute
   ApiRailMidnightVerifyRoute: typeof ApiRailMidnightVerifyRoute
@@ -3197,14 +3259,14 @@ const ApiRailMidnightRouteWithChildren = ApiRailMidnightRoute._addFileChildren(
 )
 
 interface ApiRailRouteChildren {
-  ApiRailHederaRoute: typeof ApiRailHederaRoute
+  ApiRailHederaRoute: typeof ApiRailHederaRouteWithChildren
   ApiRailMidnightRoute: typeof ApiRailMidnightRouteWithChildren
   ApiRailSessionRoute: typeof ApiRailSessionRoute
   ApiRailStarknetRoute: typeof ApiRailStarknetRoute
 }
 
 const ApiRailRouteChildren: ApiRailRouteChildren = {
-  ApiRailHederaRoute: ApiRailHederaRoute,
+  ApiRailHederaRoute: ApiRailHederaRouteWithChildren,
   ApiRailMidnightRoute: ApiRailMidnightRouteWithChildren,
   ApiRailSessionRoute: ApiRailSessionRoute,
   ApiRailStarknetRoute: ApiRailStarknetRoute,
@@ -3271,7 +3333,7 @@ const rootRouteChildren: RootRouteChildren = {
   VaultRoute: VaultRoute,
   VerifyRoute: VerifyRoute,
   WhyRoute: WhyRoute,
-  ApiActionGuardRoute: ApiActionGuardRoute,
+  ApiActionGuardRoute: ApiActionGuardRouteWithChildren,
   ApiAttestRoute: ApiAttestRoute,
   ApiAuctionRoute: ApiAuctionRoute,
   ApiAuction2Route: ApiAuction2Route,
