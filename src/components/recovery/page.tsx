@@ -417,7 +417,7 @@ export function RecoveryPage({ models = true }: { models?: boolean } = {}) {
         </Link>
       </p>
       <p className="mt-4 border border-line bg-surface px-3 py-2 text-sm">{lost.detail}</p>
-      <CategoryDesks />
+      <CategoryDesks hedera={models} />
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink bg-ink px-3 font-mono text-xs text-paper disabled:opacity-40" disabled={busy} onClick={runLab}>
           {busy ? "Running local crypto…" : "Run the synthetic recovery"}

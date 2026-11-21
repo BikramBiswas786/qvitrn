@@ -40,8 +40,8 @@ export function StarknetAnchor({ kind, label, statement }: { kind: string; label
       {!ready ? <p className="mt-2 text-sm text-muted">Seal something first. The anchor binds that 32-byte statement.</p> : null}
       {result ? (
         <p className="mt-2 break-all text-sm" data-testid={`onchain-result-${kind}`}>
-          {result.detail}{" "}
-          {result.ok && result.tx ? <a className="underline" href={result.url} target="_blank" rel="noreferrer">{result.tx}</a> : result.ok ? "" : "No transaction hash."}
+          {result.detail}
+          {result.ok && result.tx ? <> <a className="underline" href={result.url} target="_blank" rel="noreferrer">{result.tx}</a></> : result.ok ? null : " No transaction hash."}
           {` Statement ${result.digest}.`}
         </p>
       ) : null}

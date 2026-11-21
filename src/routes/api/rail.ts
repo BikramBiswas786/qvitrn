@@ -19,7 +19,7 @@ function intentCheck(request: Request, body: RailBody) {
   const digest = intentDigest(intent);
   const base = { dryRun: true, mainnet: false, atomic: false, writes: [] as never[], intent, canonical, digest };
   const liveAsked = body.dryRun === false || body.confirm === "testnet-move";
-  const liveNote = liveAsked ? " A live cross-rail move is turned off: no rail was written. Each seat anchors on its own page." : "";
+  const liveNote = liveAsked ? " A live cross-rail move is turned off. Each seat anchors on its own pages." : "";
   if (!body.signature || !body.publicKey) {
     return railJson({
       ...base,

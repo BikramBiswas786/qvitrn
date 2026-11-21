@@ -40,7 +40,7 @@ export const INVENTORY = [
   { name: "Wallet relay", to: "/relay", runsLocally: "Mechanism demo. No token moves on this seat.", midnightAnchor: ANCHOR, tier: "Lab" },
   { name: "Royalty gate", to: "/royalty-gate", runsLocally: "Local checkpoint check. No royalty token on this seat.", midnightAnchor: ANCHOR, tier: "Lab" },
   { name: "Desk circuit", to: "/desk", runsLocally: "A small circuit recomputed in the browser, then signed.", midnightAnchor: ANCHOR, tier: "Synthetic" },
-  { name: "Header attest", to: "/attest", runsLocally: "Signs a header with ML-DSA-65. On this seat it is a mechanism demo, not a Sepolia bond.", midnightAnchor: ANCHOR, tier: "Lab" },
+  { name: "Header attest", to: "/attest", runsLocally: "Signs a header with ML-DSA-65. On this seat it is a mechanism demo, not a bond.", midnightAnchor: ANCHOR, tier: "Lab" },
   { name: "Fair draw", to: "/auction2", runsLocally: "A sealed bid commitment, then a public draw text.", midnightAnchor: ANCHOR, tier: "Synthetic" },
   { name: "Bridge challenge", to: "/bridge-fraud", runsLocally: "Two header claims frozen in one statement.", midnightAnchor: ANCHOR, tier: "Lab" },
   { name: "No-admin cage", to: "/cage", runsLocally: "Re-checks a sealed exit note. No admin key on the page.", midnightAnchor: ANCHOR, tier: "Lab" },

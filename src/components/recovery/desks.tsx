@@ -12,7 +12,7 @@ import { SlipDesk } from "@/components/recovery/slipdesk";
 
 type Step = { id: string; ok: boolean; detail: string };
 
-export function CategoryDesks() {
+export function CategoryDesks({ hedera = true }: { hedera?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [note, setNote] = useState("Ready. Runs in one browser process.");
@@ -64,7 +64,7 @@ export function CategoryDesks() {
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Category-5 lab · runs in your browser · free</p>
       <h2 className="mt-1 font-serif text-3xl">Recovery, mail, calendar, and login, rebuilt on category-5 keys</h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed">
-        Hit a button and watch it run. Every desk here signs with ML-DSA-87 and SLH-DSA-SHA2-256f together, both NIST category 5, and nothing leaves this tab. Your existing vault files and the Hedera topic are untouched, and the paid stamp keeps its ML-DSA-65 default.
+        Hit a button and watch it run. Every desk here signs with ML-DSA-87 and SLH-DSA-SHA2-256f together, both NIST category 5, and nothing leaves this tab.{hedera ? " Your existing vault files and the Hedera topic are untouched, and the paid stamp keeps its ML-DSA-65 default." : ""}
       </p>
       <div className="mt-3 text-sm leading-relaxed" data-testid="still-open">
         <p>
