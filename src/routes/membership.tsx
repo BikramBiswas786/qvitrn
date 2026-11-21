@@ -101,12 +101,13 @@ function MembershipPage() {
       <p className="text-sm leading-relaxed">
         A project uses it like this. Enroll the people allowed to act. Give each person a member card, and do not publish the card.
         They prove once and hand you the public receipt. Your checker posts the verifier pack to <span className="font-mono">/api/membership</span>.
-        The published circuit is <a className="underline" href="/papers/member-allowlist.compact">member-allowlist.compact</a>.
-        It compiles with toolchain 0.36.1. The hashes are in <a className="underline" href="/papers/compact-build.json">compact-build.json</a>.
-        It has no Preview address. This page stays a rehearsal, not an on-chain call, until a proof server is reachable and a contract from that source is deployed.
+        The published circuits are <a className="underline" href="/papers/member-allowlist.compact">member-allowlist.compact</a> and <a className="underline" href="/papers/seal-allow.compact">seal-allow.compact</a>.
+        seal-allow.anchor takes a desk id and an evidence digest. It checks the roll and does not disclose which leaf. The public state is those two fields and a nullifier.
+        Both compile with toolchain 0.36.1. The hashes are in <a className="underline" href="/papers/compact-build.json">compact-build.json</a>.
+        Neither has a Preview address. This page stays a rehearsal, not an on-chain call, until a proof server is reachable and a contract from that source is deployed.
         This desk uses SHA-256. Compact persistentHash is a different hash. Do not treat a match here as a chain proof.
         A checker who holds the verifier pack can see the leaf. The public receipt does not include it.
-        Hiding the leaf from the checker needs that circuit, which is not deployed.
+        Hiding the leaf from the ledger is what seal-allow.anchor does. A checker who holds the verifier pack still sees the leaf. That circuit is not deployed.
       </p>
       <p className="text-sm" data-testid="membership-mode">Rehearsal, not on-chain. A reachable proof server does not deploy this circuit.</p>
       <p className="mt-2 text-sm">In the five-layer pattern this is the application-verifies step for membership: the browser holds the member card, the app recomputes the leaf and nullifier with SHA-256, and the Compact circuit (when deployed) would commit the root and nullifier without revealing the card. The wallet would only authorize the call; the ledger would record the call.</p>

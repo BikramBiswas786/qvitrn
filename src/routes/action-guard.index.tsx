@@ -28,7 +28,7 @@ function ActionGuardRoute() {
         <p className="mt-3 text-sm">
           GitHub checks are published only after the GitHub App is installed with check-write permission. The synthetic buttons never call GitHub.
           {seat.chain === "midnight"
-            ? " The buttons below ask Midnight Preview for one 1-unit tNIGHT self-transfer. They work on this page, not only inside a private desk. Hedera is not called, and commit(digest) is not called."
+            ? " The buttons below ask Midnight Preview for one 1-unit tNIGHT self-transfer. That transfer does not carry a desk id or an evidence digest. The contract that would store both, and prove the caller is an approved signer without naming them, is seal-allow.compact. It is compiled. It has no Preview cell. Hedera is not called."
             : seat.chain === "hedera"
               ? " The buttons below write Hedera testnet topic 0.0.11345042. They do not approve a patch."
               : " The buttons below are a separate testnet write. They do not approve a patch."}

@@ -145,6 +145,11 @@ function buildAnchorPayload(model: string, source: { repository?: string; decisi
     reasons: ["POLICY_ALLOW"],
     policy: "private-policy@private-policy-desk",
     sealedAt: new Date().toISOString(),
+    contract: "seal-allow.anchor",
+    publicInputs: ["deskId", "evidenceDigest"],
+    sealedBy: "approved-signer",
+    signerDisclosed: false,
+    contractDeployed: false,
   });
 }
 
@@ -771,7 +776,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName(chain)} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. A Compact commit still needs a proof server on loopback.</p>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName(chain)} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight the browser signs the report, the app checks the roll without putting the member card in the receipt, and seal-allow.anchor would store the desk id and the evidence digest plus a nullifier. It would not store which leaf. The wallet transfer has no message field. That circuit is compiled and not deployed, so the button does not write it. A Compact commit still needs a proof server on loopback.</p>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
@@ -782,7 +787,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         {chainTx ? (
           <div className="mt-2 break-all text-sm" data-testid="midnight-tx">
             <p>
-              {networkName(chain)} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {chain === "midnight" ? "The Preview transfer does not carry this JSON. " : ""}{chainTx.detail}
+              {networkName(chain)} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {chain === "midnight" ? "The hash is the wallet transfer. It does not contain the desk id or the evidence digest. " : ""}{chainTx.detail}
             </p>
             {chainTx.payload ? (
               <pre className="mt-2 max-h-48 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]">{chainTx.payload}</pre>

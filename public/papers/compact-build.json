@@ -14,7 +14,9 @@
     "epoch-commit.compact": {
       "path": "/papers/epoch-commit.compact",
       "sha256": "bdbf9a3123f5cb56f438a3f8ebf827e192ddac332450325878825d2a40e84958",
-      "circuits": ["commit"],
+      "circuits": [
+        "commit"
+      ],
       "verifierKeyHash": "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2",
       "artifacts": {
         "keys/commit.verifier": "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2",
@@ -26,7 +28,10 @@
     "member-allowlist.compact": {
       "path": "/papers/member-allowlist.compact",
       "sha256": "064c9f1d4fa6cede139ac64beaf22408c258695fb7170ceec7c549de82d62709",
-      "circuits": ["enroll", "proveOnce"],
+      "circuits": [
+        "enroll",
+        "proveOnce"
+      ],
       "verifierKeyHashes": {
         "enroll": "28357b889e1421a4a5cc828e3bf41eb992ea4604abf63fe6c9c4ddde7d259ece",
         "proveOnce": "bb6a4871373a0d3bbf14c4db0162922744c6528b842cc9740110e625e634af07"
@@ -39,6 +44,39 @@
         "contract/index.js": "8cdf182e12f7363d4934e88b09ec16f1533b59f589bb1a51a4fe957eab1b3c79",
         "compiler/contract-info.json": "3f49655228396bc0edc92ea9e969923c7466917bb86a5550fcce370cbf808843"
       }
+    },
+    "seal-allow.compact": {
+      "path": "/papers/seal-allow.compact",
+      "sha256": "f5f2cf0d318445ff2de1849f97c7f099ab7691915639ac53ead7bf6b8a090c37",
+      "circuits": [
+        "enroll",
+        "anchor"
+      ],
+      "verifierKeyHashes": {
+        "enroll": "28357b889e1421a4a5cc828e3bf41eb992ea4604abf63fe6c9c4ddde7d259ece",
+        "anchor": "1a52d2651720845933a7557312a6e473c7dd0e9a2426263b9352d0295c4e1290"
+      },
+      "artifacts": {
+        "keys/enroll.verifier": "28357b889e1421a4a5cc828e3bf41eb992ea4604abf63fe6c9c4ddde7d259ece",
+        "keys/anchor.verifier": "1a52d2651720845933a7557312a6e473c7dd0e9a2426263b9352d0295c4e1290",
+        "zkir/enroll.zkir": "72256224b8e3d8816d7d7c40858461b234c74560c6a068971ebc1958ffc31a85",
+        "zkir/anchor.zkir": "09663c356c79f7628a770afe582894e79ddecff636d734083f3eed631d0ea82d",
+        "contract/index.js": "b9e3cd04ab22c9cc9bbf88fa0dbe96ffaee955e49872e34330aaae58c1e45412",
+        "compiler/contract-info.json": "9c07ff1f48d563cc3e06efc77136aebcffc98ff9530a3a66cb61b78642835a37"
+      },
+      "publicArguments": {
+        "anchor": [
+          "deskId",
+          "evidenceDigest"
+        ]
+      },
+      "privateWitnesses": [
+        "getMemberSecret",
+        "getMemberNonce",
+        "getMemberPath"
+      ],
+      "deployed": false,
+      "address": null
     }
   },
   "deployedCell": {
