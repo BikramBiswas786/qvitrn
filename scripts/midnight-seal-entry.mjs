@@ -168,7 +168,15 @@ async function openWallet(seedHex, dustSnapshot) {
   };
   // Preview is ledger 9. Answering here skips the indexer probe, which does not time out inside WalletFacade.init.
   const chainVersionProbe = async () => 2000000n;
-  console.log("SEAL wallet open", rss(), "cursor", Boolean(dustSnapshot));
+  const trace = [];
+  const mark = (label) => {
+    trace.push(label);
+    console.log("SEAL", label, rss());
+  };
+  const stuck = (ms) => sleep(ms).then(() => {
+    throw new Error(`Midnight init timed out after ${trace.join(" > ") || "start"}. No transfer was submitted.`);
+  });
+  mark("open");
   const wallet = await Promise.race([
     sdk.WalletFacade.init({
       configuration: {
@@ -186,13 +194,16 @@ async function openWallet(seedHex, dustSnapshot) {
       // In-process dust/zswap proofs. The worker copies parameters a second time and that is what crossed the cap.
       provingService: async () => ({ prove: proveInProcess }),
       shielded: async () => {
-        console.log("SEAL init shielded", rss());
+        mark("shielded");
         return idleWallet(rx, "shielded");
       },
       unshielded: async (resolved) => {
-        console.log("SEAL init unshielded", rss());
-        const opened = await sdk.UnshieldedWallet({ ...resolved, chainVersionProbe }).startWithPublicKey(publicKey);
-        console.log("SEAL init unshielded done", rss());
+        mark("unshielded");
+        const opened = await Promise.race([
+          sdk.UnshieldedWallet({ ...resolved, chainVersionProbe }).startWithPublicKey(publicKey),
+          sleep(8_000).then(() => { throw new Error(`Midnight unshielded open timed out after ${trace.join(" > ")}. No transfer was submitted.`); }),
+        ]);
+        mark("unshielded-ready");
         const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => lift(walletState, forced)));
         return new Proxy(opened, {
           get(target, prop, receiver) {
@@ -203,29 +214,28 @@ async function openWallet(seedHex, dustSnapshot) {
         });
       },
       dust: async (resolved) => {
-        console.log("SEAL init dust", rss());
+        mark("dust");
         const built = dustSdk.DustWallet({ ...resolved, skipLedgerV8DustHistory: true, chainVersionProbe });
-        if (dustSnapshot) {
-          try {
-            const restored = built.restore(dustSnapshot);
-            console.log("SEAL dust cursor restored", rss());
-            return restored;
-          } catch (error) {
-            console.error("SEAL dust cursor restore failed", error instanceof Error ? error.message : error);
-            throw new Error("The dust cursor on this function did not open. No transfer was submitted.");
-          }
+        mark("dust-built");
+        if (!dustSnapshot) throw new Error("The dust cursor is not on this function. No transfer was submitted.");
+        try {
+          const restored = built.restore(dustSnapshot);
+          mark("dust-restored");
+          return restored;
+        } catch (error) {
+          console.error("SEAL dust cursor restore failed", error instanceof Error ? error.message : error);
+          throw new Error("The dust cursor on this function did not open. No transfer was submitted.");
         }
-        throw new Error("The dust cursor is not on this function. No transfer was submitted.");
       },
     }),
-    sleep(40_000).then(() => { throw new Error("Midnight wallet init timed out. No transfer was submitted."); }),
+    stuck(25_000),
   ]);
-  console.log("SEAL wallet init", rss());
+  mark("init");
   await Promise.race([
     wallet.start(seeds),
-    sleep(45_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
+    sleep(30_000).then(() => { throw new Error(`Midnight wallet start timed out after ${trace.join(" > ")}. No transfer was submitted.`); }),
   ]);
-  console.log("SEAL wallet started", rss());
+  mark("started");
   return { wallet, keystore, bump: (version) => forcedVersion.next(version) };
 }
 
