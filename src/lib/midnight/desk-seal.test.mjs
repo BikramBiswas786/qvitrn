@@ -228,6 +228,19 @@ test("anchor: failed writes give their quota slot back; only landed writes count
   assert.equal(submits, 2 * MIDNIGHT_IP_WRITES + 3);
 });
 
+test("anchor: a pending submit keeps its quota slot, since it may still land", async () => {
+  resetMidnightMemory();
+  const deps = { env: ENV, submit: async () => ({ ok: false, pending: true, detail: "sent, not yet seen" }) };
+  const issued = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "ada/ledger" }, { ip: "198.51.100.11" }), deps);
+  const cookie = issued.headers.get("set-cookie").split(";")[0];
+  const press = async (i) => {
+    const f = normalizeSealFields(fields({ nonce: (5000 + i).toString(16).padStart(32, "0") })).fields;
+    return handleMidnightAnchor(req("/api/rail/midnight", { fields: f, statement: midnightSealStatement(f), confirm: "midnight-preview-move" }, { cookie, ip: "198.51.100.11" }), deps);
+  };
+  for (let i = 0; i < MIDNIGHT_IP_WRITES; i += 1) assert.equal((await press(i)).status, 503);
+  assert.equal((await press(99)).status, 429);
+});
+
 test("verify rejects foreign keys and tampered payloads; keys endpoint publishes the pinned pair", async () => {
   const deps = { env: ENV };
   const f = normalizeSealFields(fields()).fields;
