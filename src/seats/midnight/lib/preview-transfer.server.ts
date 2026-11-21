@@ -1,6 +1,6 @@
 import { createDecipheriv, createHash } from "node:crypto";
 import "@midnightntwrk/zkir-v2";
-import { dustCursorApplied, dustCursorCipher } from "@/lib/midnight/dust-cursor.enc";
+import { dustCursorApplied, dustCursorCipher } from "@/seats/midnight/lib/dust-cursor.enc";
 
 /**
  * One native Preview self-transfer from the funded unshielded desk address.
@@ -316,7 +316,7 @@ function dustTotal(snap: DustSnap | null): bigint {
 
 /**
  * The only Midnight write this module exports: deploy one checked seal JSON as contract state.
- * The payload is built and checked by src/lib/midnight/desk-statement.mjs before it gets here.
+ * The payload is built and checked by src/seats/midnight/lib/desk-statement.mjs before it gets here.
  */
 export async function previewDeploySeal(payload: string): Promise<TransferResult> {
   if (typeof payload !== "string" || payload.length < 3 || payload.length > 2048) {

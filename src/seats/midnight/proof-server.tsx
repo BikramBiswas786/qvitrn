@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DEFAULT_PROOF_SERVER, isLocalProofServer, readProofServerUrl, writeProofServerUrl } from "@/lib/midnight/proof-server.mjs";
+import { DEFAULT_PROOF_SERVER, isLocalProofServer, readProofServerUrl, writeProofServerUrl } from "@/seats/midnight/lib/proof-server.mjs";
 
 export function ProofServerPanel() {
   const [url, setUrl] = useState(DEFAULT_PROOF_SERVER);

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { checkMembershipPack, hex, memberLeaf, MEMBERSHIP, openMembership, random32, STANDARD } from "@/lib/midnight/membership.mjs";
+import { checkMembershipPack, hex, memberLeaf, MEMBERSHIP, openMembership, random32, STANDARD } from "@/seats/midnight/lib/membership.mjs";
 import { ProofServerPanel } from "../proof-server";
 
 

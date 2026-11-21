@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { indexerBlock } from "@/lib/midnight/preview-transfer.server";
-import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
+import { indexerBlock } from "@/seats/midnight/lib/preview-transfer.server";
+import { COMMITMENT } from "@/seats/midnight/lib/commitment.mjs";
 
 export const Route = createFileRoute("/api/midnight-status")({
   server: {

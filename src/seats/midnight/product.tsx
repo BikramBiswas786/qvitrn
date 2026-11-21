@@ -2,9 +2,9 @@ import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
 import { MidnightWallet } from "./wallet";
 import { RailAnchor } from "./rail-anchor";
-import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
-import { fiveLayers } from "@/lib/midnight/layers.mjs";
-import systems from "@/lib/midnight/systems.json";
+import { epochCheck, epochPublicCheck, epochSeal } from "@/seats/midnight/lib/epoch.mjs";
+import { fiveLayers } from "@/seats/midnight/lib/layers.mjs";
+import systems from "@/seats/midnight/lib/systems.json";
 
 const COPY: Record<string, { title: string; body: string; seed: string }> = {
   seal: {

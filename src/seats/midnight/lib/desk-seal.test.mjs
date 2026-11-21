@@ -271,7 +271,7 @@ test("no desk seed: nothing is signed or sent", async () => {
 
 test("database quota and nonce are atomic upserts (PGlite)", async () => {
   const db = new PGlite();
-  await db.exec(fs.readFileSync(path.join(here, "../../../migrations/0006_midnight_desk.sql"), "utf8"));
+  await db.exec(fs.readFileSync(path.join(here, "../../../../migrations/0006_midnight_desk.sql"), "utf8"));
   const sql = { query: async (text, params) => (await db.query(text, params)).rows };
   const now = Date.now();
   const results = await Promise.all(Array.from({ length: MIDNIGHT_IP_WRITES + 4 }, () => takeMidnightWrite({ sql, ip: "192.0.2.1", now })));

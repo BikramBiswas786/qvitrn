@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/membership")({
           return json({ ok: false, chainChecked: false, detail: "Send JSON." }, 400);
         }
         const spent = new Set(Array.isArray(body.spent) ? body.spent.filter((item): item is string => typeof item === "string") : []);
-        const { checkMembershipPack } = await import("@/lib/midnight/membership.mjs");
+        const { checkMembershipPack } = await import("@/seats/midnight/lib/membership.mjs");
         const checked = await checkMembershipPack(body, spent);
         return json(checked, checked.ok ? 200 : 422);
       },

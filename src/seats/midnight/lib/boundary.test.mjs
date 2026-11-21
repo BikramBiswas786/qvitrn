@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const src = path.resolve(here, "../..");
+const src = path.resolve(here, "../../..");
 
 function walk(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -25,7 +25,6 @@ function importLines(file) {
 
 /** The Midnight tree. */
 const MIDNIGHT = [
-  ...walk(path.join(src, "lib/midnight")),
   ...walk(path.join(src, "seats/midnight")),
   ...fs.readdirSync(path.join(src, "routes/api")).filter((name) => /^(rail\.midnight(\.|$)|midnight-status\.ts$)/.test(name)).map((name) => path.join(src, "routes/api", name)),
 ];
@@ -84,10 +83,11 @@ test("the Midnight tree reads only Midnight secrets and never another chain's ke
 test("Midnight has its own rail routes, cookie, and tables", () => {
   for (const name of ["rail.midnight.ts", "rail.midnight.session.ts", "rail.midnight.verify.ts"]) {
     const text = fs.readFileSync(path.join(src, "routes/api", name), "utf8");
-    assert.match(text, /@\/lib\/midnight\/desk-http\.mjs/, name);
+    assert.match(text, /@\/seats\/midnight\/lib\/desk-http\.mjs/, name);
     assert.doesNotMatch(text, /actionguard\/seats/, name);
   }
   assert.equal(fs.existsSync(path.join(src, "routes/api/midnight")), false, "no separate /api/midnight tree");
+  assert.equal(fs.existsSync(path.join(src, "lib/midnight")), false, "Midnight code lives only in src/seats/midnight");
   const session = fs.readFileSync(path.join(here, "desk-session.mjs"), "utf8");
   assert.match(session, /mn_desk_session/);
   assert.match(session, /"\/api\/rail\/midnight"/);

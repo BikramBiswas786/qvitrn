@@ -7,8 +7,8 @@ export const Route = createFileRoute("/api/rail/midnight/session")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { handleMidnightSession } = await import("@/lib/midnight/desk-http.mjs");
-        const { midnightDeps } = await import("@/lib/midnight/desk-deps.server");
+        const { handleMidnightSession } = await import("@/seats/midnight/lib/desk-http.mjs");
+        const { midnightDeps } = await import("@/seats/midnight/lib/desk-deps.server");
         return handleMidnightSession(request, await midnightDeps());
       },
     },

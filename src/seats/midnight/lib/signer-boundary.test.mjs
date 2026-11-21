@@ -3,10 +3,11 @@
  * Who can reach the Midnight signer. Scans all of src/ (pages, components, libraries and every
  * API route) and scripts/. Only the Midnight seat may import or name the desk signer, its seed,
  * its PQ keys or its gate:
- *   src/lib/midnight/**, src/seats/midnight/**, src/routes/midnight.*.tsx,
- *   src/routes/action-guard.desk.midnight.tsx, src/routes/api/rail.midnight*.ts,
- *   src/routes/api/midnight-status.ts, src/routes/api/membership.ts,
- *   and the Midnight seal function (scripts/midnight-seal-entry.mjs, scripts/midnight-fn-db.mjs).
+ *   src/seats/midnight/** (incl. lib/ and the seal function lib/seal-function.mjs),
+ *   src/routes/midnight.*.tsx, src/routes/action-guard.desk.midnight.tsx,
+ *   src/routes/api/rail.midnight*.ts, src/routes/api/midnight-status.ts, src/routes/api/membership.ts,
+ *   and the seal function's build wiring: scripts/midnight-seal-entry.mjs (three lines) and its
+ *   store scripts/midnight-fn-db.mjs (kept in scripts/ with the db layer).
  * The shared /api/rail, the bridge and the other seats cannot reach it except over HTTP
  * through /api/rail/midnight, which runs the desk gate.
  */
@@ -17,7 +18,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const src = path.resolve(here, "../..");
+const src = path.resolve(here, "../../..");
 const repo = path.resolve(src, "..");
 const API = path.join(src, "routes/api");
 
@@ -36,9 +37,10 @@ const importLines = (file) =>
 const rel = (file) => path.relative(repo, file);
 
 const MIDNIGHT_API = /^(rail\.midnight(\.[a-z]+)?\.ts|midnight-status\.ts|membership\.ts)$/;
-const MIDNIGHT_FUNCTION = ["scripts/midnight-seal-entry.mjs", "scripts/midnight-fn-db.mjs"].map((f) => path.join(repo, f));
+const ENTRY = path.join(repo, "scripts/midnight-seal-entry.mjs");
+const MIDNIGHT_FUNCTION = [ENTRY, path.join(repo, "scripts/midnight-fn-db.mjs")];
+const SEAL_FUNCTION = path.join(here, "seal-function.mjs");
 const MIDNIGHT = new Set([
-  ...walk(path.join(src, "lib/midnight")),
   ...walk(path.join(src, "seats/midnight")),
   ...fs.readdirSync(path.join(src, "routes")).filter((f) => /^(midnight\..+|action-guard\.desk\.midnight)\.tsx$/.test(f)).map((f) => path.join(src, "routes", f)),
   ...fs.readdirSync(API).filter((f) => MIDNIGHT_API.test(f)).map((f) => path.join(API, f)),
@@ -47,7 +49,7 @@ const MIDNIGHT = new Set([
 const OUTSIDE = [...walk(src), ...walk(path.join(repo, "scripts"))].filter((f) => !MIDNIGHT.has(f));
 
 /** The signer, the seed, the PQ keys and the gate. */
-const SIGNER_IMPORT = /midnight\/(preview-transfer|desk-(keys|http|deps|config|session|limit|statement))|midnight-seal-entry|midnight-fn-db|@midnightntwrk\/wallet-sdk/;
+const SIGNER_IMPORT = /lib\/midnight|seats\/midnight\/lib|midnight\/(lib\/)?(preview-transfer|desk-(keys|http|deps|config|session|limit|statement))|seal-function|midnight-seal-entry|midnight-fn-db|@midnightntwrk\/wallet-sdk/;
 const SIGNER_TEXT = /previewDeploySeal|previewSelfTransfer|MIDNIGHT_SEED_HEX|MIDNIGHT_DESK_PQ_SEED_HEX|MIDNIGHT_SESSION_KEY|handleMidnightAnchor|signMidnightStatement|midnightDeskKeys/;
 
 test("nothing outside the Midnight seat imports or names the Midnight signer, seed, keys or gate", () => {
@@ -74,11 +76,26 @@ test("every API route other than Midnight's own is free of Midnight server code"
 test("both ways in to the signer run the desk gate", () => {
   const route = fs.readFileSync(path.join(API, "rail.midnight.ts"), "utf8");
   assert.match(route, /handleMidnightAnchor/);
-  const fn = fs.readFileSync(path.join(repo, "scripts/midnight-seal-entry.mjs"), "utf8");
+  const fn = fs.readFileSync(SEAL_FUNCTION, "utf8");
   assert.match(fn, /return handleMidnightAnchor\(request, \{[^}]*submit[^}]*\}\)/, "the seal function hands every POST to the desk gate");
   assert.doesNotMatch(fn, /ACTION_GUARD_COOKIE_KEY|ag_rail_midnight/, "no shared-guard cookie in the seal function");
   const http = fs.readFileSync(path.join(here, "desk-http.mjs"), "utf8");
   assert.match(http, /openMidnightSession\(midnightSessionKey\(env\)/, "live writes need the signed Midnight session");
+});
+
+test("the signer and the seal function live in the seat folder; scripts/ only wires the store in", () => {
+  assert.equal(fs.existsSync(path.join(src, "lib/midnight")), false, "no Midnight code in src/lib");
+  assert.ok(fs.existsSync(SEAL_FUNCTION));
+  for (const line of importLines(SEAL_FUNCTION)) {
+    const target = line.match(/["']([^"']+)["']/)?.[1] ?? "";
+    assert.ok(/^(node:|\.\/|@midnightntwrk\/|rxjs)/.test(target), `seal function imports only its seat and the wallet SDK: ${line.trim()}`);
+  }
+  const entry = fs.readFileSync(ENTRY, "utf8");
+  assert.deepEqual(importLines(ENTRY).map((l) => l.match(/["']([^"']+)["']/)[1]).sort(), ["../src/seats/midnight/lib/seal-function.mjs", "./midnight-fn-db.mjs"]);
+  assert.doesNotMatch(entry, /@midnightntwrk|MIDNIGHT_SEED|createKeystore|submitTransaction|handleMidnightAnchor/, "the entry holds no signer code");
+  assert.match(entry, /export default midnightSealFunction\(\{ sql: functionSql \}\)/);
+  const builder = fs.readFileSync(path.join(repo, "scripts/vercel-midnight-fn.mjs"), "utf8");
+  assert.match(builder, /"scripts\/midnight-seal-entry\.mjs"/, "the function is built from that entry");
 });
 
 test("only previewDeploySeal leaves preview-transfer, and no funded fallback address", () => {

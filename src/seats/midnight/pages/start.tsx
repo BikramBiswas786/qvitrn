@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { epochSeal } from "@/lib/midnight/epoch.mjs";
+import { epochSeal } from "@/seats/midnight/lib/epoch.mjs";
 import { MidnightWallet, ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "../wallet";
 
 /** Person 1 services. Each one is a browser epoch over its own statement. */

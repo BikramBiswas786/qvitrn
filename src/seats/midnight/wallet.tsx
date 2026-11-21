@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
-import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
-import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
-import { provingDecision } from "@/lib/midnight/proving.mjs";
-import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
+import { classifyWallets, connectionDecision } from "@/seats/midnight/lib/connector.mjs";
+import { createPreviewWallet } from "@/seats/midnight/lib/browser-wallet.mjs";
+import { COMMITMENT } from "@/seats/midnight/lib/commitment.mjs";
+import { provingDecision } from "@/seats/midnight/lib/proving.mjs";
+import { readProofServerUrl } from "@/seats/midnight/lib/proof-server.mjs";
 import { ProofServerPanel } from "./proof-server";
 
 const FAUCET = "https://midnight-tmnight-preview.nethermind.dev/";
