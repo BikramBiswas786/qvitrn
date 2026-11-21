@@ -145,11 +145,10 @@ function buildAnchorPayload(model: string, source: { repository?: string; decisi
     reasons: ["POLICY_ALLOW"],
     policy: "private-policy@private-policy-desk",
     sealedAt: new Date().toISOString(),
-    contract: "seal-allow.anchor",
-    publicInputs: ["deskId", "evidenceDigest"],
-    sealedBy: "approved-signer",
+    contract: "preview-deploy",
+    publicState: "this-json",
+    sealedBy: "desk-wallet",
     signerDisclosed: false,
-    contractDeployed: false,
   });
 }
 
@@ -640,7 +639,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         Permissions: contents read, pull requests write (a review only when you press Approve), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
       </p>
       <p className="mt-2 text-sm">
-        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk and this seat. Secret patch text is dropped before it is hashed. {midnightSeat ? "This Midnight desk authorizes one Preview tNIGHT self-transfer. That transfer does not carry the statement JSON. It does not write a Hedera topic or a Starknet transfer." : starknetSeat ? "This Starknet desk asks the Sepolia desk account to submit. It does not write a Hedera topic or a Midnight transfer." : "This Hedera desk writes topic records on Hedera testnet only. It does not call Midnight or Starknet. The topic receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures."}
+        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk and this seat. Secret patch text is dropped before it is hashed. {midnightSeat ? "This Midnight desk deploys one Preview contract per seal. The seal JSON is the contract state inside that transaction. It does not write a Hedera topic or a Starknet transfer." : starknetSeat ? "This Starknet desk asks the Sepolia desk account to submit. It does not write a Hedera topic or a Midnight transfer." : "This Hedera desk writes topic records on Hedera testnet only. It does not call Midnight or Starknet. The topic receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures."}
       </p>
       {status?.connected && status.account ? <DeskNotices account={status.account} seat={chain} /> : null}
       {!!repos.length && (
@@ -776,7 +775,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName(chain)} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight the browser signs the report, the app checks the roll without putting the member card in the receipt, and seal-allow.anchor would store the desk id and the evidence digest plus a nullifier. It would not store which leaf. The wallet transfer has no message field. That circuit is compiled and not deployed, so the button does not write it. A Compact commit still needs a proof server on loopback.</p>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName(chain)} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight the wallet deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction, including the desk id and the evidence digest. Hedera is not called.</p>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
@@ -787,7 +786,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         {chainTx ? (
           <div className="mt-2 break-all text-sm" data-testid="midnight-tx">
             <p>
-              {networkName(chain)} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {chain === "midnight" ? "The hash is the wallet transfer. It does not contain the desk id or the evidence digest. " : ""}{chainTx.detail}
+              {networkName(chain)} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {chain === "midnight" ? "On Midnight the seal JSON is the contract state inside this transaction. " : ""}{chainTx.detail}
             </p>
             {chainTx.payload ? (
               <pre className="mt-2 max-h-48 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]">{chainTx.payload}</pre>
@@ -861,7 +860,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
         <p className="mt-2 text-sm">
-          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {midnightSeat ? "On Midnight the signed record stays in this browser. The optional anchor is a Preview self-transfer. That transfer does not carry the statement JSON." : starknetSeat ? "On Starknet the optional anchor is a Sepolia desk-account submit. The Hedera topic is not used." : "The Hedera topic is the ordered log for this seat only. A database, when DATABASE_URL is set, is the years-long index. Writing is opt-in because the ledger is public and permanent."}
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {midnightSeat ? "On Midnight the signed record stays in this browser. The anchor deploys a Preview contract whose state is the seal JSON, so the desk id and the evidence digest are inside the transaction." : starknetSeat ? "On Starknet the optional anchor is a Sepolia desk-account submit. The Hedera topic is not used." : "The Hedera topic is the ordered log for this seat only. A database, when DATABASE_URL is set, is the years-long index. Writing is opt-in because the ledger is public and permanent."}
         </p>
         <p className="mt-2 text-sm">{archiveNote}</p>
         {archive.length === 0 ? (

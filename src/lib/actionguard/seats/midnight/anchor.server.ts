@@ -37,10 +37,10 @@ export async function anchorMidnight(input: MidnightAnchorInput): Promise<Midnig
       ...base,
       ok: true,
       dryRun: true,
-      detail: `Dry run on Midnight Preview for ${input.label}. No tNIGHT was spent. The Preview transfer would be a 1-unit self-transfer and would not carry the statement JSON (${input.payload?.length ?? 0} bytes stay off the chain).`,
+      detail: `Dry run on Midnight Preview for ${input.label}. No contract was deployed. A live press deploys a contract whose state is the seal JSON (${input.payload?.length ?? 0} bytes).`,
     };
   }
-  const moved = await previewSelfTransfer(input.units, input.dustSnapshot);
+  const moved = await previewSelfTransfer(input.units, input.dustSnapshot, input.payload);
   const extra = { dustSnapshot: moved.dustSnapshot, applied: moved.applied, target: moved.target };
   if (moved.ok && moved.hash) {
     return {
@@ -49,7 +49,7 @@ export async function anchorMidnight(input: MidnightAnchorInput): Promise<Midnig
       ok: true,
       tx: moved.hash,
       url: `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`,
-      detail: `${moved.detail} ${input.label}. The Preview transfer does not carry the statement JSON. The ${input.payload?.length ?? 0} bytes stay in this browser. Not mainnet.`,
+      detail: `${moved.detail} ${input.label}. Not mainnet.`,
     };
   }
   return {

@@ -261,6 +261,33 @@ async function saveDust(wallet: { dust?: { serializeState?: () => Promise<string
   return undefined;
 }
 
+async function deployEvidence(opened: { wallet: { currentVersion: () => unknown; balanceUnprovenTransaction: Function; signRecipe: Function; finalizeRecipe: Function; submitTransaction: Function }; keystore: { signDataAsync: (data: Uint8Array) => Promise<unknown> } }, payload: string): Promise<TransferResult> {
+  const ledger = await import("@midnightntwrk/wallet-sdk/ledger/v9");
+  const abstractions = await import("@midnightntwrk/wallet-sdk-abstractions");
+  const bytes = new TextEncoder().encode(payload);
+  const aligned = { value: [bytes], alignment: [{ tag: "atom" as const, value: { tag: "bytes" as const, length: bytes.length } }] };
+  const state = new ledger.ContractState();
+  state.data = new ledger.ChargedState(ledger.StateValue.newCell(aligned));
+  const deploy = new ledger.ContractDeploy(state);
+  const intent = ledger.Intent.new(new Date(Date.now() + 30 * 60 * 1000)).addDeploy(deploy);
+  const tx = ledger.Transaction.fromParts("preview", undefined, undefined, intent);
+  const handle = abstractions.WalletTransaction.adopt("Unproven", tx, opened.wallet.currentVersion());
+  const recipe = await opened.wallet.balanceUnprovenTransaction(handle, { ttl: new Date(Date.now() + 30 * 60 * 1000), tokenKindsToBalance: ["dust"] });
+  const signed = await opened.wallet.signRecipe(recipe, (data: Uint8Array) => opened.keystore.signDataAsync(data));
+  const finalized = await opened.wallet.finalizeRecipe(signed);
+  const sent = await opened.wallet.submitTransaction(finalized);
+  const bare = String(sent).replace(/^0x/i, "").toLowerCase();
+  const hit = await indexed(bare);
+  const hash = (hit?.hash || bare).replace(/^0x/i, "");
+  if (!/^[0-9a-f]{32,128}$/.test(hash)) return { ok: false, detail: "Midnight did not return a transaction id for the evidence deploy." };
+  return {
+    ok: true,
+    hash,
+    block: hit?.block?.height,
+    detail: `Midnight Preview deployed contract ${String(deploy.address)} at block ${hit?.block?.height ?? "?"}. The seal JSON is the contract state inside the transaction.`,
+  };
+}
+
 function dustTotal(snap: DustSnap | null): bigint {
   try {
     const reading = snap?.balance?.(new Date());
@@ -271,7 +298,7 @@ function dustTotal(snap: DustSnap | null): bigint {
   }
 }
 
-export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): Promise<TransferResult> {
+export async function previewSelfTransfer(star: bigint, dustSnapshot?: string, payload?: string): Promise<TransferResult> {
   if (star < 1n || star > 100n) return { ok: false, detail: "Midnight amount must be 1 to 100 raw units. Nothing was submitted." };
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
   if (!/^[0-9a-f]{64}$/.test(seedHex)) {
@@ -309,6 +336,12 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
         applied,
         target,
       };
+    }
+
+    if (payload && payload.length > 2) {
+      const deployed = await deployEvidence(opened, payload);
+      const next = await saveDust(opened.wallet);
+      return { ...deployed, dustSnapshot: publishCursor(next, applied), applied, target };
     }
 
     const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
