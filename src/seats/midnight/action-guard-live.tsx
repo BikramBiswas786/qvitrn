@@ -524,6 +524,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         base: analysis.baseSha || base,
         head: analysis.headSha || head,
         pullNumber: pullNumber ? Number(pullNumber) : null,
+        sealJson: chainTx?.payload || "",
       });
       setNote(String(body.detail || "Comment posted. Nothing was merged."));
     });
@@ -617,6 +618,58 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   }
 
   const allowanceOpen = Boolean(analysis?.bundleDigest) && analysis?.consensus?.decision === "PROPOSED" && analysis?.consensus?.blockMerge !== true;
+  const groups = [
+    ["security", "Secrets"],
+    ["privacy", "Personal data"],
+    ["post-quantum", "Long record"],
+    ["ai-threat", "Acts on its own"],
+  ] as const;
+  const commentSheet = analysis ? (
+    <section className="mt-4 border border-ink" data-testid="comment-sheet">
+      <div className="border-b border-ink px-4 py-3">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Comment</p>
+        <h3 className="mt-1 font-serif text-2xl">{analysis.repository || "This repository"}</h3>
+        <p className="mt-1 text-sm">{analysis.consensus?.decision || "unset"}. {analysis.read?.note}</p>
+        <p className="mt-2 break-all font-mono text-xs">Bundle {analysis.bundleDigest}</p>
+      </div>
+      <div className="grid sm:grid-cols-2">
+        {groups.map(([category, title]) => {
+          const rows = (analysis.reports ?? []).flatMap((report) => (report.findings ?? []).filter((item) => item.category === category));
+          return (
+            <div key={category} className="border-b border-line px-4 py-3 sm:odd:border-r">
+              <p className="font-mono text-xs tracking-widest text-muted uppercase">{title}</p>
+              {rows.length === 0 ? <p className="mt-1 text-sm">None in this diff.</p> : (
+                <ul className="mt-1 list-disc pl-5 text-sm">
+                  {rows.slice(0, 6).map((item) => (
+                    <li key={`${category}-${item.id}-${item.path}-${item.line ?? ""}`} className="mt-1">
+                      {item.severity} {item.id} at {item.path || "this change"}{item.line ? `:${item.line}` : ""}. {item.evidence}. {item.fix}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="border-b border-ink px-4 py-3">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Seal JSON</p>
+        {chainTx?.payload ? (
+          <pre className="mt-2 max-h-40 overflow-auto font-mono text-[10px]" data-testid="comment-seal-json">{chainTx.payload}</pre>
+        ) : (
+          <p className="mt-2 text-sm">No seal yet. Press one seal. The contract JSON is added to this comment when a transaction exists.</p>
+        )}
+        {chainTx?.tx ? <p className="mt-2 break-all font-mono text-xs"><a className="underline" href={chainTx.url}>Transaction {chainTx.tx}</a></p> : null}
+      </div>
+      <div className="flex flex-wrap gap-2 px-4 py-3">
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !status?.connected} onClick={() => void postComment()} data-testid="post-comment">
+          {busy === "comment" ? "Posting…" : "Post this comment"}
+        </button>
+        <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle} data-testid="verify-bundle">Verify this bundle</button>
+        <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
+      </div>
+      {verifyText ? <p className="px-4 pb-3 text-sm" data-testid="verify-text">{verifyText}</p> : null}
+    </section>
+  ) : null;
 
   return (
     <section className="mt-6 border border-ink bg-paper p-4" data-testid="action-guard-live">
@@ -762,9 +815,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           {busy === "merge" ? "Analyzing merge…" : "Analyze merge"}
         </button>
       </div>
-      <p className="mt-2 font-mono text-xs text-muted">
-        Analyze pull request reads the selected pull request, or the branch diff if you did not pick one. Analyze commit reads one commit against its parent. Analyze old commits reads the last 20 commit messages. Analyze merge reads a head that is not the base, and it does not merge. The result is the panel directly under these buttons. A secret path denies the report. A high or critical finding holds it. Nothing here merges.
-      </p>
+      <p className="mt-2 font-mono text-xs text-muted">The reading opens under these buttons. Nothing here merges.</p>
       {note ? <p className="mt-2 text-sm" data-testid="analyze-result-note">{note}</p> : null}
       {analysis && (
         <section ref={reportRef} className="mt-4 border border-ink p-3" data-testid="analysis-reports">
@@ -780,55 +831,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           </ul>
           <p className="mt-3 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
           <p className="mt-1 text-sm">ML-DSA-87 {analysis.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f {analysis.signature?.slhDsa?.status || "not signed"}.</p>
-          {analysis.comment ? <pre className="mt-3 max-h-64 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]" data-testid="proof-comment">{analysis.comment}</pre> : null}
-          <div className="mt-3">
-            <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !status?.connected} onClick={() => void postComment()} data-testid="post-comment">
-              {busy === "comment" ? "Posting comment…" : "Post this comment"}
-            </button>
-            <p className="mt-2 font-mono text-xs text-muted">Step 2, after the analysis. One press posts this proof. A pull request gets a review comment. A commit with no pull request gets the same proof as a check on that commit. Public and private repositories use this step. Connect GitHub first. Nothing is merged.</p>
-          </div>
-          <p className="mt-2 text-sm">Each line is one defect in this diff. A small one is a weak hash or an unpinned name. A serious one is a private key, a secret path, or code that runs whatever it is given. The decision follows the worst line. This is a pattern check, not a proof that the repository is safe.</p>
-          {([
-            ["security", "Secrets and dangerous checks"],
-            ["privacy", "Personal data"],
-            ["post-quantum", "Constructions that will not hold a long record"],
-            ["ai-threat", "Code or text that can make a tool act on its own"],
-          ] as const).map(([category, title]) => {
-            const rows = (analysis.reports ?? []).flatMap((report) => (report.findings ?? []).filter((item) => item.category === category));
-            return (
-              <div key={category} className="mt-3">
-                <p className="font-mono text-xs tracking-widest text-muted uppercase">{title}</p>
-                {rows.length === 0 ? <p className="mt-1 text-sm">None in this diff.</p> : (
-                  <ul className="mt-1 list-disc pl-5 text-sm">
-                    {rows.slice(0, 12).map((item) => (
-                      <li key={`${category}-${item.id}-${item.path}-${item.line ?? ""}`} className="mt-1">
-                        {item.severity} {item.id} at {item.path || "this change"}{item.line ? `:${item.line}` : ""}. Seen: {item.evidence}. {item.exposure && item.exposure !== "n/a" ? `Why it matters: ${item.exposure}. ` : ""}{item.fix}{item.migration ? ` Next: ${item.migration}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-          <div className="mt-3">
-            <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle} data-testid="verify-bundle">Verify this bundle</button>
-            {verifyText ? <p className="mt-2 text-sm" data-testid="verify-text">{verifyText}</p> : null}
-          </div>
-          <div className="mt-4 space-y-3" data-testid="seal-once">
-            {([
-              ["classic", "Seal classic", sealClassic],
-              ["new", "Seal new", sealNew],
-              ["both", "Seal both", sealBoth],
-              ["hybrid", "Seal hybrid", sealHybrid],
-            ] as const).map(([id, label, action]) => (
-              <div key={id} className="border border-line px-3 py-2" data-testid={`seal-${id}`}>
-                <button type="button" className={btn} disabled={!!busy} onClick={action}>{busy === id ? "Working…" : label}</button>
-                {sealOut[id] ? <p className="mt-2 text-sm">{sealOut[id]}</p> : null}
-              </div>
-            ))}
-            <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
-            <p className="font-mono text-xs text-muted">The first press enrolls one signer and proves once, then sends the seal. The receipt is the root and the nullifier. It is not inside the transaction. A second prove with the same secret is refused.</p>
-          </div>
+          {!evidence ? commentSheet : null}
           <ul className="mt-4 space-y-4">
             {(analysis.reports ?? []).map((report) => (
               <li key={report.requestId} className="list-none border-t border-line pt-3">
@@ -896,6 +899,9 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           <button type="button" className={btn} disabled={!!busy} onClick={() => void sealClassic()} data-testid="seal-classic-chain">
             {busy === "classic" ? "Asking…" : "Seal classic"}
           </button>
+          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealNew()} data-testid="seal-new-chain">
+            {busy === "new" ? "Asking…" : "Seal new"}
+          </button>
           <button type="button" className={btn} disabled={!!busy} onClick={() => void sealBoth()} data-testid="seal-both-chain">
             {busy === "both" ? "Asking…" : "Seal both"}
           </button>
@@ -906,10 +912,11 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Press one seal at a time. The first press proves membership in this tab, then deploys the same JSON contract as before. The receipt is not inside the transaction. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
-        {sealOut.classic || sealOut.both || sealOut.hybrid ? (
+        <p className="mt-2 font-mono text-xs text-muted">One seal at a time. The hash and the seal JSON are added to the comment under the decision.</p>
+        {sealOut.classic || sealOut.new || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
+            {sealOut.new ? <p data-testid="seal-new-out">{sealOut.new}</p> : null}
             {sealOut.both ? <p data-testid="seal-both-out">{sealOut.both}</p> : null}
             {sealOut.hybrid ? <p data-testid="seal-hybrid-out">{sealOut.hybrid}</p> : null}
           </div>
@@ -1009,6 +1016,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
               </li>
             ))}
           </ul>
+          {commentSheet}
         </div>
       )}
     </section>

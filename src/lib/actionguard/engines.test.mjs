@@ -123,6 +123,15 @@ test("the proof comment names the digest and the threat classes, and does not ca
   assert.equal(comment.includes("AI threat"), false);
   assert.equal(comment.includes("REAL"), false);
   assert.equal(comment.includes("BEGIN"), false);
+  const withSeal = proofComment({
+    ...result,
+    repository: "ada/ledger",
+    headSha: "abc123def456",
+    signature: { mlDsa87: { status: "verified" }, slhDsa: { status: "verified" } },
+  }, JSON.stringify({ v: "qvitrn/midnight-seal@2", chain: "midnight", network: "preview", statement: "ab".repeat(32), deskId: "ada/ledger", kind: "classic", repository: "ada/ledger", decision: "PROPOSED" }));
+  assert.match(withSeal, /Seal JSON, the contract state/);
+  assert.match(withSeal, /qvitrn\/midnight-seal@2/);
+  assert.equal(proofComment(result, "not json").includes("Seal JSON"), false);
 });
 
 test("all four produces a comparison and does not blend findings", () => {

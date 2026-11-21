@@ -673,14 +673,15 @@ async function postDeskComment(request, body, fetchImpl) {
   const provider = createGitHubProvider(held.session.token, fetchImpl);
   const decision = report.consensus?.decision || "PROPOSED";
   const pull = Number(body.pullNumber);
+  const comment = proofComment(report, body.sealJson);
   const posted = Number.isInteger(pull) && pull > 0
-    ? await provider.createReview(owner, repo, pull, { commit_id: report.headSha, event: "COMMENT", body: report.comment })
+    ? await provider.createReview(owner, repo, pull, { commit_id: report.headSha, event: "COMMENT", body: comment })
     : await provider.createCheckRun(owner, repo, {
         name: "Q-VITRN Action Guard",
         head_sha: report.headSha,
         status: "completed",
         conclusion: githubCheckConclusion(decision),
-        output: { title: `Comment — ${decision}`, summary: report.comment },
+        output: { title: `Comment — ${decision}`, summary: comment },
       });
   const where = Number.isInteger(pull) && pull > 0 ? "pull-request" : "commit";
   return json({
@@ -688,7 +689,7 @@ async function postDeskComment(request, body, fetchImpl) {
     where,
     url: posted.url,
     id: posted.id,
-    comment: report.comment,
+    comment,
     bundleDigest: report.bundleDigest,
     decision,
     detail: where === "pull-request"

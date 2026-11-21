@@ -676,7 +676,7 @@ export function analyze(model, input) {
 }
 
 /** Plain-text proof of one analysis. No patch text. The same compare keeps the same bundle digest. */
-export function proofComment(report) {
+export function proofComment(report, sealJson) {
   const seen = new Set();
   const rows = [];
   for (const engine of report?.reports || []) {
@@ -697,6 +697,7 @@ export function proofComment(report) {
   const block = (title, list, empty) => [title, ...(list.length ? list.slice(0, 12).map(line) : [empty]), list.length > 12 ? `- ${list.length - 12} further hits are in the JSON only.` : ""].filter(Boolean);
   const of = (category) => rows.filter((item) => item.category === category);
   const named = new Set(["security", "privacy", "post-quantum", "ai-threat"]);
+  const seal = sealNote(sealJson);
   return [
     "Q-VITRN Action Guard",
     `Repository: ${report?.repository || "unset"}`,
@@ -704,7 +705,6 @@ export function proofComment(report) {
     `Decision: ${report?.consensus?.decision || "unset"}`,
     `Bundle: ${report?.bundleDigest || "unset"}`,
     `Head: ${report?.headSha || "unset"}`,
-    "Each line is one defect in this diff. A small one is a weak hash or an unpinned name. A serious one is a private key, a secret path, or code that runs whatever it is given. The decision follows the worst line. This is a pattern check of the diff, not a proof that the repository is safe.",
     ...block("Secrets and dangerous checks", of("security"), "- none in this diff"),
     ...block("Personal data", of("privacy"), "- none in this diff"),
     ...block("Constructions that will not hold a long record", of("post-quantum"), "- none in this diff. No RSA, ECDSA-only signature, SHA-1, or short key was added."),
@@ -712,7 +712,33 @@ export function proofComment(report) {
     ...block("Other", rows.filter((item) => !named.has(item.category)), "- none in this diff"),
     `ML-DSA-87: ${report?.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f: ${report?.signature?.slhDsa?.status || "not signed"}.`,
     "These engines are deterministic pattern checks. They do not call a model. The same compare produces this bundle digest again.",
-    "Seal that digest on Midnight Preview. The contract state is the evidence: statement, desk, digest, and the desk signature digests.",
     "This comment does not merge. Source text is not in this comment.",
+    seal,
   ].filter(Boolean).join("\n");
+}
+
+/** The contract-state JSON, appended only when it is a Midnight seal of bounded size. */
+function sealNote(raw) {
+  if (typeof raw !== "string" || raw.length < 40 || raw.length > 2048) return "";
+  let body;
+  try { body = JSON.parse(raw); } catch { return ""; }
+  if (!body || body.v !== "qvitrn/midnight-seal@2" || body.chain !== "midnight" || body.network !== "preview") return "";
+  if (typeof body.statement !== "string" || !/^[0-9a-f]{64}$/.test(body.statement)) return "";
+  const kept = {
+    v: body.v,
+    chain: "midnight",
+    network: "preview",
+    statement: body.statement,
+    deskId: String(body.deskId || "").slice(0, 120),
+    kind: String(body.kind || "").slice(0, 40),
+    label: String(body.label || "").slice(0, 80),
+    repository: String(body.repository || "").slice(0, 140),
+    decision: String(body.decision || "").slice(0, 20),
+    head: String(body.head || "").slice(0, 64),
+    evidenceDigest: String(body.evidenceDigest || "").slice(0, 120),
+    nonce: String(body.nonce || "").slice(0, 64),
+    pq: body.pq && typeof body.pq === "object" ? body.pq : undefined,
+    signedBefore: body.signedBefore === "submit" ? "submit" : undefined,
+  };
+  return ["Seal JSON, the contract state:", "```json", JSON.stringify(kept), "```"].join("\n");
 }
