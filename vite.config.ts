@@ -213,8 +213,7 @@ export default defineConfig(({ command, isPreview }) => ({
               "fflate*",
               "bn.js*",
             ],
-            vercel: { functions: { maxDuration: 300 } },
-            vercel: { functions: { maxDuration: 300 } },
+            vercel: { functions: { maxDuration: 300, memory: 3008 } },
           }),
         ]
       : []),
