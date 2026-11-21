@@ -11,17 +11,23 @@ import { COMMITMENT_SHA256 } from "./commitment.mjs";
 export const LAYERS_VERSION = "qvitrn/midnight-layers@1";
 const STATEMENT = /^[0-9a-f]{64}$/;
 
+/** @param {unknown} value */
 export function isEpochStatement(value) {
   return STATEMENT.test(String(value || "").toLowerCase());
 }
 
 /** Exact 32 bytes commit(digest) should store for this seal. */
+/** @param {{ statement?: string; message?: string; mlDsa65?: { verified?: boolean }; slhDsaSha2_128s?: { verified?: boolean }; wots?: { verified?: boolean } }} seal */
 export function compactCommitDigest(seal) {
   const statement = String(seal?.statement || "").toLowerCase();
   if (!isEpochStatement(statement)) throw new Error("epoch statement must be 32 bytes");
   return statement;
 }
 
+/**
+ * @param {{ statement?: string; message?: string; mlDsa65?: { verified?: boolean }; slhDsaSha2_128s?: { verified?: boolean }; wots?: { verified?: boolean } }} seal
+ * @param {{ address?: string; amountRaw?: string; tx?: string; block?: number | null }} [extra]
+ */
 export function fiveLayers(seal, extra = {}) {
   const statement = compactCommitDigest(seal);
   const message = new TextEncoder().encode(String(seal.message || ""));

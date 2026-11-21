@@ -20,7 +20,7 @@ const stageLinks: Record<number, string> = {
 };
 
 function Stages() {
-  const rows = Route.useLoaderData();
+  const rows: Awaited<ReturnType<typeof runStages>> = Route.useLoaderData();
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-16">
       <header>

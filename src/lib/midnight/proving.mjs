@@ -6,6 +6,7 @@
  */
 import { isLocalProofServer } from "./proof-server.mjs";
 
+/** @param {{ hasWalletProver?: boolean; proofServerUrl?: string }} input */
 export function provingDecision({ hasWalletProver, proofServerUrl }) {
   if (hasWalletProver) {
     return {
