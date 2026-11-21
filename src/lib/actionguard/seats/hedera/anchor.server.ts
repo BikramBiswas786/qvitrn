@@ -32,6 +32,16 @@ export type HederaAnchorResult = {
   topicId?: string;
 };
 
+/**
+ * Upper bound on what one topic message may cost the desk operator, in tinybar.
+ * Recent submits on this operator charged 0.0068–0.0155 HBAR. 0.03 HBAR leaves room and
+ * stops a single press from ever offering 2 HBAR. Override with HEDERA_TOPIC_MAX_FEE_TINYBAR.
+ */
+function topicMaxFeeTinybar() {
+  const n = Number(process.env.HEDERA_TOPIC_MAX_FEE_TINYBAR || "");
+  return Number.isInteger(n) && n > 0 && n <= 100_000_000 ? n : 3_000_000;
+}
+
 function transactionUrl(id: string) {
   const [account, rest] = id.split("@");
   const [secs, nanos] = (rest || "").split(".");
@@ -65,7 +75,7 @@ export async function anchorHedera(input: HederaAnchorInput): Promise<HederaAnch
   const client = sdk.Client.forTestnet();
   try {
     client.setOperator(sdk.AccountId.fromString(op), sdk.PrivateKey.fromStringECDSA(key));
-    client.setDefaultMaxTransactionFee(new sdk.Hbar(2));
+    client.setDefaultMaxTransactionFee(sdk.Hbar.fromTinybars(topicMaxFeeTinybar()));
     const encoded = JSON.stringify(message);
     if (Buffer.byteLength(encoded, "utf8") > 1024) {
       return { ...base, ok: false, detail: "Action Guard anchor record exceeds the Hedera topic message limit." };
