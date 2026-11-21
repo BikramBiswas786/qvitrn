@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,20 +14,14 @@ rmSync(dest, { recursive: true, force: true });
 mkdirSync(dest, { recursive: true });
 cpSync(join(server, "node_modules"), join(dest, "node_modules"), { recursive: true, dereference: true });
 cpSync(join(root, "node_modules/@midnightntwrk/zkir-v3"), join(dest, "node_modules/@midnightntwrk/zkir-v3"), { recursive: true, dereference: true });
-cpSync(join(root, "node_modules/@electric-sql/pglite"), join(dest, "node_modules/@electric-sql/pglite"), { recursive: true, dereference: true });
 
-// One file: the desk handlers (session, statement, nonce, quota), the store and the wallet submit.
+// One file: the desk handlers (session, statement, nonce, quota) and the wallet submit.
 // Packages already copied into node_modules stay external; the rest is bundled.
-const migrations = {};
-for (const name of readdirSync(join(root, "migrations")).filter((file) => file.endsWith(".sql")).sort()) {
-  migrations[`/migrations/${name}`] = readFileSync(join(root, "migrations", name), "utf8");
-}
 const { build } = await import("rolldown");
 await build({
   input: join(root, "scripts/midnight-seal-entry.mjs"),
   platform: "node",
   external: [/^@midnightntwrk\//, /^rxjs(\/|$)/, /^@electric-sql\/pglite(\/|$)/, "pg-native", /^node:/],
-  transform: { define: { __QV_MIGRATIONS__: JSON.stringify(migrations) } },
   output: { file: join(dest, "index.mjs"), format: "esm", codeSplitting: false },
   logLevel: "warn",
 });
