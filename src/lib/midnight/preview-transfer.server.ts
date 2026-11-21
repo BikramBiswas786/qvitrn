@@ -109,41 +109,15 @@ async function openWallet(seedHex: string, dustSnapshot?: string) {
     },
     unshielded: async (resolved: unknown) => sdk.UnshieldedWallet(resolved as never).startWithPublicKey(publicKey),
     dust: async (resolved) => {
-      const v1 = await import("@midnightntwrk/wallet-sdk-dust-wallet/v1");
-      const v2 = await import("@midnightntwrk/wallet-sdk-dust-wallet/v2");
-      const configuration = { ...(resolved as object), skipLedgerV8DustHistory: true };
-      const probed = { ...configuration, ...dustSdk.dustWalletProbes(configuration) };
-      const parts = dustSdk.dustVariantConfigurations(probed);
-      const Wallet = dustSdk.CustomForkingDustWallet(
-        probed,
-        { builder: new v1.V1Builder().withDefaults(), configuration: parts.v1 },
-        {
-          builder: new v2.V2Builder()
-            .withDefaults()
-            .withSync(v2.SyncService.makeEventLessSyncService, v2.SyncService.makeEventLessSyncCapability)
-            .withStartAuxDefaults()
-            .withMigration(parts.migration),
-          configuration: parts.v2,
-        },
-      );
-      // Event replay snapshots cannot resume a projections wallet. Only a projections cursor is restored.
-      let cursor = dustSnapshot;
-      if (cursor) {
+      const built = dustSdk.DustWallet({ ...(resolved as object), skipLedgerV8DustHistory: true });
+      if (dustSnapshot && dustSnapshot.length > 20) {
         try {
-          const parsed = JSON.parse(cursor) as { syncKind?: string };
-          if (parsed.syncKind !== "projections") cursor = undefined;
-        } catch {
-          cursor = undefined;
-        }
-      }
-      if (cursor && cursor.length > 20) {
-        try {
-          return Wallet.restore(cursor);
+          return built.restore(dustSnapshot);
         } catch {
           /* bad cursor, start over */
         }
       }
-      return Wallet.startWithSeed(seeds.dust);
+      return built.startWithSeed(seeds.dust);
     },
   });
   await wallet.start(seeds);
@@ -198,7 +172,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
     opened = await openWallet(seedHex, dustSnapshot);
-    const deadline = Date.now() + 240_000;
+    const deadline = Date.now() + 220_000;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
       snap = await dustSnapshotOf(opened.wallet);
@@ -212,7 +186,17 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
     const applied = progress?.appliedIndex?.toString() ?? "0";
     const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
     const caughtUp = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
-    if (!caughtUp) {
+    let payable = caughtUp;
+    if (!payable) {
+      try {
+        const reading = snap?.balance?.(new Date());
+        const total = typeof reading === "bigint" ? reading : reading?.total;
+        if (typeof total === "bigint" && total > 0n) payable = true;
+      } catch {
+        /* balance is not readable until the fee tree moves */
+      }
+    }
+    if (!payable) {
       const next = await saveDust(opened.wallet);
       return {
         ok: false,
