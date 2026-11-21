@@ -286,7 +286,7 @@ async function deployEvidence(opened: { wallet: { currentVersion: () => unknown;
   const deploy = new ledger.ContractDeploy(state);
   const intent = ledger.Intent.new(new Date(Date.now() + 30 * 60 * 1000)).addDeploy(deploy);
   const tx = ledger.Transaction.fromParts("preview", undefined, undefined, intent);
-  const handle = abstractions.WalletTransaction.adopt("Unproven", tx, stamp);
+  const handle = abstractions.WalletTransaction.adopt("Unproven", tx, stamp as never);
   const recipe = await opened.wallet.balanceUnprovenTransaction(handle, { ttl: new Date(Date.now() + 30 * 60 * 1000), tokenKindsToBalance: ["dust"] });
   const signed = await opened.wallet.signRecipe(recipe, (data: Uint8Array) => opened.keystore.signDataAsync(data));
   const finalized = await opened.wallet.finalizeRecipe(signed);
