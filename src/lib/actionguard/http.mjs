@@ -8,8 +8,11 @@ import { createPrivateKey } from "node:crypto";
 import { SignJWT } from "jose";
 import { buildEvidence, checkRunPayload, evidenceDigestOf, patchDigestOf, staleReasons } from "./live.mjs";
 import { createGitHubProvider, safeName, safeRef } from "./github.mjs";
-import { cookieHeader, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
+import { cookieHeader, cookieKeyMissingInProduction, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
 import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
+import { asChain } from "./seats/ids.mjs";
+import { appCookieName, handshakeDeskCookie, legacyAppCookieName, legacyTokenCookieName, tokenCookieName } from "./seats/cookies.mjs";
+import { ACTION_GUARD_SCHEMA, LEGACY_ACTION_GUARD_SCHEMA, actionGuardTopicId } from "./seats/hedera/schema.mjs";
 import { normalizeRepo } from "./lead.mjs";
 import { analyze as runAnalysis, stampSeals } from "./engines.mjs";
 import { dealPq, signPq, verifyPq } from "./pq.mjs";
@@ -18,18 +21,7 @@ const APP_COOKIE = "ag_app";
 const STATE_COOKIE = "ag_state";
 const DESK_COOKIE = "ag_desk";
 const COOKIE_PATH = "/api/action-guard";
-
-function tokenCookieName(deskId) {
-  if (!deskId) return "ag_gh";
-  const safe = String(deskId).replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
-  return `ag_gh_${safe}`;
-}
-
-function appCookieName(deskId) {
-  const safe = String(deskId || "none").replace(/[^a-zA-Z0-9]/g, "_").slice(0, 48);
-  return `ag_app_${safe}`;
-}
-const ACTION_GUARD_TOPIC_ID = process.env.ACTION_GUARD_TOPIC_ID || "0.0.11345042";
+const ACTION_GUARD_TOPIC_ID = actionGuardTopicId();
 const seenDeliveries = new Set();
 const anchorHits = new Map();
 
@@ -72,13 +64,28 @@ function sameOrigin(request) {
   }
 }
 
-function sessionOf(request, deskId = "") {
-  const name = tokenCookieName(deskId);
-  const raw = readCookie(request.headers.get("cookie") ?? "", name);
-  const payload = openPayload(raw);
-  if (!payload?.token || !payload.exp || payload.exp <= Date.now()) return null;
-  if (deskId && payload.deskId && payload.deskId !== deskId) return null;
-  return payload;
+function parseDeskCookie(value) {
+  const raw = decodeURIComponent(value || "");
+  if (!raw) return { chain: "", deskId: "" };
+  if (raw.includes("|")) {
+    const [chain, ...rest] = raw.split("|");
+    return { chain: asChain(chain), deskId: normalizeRepo(rest.join("|")) };
+  }
+  return { chain: "", deskId: normalizeRepo(raw) };
+}
+
+function sessionOf(request, deskId = "", seat = "") {
+  const chain = asChain(seat) || asChain("hedera");
+  const names = [tokenCookieName(chain, deskId)].filter(Boolean);
+  if (chain === "hedera") names.push(legacyTokenCookieName(deskId));
+  for (const name of names) {
+    const payload = openPayload(readCookie(request.headers.get("cookie") ?? "", name));
+    if (!payload?.token || !payload.exp || payload.exp <= Date.now()) continue;
+    if (deskId && payload.deskId && payload.deskId !== deskId) continue;
+    if (payload.chain && asChain(payload.chain) !== chain) continue;
+    return { ...payload, chain };
+  }
+  return null;
 }
 
 /** @param {string | number} appId @param {string} pem */
@@ -206,7 +213,9 @@ async function handleGet(request, url, fetchImpl) {
     });
     const installationBody = await info.json().catch(() => ({}));
     const exp = Date.parse(tokenBody.expires_at ?? "") || Date.now() + 50 * 60 * 1000;
-    const bound = normalizeRepo(decodeURIComponent(readCookie(request.headers.get("cookie") ?? "", DESK_COOKIE) || ""));
+    const boundInfo = parseDeskCookie(readCookie(request.headers.get("cookie") ?? "", DESK_COOKIE) || "");
+    const bound = boundInfo.deskId;
+    const chain = boundInfo.chain || "hedera";
     if (!bound) return text("Connect GitHub from the open repository desk. This install was not bound to one repository.", 400);
     const login = installationBody.account?.login ?? "";
     const sealed = sealPayload({
@@ -215,6 +224,7 @@ async function handleGet(request, url, fetchImpl) {
       login,
       installationId: Number(installation),
       deskId: bound,
+      chain,
     });
     const appRecord = sealPayload({
       id: app.id,
@@ -223,21 +233,27 @@ async function handleGet(request, url, fetchImpl) {
       installationId: Number(installation),
       login,
       deskId: bound,
+      chain,
     });
     const maxAge = Math.max(60, Math.floor((exp - Date.now()) / 1000) - 60);
     const cookies = [
-      cookieHeader(tokenCookieName(bound), sealed, { maxAge, path: COOKIE_PATH, secure }),
-      cookieHeader(appCookieName(bound), appRecord, { maxAge: 30 * 24 * 60 * 60, path: COOKIE_PATH, secure }),
+      cookieHeader(tokenCookieName(chain, bound), sealed, { maxAge, path: COOKIE_PATH, secure }),
+      cookieHeader(appCookieName(chain, bound), appRecord, { maxAge: 30 * 24 * 60 * 60, path: COOKIE_PATH, secure }),
       cookieHeader(APP_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(DESK_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(handshakeDeskCookie(chain), "", { maxAge: 0, path: COOKIE_PATH, secure }),
     ];
-    return redirect("/action-guard/desk?connected=1", cookies);
+    return redirect(`/action-guard/desk/${chain}?connected=1`, cookies);
   }
   return text("Action Guard repository API. Connect from the Action Guard page.", 200);
 }
 
 function askedDesk(body) {
   return normalizeRepo(body?.deskId || "");
+}
+
+function askedSeat(body) {
+  return asChain(body?.seat || body?.chain || "");
 }
 
 function sessionMatches(session, body) {
@@ -250,12 +266,22 @@ function sessionMatches(session, body) {
  * A refresh mints a new token without asking the person to disconnect.
  * @param {Request} request @param {string} asked @param {typeof fetch} fetchImpl
  */
-async function ensureSession(request, asked, fetchImpl) {
-  const current = sessionOf(request, asked);
+async function ensureSession(request, asked, fetchImpl, seat) {
+  const chain = asChain(seat) || asChain("hedera");
+  const current = sessionOf(request, asked, chain);
   if (current) return { session: current, cookies: [] };
   if (!asked) return { session: null, cookies: [] };
-  const saved = openPayload(readCookie(request.headers.get("cookie") ?? "", appCookieName(asked)));
-  if (!saved?.pem || !saved?.id || !saved?.installationId || saved.deskId !== asked) return { session: null, cookies: [] };
+  const names = [appCookieName(chain, asked)];
+  if (chain === "hedera") names.push(legacyAppCookieName(asked));
+  let saved = null;
+  for (const name of names) {
+    const opened = openPayload(readCookie(request.headers.get("cookie") ?? "", name));
+    if (opened?.pem && opened?.id && opened?.installationId && opened.deskId === asked) {
+      saved = opened;
+      break;
+    }
+  }
+  if (!saved) return { session: null, cookies: [] };
   const secure = publicOrigin(request).startsWith("https:");
   try {
     const jwt = await appJwt(saved.id, saved.pem);
@@ -276,11 +302,12 @@ async function ensureSession(request, asked, fetchImpl) {
       login: saved.login ?? "",
       installationId: Number(saved.installationId),
       deskId: asked,
+      chain,
     };
     const maxAge = Math.max(60, Math.floor((exp - Date.now()) / 1000) - 30);
     return {
       session,
-      cookies: [cookieHeader(tokenCookieName(asked), sealPayload(session), { maxAge, path: COOKIE_PATH, secure })],
+      cookies: [cookieHeader(tokenCookieName(chain, asked), sealPayload(session), { maxAge, path: COOKIE_PATH, secure })],
     };
   } catch {
     return { session: null, cookies: [] };
@@ -293,7 +320,7 @@ async function handleOp(request, body, fetchImpl) {
   const origin = publicOrigin(request);
   if (body.op === "status") {
     const asked = askedDesk(body);
-    const held = await ensureSession(request, asked, fetchImpl);
+    const held = await ensureSession(request, asked, fetchImpl, askedSeat(body));
     const mine = Boolean(held.session);
     return json({
       ok: true,
@@ -315,12 +342,18 @@ async function handleOp(request, body, fetchImpl) {
     }, 200, held.cookies);
   }
   if (body.op === "connect-start") {
+    if (cookieKeyMissingInProduction()) {
+      return json({ ok: false, detail: "ACTION_GUARD_COOKIE_KEY is not set. This production deployment will not store a GitHub cookie in the clear." }, 503);
+    }
+    const chain = askedSeat(body);
+    if (!chain) return json({ ok: false, detail: "Connect GitHub from one seat. Pick Person 1, Person 2, or Person 3 first." }, 400);
     const state = newState();
     const cookies = [cookieHeader(STATE_COOKIE, state, { maxAge: 15 * 60, path: COOKIE_PATH, secure })];
     if (body.deskId != null && String(body.deskId) !== "") {
       const deskId = normalizeRepo(body.deskId);
       if (!deskId) return json({ ok: false, detail: "The desk must be a repository, written as owner/name." }, 400);
-      cookies.push(cookieHeader(DESK_COOKIE, encodeURIComponent(deskId), { maxAge: 15 * 60, path: COOKIE_PATH, secure }));
+      cookies.push(cookieHeader(DESK_COOKIE, encodeURIComponent(`${chain}|${deskId}`), { maxAge: 15 * 60, path: COOKIE_PATH, secure }));
+      cookies.push(cookieHeader(handshakeDeskCookie(chain), encodeURIComponent(deskId), { maxAge: 15 * 60, path: COOKIE_PATH, secure }));
     }
     return json({
       ok: true,
@@ -340,16 +373,19 @@ async function handleOp(request, body, fetchImpl) {
   }
   if (body.op === "disconnect") {
     const asked = askedDesk(body);
-    const session = sessionOf(request, asked);
+    const chain = askedSeat(body) || "hedera";
+    const session = sessionOf(request, asked, chain);
     if (session && asked && session.deskId !== asked) {
       return json({ ok: false, detail: "Nothing was disconnected on this desk." }, 403);
     }
+    const desk = asked || session?.deskId || "";
     const cookies = [
-      cookieHeader(tokenCookieName(asked || session?.deskId || ""), "", { maxAge: 0, path: COOKIE_PATH, secure }),
-      cookieHeader(appCookieName(asked || session?.deskId || ""), "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(tokenCookieName(chain, desk), "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(appCookieName(chain, desk), "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(APP_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(STATE_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
       cookieHeader(DESK_COOKIE, "", { maxAge: 0, path: COOKIE_PATH, secure }),
+      cookieHeader(handshakeDeskCookie(chain), "", { maxAge: 0, path: COOKIE_PATH, secure }),
     ];
     return json({ ok: true, connected: false, detail: "Disconnected on this desk only. Another desk is unchanged. GitHub may still list the app until you delete it." }, 200, cookies);
   }
@@ -361,7 +397,7 @@ async function handleOp(request, body, fetchImpl) {
   if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
   if (body.op === "approve-report") return approveReport(request, body, fetchImpl);
   const asked = askedDesk(body);
-  const held = await ensureSession(request, asked, fetchImpl);
+  const held = await ensureSession(request, asked, fetchImpl, askedSeat(body));
   if (!held.session || (asked && held.session.deskId !== asked)) {
     return json({ ok: false, connected: false, account: "", detail: "Connect GitHub on this repository desk first. No token was sent from the page." }, 401, held.cookies);
   }
@@ -416,7 +452,7 @@ async function publicRefs(body, fetchImpl) {
 
 async function analyzeDesk(request, body, fetchImpl) {
   const asked = askedDesk(body);
-  const held = await ensureSession(request, asked, fetchImpl);
+  const held = await ensureSession(request, asked, fetchImpl, askedSeat(body));
   const owner = safeName(body.owner, "Owner");
   const repo = safeName(body.repo, "Repository");
   const provider = held.session
@@ -549,7 +585,7 @@ async function publish(provider, body) {
 
 async function anchorEvidence(provider, body, session) {
   const evidence = await evaluateConnected(provider, body);
-  const anchored = await writeAnchor(evidence, deskIdForArchive(session?.login, evidence.owner, evidence.repository), { model: body.model, kind: "evaluate" });
+  const anchored = await writeAnchor(evidence, deskIdForArchive(session?.login, evidence.owner, evidence.repository, "hedera"), { model: body.model, kind: "evaluate" });
   return anchored;
 }
 
@@ -560,7 +596,8 @@ export function anchorNote(evidence, deskId = "", extra = {}) {
   const model = ["classic", "new", "both", "hybrid"].includes(extra.model) ? extra.model : "classic";
   const kind = ["evaluate", "commit", "pull-request", "merge-allowed"].includes(extra.kind) ? extra.kind : "evaluate";
   return {
-    v: "qv-action-guard-anchor@1",
+    v: ACTION_GUARD_SCHEMA,
+    chain: "hedera",
     model,
     kind,
     deskId,
@@ -616,7 +653,7 @@ async function writeAnchor(evidence, deskId = "", extra = {}) {
       createdAt: note.at,
     },
   };
-  const record = makeArchiveRecord(withChain, deskId || deskIdForArchive("", evidence.owner, evidence.repository));
+  const record = makeArchiveRecord(withChain, deskId || deskIdForArchive("", evidence.owner, evidence.repository, "hedera"));
   const saved = await saveRecord(record);
   return {
     evidence: withChain,
@@ -644,7 +681,8 @@ async function listTopic(fetchImpl, limit) {
     try {
       const raw = Buffer.from(message.message, "base64").toString("utf8");
       const note = JSON.parse(raw);
-      if (note?.v !== "qv-action-guard-anchor@1") continue;
+      if (note?.v !== ACTION_GUARD_SCHEMA && note?.v !== LEGACY_ACTION_GUARD_SCHEMA) continue;
+      if (note.chain && note.chain !== "hedera") continue;
       out.push({
         sequence: String(message.sequence_number),
         consensusTimestamp: message.consensus_timestamp,
@@ -668,9 +706,19 @@ async function listTopic(fetchImpl, limit) {
 async function listPublicArchive(body, fetchImpl) {
   const owner = safeName(body.owner, "Owner");
   const repo = safeName(body.repo, "Repository");
+  const chain = askedSeat(body);
+  if (chain && chain !== "hedera") {
+    return {
+      deskId: `${chain}:public:${owner}/${repo}`,
+      where: "this-seat",
+      zeroKnowledge: false,
+      capacity: "This seat does not read the Hedera Action Guard topic.",
+      records: [],
+    };
+  }
   const rows = await listTopic(fetchImpl, 50);
   return {
-    deskId: `public:${owner}/${repo}`,
+    deskId: `hedera:public:${owner}/${repo}`,
     where: "hedera-topic",
     zeroKnowledge: false,
     capacity: "One commit is one topic message. 100 a day is about 36 500 a year. A Merkle root can cover a day. Full patches are not stored. Category-5 signatures authenticate each record.",
@@ -679,7 +727,20 @@ async function listPublicArchive(body, fetchImpl) {
 }
 
 async function listAccountArchive(session, body, fetchImpl) {
-  const deskId = deskIdForArchive(session.login, body.owner || "", body.repo || "");
+  const chain = askedSeat(body) || "hedera";
+  const deskId = deskIdForArchive(session.login, body.owner || "", body.repo || "", chain);
+  if (chain !== "hedera") {
+    return {
+      deskId,
+      where: "this-seat",
+      databaseConfigured: false,
+      zeroKnowledge: false,
+      quantum: "Category-5 dual signature stays on this seat. The Hedera topic is not read from here.",
+      capacity: "This seat does not list Hedera Action Guard records.",
+      records: [],
+      stored: [],
+    };
+  }
   const topic = await listTopic(fetchImpl, 50);
   let database = [];
   try {
@@ -688,7 +749,8 @@ async function listAccountArchive(session, body, fetchImpl) {
   } catch {
     database = [];
   }
-  const mine = topic.filter((row) => row.deskId === deskId || (body.repo && row.repository === `${body.owner}/${body.repo}`));
+  const aliases = deskId.startsWith("hedera:") ? [deskId, deskId.slice("hedera:".length)] : [deskId];
+  const mine = topic.filter((row) => aliases.includes(row.deskId) || (body.repo && row.repository === `${body.owner}/${body.repo}` && (!row.deskId || aliases.includes(row.deskId) || !String(row.deskId).includes(":"))));
   return {
     deskId,
     where: database.length ? "database+hedera-topic" : "hedera-topic",
@@ -702,9 +764,12 @@ async function listAccountArchive(session, body, fetchImpl) {
 }
 
 async function anchorPublic(request, body, fetchImpl) {
+  if (askedSeat(body) && askedSeat(body) !== "hedera") {
+    throw Object.assign(new Error("Public topic anchors are the Person 3 desk only. This seat does not write Hedera."), { status: 403 });
+  }
   if (!allowPublicAnchor(request)) throw Object.assign(new Error("Public Hedera anchors are limited to 6 per hour from this address."), { status: 429 });
   const evidence = await evaluatePublic(body, fetchImpl);
-  return writeAnchor(evidence, deskIdForArchive("", evidence.owner, evidence.repository), { model: body.model, kind: "evaluate" });
+  return writeAnchor(evidence, deskIdForArchive("", evidence.owner, evidence.repository, "hedera"), { model: body.model, kind: "evaluate" });
 }
 
 function reviewText(evidence, kind) {
@@ -724,8 +789,15 @@ function reviewText(evidence, kind) {
 async function approveReport(request, body, fetchImpl) {
   const kind = body.kind === "pull-request" || body.kind === "merge-allowed" ? body.kind : "commit";
   const model = ["classic", "new", "both", "hybrid"].includes(body.model) ? body.model : "classic";
+  const seatChain = askedSeat(body);
+  if (seatChain !== "hedera") {
+    return json({ ok: false, detail: "Approve commit writes the Hedera topic only from the Person 3 desk. This seat does not write Hedera." }, 403);
+  }
+  if (cookieKeyMissingInProduction()) {
+    return json({ ok: false, detail: "ACTION_GUARD_COOKIE_KEY is not set. This production deployment will not write from an unencrypted desk." }, 503);
+  }
   const asked = askedDesk(body);
-  const held = await ensureSession(request, asked, fetchImpl);
+  const held = await ensureSession(request, asked, fetchImpl, seatChain);
   const evidence = held.session && body.owner && body.repo
     ? await evaluateConnected(createGitHubProvider(held.session.token, fetchImpl), body)
     : await evaluatePublic(body, fetchImpl);
@@ -743,7 +815,10 @@ async function approveReport(request, body, fetchImpl) {
       detail: "New model: Hedera was not written. The category-5 pair is made in this browser over the patch digest. It is not a merge.",
     }, 200, held.cookies);
   }
-  const deskId = asked || deskIdForArchive(held.session?.login || "", evidence.owner, evidence.repository);
+  const { consumeRailQuota } = await import("./seats/limit.server.ts");
+  const quota = await consumeRailQuota("hedera", request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown", 1);
+  if (!quota.ok) return json({ ok: false, detail: quota.detail }, 429, held.cookies);
+  const deskId = asked || deskIdForArchive(held.session?.login || "", evidence.owner, evidence.repository, "hedera");
   const anchored = await writeAnchor(evidence, deskId, { model, kind });
   let reviewDetail = "Report is on the Hedera topic. GitHub was not written.";
   let githubReview = null;

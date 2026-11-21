@@ -1,3 +1,6 @@
+import { submitSeatAnchor, type SeatRailResult } from "@/lib/actionguard/seats/session-client";
+import { clearAllOpenDesks } from "@/lib/actionguard/seats/storage.mjs";
+
 export type RailChain = "midnight" | "starknet" | "hedera";
 
 export type Seat = { id: "1" | "2" | "3"; name: string; chain: RailChain };
@@ -17,17 +20,24 @@ export type RailResult = {
   detail: string;
   tx?: string;
   url?: string;
+  dryRun?: boolean;
 };
 
 const KEY = "qvitrn-seat";
 
-export function readSeat(): Seat {
-  if (typeof localStorage === "undefined") return SEATS[0];
+export function readStoredSeatId(): Seat["id"] | null {
+  if (typeof localStorage === "undefined") return null;
   const id = localStorage.getItem(KEY);
+  return SEATS.some((seat) => seat.id === id) ? (id as Seat["id"]) : null;
+}
+
+export function readSeat(): Seat {
+  const id = readStoredSeatId();
   return SEATS.find((seat) => seat.id === id) ?? SEATS[0];
 }
 
 export function writeSeat(id: Seat["id"]) {
+  try { clearAllOpenDesks(sessionStorage); } catch { /* private mode */ }
   localStorage.setItem(KEY, id);
   window.dispatchEvent(new Event("qvitrn-seat"));
 }
@@ -38,14 +48,18 @@ export async function sha384Hex(text: string) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function postRail(input: { action: "anchor" | "swap"; kind: string; label: string; digest: string; amount?: number }): Promise<RailResult> {
+export async function postRail(input: { action: "anchor" | "swap"; kind: string; label: string; digest: string; amount?: number; live?: boolean }): Promise<RailResult> {
   const seat = readSeat();
-  const sent = await fetch("/api/rail", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...input, chain: seat.chain, seat: seat.id }),
-  });
-  const body = (await sent.json()) as RailResult;
-  if (!body.detail) body.detail = "The rail did not answer.";
-  return body;
+  const body = await submitSeatAnchor(seat.chain, { ...input, kind: input.kind, label: input.label, digest: input.digest, amount: input.amount ?? 1 }, input.live !== false);
+  return {
+    ok: Boolean(body.ok),
+    chain: seat.chain,
+    kind: input.kind,
+    seat: seat.id,
+    digest: input.digest,
+    detail: body.detail || "The rail did not answer.",
+    tx: body.tx,
+    url: body.url,
+    dryRun: body.dryRun,
+  };
 }
