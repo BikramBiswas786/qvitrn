@@ -166,6 +166,7 @@ import { Route as ApiRailSessionRouteImport } from './routes/api/rail.session'
 import { Route as ApiRailStarknetRouteImport } from './routes/api/rail.starknet'
 import { Route as ApiRailMidnightSessionRouteImport } from './routes/api/rail.midnight.session'
 import { Route as ApiRailMidnightVerifyRouteImport } from './routes/api/rail.midnight.verify'
+import { Route as ApiRailStarknetSessionRouteImport } from './routes/api/rail.starknet.session'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -952,6 +953,11 @@ const ApiRailMidnightVerifyRoute = ApiRailMidnightVerifyRouteImport.update({
   path: '/verify',
   getParentRoute: () => ApiRailMidnightRoute,
 } as any)
+const ApiRailStarknetSessionRoute = ApiRailStarknetSessionRouteImport.update({
+  id: '/session',
+  path: '/session',
+  getParentRoute: () => ApiRailStarknetRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -1107,10 +1113,11 @@ export interface FileRoutesByFullPath {
   '/api/rail/hedera': typeof ApiRailHederaRoute
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
-  '/api/rail/starknet': typeof ApiRailStarknetRoute
+  '/api/rail/starknet': typeof ApiRailStarknetRouteWithChildren
   '/action-guard/desk/': typeof ActionGuardDeskIndexRoute
   '/api/rail/midnight/session': typeof ApiRailMidnightSessionRoute
   '/api/rail/midnight/verify': typeof ApiRailMidnightVerifyRoute
+  '/api/rail/starknet/session': typeof ApiRailStarknetSessionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1265,10 +1272,11 @@ export interface FileRoutesByTo {
   '/api/rail/hedera': typeof ApiRailHederaRoute
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
-  '/api/rail/starknet': typeof ApiRailStarknetRoute
+  '/api/rail/starknet': typeof ApiRailStarknetRouteWithChildren
   '/action-guard/desk': typeof ActionGuardDeskIndexRoute
   '/api/rail/midnight/session': typeof ApiRailMidnightSessionRoute
   '/api/rail/midnight/verify': typeof ApiRailMidnightVerifyRoute
+  '/api/rail/starknet/session': typeof ApiRailStarknetSessionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1425,10 +1433,11 @@ export interface FileRoutesById {
   '/api/rail/hedera': typeof ApiRailHederaRoute
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
-  '/api/rail/starknet': typeof ApiRailStarknetRoute
+  '/api/rail/starknet': typeof ApiRailStarknetRouteWithChildren
   '/action-guard/desk/': typeof ActionGuardDeskIndexRoute
   '/api/rail/midnight/session': typeof ApiRailMidnightSessionRoute
   '/api/rail/midnight/verify': typeof ApiRailMidnightVerifyRoute
+  '/api/rail/starknet/session': typeof ApiRailStarknetSessionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1590,6 +1599,7 @@ export interface FileRouteTypes {
     | '/action-guard/desk/'
     | '/api/rail/midnight/session'
     | '/api/rail/midnight/verify'
+    | '/api/rail/starknet/session'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1748,6 +1758,7 @@ export interface FileRouteTypes {
     | '/action-guard/desk'
     | '/api/rail/midnight/session'
     | '/api/rail/midnight/verify'
+    | '/api/rail/starknet/session'
   id:
     | '__root__'
     | '/'
@@ -1907,6 +1918,7 @@ export interface FileRouteTypes {
     | '/action-guard/desk/'
     | '/api/rail/midnight/session'
     | '/api/rail/midnight/verify'
+    | '/api/rail/starknet/session'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -3159,6 +3171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRailMidnightVerifyRouteImport
       parentRoute: typeof ApiRailMidnightRoute
     }
+    '/api/rail/starknet/session': {
+      id: '/api/rail/starknet/session'
+      path: '/session'
+      fullPath: '/api/rail/starknet/session'
+      preLoaderRoute: typeof ApiRailStarknetSessionRouteImport
+      parentRoute: typeof ApiRailStarknetRoute
+    }
   }
 }
 
@@ -3196,18 +3215,30 @@ const ApiRailMidnightRouteWithChildren = ApiRailMidnightRoute._addFileChildren(
   ApiRailMidnightRouteChildren,
 )
 
+interface ApiRailStarknetRouteChildren {
+  ApiRailStarknetSessionRoute: typeof ApiRailStarknetSessionRoute
+}
+
+const ApiRailStarknetRouteChildren: ApiRailStarknetRouteChildren = {
+  ApiRailStarknetSessionRoute: ApiRailStarknetSessionRoute,
+}
+
+const ApiRailStarknetRouteWithChildren = ApiRailStarknetRoute._addFileChildren(
+  ApiRailStarknetRouteChildren,
+)
+
 interface ApiRailRouteChildren {
   ApiRailHederaRoute: typeof ApiRailHederaRoute
   ApiRailMidnightRoute: typeof ApiRailMidnightRouteWithChildren
   ApiRailSessionRoute: typeof ApiRailSessionRoute
-  ApiRailStarknetRoute: typeof ApiRailStarknetRoute
+  ApiRailStarknetRoute: typeof ApiRailStarknetRouteWithChildren
 }
 
 const ApiRailRouteChildren: ApiRailRouteChildren = {
   ApiRailHederaRoute: ApiRailHederaRoute,
   ApiRailMidnightRoute: ApiRailMidnightRouteWithChildren,
   ApiRailSessionRoute: ApiRailSessionRoute,
-  ApiRailStarknetRoute: ApiRailStarknetRoute,
+  ApiRailStarknetRoute: ApiRailStarknetRouteWithChildren,
 }
 
 const ApiRailRouteWithChildren =
