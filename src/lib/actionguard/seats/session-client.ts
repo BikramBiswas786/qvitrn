@@ -30,31 +30,16 @@ export type SeatRailResult = {
   topicId?: string;
 };
 
-async function postChain(chain: "starknet" | "hedera", input: Record<string, unknown>, live: boolean): Promise<SeatRailResult> {
-  await ensureRailSession(chain, String(input.deskId || ""));
-  const sent = await fetch(`/api/rail/${chain}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      ...input,
-      chain,
-      seat: chain === "starknet" ? "2" : "3",
-      confirm: live ? "testnet-move" : undefined,
-      dryRun: !live,
-    }),
-  });
-  const body = (await sent.json().catch(() => ({}))) as SeatRailResult;
-  if (!body.detail) body.detail = "The rail did not answer.";
-  body.chain = chain;
-  return body;
-}
-
-export function submitStarknetAnchor(input: Record<string, unknown>, live = true) {
-  return postChain("starknet", input, live);
+/**
+ * Person 2 is not served here. Its client and session live in that seat.
+ * This shared client never posts a Person 2 writer.
+ */
+export function submitPerson2Anchor(_input: Record<string, unknown>, _live = true): Promise<SeatRailResult> {
+  return Promise.resolve({ ok: false, chain: "starknet", detail: "This chain's records go through its own seat and session. Nothing was submitted." });
 }
 
 /**
- * Hedera (Person 3) is not served here: it has its own session, client and endpoints in src/lib/actionguard/seats/hedera.
+ * Hedera (Person 3) is not served here. Its session, client and endpoints live in src/lib/actionguard/seats/hedera.
  * This shared client never posts to a Hedera writer.
  */
 export function submitHederaAnchor(_input: Record<string, unknown>, _live = true): Promise<SeatRailResult> {
@@ -63,6 +48,6 @@ export function submitHederaAnchor(_input: Record<string, unknown>, _live = true
 
 /** Dispatch to exactly one chain. Never falls back to another. Midnight Preview has its own client in its seat. */
 export function submitSeatAnchor(chain: "starknet" | "hedera", input: Record<string, unknown>, live = true) {
-  if (chain === "starknet") return submitStarknetAnchor(input, live);
+  if (chain === "starknet") return submitPerson2Anchor(input, live);
   return submitHederaAnchor(input, live);
 }

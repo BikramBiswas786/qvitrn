@@ -23,11 +23,11 @@ export function StarknetShell({ children }: { children: ReactNode }) {
       nav={NAV}
       banner={
         <>
-          Person 2 · Starknet Sepolia · your signature stays in this browser · the desk account submits · not mainnet ·{" "}
+          Person 2 · Starknet Sepolia · ML-DSA-65 signs in this browser · the desk account submits · not mainnet ·{" "}
           <Link className="text-[#1a0d09] underline" to="/starknet/start">Open the steps</Link>
         </>
       }
-      footer="Person 2 · Starknet Sepolia only. ML-DSA-65 signs in this browser. The desk account submits a 1-unit transfer of its own test rail, derived from your statement; that transaction uses the desk's ordinary key. Not mainnet. provesHardware = false · qrng = false."
+      footer="Person 2 · Starknet Sepolia only. ML-DSA-65 signs in this browser. The server verifies that signature; the desk account then writes the statement and the signature binding as readable Approval events on its own test rail (no token moves). That transaction uses the desk's ordinary key. Not mainnet. provesHardware = false · qrng = false."
     >
       {children}
     </SeatFrame>

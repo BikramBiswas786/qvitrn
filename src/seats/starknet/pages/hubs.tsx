@@ -16,7 +16,7 @@ export const STARKNET_DEMOS: [string, string][] = [
 const STEPS = [
   ["1. This seat", "Person 2 is Starknet Sepolia. Nothing here is mainnet."],
   ["2. Sign", "Open Start or Seal. A fresh ML-DSA-65 key signs in this browser. Download the public seal."],
-  ["3. Anchor (optional)", "Press Anchor on Sepolia. The desk account sends 1 raw unit of its test rail to an address derived from your statement. Success is a Voyager link."],
+  ["3. Anchor (optional)", "Press Anchor on Sepolia. This browser signs the statement with ML-DSA-65, the server verifies it, and the desk account writes the statement and a hash of your browser's ML-DSA-65 signature as two readable Approval events on its Sepolia test rail. No token moves. Live writes need the Person 2 desk code. Success is a Voyager link."],
   ["4. Check", "Paste the seal into Verify. The signature is rechecked in the browser, with no wallet."],
   ["5. Limit", "This seat does not pay a faucet and does not ask you to install an extension. The Sepolia transaction is signed with the desk's ordinary key, not ML-DSA."],
 ] as const;
@@ -28,7 +28,7 @@ export function StarknetHomePage() {
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase" data-testid="home-chain">Person 2 · Starknet Sepolia · not mainnet</p>
         <h1 className="max-w-3xl font-serif text-4xl leading-[1.05] sm:text-6xl">Sign in this browser. Timestamp the statement on Sepolia.</h1>
         <p className="max-w-2xl text-lg leading-relaxed text-foam sm:text-xl">
-          Person 2 signs your file's SHA-384 with a fresh ML-DSA-65 key in this tab. If you want a public timestamp, the desk account sends a 1-unit Sepolia transfer to an address derived from the seal's statement.
+          Person 2 signs your file's SHA-384 with a fresh ML-DSA-65 key in this tab. If you want a public timestamp, this browser signs the seal's statement and the desk account writes the statement and a hash of your browser's ML-DSA-65 signature as two readable Approval events on its Sepolia test rail. No token moves.
         </p>
         <div className="flex flex-wrap gap-3" data-testid="home-ctas">
           <Link to="/starknet/seal" className="rounded-md bg-[#e85d04] px-5 py-3 font-mono text-sm text-[#1a0d09] no-underline">Seal a file</Link>
@@ -129,7 +129,7 @@ export function StarknetSwapPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-10" data-page="swap">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Person 2 · Starknet Sepolia</p>
       <h1 className="font-serif text-4xl">This seat has no token swap.</h1>
-      <p className="text-sm">The Sepolia test rail is a desk-owned contract used only for 1-unit anchors. It is not sold here. <Link className="underline" to="/starknet/rails">See its address</Link>.</p>
+      <p className="text-sm">The Sepolia test rail is a desk-owned contract used only for readable Approval-event records. It is not sold here. <Link className="underline" to="/starknet/rails">See its address</Link>.</p>
     </main>
   );
 }

@@ -9,17 +9,8 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)));
 
 const FORBIDDEN = {
   // Midnight has no folder here: its rail lives in src/lib/midnight and src/routes/api/rail.midnight*.ts.
-  starknet: [
-    /seats\/midnight/,
-    /seats\/hedera/,
-    /@hashgraph/,
-    /preview-transfer/,
-    /lib\/midnight/,
-    /MIDNIGHT_SEED/,
-    /HEDERA_OPERATOR/,
-    /anchorMidnight/,
-    /anchorHedera/,
-  ],
+  // Starknet has no folder here: its rail lives in src/seats/starknet and src/routes/api/rail.starknet*.ts
+  // (checked both ways in src/seats/starknet/boundary.test.mjs).
   hedera: [
     /seats\/midnight/,
     /seats\/starknet/,
