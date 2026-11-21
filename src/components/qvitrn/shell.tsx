@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { SeatBar } from "@/components/qvitrn/seat-bar";
 import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
-import { SeatBar, networkName, useSeat } from "@/components/qvitrn/seat-bar";
 
 type GroupId = "start" | "products" | "demos";
 
@@ -26,14 +26,10 @@ function Mark() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const seat = useSeat();
-  const network = networkName(seat.chain);
-  const hedera = seat.chain === "hedera";
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: false, demos: false });
 
   useEffect(() => {
-    document.documentElement.dataset.qvitrn = "live";
     setOpen(false);
     const g = groupFor(path);
     if (g) setGroups((prev) => (prev[g] ? prev : { ...prev, [g]: true }));
@@ -117,7 +113,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen lg:pl-72">
+    <div className="min-h-screen lg:pl-72" data-seat-shell="hedera">
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line-dark bg-night/95 px-3 backdrop-blur lg:hidden">
         <Mark />
@@ -150,23 +146,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
         <nav className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-4" aria-label="Main">
-          {top("/", "Home", "What this desk is, and what it is not")}
-          {top("/start", "Start here", seat.chain === "midnight" ? "Cut an epoch in this browser" : seat.chain === "starknet" ? "Desk submits on Sepolia" : "Connect, set up, then run")}
-          {top("/guide", "Guide", "I want to… by chain")}
-          {top("/products", "Products", "Lock, seal, verify, stamp")}
-          {top("/membership", "Membership", "Allowlist desk. Browser check. Circuit not deployed.")}
-          {top("/demos", "Demos", "One mechanism at a time")}
-          {top("/action-guard", "Action Guard", "Synthetic demo, or a repository desk")}
-          {top("/recovery", "Recovery Lab", "Local rehearsal. Not a wallet restore.")}
-          {top("/rails", "Chain rails", seat.chain === "midnight" ? "Preview rail" : seat.chain === "starknet" ? "Sepolia rail" : "Hedera testnet rail")}
-          {top("/bridge", "Post-quantum bridge", "Application-level. Not atomic. Not trustless.")}
-          {top("/evidence", "Evidence", "What is proven, and what is not")}
+          {top("/", "Home")}
           {group(
             "start",
             "Get started",
-            seat.chain === "midnight" ? "Cut an epoch here. A wallet is optional." : "Free setup in one click",
+            "Free setup in one click",
             null,
-            START.map((item) => sub(seat.chain === "midnight" && item.to === "/swap" ? { ...item, name: "Sealed intent" } : seat.chain === "midnight" && item.to === "/start" ? { ...item, name: "Open the desk" } : item)),
+            START.map((item) => sub(item)),
           )}
           {group(
             "products",
@@ -186,7 +172,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {group(
             "demos",
             "Demos",
-            seat.chain === "midnight" ? "Browser epoch on this seat" : "Try every mechanism on testnet",
+            "Try every mechanism on testnet",
             { to: "/demos", label: "All demos on one page" },
             DEMO_SECTIONS.map((s) => (
               <div key={s.title} className="mt-1">
@@ -201,36 +187,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link to="/start" className="block rounded-md bg-[#e85d04] px-3 py-2 text-center font-mono text-sm text-[#1a0d09] no-underline">
             Start free
           </Link>
-          <p className="mt-2 text-center font-mono text-[10px] text-faint" data-testid="seat-note">
-            {seat.name} · {network} · not mainnet
-          </p>
+          <p className="mt-2 text-center font-mono text-[10px] text-faint">Hedera testnet · test credit only</p>
         </div>
       </aside>
 
       <div className="flex min-h-screen flex-col">
         <p className="border-b border-[#9a3412] bg-[#e85d04] px-4 py-1.5 text-center font-mono text-[11px] text-[#1a0d09]" data-testid="onboard-bar">
-          {hedera
-            ? "Person 3 · Hedera testnet · free test credit · not yet independently audited · "
-            : seat.chain === "midnight"
-              ? "Person 1 · Midnight Preview · two NIST signatures in this browser · a transfer spends tNIGHT and does not carry the statement · not mainnet · "
-              : "Person 2 · Starknet Sepolia · the desk account submits · the signature stays in this browser · not mainnet · "}
+          Live on Hedera testnet · free test credit · not yet independently audited ·{" "}
           <Link className="text-[#1a0d09] underline" to="/start">
-            {hedera ? "Start free" : "Open the steps"}
+            Start free
           </Link>
         </p>
         <SeatBar />
         {isDemo ? (
           <p className="border-b border-line bg-panel px-4 py-2 text-center font-mono text-xs text-mist" data-testid="demo-banner">
-            {hedera
-              ? "Person 3 demo on Hedera testnet. "
-              : seat.chain === "midnight"
-                ? "Person 1 · Midnight Preview. The browser verifies ML-DSA and SLH-DSA. The button asks for a 1-unit tNIGHT self-transfer. That transfer does not carry the statement. Hedera is not called on this seat. "
-                : `${seat.name} demo anchors on ${network}. `}
-            Want the file itself protected?{" "}
+            Demo on Hedera testnet. Want the real thing for your files?{" "}
             <Link className="text-copper underline" to="/vault">
               Vault
             </Link>{" "}
-            locks it,{" "}
+            locks the file,{" "}
             <Link className="text-copper underline" to="/seal">
               Seal files
             </Link>{" "}
@@ -265,12 +240,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             ))}
           </div>
-          <p className="mx-auto mt-8 max-w-5xl font-mono text-[11px] leading-5 text-faint" data-testid="footer-chain">
-            {hedera
-              ? "Person 3 · Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false. Not mainnet."
-              : seat.chain === "midnight"
-                ? "Person 1 · Midnight Preview. The receipt is ML-DSA-87 and SLH-DSA-SHA2-256f over one statement. Preview indexes that 32-byte statement and not the file. Checking the receipt needs no wallet. Not mainnet. provesHardware = false · qrng = false."
-                : "Person 2 · Starknet Sepolia. A Run asks the desk account to submit. The post-quantum signature stays in this browser. Not mainnet. provesHardware = false · qrng = false."}
+          <p className="mx-auto mt-8 max-w-5xl font-mono text-[11px] leading-5 text-faint">
+            Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false.
           </p>
         </footer>
       </div>

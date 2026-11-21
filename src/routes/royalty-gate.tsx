@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { ROYALTY_GATE_HONESTY, type RoyaltyCheckpoint } from "@/lib/qvitrn/royalty-gate";
 import { TOPIC_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
@@ -9,9 +8,7 @@ import { QuickRun } from "@/components/qvitrn/quick-run";
 import { RoyaltyTwoWallet } from "@/components/qvitrn/two-wallet";
 import { PartyMode } from "@/components/qvitrn/party-mode";
 
-export const Route = createFileRoute("/royalty-gate")({ component: function MidnightGated() {
-    return <MidnightRoute kind="royalty-gate"><RoyaltyGatePage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/royalty-gate")({ component: RoyaltyGatePage });
 
 type ApiErr = { ok: false; detail: string };
 

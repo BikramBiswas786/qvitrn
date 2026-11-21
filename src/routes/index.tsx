@@ -1,13 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ModelSelector } from "@/components/models/model-selector";
 import { DEMOS, FEATURED, PRODUCTS } from "@/components/site/site-map";
-import { networkName, useSeat } from "@/components/qvitrn/seat-bar";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Q-VITRN · Seal your files with post-quantum proof" },
-      { name: "description", content: "Lock a file so only you can open it, or prove every byte with an ML-DSA-65 seal. Anyone can verify, even with this site offline. Testnet only." },
+      { name: "description", content: "Lock a file so only you can open it, or prove every byte on a public ledger with an ML-DSA-65 seal. Anyone can verify, even with this site offline. Live on Hedera testnet." },
     ],
   }),
   component: Home,
@@ -38,48 +37,25 @@ const uses = [
   ["AI teams", "Receipt which prompt, model and output you shipped. Put risky agent changes behind a human approval."],
 ] as const;
 
+const trust = [
+  ["ML-DSA-65", "NIST FIPS 204 post-quantum signature on every seal"],
+  ["Public ledger", "Receipts on Hedera, ordered and timestamped"],
+  ["Mirror-only verify", "Check a seal from the public mirror, no account, no call to us"],
+  ["Testnet today", "Free test credit. Not money. Not yet audited"],
+] as const;
+
 function Home() {
-  const seat = useSeat();
-  const network = networkName(seat.chain);
-  const hedera = seat.chain === "hedera";
-  const midnight = seat.chain === "midnight";
   const vault = PRODUCTS.find((p) => p.to === "/vault")!;
   const seal = PRODUCTS.find((p) => p.to === "/seal")!;
   const verify = PRODUCTS.find((p) => p.to === "/verify")!;
-  const stepsNow = hedera
-    ? steps
-    : midnight
-      ? [
-          { n: "1", title: "Pick Person 1", body: "The orange bar is the chain. These words change with it. Person 1 is Midnight Preview. Not mainnet." },
-          { n: "2", title: "Run it in this browser", body: "Open Start and press Run, or open Seal and press Cut epoch. You get a public seal. No extension is required. Membership enrolls a roll and proves once on the same seat." },
-          { n: "3", title: "A transfer is not the seal", body: "A Preview transfer spends tNIGHT. It does not carry the digest and it does not verify ML-DSA. The receipt is the file you download. Faucet funds and DUST are created in the wallet, not by this site." },
-        ]
-      : [
-          { n: "1", title: "Pick Person 2", body: "The orange bar is the chain. These words change with it. Person 2 is Starknet Sepolia. Not mainnet." },
-          { n: "2", title: "Run one action", body: "Open Start and press Run. The desk account submits on Starknet Sepolia. The post-quantum signature stays in this browser." },
-          { n: "3", title: "Check Voyager", body: "A link appears only after Sepolia lists the transaction. The post-quantum signature stays in this browser." },
-        ];
-  const trustNow = [
-    [midnight ? "Two families" : "ML-DSA-65", midnight ? "ML-DSA-65 and SLH-DSA-SHA2-128s both have to verify" : "NIST FIPS 204 post-quantum signature stays in this browser"],
-    ["Selected chain", hedera ? "Receipts on Hedera testnet, ordered and timestamped" : midnight ? "The epoch is cut in this browser. A Preview transfer is optional." : "The desk account submits on Starknet Sepolia."],
-    ["What you can check", hedera ? "Check a seal from the public mirror, no account, no call to us" : "Open the receipt link. If the indexer has no hash, there is no receipt."],
-    ["Not mainnet", hedera ? "Free test credit. Not money. Not yet audited" : "Preview or Sepolia only. Not money. Not yet audited"],
-  ] as const;
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-14 px-4 py-10 sm:px-8" data-page="home">
       {/* Hero */}
       <section className="flex flex-col gap-5" data-testid="home-hero">
-        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase" data-testid="home-chain">
-          {seat.name} · {network} · post-quantum file protection · not mainnet
-        </p>
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Post-quantum file protection · live on Hedera testnet</p>
         <h1 className="max-w-3xl font-serif text-4xl leading-[1.05] sm:text-6xl">Prove your files are untouched. Let anyone check.</h1>
         <p className="max-w-2xl text-lg leading-relaxed text-foam sm:text-xl">
-          Q-VITRN seals your files with a post-quantum signature in this browser.
-          {hedera
-            ? " Person 3 writes the receipt to Hedera testnet. Lock the file so only you can open it, or prove every byte so anyone can check it."
-            : midnight
-              ? " Person 1 signs in this browser with two families, ML-DSA-65 and SLH-DSA-SHA2-128s. That is the Midnight epoch profile. A Preview transfer can show that the desk wallet spent tNIGHT. The transfer does not carry the digest and it does not check the signatures."
-              : " Person 2 asks the desk account to submit on Starknet Sepolia. The signature stays in this browser."}
+          Q-VITRN seals your files with a post-quantum signature and writes the receipt to a public ledger. Lock the file so only you can open it, or prove every byte so anyone can check it, with no account and no need to trust us.
         </p>
         <div className="flex flex-wrap gap-3" data-testid="home-ctas">
           <Link to="/seal" className="rounded-md bg-[#e85d04] px-5 py-3 font-mono text-sm text-[#1a0d09] no-underline hover:bg-[#ff7a1a]">
@@ -93,17 +69,13 @@ function Home() {
           </Link>
         </div>
         <p className="font-mono text-xs text-mist">
-          New here?{" "}
-          <Link to="/start" className="underline">
-            {hedera ? "Get free test credit in one click" : `Run ${network} from Start`}
-          </Link>{" "}
-          · <Link to="/guide" className="underline">Steps for {seat.name}</Link>
+          New here? <Link to="/start" className="underline">Get free test credit in one click</Link> · <Link to="/guide" className="underline">See where to do what</Link>
         </p>
       </section>
 
       {/* Trust strip */}
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="home-trust">
-        {trustNow.map(([title, body]) => (
+        {trust.map(([title, body]) => (
           <div key={title} className="rounded-lg border border-line-dark bg-panel px-3 py-3">
             <p className="font-mono text-sm text-[#ffb072]">{title}</p>
             <p className="mt-1 text-xs leading-snug text-mist">{body}</p>
@@ -156,11 +128,7 @@ function Home() {
             Every file has a fingerprint: a short code worked out from every single byte. Change one letter and the fingerprint is completely different.
           </p>
           <p>
-            {midnight
-              ? "Person 1 signs that fingerprint twice: ML-DSA-65 and SLH-DSA-SHA2-128s. A fresh ML-KEM-768 wrap covers one epoch key. A one-time SHA-256 chain binds the public objects. A Preview transfer spends tNIGHT and does not carry the digest. The cut itself is not that transfer, and it is not a claim that every future attack fails."
-              : hedera
-                ? "Q-VITRN signs that fingerprint with ML-DSA-65, a signature standard NIST published for the post-quantum era, and writes it to Hedera, a public ledger where each entry gets a fixed place and time."
-                : "Q-VITRN signs that fingerprint with ML-DSA-65 in this browser. Person 2 anchors a digest on Starknet Sepolia. The signature stays here."}
+            Q-VITRN signs that fingerprint with ML-DSA-65, a signature standard NIST published for the post-quantum era, and writes it to Hedera, a public ledger where each entry gets a fixed place and time.
           </p>
           <p>
             Later, anyone can work out the fingerprint again and compare. Same fingerprint, same file. Different, and the check says so. Want the file itself kept private too? The Vault encrypts it so only your key file opens it.
@@ -173,7 +141,7 @@ function Home() {
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">How it works</p>
         <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Three steps. Seconds, not days.</h2>
         <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-          {stepsNow.map((s) => (
+          {steps.map((s) => (
             <li key={s.n} className="rounded-lg border border-line-dark bg-panel p-4">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[#e85d04] font-mono text-sm text-[#1a0d09]">{s.n}</span>
               <p className="mt-3 font-serif text-2xl text-[#ffb072]">{s.title}</p>
@@ -253,16 +221,14 @@ function Home() {
           <Link to="/demos" className="font-mono text-sm">Open all demos →</Link>
         </div>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist">
-          {midnight
-            ? "Each demo on Person 1 is an epoch over that demo's statement. Open one and press Cut epoch. The anchor is a separate Preview transfer, and only if the indexer lists it."
-            : "Escrow that needs two post-quantum approvals, receipts folded into one root, fair draws, block-header attestations and more. Each demo works with a brand-new wallet: set up once for free, then press Run."}
+          Escrow that needs two post-quantum approvals, receipts folded into one root, fair draws, block-header attestations and more. Each demo works with a brand-new wallet: set up once for free, then press Run.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {DEMOS.filter((d) => ["/escrow", "/auction2"].includes(d.to)).map((d) => (
             <Link key={d.to} to={d.to} className="rounded-lg border border-line-dark bg-panel p-4 no-underline hover:border-[#e85d04]">
-              <p className="font-mono text-[11px] tracking-widest text-mist uppercase">{midnight ? "Epoch" : d.price}</p>
+              <p className="font-mono text-[11px] tracking-widest text-mist uppercase">{d.price}</p>
               <p className="mt-1 font-serif text-2xl text-[#ffb072]">{d.name}</p>
-              <p className="mt-1 text-sm text-foam">{midnight ? "Cut a dual-family epoch over this demo. No token on this seat." : d.line}</p>
+              <p className="mt-1 text-sm text-foam">{d.line}</p>
             </Link>
           ))}
         </div>
@@ -270,20 +236,10 @@ function Home() {
 
       {/* Closing CTA */}
       <section className="flex flex-col items-start gap-3 rounded-xl bg-[#e85d04] p-6 text-[#1a0d09]" data-testid="home-cta">
-        <h2 className="font-serif text-3xl !text-[#1a0d09]">{hedera ? "Ready when you are. Setup is one click." : `${seat.name} is selected. Run on ${network}.`}</h2>
-        <p className="max-w-xl text-sm">
-          {hedera
-            ? "Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card."
-            : midnight
-              ? "Open Seal and press Cut epoch. Then Anchor. A Preview link appears only after the indexer lists the transfer."
-              : "Press Run. The desk account submits on Sepolia."}
-        </p>
-        <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">{hedera ? "Start free" : "Open Start"}</Link>
-        <p className="font-mono text-[11px]">
-          {hedera
-            ? "Hedera testnet · QVUSD is test credit, not money · no independent audit yet · the fee-paying Hedera key is still classical (ECDSA)."
-            : `${network} · not mainnet · no independent audit yet · post-quantum signature stays in the browser.`}
-        </p>
+        <h2 className="font-serif text-3xl !text-[#1a0d09]">Ready when you are. Setup is one click.</h2>
+        <p className="max-w-xl text-sm">Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card.</p>
+        <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">Start free</Link>
+        <p className="font-mono text-[11px]">Hedera testnet · QVUSD is test credit, not money · no independent audit yet · the fee-paying Hedera key is still classical (ECDSA).</p>
       </section>
     </main>
   );

@@ -1,6 +1,3 @@
-import { RailAnchor } from "@/components/qvitrn/rail-anchor";
-import { MidnightProduct } from "@/components/qvitrn/midnight-product";
-import { useSeat } from "@/components/qvitrn/seat-bar";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
@@ -29,7 +26,6 @@ function download(name: string, data: unknown) {
 }
 
 function SealPage() {
-  const seat = useSeat();
   const w = useUserWallet();
   const [files, setFiles] = useState<LeafFile[]>([]);
   const [hashing, setHashing] = useState("");
@@ -98,18 +94,11 @@ function SealPage() {
     }
   }
 
-  return seat.chain === "midnight" ? <MidnightProduct kind="seal" /> : (
+  return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="seal">
       <header>
-      <RailAnchor kind="seal" label="seal" />
-
         <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/seal@1 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Seal every byte. Let anyone prove it, even if this site is gone.</h1>
-        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-          <li className="border border-line px-3 py-2"><strong>What this page does.</strong> It fingerprints files in this browser and writes one Hedera testnet receipt.</li>
-          <li className="border border-line px-3 py-2"><strong>What you need.</strong> A connected Hedera testnet wallet and one free setup from Start.</li>
-          <li className="border border-line px-3 py-2"><strong>What you get.</strong> A topic sequence and a witness anyone can check from the mirror.</li>
-        </ul>
         <p className="mt-3 text-lg leading-relaxed">
           Up to {SEAL_MAX_FILES} files, one ML-DSA-65 (NIST FIPS 204) signature, one public receipt on Hedera. Change a single byte of any file and the check fails. Anyone can verify from the public Hedera mirror, with no account and no call to us.
         </p>

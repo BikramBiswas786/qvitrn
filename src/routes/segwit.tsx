@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState, useEffect } from "react";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { SEGWIT_HONESTY, SEGWIT_LIMITS, segwitAuthMessage, messageSha384 } from "@/lib/qvitrn/segwit";
@@ -7,9 +6,7 @@ import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/segwit")({ component: function MidnightGated() {
-    return <MidnightRoute kind="segwit"><SegwitPage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/segwit")({ component: SegwitPage });
 
 function SegwitPage() {
   const [message, setMessage] = useState("Witness for a lattice signature that does not fit in one topic message.");

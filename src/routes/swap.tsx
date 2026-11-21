@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { WalletBar, useUserWallet } from "@/components/qvitrn/quick-run";
-import { postRail, readSeat, sha384Hex, type RailResult, type Seat, SEATS } from "@/lib/rail/client";
 import { entityAddress, walletProvider } from "@/lib/qvitrn/wallet";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
 import paper from "../../public/papers/hbar-swap.json" with { type: "json" };
@@ -27,32 +26,6 @@ function SwapPage() {
   const [hash, setHash] = useState("");
   const [busy, setBusy] = useState(false);
   const amount = 1;
-  const [seat, setSeat] = useState<Seat>(SEATS[0]);
-  const [railBusy, setRailBusy] = useState(false);
-  const [rail, setRail] = useState<RailResult | null>(null);
-
-  useEffect(() => {
-    const sync = () => setSeat(readSeat());
-    sync();
-    window.addEventListener("qvitrn-seat", sync);
-    return () => window.removeEventListener("qvitrn-seat", sync);
-  }, []);
-
-  async function railSwap() {
-    setRailBusy(true);
-    setRail(null);
-    try {
-      const current = readSeat();
-      setSeat(current);
-      const digest = await sha384Hex(`swap|${current.id}|${current.chain}|${Date.now()}`);
-      setRail(await postRail({ action: "swap", kind: "swap", label: "QVUSD on " + current.chain, digest, amount: 1 }));
-    } catch {
-      setRail({ ok: false, chain: seat.chain, kind: "swap", seat: seat.id, digest: "", detail: "The desk could not reach the rail." });
-    } finally {
-      setRailBusy(false);
-    }
-  }
-
 
   useEffect(() => {
     void fetch(`${MIRROR}/accounts/${paper.contractId}/tokens?token.id=${TOKEN_ID}&limit=1`)
@@ -123,31 +96,8 @@ function SwapPage() {
     }
   }
 
-  if (seat.chain === "midnight") {
-    return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-10" data-page="swap">
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">Midnight Preview</p>
-        <h1 className="font-serif text-4xl">This seat has no token swap.</h1>
-        <ul className="grid gap-2 text-sm sm:grid-cols-3">
-          <li className="border border-line px-3 py-2"><strong>What this page does.</strong> It tells you this seat does not sell a token.</li>
-          <li className="border border-line px-3 py-2"><strong>What you need.</strong> Nothing. A Preview wallet only if you later ask for a transfer.</li>
-          <li className="border border-line px-3 py-2"><strong>What you get.</strong> The epoch tools on Seal and Membership. A transfer link only after a connected wallet sends one.</li>
-        </ul>
-        <p className="text-sm">Open Start and press Run to cut an epoch in this browser. The faucet and Generate DUST happen in Lace or 1AM, not on this page.</p>
-      </main>
-    );
-  }
-  if (seat.chain === "starknet") {
-    return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-10" data-page="swap">
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">Starknet Sepolia</p>
-        <h1 className="font-serif text-4xl">This seat has no token swap.</h1>
-        <p className="text-sm">Open Start and press Run. The desk account submits on Sepolia. This page does not sell a token.</p>
-      </main>
-    );
-  }
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10" data-page="swap">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Testnet</p>
         <h1 className="mt-2 font-serif text-4xl">Swap HBAR for QVUSD in one transaction</h1>
@@ -157,32 +107,12 @@ function SwapPage() {
           One transaction. If the contract cannot pay, the transaction reverts and the HBAR stays in the wallet.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          A receipt link is shown only after the network lists the transaction. Nothing is mainnet.{" "}
-          <Link className="underline" to="/rails">Verified hashes</Link>
-        </p>
-        <p className="mt-3 text-sm leading-relaxed text-muted">
           This is not a market and not a DEX. The rate does not move. QVUSD is not a dollar. There is no cash-out: HBAR paid in stays in the
           contract. Each address can buy at most {paper.maxQvusdPerAddress} QVUSD ({paper.maxHbarPerTx} HBAR per transaction). Contract{" "}
           <a className="underline" href={`https://hashscan.io/testnet/contract/${paper.contractId}`}>{paper.contractId}</a>
           {stock === null ? "" : ` · about ${stock.toLocaleString()} QVUSD left`}.
         </p>
       </header>
-
-      <section className="flex flex-col gap-3 border border-line p-4">
-        <h2 className="font-serif text-2xl">Swap on {seat.name}'s chain</h2>
-        <p className="text-sm">
-          Hedera writes the receipt on topic 0.0.11345042. The HBAR purchase below buys token 0.0.11345194. That purchase is one Hedera transaction.
-        </p>
-        <button type="button" className="min-h-11 w-fit bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={railBusy} onClick={() => void railSwap()}>
-          {railBusy ? "Waiting for the chain" : `Execute swap on ${seat.chain}`}
-        </button>
-        {rail ? (
-          <p className="text-sm">
-            {rail.detail}{" "}
-            {rail.ok && rail.url && rail.tx ? <a className="break-all underline" href={rail.url} target="_blank" rel="noreferrer">{rail.tx}</a> : null}
-          </p>
-        ) : null}
-      </section>
 
       <section className="flex flex-col gap-3 border border-line p-4">
         <h2 className="font-serif text-2xl">1. Connect</h2>
@@ -199,12 +129,11 @@ function SwapPage() {
         <p className="text-sm">
           If this wallet has never held QVUSD, associate token {TOKEN_ID} first. Then swap 1 HBAR for {paper.qvusdPerHbar} QVUSD.
         </p>
-        {!w.evm ? <p className="text-sm">Connect a wallet before associating or swapping. The buttons stay off until that wallet is here.</p> : null}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="min-h-11 border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={seat.chain !== "hedera" || !w.evm || busy} title={seat.chain !== "hedera" ? "Switch to Person 3, Hedera testnet" : !w.evm ? "Connect a Hedera wallet first" : "Associate QVUSD"} onClick={() => void associate()}>
+          <button type="button" className="border border-ink px-3 py-1 font-mono text-xs disabled:opacity-40" disabled={!w.evm || busy} onClick={() => void associate()}>
             Associate QVUSD
           </button>
-          <button type="button" className="min-h-11 border border-ink bg-ink px-3 py-1 font-mono text-xs text-paper disabled:opacity-40" disabled={seat.chain !== "hedera" || !w.evm || busy} title={seat.chain !== "hedera" ? "Switch to Person 3, Hedera testnet" : !w.evm ? "Connect a Hedera wallet first" : "Swap 1 HBAR"} onClick={() => void swap()}>
+          <button type="button" className="border border-ink bg-ink px-3 py-1 font-mono text-xs text-paper disabled:opacity-40" disabled={!w.evm || busy} onClick={() => void swap()}>
             Swap 1 HBAR for {paper.qvusdPerHbar} QVUSD
           </button>
         </div>

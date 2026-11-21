@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState, useEffect } from "react";
 import { TOPIC_ID, TOKEN_ID } from "@/lib/qvitrn/constants";
 import { sha384Text } from "@/lib/qvitrn/hash";
@@ -11,9 +10,7 @@ const JOBBATCH_MODES = [
   { id: "stark-mldsa-verify", label: "stark-mldsa-verify (sigs in guest)" },
 ] as const;
 
-export const Route = createFileRoute("/jobbatch")({ component: function MidnightGated() {
-    return <MidnightRoute kind="jobbatch"><JobbatchPage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/jobbatch")({ component: JobbatchPage });
 
 type ApiErr = { ok: false; detail: string };
 

@@ -1,6 +1,3 @@
-import { RailAnchor } from "@/components/qvitrn/rail-anchor";
-import { MidnightProduct } from "@/components/qvitrn/midnight-product";
-import { useSeat } from "@/components/qvitrn/seat-bar";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -51,7 +48,6 @@ function hashscanTx(id: string): string {
 }
 
 function Stamp() {
-  const seat = useSeat();
   const submit = useServerFn(anchorJob);
   const [text, setText] = useState("");
   const [title, setTitle] = useState("Document stamp");
@@ -260,9 +256,8 @@ function Stamp() {
     }
   }
 
-  return seat.chain === "midnight" ? <MidnightProduct kind="stamp" /> : (
+  return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 sm:px-8">
-      <RailAnchor kind="stamp" label="stamp" />
       <Link to="/" className="font-mono text-xs tracking-widest text-muted uppercase">
         Back to the desk
       </Link>

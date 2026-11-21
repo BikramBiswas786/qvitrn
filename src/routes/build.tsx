@@ -1,11 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { MAX_JOB_GROSS } from "@/lib/qvitrn/job";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 
-export const Route = createFileRoute("/build")({ component: function MidnightGated() {
-    return <MidnightRoute kind="build"><Build /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/build")({ component: Build });
 
 const sample = `{
   "jsonrpc": "2.0",
@@ -55,7 +52,7 @@ function Build() {
       </p>
       <pre className="ruled overflow-auto bg-paper p-4 font-mono text-xs leading-relaxed">{sample}</pre>
       <p className="text-sm leading-relaxed text-muted">
-        This does not run a quantum processor, does not verify a quantum device, and does not produce daily revenue.
+        This does not run special hardware, does not verify a hardware device, and does not produce daily income.
         The fee on a job is 150 basis points of an integer you set, floored, and only if the receipt says SUCCESS.
         This is a testnet call.
       </p>

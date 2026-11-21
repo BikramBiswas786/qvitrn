@@ -1,18 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ActionGuardPage } from "@/components/actionguard/page";
-import { RailAnchor } from "@/components/qvitrn/rail-anchor";
-import { useSeat } from "@/components/qvitrn/seat-bar";
 
 export const Route = createFileRoute("/action-guard/")({
   component: ActionGuardRoute,
 });
 
 function ActionGuardRoute() {
-  const seat = useSeat();
   return (
     <>
       <div className="mx-auto w-full max-w-5xl px-4 pt-6" data-page="action-guard">
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">Action Guard · {seat.name} · not a chain merge</p>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Action Guard · Hedera testnet</p>
         <h2 className="mt-1 font-serif text-3xl">A synthetic demo, and a separate repository desk.</h2>
         <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
           <li className="border border-line px-3 py-2">
@@ -26,16 +23,11 @@ function ActionGuardRoute() {
           </li>
         </ul>
         <p className="mt-3 text-sm">
-          GitHub checks are published only after the GitHub App is installed with check-write permission. The synthetic buttons never call GitHub.
-          {seat.chain === "midnight"
-            ? " The buttons below deploy one Midnight Preview contract per seal. The seal JSON, including the desk id and the evidence digest, is the contract state inside that transaction. Hedera is not called."
-            : seat.chain === "hedera"
-              ? " The buttons below write Hedera testnet topic 0.0.11345042. They do not approve a patch."
-              : " The buttons below are a separate testnet write. They do not approve a patch."}
+          GitHub checks are published only after the GitHub App is installed with check-write permission. The synthetic buttons never call GitHub. Your repository desk opens at{" "}
+          <Link className="underline" to="/action-guard/desk/hedera">/action-guard/desk/hedera</Link> and can write Hedera testnet topic records only when you confirm.
         </p>
-        <RailAnchor kind="action-guard" label="Action Guard digest" />
       </div>
-      <ActionGuardPage />
+      <ActionGuardPage chain="hedera" />
     </>
   );
 }

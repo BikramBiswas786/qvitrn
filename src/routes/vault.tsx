@@ -1,6 +1,3 @@
-import { RailAnchor } from "@/components/qvitrn/rail-anchor";
-import { MidnightProduct } from "@/components/qvitrn/midnight-product";
-import { useSeat } from "@/components/qvitrn/seat-bar";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useUserWallet, WalletBar } from "@/components/qvitrn/quick-run";
@@ -97,7 +94,6 @@ function writeSaved(next: SavedVault) {
 }
 
 function VaultPage() {
-  const seat = useSeat();
   const w = useUserWallet();
   const [keys, setKeys] = useState<Keys | null>(null);
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
@@ -475,11 +471,10 @@ function VaultPage() {
     }
   }
 
-  return seat.chain === "midnight" ? <MidnightProduct kind="vault" /> : (
+  return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page="vault">
-      <RailAnchor kind="vault" label="vault" />
       <header>
-        <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@2 · chain is the bar above</p>
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">q-vitrn/vault@2 · Hedera testnet</p>
         <h1 className="mt-1 font-serif text-4xl">Lock the file itself. Get the exact same bytes back whenever you need them.</h1>
         <p className="mt-3 text-lg leading-relaxed">
           Your file is encrypted in this browser with AES-256-GCM, its key wrapped by ML-KEM-768 and X25519 together, and the package signed by ML-DSA-65 and SLH-DSA. Without your key file, nobody opens it: not the host, not the ledger, not us.

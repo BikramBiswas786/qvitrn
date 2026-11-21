@@ -1,12 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { ModelSelector } from "@/components/models/model-selector";
 import { useModel } from "@/components/models/use-model";
 import { modelStatusCopy } from "@/lib/models/models.mjs";
 
-export const Route = createFileRoute("/models")({ component: function MidnightGated() {
-    return <MidnightRoute kind="models"><ModelsPage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/models")({ component: ModelsPage });
 
 const ROWS: { name: string; makes: string; checks: string; trusts: string; costs: string; gives: string }[] = [
   {

@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useEffect, useState } from "react";
 import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex, utf8 } from "@/lib/qvitrn/bytes";
@@ -8,9 +7,7 @@ import { QuickRun } from "@/components/qvitrn/quick-run";
 import { AUCTION2_HONESTY, AUCTION2_REVEAL_SCHEMA, bidCommitmentOf, type Auction2BidReveal } from "@/lib/qvitrn/auction2";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 
-export const Route = createFileRoute("/auction2")({ component: function MidnightGated() {
-    return <MidnightRoute kind="auction2"><Auction2Page /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/auction2")({ component: Auction2Page });
 
 type ApiErr = { ok: false; detail: string };
 

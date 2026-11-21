@@ -1,14 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { listSeals } from "@/lib/qvitrn/fns";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { formatMicroUsd } from "@/lib/qvitrn/royalty";
 
-export const Route = createFileRoute("/timeline")({ component: function MidnightGated() {
-    return <MidnightRoute kind="timeline"><Timeline /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/timeline")({ component: Timeline });
 
 function Timeline() {
   const load = useServerFn(listSeals);

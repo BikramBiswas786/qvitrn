@@ -1,13 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState } from "react";
 import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { MIGRATE_HONESTY } from "@/lib/qvitrn/migrate";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/migrate")({ component: function MidnightGated() {
-    return <MidnightRoute kind="migrate"><MigratePage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/migrate")({ component: MigratePage });
 
 function MigratePage() {
   const [sequence, setSequence] = useState("");

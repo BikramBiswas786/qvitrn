@@ -1,11 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/offer")({ component: function MidnightGated() {
-    return <MidnightRoute kind="offer"><Offer /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/offer")({ component: Offer });
 
 const forSale = [
   { name: "Document stamp", price: "1 QVUSD", note: "You keep the text. The topic stores SHA-384 of it." },
@@ -33,7 +30,7 @@ function Offer() {
       <QuickRun ids={["offer"]} />
       <p className="text-base leading-relaxed text-muted">
         A business can buy a seal on topic {TOPIC_ID}. Checking it is free, so the other party does not pay to read a
-        hash they were given. Nothing below is a customer, a contract, or revenue already taken.
+        hash they were given. Nothing below is a signed buyer, a contract, or income already taken.
       </p>
       <ul className="flex flex-col gap-3">
         {forSale.map((row) => (

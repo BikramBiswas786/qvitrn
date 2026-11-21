@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useMemo, useState, useEffect } from "react";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { LADDER_DEFAULT_THRESHOLD, LADDER_HONESTY, chooseRung, paymentMessageBytes, policyIdOf, type LadderRung } from "@/lib/qvitrn/ladder";
@@ -7,9 +6,7 @@ import { generateMlDsa44, generateMlDsa65, signMlDsa44 } from "@/lib/qvitrn/mlds
 import { toHex } from "@/lib/qvitrn/bytes";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/ladder")({ component: function MidnightGated() {
-    return <MidnightRoute kind="ladder"><LadderPage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/ladder")({ component: LadderPage });
 
 type ApiErr = { ok: false; detail: string };
 

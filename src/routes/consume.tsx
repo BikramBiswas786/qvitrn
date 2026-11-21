@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useCallback, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { WalletBar } from "@/components/qvitrn/wallet";
@@ -12,9 +11,7 @@ import { toHex } from "@/lib/qvitrn/bytes";
 import { formatMicroUsd, quoteRoyalty } from "@/lib/qvitrn/royalty";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/consume")({ component: function MidnightGated() {
-    return <MidnightRoute kind="consume"><Consume /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/consume")({ component: Consume });
 
 const UNITS = 1;
 const RATE = 5_000;

@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useCallback, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { WalletBar } from "@/components/qvitrn/wallet";
@@ -16,9 +15,7 @@ import { signPayment } from "@/lib/qvitrn/wallet";
 import { transferAuthorizationMessage } from "@/lib/qvitrn/payer";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/batch")({ component: function MidnightGated() {
-    return <MidnightRoute kind="batch"><Batch /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/batch")({ component: Batch });
 
 const UNITS = 1;
 const RATE = 20_000;

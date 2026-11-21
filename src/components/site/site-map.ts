@@ -21,7 +21,6 @@ export type Section = { title: string; blurb: string; items: Entry[] };
 
 export const START: Entry[] = [
   { to: "/start", name: "Free setup", line: "Connect a wallet and get free test credit in one click. Then every service is one button away.", price: "Free", guide: "start", badge: "Step 1" },
-  { to: "/bridge", name: "Post-quantum bridge", line: "Seal one intent and record it on Midnight, Starknet, and Hedera. The three test units stay different.", price: "Testnet", guide: "rails" },
   { to: "/swap", name: "Get QVUSD", line: "Already have testnet HBAR? Swap 1 HBAR for 50 QVUSD of test credit in a single transaction.", price: "1 HBAR → 50 QVUSD", guide: "swap" },
 ];
 
@@ -49,7 +48,6 @@ export const PRODUCT_SECTIONS: Section[] = [
     blurb: "Pick the kind of proof you hand over, and look up what an account has sealed.",
     items: [
       { to: "/models", name: "Seal models", line: "Classic, New, Both or Hybrid: pick the proof you want. Classic stays the default.", price: "Free", guide: "models", badge: "Free" },
-      { to: "/membership", name: "Membership", line: "Enroll an allowlist, prove once, and hand your checker a pack it can recompute. The circuit source is published. Preview has not checked the proof.", price: "Free", guide: "membership", badge: "Preview source" },
       { to: "/timeline", name: "Account timeline", line: "See the latest seals on the public topic that name an account.", price: "Free", guide: "timeline", badge: "Free" },
       { to: "/card", name: "Key card", line: "Make a post-quantum ML-DSA-65 key in your browser. The secret never leaves the page.", price: "Free", guide: "card", badge: "Free" },
       { to: "/build", name: "Developer API", line: "Record and verify AI job receipts from your own code over one JSON-RPC endpoint.", price: "1 QVUSD per receipt", guide: "build" },
@@ -144,7 +142,6 @@ export const FOOTER: { title: string; links: FooterLink[] }[] = [
   {
     title: "Learn",
     links: [
-      { label: "Portable receipt", to: "/receipt" },
       { label: "Guide", to: "/guide" },
       { label: "Why post-quantum", to: "/why" },
       { label: "How the seal works", to: "/method" },

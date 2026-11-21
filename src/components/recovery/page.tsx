@@ -33,7 +33,8 @@ function signerNote(assurance?: string) {
     : "Signer check: self-consistent only. The envelope keys came with the pack, and no pinned record was checked.";
 }
 
-export function RecoveryPage() {
+/** `models` shows the Classic/New/Both/Hybrid panel. Classic and Hybrid read the Hedera mirror, so only the Hedera face shows it. */
+export function RecoveryPage({ models = true }: { models?: boolean } = {}) {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -401,9 +402,9 @@ export function RecoveryPage() {
       <h1 className="mt-2 font-serif text-4xl">Lose a key, not your records: rehearse recovery before you need it.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug">
         Run a full guardian recovery end to end and walk away with a report. All crypto runs in this browser: the server never receives the file, the DEK, or a guardian share.
-        Generated keys and role notes can be stored in this browser. You can download the report, the public pack, and the trust root. This rehearsal does not recover a Midnight seed and does not move funds.
+        Generated keys and role notes can be stored in this browser. You can download the report, the public pack, and the trust root. This rehearsal does not recover a wallet seed and does not move funds.
       </p>
-      <ModelPanel where="recovery" />
+      {models ? <ModelPanel where="recovery" /> : null}
       <p className="mt-2 max-w-2xl font-mono text-xs">SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER.</p>
       <p className="mt-3 font-mono text-xs">
         Rehearsal tenant: rehearsal-testnet-local. Live provider: none. Paid pilot: no.{" "}

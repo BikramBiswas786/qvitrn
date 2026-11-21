@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useMemo, useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { checkRollup, postRollup } from "@/lib/qvitrn/fns";
@@ -7,9 +6,7 @@ import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/rollup")({ component: function MidnightGated() {
-    return <MidnightRoute kind="rollup"><Rollup /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/rollup")({ component: Rollup });
 
 const STAGES = [
   ["1", "Gateway", "Hourly caps are live. The operator key is still an environment variable, not a hardware module. Transfers are still minted by the operator."],

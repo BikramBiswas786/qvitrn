@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useState, useEffect } from "react";
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { TTHRESHOLD_HONESTY, type ThresholdLevel } from "@/lib/qvitrn/tthreshold";
@@ -7,9 +6,7 @@ import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { FileVault } from "@/components/qvitrn/file-vault";
 
-export const Route = createFileRoute("/tthreshold")({ component: function MidnightGated() {
-    return <MidnightRoute kind="tthreshold"><TthresholdPage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/tthreshold")({ component: TthresholdPage });
 
 type ApiErr = { ok: false; detail: string };
 

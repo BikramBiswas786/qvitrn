@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useMemo, useState, useEffect } from "react";
 import { generateMlDsa65, signMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
@@ -13,9 +12,7 @@ import {
 import { TOKEN_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { QuickRun, useConnectedAccount } from "@/components/qvitrn/quick-run";
 
-export const Route = createFileRoute("/tescrow")({ component: function MidnightGated() {
-    return <MidnightRoute kind="tescrow"><TescrowPage /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/tescrow")({ component: TescrowPage });
 
 type PartyLocal = TescrowParty & { secretKey?: Uint8Array };
 

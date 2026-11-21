@@ -1,14 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { MidnightRoute } from "@/components/qvitrn/midnight-route";
 import { useCallback, useState } from "react";
 import { WalletBar } from "@/components/qvitrn/wallet";
 import { QuickRun } from "@/components/qvitrn/quick-run";
 import { ProductStrip } from "@/components/qvitrn/product-strip";
 import { FileVault } from "@/components/qvitrn/file-vault";
 
-export const Route = createFileRoute("/escrow")({ component: function MidnightGated() {
-    return <MidnightRoute kind="escrow"><Escrow /></MidnightRoute>;
-  } });
+export const Route = createFileRoute("/escrow")({ component: Escrow });
 
 const CAGE = "0.0.11357853";
 const DEFAULT_SCHEDULE = "0.0.11358624";
