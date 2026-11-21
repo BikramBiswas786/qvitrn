@@ -360,14 +360,19 @@ export async function previewSelfTransfer(star: bigint, payload?: string): Promi
     }
 
     const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
+    // Re-parse the keystore's own bech32m string with the address module imported here. The bundled
+    // wallet SDK can carry its own copy of the address classes, and decoding across copies fails.
     let receiverAddress;
+    let addressError = "";
     try {
       const bech = opened.keystore.getBech32Address();
-      if (bech && typeof bech.decode === "function") {
-        receiverAddress = bech.decode(addresses.UnshieldedAddress, "preview");
-      }
-    } catch { /* fall through */ }
-    if (!receiverAddress) throw new Error("The desk keystore did not give an unshielded Preview address. Nothing was submitted.");
+      const text = typeof bech === "string" ? bech : String((bech as { asString?: () => string }).asString?.() ?? bech);
+      if (!text.startsWith("mn_addr_preview")) throw new Error("not a Preview unshielded address");
+      receiverAddress = addresses.MidnightBech32m.parse(text).decode(addresses.UnshieldedAddress, "preview");
+    } catch (error) {
+      addressError = error instanceof Error ? error.message.slice(0, 120) : "unknown";
+    }
+    if (!receiverAddress) throw new Error(`The desk keystore did not give an unshielded Preview address (${addressError || "empty"}). Nothing was submitted.`);
 
     const coinsReady = await (async () => {
       const rx = await import("rxjs");
