@@ -132,6 +132,9 @@ test("the proof comment names the digest and the threat classes, and does not ca
   assert.match(withSeal, /Seal JSON, the contract state/);
   assert.match(withSeal, /qvitrn\/midnight-seal@2/);
   assert.equal(proofComment(result, "not json").includes("Seal JSON"), false);
+  const marked = proofComment(result, "", "ab".repeat(32));
+  assert.match(marked, /https:\/\/midnight-preview\.subscan\.io\/extrinsic\/0xabababababababababababababababababababababababababababababababab/);
+  assert.equal(proofComment(result, "", "nope").includes("subscan"), false);
 });
 
 test("all four produces a comparison and does not blend findings", () => {

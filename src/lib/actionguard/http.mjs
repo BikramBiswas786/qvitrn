@@ -673,7 +673,7 @@ async function postDeskComment(request, body, fetchImpl) {
   const provider = createGitHubProvider(held.session.token, fetchImpl);
   const decision = report.consensus?.decision || "PROPOSED";
   const pull = Number(body.pullNumber);
-  const comment = proofComment(report, body.sealJson);
+  const comment = proofComment(report, body.sealJson, body.tx);
   const posted = Number.isInteger(pull) && pull > 0
     ? await provider.createReview(owner, repo, pull, { commit_id: report.headSha, event: "COMMENT", body: comment })
     : await provider.createCheckRun(owner, repo, {

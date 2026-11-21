@@ -168,6 +168,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
   const [chainTx, setChainTx] = useState<{ tx?: string; url?: string; statement: string; detail: string; payload?: string; signatures?: { mlDsa87: string; slhDsa: string } } | null>(null);
+  const [sealRecords, setSealRecords] = useState<Record<string, { tx?: string; url?: string; statement: string; detail: string; payload?: string }>>({});
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -279,6 +280,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       setAnalysis(report);
       setVerifyText("");
       setSealOut({});
+      setSealRecords({});
       const count = report.reports?.length ?? 0;
       const gate = report.consensus?.blockMerge ? "Gate held. Allow merge stays off." : "Gate clear. This is not a merge.";
       const agree = report.comparison?.agreement;
@@ -290,6 +292,14 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
 
   function writeSeal(id: "classic" | "new" | "both" | "hybrid", paragraph: string) {
     setSealOut((current) => ({ ...current, [id]: paragraph }));
+  }
+
+  function rememberSeal(id: string, sent: Sent, statement: string) {
+    const record = { tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload };
+    setChainTx({ ...record, signatures: sent.signatures });
+    if (id === "on-chain" || id === "classic" || id === "new" || id === "both" || id === "hybrid") {
+      setSealRecords((current) => ({ ...current, [id]: record }));
+    }
   }
 
   function clip(value: unknown, size = 20) {
@@ -408,7 +418,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       const source = sourceOf("classic");
       const sent = await submitSelected("classic", source);
       const statement = sent.statement;
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      rememberSeal("classic", sent, statement);
       writeSeal("classic", `Classic for ${source.repository || "this desk"}, decision ${source.decision || "unset"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`);
     });
   }
@@ -422,7 +432,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       const source = sourceOf("new");
       const sent = await submitSelected("new", source);
       const statement = sent.statement;
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      rememberSeal("new", sent, statement);
       const reports = analysis.reports || [];
       const inv = reports.find((r) => r.model === "inventory");
       writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${pairNote(sent)}`);
@@ -434,7 +444,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       const source = sourceOf("both");
       const sent = await submitSelected("both", source);
       const statement = sent.statement;
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      rememberSeal("both", sent, statement);
       const signedNote = pairNote(sent);
       writeSeal("both", `Both for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
     });
@@ -445,7 +455,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       const source = sourceOf("hybrid");
       const sent = await submitSelected("hybrid", source);
       const statement = sent.statement;
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      rememberSeal("hybrid", sent, statement);
       const signedNote = pairNote(sent);
       writeSeal("hybrid", `Hybrid for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
     });
@@ -456,7 +466,9 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       const source = sourceOf("everything");
       const sent = await submitSelected("everything", source);
       const statement = sent.statement;
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      rememberSeal("classic", sent, statement);
+      rememberSeal("both", sent, statement);
+      rememberSeal("hybrid", sent, statement);
       const line = `Everything for ${source.repository || "this desk"}. One chain record covers classic, both, and hybrid. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`;
       writeSeal("classic", line);
       writeSeal("both", line);
@@ -504,7 +516,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     });
   }
 
-  async function postComment() {
+  async function postComment(id = "latest") {
     if (!analysis?.bundleDigest || !analysis.repository) {
       setNote("Analyze first. The comment is the proof of that read. Nothing was posted.");
       return;
@@ -513,8 +525,9 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       setNote("Connect GitHub on this desk. A public repository and a private repository use the same comment. Nothing was posted.");
       return;
     }
+    const record = id === "latest" ? chainTx : sealRecords[id];
     const [owner, repo] = analysis.repository.split("/");
-    await run("comment", async () => {
+    await run(id === "latest" ? "comment" : `comment-${id}`, async () => {
       const body = await call({
         op: "post-comment",
         kind: analysis.read?.kind || "commit",
@@ -524,7 +537,8 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         base: analysis.baseSha || base,
         head: analysis.headSha || head,
         pullNumber: pullNumber ? Number(pullNumber) : null,
-        sealJson: chainTx?.payload || "",
+        sealJson: record?.payload || "",
+        tx: record?.tx || "",
       });
       setNote(String(body.detail || "Comment posted. Nothing was merged."));
     });
@@ -591,7 +605,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     await run("seat-onchain", async () => {
       const sent = await submitSelected(label, source);
       const statement = sent.statement;
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload: sent.payload, signatures: sent.signatures });
+      rememberSeal(label === "on-chain" ? "on-chain" : label, sent, statement);
       setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. No other chain was called.${pairNote(sent)}` : `Midnight Preview did not produce a transaction. ${sent.detail}`);
     });
   }
@@ -912,25 +926,46 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">One seal at a time. The hash and the seal JSON are added to the comment under the decision.</p>
-        {sealOut.classic || sealOut.new || sealOut.both || sealOut.hybrid ? (
-          <div className="mt-2 space-y-1 text-sm">
-            {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
-            {sealOut.new ? <p data-testid="seal-new-out">{sealOut.new}</p> : null}
-            {sealOut.both ? <p data-testid="seal-both-out">{sealOut.both}</p> : null}
-            {sealOut.hybrid ? <p data-testid="seal-hybrid-out">{sealOut.hybrid}</p> : null}
-          </div>
-        ) : null}
-        {chainTx ? (
-          <div className="mt-2 break-all text-sm" data-testid="seat-tx">
-            <p>
-              {networkName("midnight")} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {"On Midnight the seal JSON is the contract state inside this transaction. "}{chainTx.detail}
-            </p>
-            {chainTx.payload ? (
-              <pre className="mt-2 max-h-48 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]">{chainTx.payload}</pre>
-            ) : null}
-          </div>
-        ) : null}
+        <p className="mt-2 font-mono text-xs text-muted">One seal at a time. Each result keeps its own transaction and JSON, and its own comment.</p>
+        {([
+          ["on-chain", "On-chain Midnight Preview"],
+          ["classic", "Classic"],
+          ["new", "New"],
+          ["both", "Both"],
+          ["hybrid", "Hybrid"],
+        ] as const).map(([id, title]) => {
+          const record = sealRecords[id];
+          const paragraph = id === "on-chain" ? "" : sealOut[id];
+          if (!record && !paragraph) return null;
+          return (
+            <article key={id} className="mt-3 border border-line p-3" data-testid={`seal-card-${id}`}>
+              <p className="font-mono text-xs tracking-widest text-muted uppercase">{title}</p>
+              {paragraph ? <p className="mt-2 text-sm" data-testid={id === "on-chain" ? undefined : `seal-${id}-out`}>{paragraph}</p> : null}
+              {analysis ? (
+                <ul className="mt-2 space-y-1 text-sm">
+                  {groups.map(([category, name]) => {
+                    const rows = (analysis.reports ?? []).flatMap((report) => (report.findings ?? []).filter((item) => item.category === category));
+                    return (
+                      <li key={`${id}-${category}`}>
+                        {name}: {rows.length === 0 ? "none in this diff." : rows.slice(0, 3).map((item) => `${item.severity} ${item.id} at ${item.path || "this change"}${item.line ? `:${item.line}` : ""}`).join("; ")}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="mt-2 text-sm">No reading yet. Analyze first, then this comment can name the defects.</p>}
+              {record?.tx ? (
+                <p className="mt-2 break-all text-sm" data-testid={record.tx === chainTx?.tx ? "seat-tx" : undefined}>
+                  <a className="underline" href={record.url || `https://midnight-preview.subscan.io/extrinsic/0x${record.tx}`}>Transaction {record.tx}</a>
+                  {record.statement ? `. Statement ${record.statement}.` : ""}
+                </p>
+              ) : null}
+              {record?.payload ? <pre className="mt-2 max-h-40 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]">{record.payload}</pre> : null}
+              <button type="button" className={`${btn} mt-3 bg-ink text-paper`} disabled={!!busy || !status?.connected || !record?.payload} onClick={() => void postComment(id)} data-testid={`post-comment-${id}`}>
+                {busy === `comment-${id}` ? "Posting…" : "Post this comment"}
+              </button>
+            </article>
+          );
+        })}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !allowanceOpen} onClick={() => approve("commit")}>

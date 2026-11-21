@@ -676,7 +676,7 @@ export function analyze(model, input) {
 }
 
 /** Plain-text proof of one analysis. No patch text. The same compare keeps the same bundle digest. */
-export function proofComment(report, sealJson) {
+export function proofComment(report, sealJson, tx) {
   const seen = new Set();
   const rows = [];
   for (const engine of report?.reports || []) {
@@ -714,7 +714,14 @@ export function proofComment(report, sealJson) {
     "These engines are deterministic pattern checks. They do not call a model. The same compare produces this bundle digest again.",
     "This comment does not merge. Source text is not in this comment.",
     seal,
+    txLine(tx),
   ].filter(Boolean).join("\n");
+}
+
+function txLine(tx) {
+  const bare = String(tx || "").replace(/^0x/i, "").toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(bare)) return "";
+  return `Midnight Preview transaction: https://midnight-preview.subscan.io/extrinsic/0x${bare}`;
 }
 
 /** The contract-state JSON, appended only when it is a Midnight seal of bounded size. */
