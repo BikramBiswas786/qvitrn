@@ -691,6 +691,7 @@ export const MIDNIGHT_TX_NOTE = [
   "A later reader can open the hash and see the same JSON. The statement in the JSON is the 32-byte digest of that record. If it matches the statement on the page, the comment and the chain are the same seal.",
   "What to do with it:",
   "Open the transaction link. Check the statement in the JSON against the statement on the page. Keep the hash with the review. A hash is not an approval to merge. Merge only if the decision is PROPOSED and a person still agrees.",
+  "In that JSON, key is the SHA-256 of a public key and sig is the SHA-384 of a signature. A private key and a seed are not written here.",
 ].join("\n");
 
 /** Plain-text proof of one analysis. No patch text. The same compare keeps the same bundle digest. */
@@ -763,8 +764,23 @@ function sealNote(raw) {
     head: String(body.head || "").slice(0, 64),
     evidenceDigest: String(body.evidenceDigest || "").slice(0, 120),
     nonce: String(body.nonce || "").slice(0, 64),
-    pq: body.pq && typeof body.pq === "object" ? body.pq : undefined,
+    pq: publishedFingerprints(body.pq),
     signedBefore: body.signedBefore === "submit" ? "submit" : undefined,
   };
   return ["Seal JSON, the contract state:", "```json", JSON.stringify(kept), "```"].join("\n");
+}
+
+/** A private key, a seed, or a full signature does not fit these lengths, so it is dropped. */
+function publishedFingerprints(pq) {
+  if (!pq || typeof pq !== "object") return undefined;
+  const half = (value) => {
+    if (!value || typeof value !== "object") return null;
+    if (typeof value.key !== "string" || !/^[0-9a-f]{64}$/.test(value.key)) return null;
+    if (typeof value.sig !== "string" || !/^[0-9a-f]{96}$/.test(value.sig)) return null;
+    return { key: value.key, sig: value.sig };
+  };
+  const mlDsa87 = half(pq.mlDsa87);
+  const slhDsa = half(pq.slhDsa);
+  if (!mlDsa87 || !slhDsa) return undefined;
+  return { mlDsa87, slhDsa };
 }

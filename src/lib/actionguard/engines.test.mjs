@@ -131,6 +131,13 @@ test("the proof comment names the digest and the threat classes, and does not ca
   }, JSON.stringify({ v: "qvitrn/midnight-seal@2", chain: "midnight", network: "preview", statement: "ab".repeat(32), deskId: "ada/ledger", kind: "classic", repository: "ada/ledger", decision: "PROPOSED" }));
   assert.match(withSeal, /Seal JSON, the contract state/);
   assert.match(withSeal, /qvitrn\/midnight-seal@2/);
+  assert.match(withSeal, /SHA-256 of a public key/);
+  const poisoned = proofComment(result, JSON.stringify({
+    v: "qvitrn/midnight-seal@2", chain: "midnight", network: "preview", statement: "ab".repeat(32),
+    pq: { mlDsa87: { key: "aa".repeat(32), sig: "BEGIN PRIVATE KEY" }, slhDsa: { key: "bb".repeat(32), sig: "cc".repeat(48) } },
+  }));
+  assert.equal(poisoned.includes("BEGIN"), false);
+  assert.equal(poisoned.includes("aa".repeat(32)), false);
   assert.equal(proofComment(result, "not json").includes("Seal JSON"), false);
   const marked = proofComment(result, "", "ab".repeat(32));
   assert.match(marked, /https:\/\/midnight-preview\.subscan\.io\/extrinsic\/0xabababababababababababababababababababababababababababababababab/);
