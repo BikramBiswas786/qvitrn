@@ -1,65 +1,40 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { SEATS, readSeat, readStoredSeatId, writeSeat, type Seat } from "@/lib/rail/client";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { SEAT_INFO, SEAT_ORDER, seatFromPath, type SeatChain, type SeatInfo } from "@/lib/seats/route";
 
-export function networkName(chain: Seat["chain"]) {
-  if (chain === "midnight") return "Midnight Preview";
-  if (chain === "starknet") return "Starknet Sepolia";
-  return "Hedera testnet";
+export function networkName(chain: SeatChain) {
+  return SEAT_INFO[chain].network;
 }
 
-export function useSeatReady(): { seat: Seat; ready: boolean } {
-  const [ready, setReady] = useState(false);
-  const [seat, setSeat] = useState<Seat>(SEATS[0]);
-  useEffect(() => {
-    const sync = () => {
-      setSeat(readSeat());
-      setReady(true);
-    };
-    sync();
-    window.addEventListener("qvitrn-seat", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("qvitrn-seat", sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-  return { seat, ready: ready || Boolean(readStoredSeatId()) };
-}
-
-export function useSeat(): Seat {
-  return useSeatReady().seat;
-}
-
-export function SeatBar() {
-  const { seat } = useSeatReady();
-  const navigate = useNavigate();
+/** The seat of the page being shown. It comes from the address, so it is the same on the server and in the browser. */
+export function useSeat(): SeatInfo {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return SEAT_INFO[seatFromPath(pathname)];
+}
 
-  function choose(id: Seat["id"]) {
-    const next = SEATS.find((item) => item.id === id) ?? SEATS[0];
-    writeSeat(id);
-    if (pathname.startsWith("/action-guard/desk")) {
-      void navigate({ to: "/action-guard/desk/$chain", params: { chain: next.chain } });
-    }
-  }
-
+/** Three doors. Each one opens a separate desk at its own address. Nothing is stored. */
+export function SeatBar() {
+  const seat = useSeat();
   return (
-    <div className="border-b border-line-dark bg-[#0d1513] px-3 py-2" data-testid="seat-bar">
-      <p className="font-mono text-[10px] tracking-widest text-mist uppercase">Three people. Midnight first. Not mainnet. Writing on this page follows the person you pick.</p>
+    <nav className="border-b border-line-dark bg-[#0d1513] px-3 py-2" data-testid="seat-bar" aria-label="Seats">
+      <p className="font-mono text-[10px] tracking-widest text-mist uppercase">Three separate desks. Each one writes only its own testnet. Not mainnet.</p>
       <div className="mt-1 flex flex-wrap gap-2">
-        {SEATS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => choose(item.id)}
-            className={`min-h-11 rounded-md border px-3 py-1 text-left ${seat.id === item.id ? "border-[#e85d04] bg-[#e85d04] text-[#1a0d09]" : "border-line-dark text-foam"}`}
-          >
-            <span className="block font-serif text-sm leading-tight">{item.name}</span>
-            <span className="block font-mono text-[10px]">{networkName(item.chain)}</span>
-          </button>
-        ))}
+        {SEAT_ORDER.map((chain) => {
+          const item = SEAT_INFO[chain];
+          const on = seat.chain === chain;
+          return (
+            <Link
+              key={chain}
+              to={item.home}
+              data-seat-link={chain}
+              aria-current={on ? "page" : undefined}
+              className={`min-h-11 rounded-md border px-3 py-1 text-left no-underline ${on ? "border-[#e85d04] bg-[#e85d04] text-[#1a0d09]" : "border-line-dark text-foam"}`}
+            >
+              <span className="block font-serif text-sm leading-tight">{item.name}</span>
+              <span className="block font-mono text-[10px]">{item.network}</span>
+            </Link>
+          );
+        })}
       </div>
-    </div>
+    </nav>
   );
 }
