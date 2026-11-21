@@ -17,7 +17,7 @@ import {
 import { midnightDeskKeys, signMidnightStatement, verifyMidnightStatement } from "./desk-keys.mjs";
 import { midnightPqSeeds } from "./desk-config.mjs";
 import { handleMidnightAnchor, handleMidnightKeys, handleMidnightSession, handleMidnightVerify, resetMidnightKeyCache } from "./desk-http.mjs";
-import { resetMidnightMemory, takeMidnightWrite, useMidnightNonce, MIDNIGHT_IP_WRITES } from "./desk-limit.mjs";
+import { resetMidnightMemory, takeMidnightWrite, useMidnightNonce, MIDNIGHT_IP_WRITES, releaseMidnightWrite } from "./desk-limit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Test-only seed. Not a real key.
@@ -210,6 +210,24 @@ test("anchor: per-address quota returns 429 without submitting", async () => {
   assert.equal(submits, MIDNIGHT_IP_WRITES);
 });
 
+test("anchor: failed writes give their quota slot back; only landed writes count", async () => {
+  resetMidnightMemory();
+  let landed = false;
+  let submits = 0;
+  const deps = { env: ENV, submit: async () => { submits += 1; return landed ? { ok: true, hash: "ef".repeat(32), detail: "ok" } : { ok: false, detail: "node refused" }; } };
+  const issued = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "ada/ledger" }, { ip: "198.51.100.10" }), deps);
+  const cookie = issued.headers.get("set-cookie").split(";")[0];
+  const press = async (i) => {
+    const f = normalizeSealFields(fields({ nonce: (1000 + i).toString(16).padStart(32, "0") })).fields;
+    return handleMidnightAnchor(req("/api/rail/midnight", { fields: f, statement: midnightSealStatement(f), confirm: "midnight-preview-move" }, { cookie, ip: "198.51.100.10" }), deps);
+  };
+  for (let i = 0; i < MIDNIGHT_IP_WRITES + 3; i += 1) assert.equal((await press(i)).status, 502);
+  landed = true;
+  for (let i = 100; i < 100 + MIDNIGHT_IP_WRITES; i += 1) assert.equal((await press(i)).status, 200);
+  assert.equal((await press(999)).status, 429);
+  assert.equal(submits, 2 * MIDNIGHT_IP_WRITES + 3);
+});
+
 test("verify rejects foreign keys and tampered payloads; keys endpoint publishes the pinned pair", async () => {
   const deps = { env: ENV };
   const f = normalizeSealFields(fields()).fields;
@@ -225,7 +243,7 @@ test("verify rejects foreign keys and tampered payloads; keys endpoint publishes
   assert.equal(bad.status, 400);
   const tampered = await handleMidnightVerify(req("/api/rail/midnight/verify", { statement: s, signatures: signed.signatures, payload: payload.replace("classic", "hybrid") }), deps);
   assert.equal(tampered.status, 400);
-  const published = await (await handleMidnightKeys(req("/api/rail/midnight (GET)", null, { method: "GET" }), deps)).json();
+  const published = await (await handleMidnightKeys(req("/api/rail/midnight", null, { method: "GET" }), deps)).json();
   assert.equal(published.keys.mlDsa87.publicKey, Buffer.from(keys.dsa.publicKey).toString("base64"));
   assert.equal(JSON.stringify(published).includes(ENV.MIDNIGHT_SEED_HEX), false);
 });
@@ -251,6 +269,13 @@ test("database quota and nonce are atomic upserts (PGlite)", async () => {
   const twice = await Promise.all([useMidnightNonce({ sql, nonce: n }), useMidnightNonce({ sql, nonce: n })]);
   assert.equal(twice.filter((r) => r.ok).length, 1);
   assert.equal(twice.find((r) => !r.ok).replay, true);
+  // A reservation released after a failed write frees exactly one slot; parallel takes still stop at the cap.
+  const t0 = now + 3 * 60 * 60 * 1000;
+  const first = await Promise.all(Array.from({ length: MIDNIGHT_IP_WRITES + 3 }, () => takeMidnightWrite({ sql, ip: "192.0.2.2", now: t0 })));
+  assert.equal(first.filter((r) => r.ok).length, MIDNIGHT_IP_WRITES);
+  assert.equal(await releaseMidnightWrite({ sql, ip: "192.0.2.2", now: t0 }), true);
+  const refill = await Promise.all(Array.from({ length: 4 }, () => takeMidnightWrite({ sql, ip: "192.0.2.2", now: t0 })));
+  assert.equal(refill.filter((r) => r.ok).length, 1);
   const broken = { query: async () => { throw new Error("down"); } };
   assert.equal((await takeMidnightWrite({ sql: broken, ip: "x", now })).ok, false);
   assert.equal((await useMidnightNonce({ sql: broken, nonce: "cd".repeat(16) })).ok, false);

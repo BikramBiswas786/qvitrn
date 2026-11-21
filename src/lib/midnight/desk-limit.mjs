@@ -1,7 +1,9 @@
 /**
  * Midnight write quota and nonce store. Midnight only; tables are midnight_write_quota and
  * midnight_write_nonce (migrations/0006_midnight_desk.sql).
- * The quota is one atomic upsert per key: a row is returned only when the write fits.
+ * The quota is a reservation: one atomic upsert per key holds a slot while a write is in flight, so
+ * parallel presses cannot overrun the cap. A failed write gives the slot back, so only successful
+ * writes stay counted.
  * If a database is configured and the query fails, the write is refused (fail closed).
  */
 export const MIDNIGHT_IP_WRITES = 12;
@@ -21,6 +23,9 @@ on conflict (k) do update set
 where midnight_write_quota.window_start <= $3 or midnight_write_quota.writes < $4
 returning writes`;
 
+const RELEASE_SQL = `update midnight_write_quota set writes = greatest(writes - 1, 0)
+where k = $1 and window_start > $2`;
+
 const NONCE_SQL = `insert into midnight_write_nonce (nonce, used_at) values ($1, $2)
 on conflict (nonce) do nothing
 returning nonce`;
@@ -35,6 +40,22 @@ function takeMemory(key, cap, now) {
   if (row.writes >= cap) return false;
   row.writes += 1;
   return true;
+}
+
+/** @param {string} key @param {number} now */
+function releaseMemory(key, now) {
+  const row = memoryQuota.get(key);
+  if (row && now - row.windowStart < MIDNIGHT_WINDOW_MS && row.writes > 0) row.writes -= 1;
+}
+
+/**
+ * @param {Sql | null} sql
+ * @param {string} key
+ * @param {number} now
+ */
+async function release(sql, key, now) {
+  if (!sql) return releaseMemory(key, now);
+  await sql.query(RELEASE_SQL, [key, new Date(now - MIDNIGHT_WINDOW_MS).toISOString()]);
 }
 
 /**
@@ -59,11 +80,27 @@ export async function takeMidnightWrite({ sql, ip, now = Date.now() }) {
       return { ok: false, detail: `The Midnight desk is paused for this address this hour (${MIDNIGHT_IP_WRITES} live writes). Nothing was submitted.` };
     }
     if (!(await take(sql, "midnight:global", MIDNIGHT_GLOBAL_WRITES, now))) {
+      await release(sql, `midnight:ip:${ip || "unknown"}`, now).catch(() => undefined);
       return { ok: false, detail: `The Midnight desk is paused for everyone this hour (${MIDNIGHT_GLOBAL_WRITES} live writes). Nothing was submitted.` };
     }
-    return { ok: true, persistent: Boolean(sql), detail: "Live write counted." };
+    return { ok: true, persistent: Boolean(sql), detail: "Live write reserved." };
   } catch {
     return { ok: false, detail: "The Midnight quota store did not answer. Nothing was submitted." };
+  }
+}
+
+/**
+ * Give back a reservation after a write that did not land. Best effort: a failed release only
+ * makes the cap stricter, never looser.
+ * @param {{ sql: Sql | null, ip: string, now?: number }} input
+ */
+export async function releaseMidnightWrite({ sql, ip, now = Date.now() }) {
+  try {
+    await release(sql, `midnight:ip:${ip || "unknown"}`, now);
+    await release(sql, "midnight:global", now);
+    return true;
+  } catch {
+    return false;
   }
 }
 
