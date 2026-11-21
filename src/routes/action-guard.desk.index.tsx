@@ -1,7 +1,7 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useSeatReady } from "@/components/qvitrn/seat-bar";
 
-export const Route = createFileRoute("/action-guard/desk")({
+export const Route = createFileRoute("/action-guard/desk/")({
   component: ActionGuardDeskIndex,
 });
 

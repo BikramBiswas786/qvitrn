@@ -67,7 +67,6 @@ import { Route as VaultRouteImport } from './routes/vault'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WhyRouteImport } from './routes/why'
 import { Route as ActionGuardIndexRouteImport } from './routes/action-guard.index'
-import { Route as ActionGuardDeskRouteImport } from './routes/action-guard.desk'
 import { Route as ApiActionGuardRouteImport } from './routes/api/action-guard'
 import { Route as ApiAttestRouteImport } from './routes/api/attest'
 import { Route as ApiAuctionRouteImport } from './routes/api/auction'
@@ -102,6 +101,7 @@ import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVaultRouteImport } from './routes/api/vault'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
+import { Route as ActionGuardDeskIndexRouteImport } from './routes/action-guard.desk.index'
 import { Route as ActionGuardDeskChainRouteImport } from './routes/action-guard.desk.$chain'
 import { Route as ApiRailHederaRouteImport } from './routes/api/rail.hedera'
 import { Route as ApiRailMidnightRouteImport } from './routes/api/rail.midnight'
@@ -398,11 +398,6 @@ const ActionGuardIndexRoute = ActionGuardIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ActionGuardRoute,
 } as any)
-const ActionGuardDeskRoute = ActionGuardDeskRouteImport.update({
-  id: '/desk',
-  path: '/desk',
-  getParentRoute: () => ActionGuardRoute,
-} as any)
 const ApiActionGuardRoute = ApiActionGuardRouteImport.update({
   id: '/api/action-guard',
   path: '/api/action-guard',
@@ -573,10 +568,15 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
   path: '/api/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ActionGuardDeskIndexRoute = ActionGuardDeskIndexRouteImport.update({
+  id: '/desk/',
+  path: '/desk/',
+  getParentRoute: () => ActionGuardRoute,
+} as any)
 const ActionGuardDeskChainRoute = ActionGuardDeskChainRouteImport.update({
-  id: '/$chain',
-  path: '/$chain',
-  getParentRoute: () => ActionGuardDeskRoute,
+  id: '/desk/$chain',
+  path: '/desk/$chain',
+  getParentRoute: () => ActionGuardRoute,
 } as any)
 const ApiRailHederaRoute = ApiRailHederaRouteImport.update({
   id: '/hedera',
@@ -657,7 +657,6 @@ export interface FileRoutesByFullPath {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/action-guard/desk': typeof ActionGuardDeskRouteWithChildren
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -698,6 +697,7 @@ export interface FileRoutesByFullPath {
   '/api/rail/midnight': typeof ApiRailMidnightRoute
   '/api/rail/session': typeof ApiRailSessionRoute
   '/api/rail/starknet': typeof ApiRailStarknetRoute
+  '/action-guard/desk/': typeof ActionGuardDeskIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -756,7 +756,6 @@ export interface FileRoutesByTo {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/action-guard/desk': typeof ActionGuardDeskRouteWithChildren
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -797,6 +796,7 @@ export interface FileRoutesByTo {
   '/api/rail/midnight': typeof ApiRailMidnightRoute
   '/api/rail/session': typeof ApiRailSessionRoute
   '/api/rail/starknet': typeof ApiRailStarknetRoute
+  '/action-guard/desk': typeof ActionGuardDeskIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -857,7 +857,6 @@ export interface FileRoutesById {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/action-guard/desk': typeof ActionGuardDeskRouteWithChildren
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -898,6 +897,7 @@ export interface FileRoutesById {
   '/api/rail/midnight': typeof ApiRailMidnightRoute
   '/api/rail/session': typeof ApiRailSessionRoute
   '/api/rail/starknet': typeof ApiRailStarknetRoute
+  '/action-guard/desk/': typeof ActionGuardDeskIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -959,7 +959,6 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
-    | '/action-guard/desk'
     | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
@@ -1000,6 +999,7 @@ export interface FileRouteTypes {
     | '/api/rail/midnight'
     | '/api/rail/session'
     | '/api/rail/starknet'
+    | '/action-guard/desk/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1058,7 +1058,6 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
-    | '/action-guard/desk'
     | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
@@ -1099,6 +1098,7 @@ export interface FileRouteTypes {
     | '/api/rail/midnight'
     | '/api/rail/session'
     | '/api/rail/starknet'
+    | '/action-guard/desk'
   id:
     | '__root__'
     | '/'
@@ -1158,7 +1158,6 @@ export interface FileRouteTypes {
     | '/vault'
     | '/verify'
     | '/why'
-    | '/action-guard/desk'
     | '/api/action-guard'
     | '/api/attest'
     | '/api/auction'
@@ -1199,6 +1198,7 @@ export interface FileRouteTypes {
     | '/api/rail/midnight'
     | '/api/rail/session'
     | '/api/rail/starknet'
+    | '/action-guard/desk/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1703,13 +1703,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ActionGuardIndexRouteImport
       parentRoute: typeof ActionGuardRoute
     }
-    '/action-guard/desk': {
-      id: '/action-guard/desk'
-      path: '/desk'
-      fullPath: '/action-guard/desk'
-      preLoaderRoute: typeof ActionGuardDeskRouteImport
-      parentRoute: typeof ActionGuardRoute
-    }
     '/api/action-guard': {
       id: '/api/action-guard'
       path: '/api/action-guard'
@@ -1948,12 +1941,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/action-guard/desk/': {
+      id: '/action-guard/desk/'
+      path: '/desk'
+      fullPath: '/action-guard/desk/'
+      preLoaderRoute: typeof ActionGuardDeskIndexRouteImport
+      parentRoute: typeof ActionGuardRoute
+    }
     '/action-guard/desk/$chain': {
       id: '/action-guard/desk/$chain'
-      path: '/$chain'
+      path: '/desk/$chain'
       fullPath: '/action-guard/desk/$chain'
       preLoaderRoute: typeof ActionGuardDeskChainRouteImport
-      parentRoute: typeof ActionGuardDeskRoute
+      parentRoute: typeof ActionGuardRoute
     }
     '/api/rail/hedera': {
       id: '/api/rail/hedera'
@@ -1986,26 +1986,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface ActionGuardDeskRouteChildren {
-  ActionGuardDeskChainRoute: typeof ActionGuardDeskChainRoute
-}
-
-const ActionGuardDeskRouteChildren: ActionGuardDeskRouteChildren = {
-  ActionGuardDeskChainRoute: ActionGuardDeskChainRoute,
-}
-
-const ActionGuardDeskRouteWithChildren = ActionGuardDeskRoute._addFileChildren(
-  ActionGuardDeskRouteChildren,
-)
-
 interface ActionGuardRouteChildren {
-  ActionGuardDeskRoute: typeof ActionGuardDeskRouteWithChildren
   ActionGuardIndexRoute: typeof ActionGuardIndexRoute
+  ActionGuardDeskChainRoute: typeof ActionGuardDeskChainRoute
+  ActionGuardDeskIndexRoute: typeof ActionGuardDeskIndexRoute
 }
 
 const ActionGuardRouteChildren: ActionGuardRouteChildren = {
-  ActionGuardDeskRoute: ActionGuardDeskRouteWithChildren,
   ActionGuardIndexRoute: ActionGuardIndexRoute,
+  ActionGuardDeskChainRoute: ActionGuardDeskChainRoute,
+  ActionGuardDeskIndexRoute: ActionGuardDeskIndexRoute,
 }
 
 const ActionGuardRouteWithChildren = ActionGuardRoute._addFileChildren(
