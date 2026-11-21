@@ -5,6 +5,7 @@ import { functionSql } from "./midnight-fn-db.mjs";
 
 const INDEXER = "https://indexer.preview.midnight.network/api/v4/graphql";
 const INDEXER_WS = "wss://indexer.preview.midnight.network/api/v4/graphql/ws";
+let lastSubmittedHash = "";
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -179,6 +180,7 @@ async function httpSubmit(tx) {
     const reason = body?.error?.data || body?.error?.message || "no result";
     throw new Error(`Midnight submit was refused: ${String(reason).slice(0, 240)}. Nothing was submitted.`);
   }
+  lastSubmittedHash = String(body.result).replace(/^0x/i, "").toLowerCase();
   return body.result;
 }
 
@@ -373,9 +375,16 @@ async function seal(payload) {
   const finalized = await opened.wallet.finalizeRecipe(signed);
   const sent = await opened.wallet.submitTransaction(finalized);
   const bare = String(sent).replace(/^0x/i, "").toLowerCase();
-  const hit = await indexed(bare);
-  const hash = String(hit?.hash || bare).replace(/^0x/i, "");
-  if (!/^[0-9a-f]{32,128}$/.test(hash)) return { ok: false, detail: "Midnight did not return a transaction id." };
+  const rpcHash = /^[0-9a-f]{64}$/.test(lastSubmittedHash) ? lastSubmittedHash : "";
+  let hit = null;
+  const indexedBy = Date.now() + 20_000;
+  while (Date.now() < indexedBy) {
+    hit = (rpcHash && await indexed(rpcHash)) || await indexed(bare);
+    if (hit?.hash) break;
+    await sleep(2_000);
+  }
+  const hash = String(hit?.hash || rpcHash).replace(/^0x/i, "").toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(hash)) return { ok: false, detail: "Midnight did not return a 32-byte transaction hash." };
   return {
     ok: true,
     tx: hash,
