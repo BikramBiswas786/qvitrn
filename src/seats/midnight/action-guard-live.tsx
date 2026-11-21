@@ -816,21 +816,39 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           </div>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("pr")} data-testid="analyze-pr">
-          {busy === "pr" ? "Analyzing pull request…" : "Analyze pull request"}
-        </button>
-        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("commit")} data-testid="analyze-commit">
-          {busy === "commit" ? "Analyzing commit…" : "Analyze commit"}
-        </button>
-        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("history")} data-testid="analyze-history">
-          {busy === "history" ? "Reading history…" : "Analyze old commits"}
-        </button>
-        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("merge")} data-testid="analyze-merge">
-          {busy === "merge" ? "Analyzing merge…" : "Analyze merge"}
-        </button>
+      <div className="mt-3 border border-ink p-3" data-testid="read-row">
+        <p className="font-mono text-xs tracking-widest text-muted uppercase">Read</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("pr")} data-testid="analyze-pr">
+            {busy === "pr" ? "Analyzing pull request…" : "Analyze pull request"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("commit")} data-testid="analyze-commit">
+            {busy === "commit" ? "Analyzing commit…" : "Analyze commit"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("history")} data-testid="analyze-history">
+            {busy === "history" ? "Reading history…" : "Analyze old commits"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => analyze("merge")} data-testid="analyze-merge">
+            {busy === "merge" ? "Analyzing merge…" : "Analyze merge"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !selected || !base || !head} onClick={evaluateConnected} data-testid="action-guard-evaluate">
+            {busy === "evaluate" ? "Reading…" : "Run read-only evaluation"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !publicOwner.trim() || !publicRepo.trim()} onClick={evaluatePublic} data-testid="action-guard-public">
+            {busy === "public" ? "Reading…" : "Read public repository"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !status?.connected || !selected || !base || !head} onClick={publish} data-testid="action-guard-publish">
+            {busy === "publish" ? "Publishing…" : "Publish GitHub check"}
+          </button>
+          <button type="button" className={btn} disabled={!evidence} onClick={download}>
+            Download evidence JSON
+          </button>
+          <button type="button" className={btn} disabled={!!busy || (!status?.connected && !(publicOwner.trim() && publicRepo.trim()))} onClick={loadArchive}>
+            {busy === "archive" ? "Loading archive…" : "Load this desk's archive"}
+          </button>
+        </div>
+        <p className="mt-2 font-mono text-xs text-muted">One row. These read the change or publish the check. Nothing here merges. The reading opens under this row.</p>
       </div>
-      <p className="mt-2 font-mono text-xs text-muted">The reading opens under these buttons. Nothing here merges.</p>
       {note ? <p className="mt-2 text-sm" data-testid="analyze-result-note">{note}</p> : null}
       {analysis && (
         <section ref={reportRef} className="mt-4 border border-ink p-3" data-testid="analysis-reports">
@@ -865,23 +883,6 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           </ul>
         </section>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !selected || !base || !head} onClick={evaluateConnected} data-testid="action-guard-evaluate">
-          {busy === "evaluate" ? "Reading…" : "Run read-only evaluation"}
-        </button>
-        <button type="button" className={btn} disabled={!!busy || !publicOwner.trim() || !publicRepo.trim()} onClick={evaluatePublic} data-testid="action-guard-public">
-          {busy === "public" ? "Reading…" : "Read public repository"}
-        </button>
-        <button type="button" className={btn} disabled={!!busy || !status?.connected || !selected || !base || !head} onClick={publish} data-testid="action-guard-publish">
-          {busy === "publish" ? "Publishing…" : "Publish GitHub check"}
-        </button>
-        <button type="button" className={btn} disabled={!evidence} onClick={download}>
-          Download evidence JSON
-        </button>
-        <button type="button" className={btn} disabled={!!busy || (!status?.connected && !(publicOwner.trim() && publicRepo.trim()))} onClick={loadArchive}>
-          {busy === "archive" ? "Loading archive…" : "Load this desk's archive"}
-        </button>
-      </div>
       <div className="mt-4 border border-ink p-3" data-testid="anchor-chain">
         <p className="font-mono text-xs tracking-widest text-seal uppercase">Anchor chain</p>
         <p className="mt-2 text-sm">This desk writes {networkName("midnight")} only. It does not offer another chain, and it cannot fall back to one.</p>
