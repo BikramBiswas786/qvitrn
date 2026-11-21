@@ -913,7 +913,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
             <dt className="font-mono text-xs text-muted">Midnight transfer</dt>
             <dd>{chainTx?.tx ? <a className="underline" href={chainTx.url || `https://midnight-preview.subscan.io/extrinsic/0x${chainTx.tx}`}>Transaction {chainTx.tx}</a> : "not anchored on Midnight"}</dd>
-            {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Statement JSON (not in the transfer)</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
+            {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Statement JSON (contract state)</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
             {chainTx?.statement ? <><dt className="font-mono text-xs text-muted">Midnight statement</dt><dd className="break-all font-mono text-xs">{chainTx.statement}</dd></> : null}
             <dt className="font-mono text-xs text-muted">{hederaSeat ? "Hedera topic" : networkName(chain)}</dt>
             <dd>{hederaSeat && evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : hederaSeat ? "Hedera was not used for this record" : `This ${networkName(chain)} desk does not write a Hedera topic.`}</dd>

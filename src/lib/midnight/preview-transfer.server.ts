@@ -205,7 +205,28 @@ async function openWallet(seedHex: string, dustSnapshot?: string) {
         },
       });
     },
-    unshielded: async (resolved: unknown) => sdk.UnshieldedWallet(resolved as never).startWithPublicKey(publicKey),
+    unshielded: async (resolved: unknown) => {
+      const opened = await sdk.UnshieldedWallet(resolved as never).startWithPublicKey(publicKey);
+      const state = rx.combineLatest([opened.state, forcedVersion]).pipe(rx.map(([walletState, forced]) => {
+        const current = BigInt((walletState as { protocolVersion: bigint }).protocolVersion);
+        const next = BigInt(forced as bigint);
+        if (next <= current) return walletState;
+        return new Proxy(walletState as object, {
+          get(target, prop, receiver) {
+            if (prop === "protocolVersion") return next;
+            const value = Reflect.get(target, prop, target);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      }));
+      return new Proxy(opened, {
+        get(target, prop, receiver) {
+          if (prop === "state") return state;
+          const value = Reflect.get(target, prop, receiver);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    },
     dust: async (resolved) => {
       const built = dustSdk.DustWallet({ ...(resolved as object), skipLedgerV8DustHistory: true });
       if (dustSnapshot && dustSnapshot.length > 20) {
@@ -261,9 +282,19 @@ async function saveDust(wallet: { dust?: { serializeState?: () => Promise<string
   return undefined;
 }
 
-async function deployEvidence(opened: { wallet: { currentVersion: () => unknown; balanceUnprovenTransaction: Function; signRecipe: Function; finalizeRecipe: Function; submitTransaction: Function }; keystore: { signDataAsync: (data: Uint8Array) => Promise<unknown> } }, payload: string): Promise<TransferResult> {
+async function deployEvidence(opened: { wallet: { currentVersion: () => unknown; balanceUnprovenTransaction: Function; signRecipe: Function; finalizeRecipe: Function; submitTransaction: Function }; keystore: { signDataAsync: (data: Uint8Array) => Promise<unknown> }; bumpVersion: (version: unknown) => void }, payload: string): Promise<TransferResult> {
   const ledger = await import("@midnightntwrk/wallet-sdk/ledger/v9");
   const abstractions = await import("@midnightntwrk/wallet-sdk-abstractions");
+  const fork = abstractions.ProtocolVersion.V9NativeForkVersion;
+  opened.bumpVersion(fork);
+  const deadline = Date.now() + 8_000;
+  let seen = opened.wallet.currentVersion();
+  while (BigInt(seen as bigint) < BigInt(fork) && Date.now() < deadline) {
+    opened.bumpVersion(fork);
+    await sleep(200);
+    seen = opened.wallet.currentVersion();
+  }
+  const stamp = BigInt(seen as bigint) >= BigInt(fork) ? seen : fork;
   const bytes = new TextEncoder().encode(payload);
   const aligned = { value: [bytes], alignment: [{ tag: "atom" as const, value: { tag: "bytes" as const, length: bytes.length } }] };
   const state = new ledger.ContractState();
@@ -271,7 +302,7 @@ async function deployEvidence(opened: { wallet: { currentVersion: () => unknown;
   const deploy = new ledger.ContractDeploy(state);
   const intent = ledger.Intent.new(new Date(Date.now() + 30 * 60 * 1000)).addDeploy(deploy);
   const tx = ledger.Transaction.fromParts("preview", undefined, undefined, intent);
-  const handle = abstractions.WalletTransaction.adopt("Unproven", tx, opened.wallet.currentVersion());
+  const handle = abstractions.WalletTransaction.adopt("Unproven", tx, stamp);
   const recipe = await opened.wallet.balanceUnprovenTransaction(handle, { ttl: new Date(Date.now() + 30 * 60 * 1000), tokenKindsToBalance: ["dust"] });
   const signed = await opened.wallet.signRecipe(recipe, (data: Uint8Array) => opened.keystore.signDataAsync(data));
   const finalized = await opened.wallet.finalizeRecipe(signed);
