@@ -1,13 +1,22 @@
 import { useState } from "react";
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 
 const RAILS = [
-  { id: "midnight", name: "Midnight Preview" },
-  { id: "starknet", name: "Starknet Sepolia" },
   { id: "hedera", name: "Hedera testnet" },
+  { id: "starknet", name: "Starknet Sepolia" },
+  { id: "midnight", name: "Midnight Preview" },
 ] as const;
 
 type Rail = (typeof RAILS)[number]["id"];
+type Reply = { ok?: boolean; detail?: string; digest?: string; canonical?: string; verified?: boolean; signedBy?: string };
 
+async function post(body: Record<string, unknown>): Promise<Reply> {
+  const sent = await fetch("/api/rail", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "intent", ...body }) });
+  return (await sent.json()) as Reply;
+}
+
+/** Cross-rail intent seal. The browser signs; the server only rechecks. Nothing is written to any chain. */
 export function PqBridgeForm() {
   const [source, setSource] = useState<Rail>("hedera");
   const [dest, setDest] = useState<Rail>("starknet");
@@ -17,29 +26,29 @@ export function PqBridgeForm() {
 
   const witness = RAILS.find((rail) => rail.id !== source && rail.id !== dest)?.name ?? "Pick two different rails";
 
-  async function move(live: boolean) {
+  async function seal() {
     setBusy(true);
     setResult("");
     try {
-      const sent = await fetch("/api/rail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          op: "bridge",
-          source,
-          dest,
-          amount,
-          nonce: `n${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
-          expiry: Date.now() + 10 * 60 * 1000,
-          dryRun: !live,
-          confirm: live ? "testnet-move" : undefined,
-        }),
-      });
-      const body = (await sent.json()) as { detail?: string; digest?: string; verified?: boolean; writes?: { chain?: string; ok?: boolean; url?: string; detail?: string }[] };
-      const legs = (body.writes ?? []).map((leg) => `${leg.chain}: ${leg.ok ? leg.url || "listed" : leg.detail || "not written"}`).join("\n");
-      setResult([body.verified === false ? "Seal refused. Nothing was written." : "", body.detail || "No detail.", body.digest ? `Digest ${body.digest}` : "", legs].filter(Boolean).join("\n"));
+      const intent = {
+        source,
+        dest,
+        amount,
+        nonce: `n${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
+        expiry: Date.now() + 10 * 60 * 1000,
+        dryRun: true,
+      };
+      const first = await post(intent);
+      if (!first.canonical) {
+        setResult(first.detail || "The intent was refused.");
+        return;
+      }
+      const keys = ml_dsa65.keygen(crypto.getRandomValues(new Uint8Array(32)));
+      const signature = ml_dsa65.sign(new TextEncoder().encode(first.canonical), keys.secretKey);
+      const checked = await post({ ...intent, signature: bytesToHex(signature), publicKey: bytesToHex(keys.publicKey) });
+      setResult([checked.verified ? "Signed in this browser and rechecked by the server." : "Seal refused.", checked.detail || "", checked.digest ? `Digest ${checked.digest}` : ""].filter(Boolean).join("\n"));
     } catch {
-      setResult("The desk could not reach the bridge.");
+      setResult("The intent check could not be reached. Nothing was written.");
     } finally {
       setBusy(false);
     }
@@ -47,10 +56,10 @@ export function PqBridgeForm() {
 
   return (
     <section className="flex flex-col gap-3 border border-line p-4" data-testid="pq-bridge">
-      <h2 className="font-serif text-2xl">Post-quantum bridge</h2>
+      <h2 className="font-serif text-2xl">Cross-rail intent seal</h2>
       <p className="text-sm leading-relaxed">
-        One intent names the source, the destination, the third rail, and the amount. The desk seals that intent with ML-DSA-65. A changed byte is refused and writes nothing.
-        The three units stay different test units. This is not an atomic settlement and not mainnet. Dry run is the default.
+        One intent names the source, the destination, the third rail, and the amount. Your browser makes a fresh ML-DSA-65 key and signs the intent; the server only rechecks the signature.
+        Nothing moves and no rail is written. The three test units stay different units. Not mainnet.
       </p>
       <label className="text-sm">
         Source
@@ -69,11 +78,10 @@ export function PqBridgeForm() {
         <input className="mt-1 block w-full border border-line bg-paper px-2 py-2" inputMode="numeric" value={amount} onChange={(event) => setAmount(Number(event.target.value))} />
       </label>
       <p className="font-mono text-xs">Third rail, the witness: {witness}</p>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" disabled={busy} onClick={() => void move(false)}>Dry run</button>
-        <button type="button" className="min-h-11 bg-ink px-3 font-mono text-xs text-paper disabled:opacity-40" disabled={busy} onClick={() => void move(true)}>Move on testnet</button>
-      </div>
-      {result ? <pre className="whitespace-pre-wrap text-sm">{result}</pre> : null}
+      <button type="button" className="min-h-11 w-fit border border-ink px-3 font-mono text-xs" disabled={busy} onClick={() => void seal()} data-testid="intent-seal">
+        {busy ? "Signing" : "Sign and check the intent"}
+      </button>
+      {result ? <pre className="whitespace-pre-wrap text-sm" data-testid="intent-result">{result}</pre> : null}
     </section>
   );
 }
