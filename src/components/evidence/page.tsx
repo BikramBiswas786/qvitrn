@@ -115,7 +115,7 @@ export function EvidencePage() {
         </p>
         <h2 className="mt-6 font-serif text-2xl">Business questions still open</h2>
         <p className="mt-2 text-sm">
-          Who would pay, for which document, and instead of what control, is not answered. No market size is stated. No competitive logo wall is stated. Pricing is not offered. Validation stays UNKNOWN until interviews and a signed scope exist.
+          Who would pay, for which document, and instead of what control, is not answered. No competitive logo wall is stated. Pricing is not offered. Validation stays UNKNOWN until interviews and a signed scope exist.
         </p>
       </section>
       <section className="mt-8">

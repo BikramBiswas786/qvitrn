@@ -514,7 +514,7 @@ function Opportunity() {
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Where it fits</p>
       <h1 className="mt-2 font-serif text-4xl">Where the value is: proof that lasts, and a key you cannot lose</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-mist">
-        Teams that already anchor hashes still face two hard problems: the person who can open the file loses the key, or a single signature scheme is the only thing standing behind the package. The desk solves both: dual signatures on the same bytes, and a sidecar that rotates the file key without editing the anchored digest.
+        Teams that already anchor hashes still face two hard problems: the person who can open the file loses the key, or one signature scheme alone stands behind the package. The desk solves both: dual signatures on the same bytes, and a sidecar that rotates the file key without editing the anchored digest.
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         {[

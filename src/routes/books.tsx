@@ -63,7 +63,7 @@ function Books() {
       </Link>
       <h1 className="font-serif text-4xl">The books</h1>
       <p className="text-base leading-relaxed text-muted">
-        A toll is not revenue. The figure below uses Hedera’s published fee for a consensus message, $0.0008, and the
+        A toll is not income. The figure below uses Hedera’s published fee for a consensus message, $0.0008, and the
         $0.001 toll from the essay. Nothing here is a forecast, a quantum processor, or a balance.
       </p>
       <dl className="grid gap-2 sm:grid-cols-2">
@@ -120,7 +120,7 @@ function Books() {
         The price that clears the fee is a paid seal, not a tenth-of-a-cent toll. A document stamp on this desk charges
         1 QVUSD of test credit. It does not charge $0.01. Checking that seal is free, so a counterparty does not pay to
         trust a text they already hold. The circuits are eight amplitudes, not quantum hardware. A payer, a mainnet
-        account, and a fee someone agreed to are the only way the book leaves zero. No such fee is being collected.
+        account, and a fee someone agreed to are what it takes for the book to leave zero. No such fee is being collected.
       </p>
       <p className="font-mono text-xs">
         <a

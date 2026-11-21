@@ -69,7 +69,7 @@ function Path() {
         <p className="text-sm text-seal">Use a positive whole number of micro-USD.</p>
       )}
       <p className="text-sm leading-relaxed text-muted">
-        These lines are a sketch of a unit price. They are not revenue. At 10,000 units, 1,000,000 units is 100 stamps.
+        These lines are a sketch of a unit price. They are not income. At 10,000 units, 1,000,000 units is 100 stamps.
         Nothing here is billed. The desk charges 1 QVUSD of test credit per stamp. No firm is on a contract.
       </p>
       <p className="font-mono text-xs text-muted">
