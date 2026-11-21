@@ -1,6 +1,7 @@
 import { createDecipheriv, createHash } from "node:crypto";
 import { dustCursorApplied, dustCursorCipher } from "../src/lib/midnight/dust-cursor.enc.ts";
 import { handleMidnightAnchor, handleMidnightKeys } from "../src/lib/midnight/desk-http.mjs";
+import { functionSql } from "./midnight-fn-db.mjs";
 
 const INDEXER = "https://indexer.preview.midnight.network/api/v4/graphql";
 const INDEXER_WS = "wss://indexer.preview.midnight.network/api/v4/graphql/ws";
@@ -263,6 +264,6 @@ async function submit(payload) {
 export default {
   async fetch(request) {
     if (request.method === "GET") return handleMidnightKeys(request);
-    return handleMidnightAnchor(request, { submit });
+    return handleMidnightAnchor(request, { sql: functionSql, submit });
   },
 };
