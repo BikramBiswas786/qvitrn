@@ -358,12 +358,18 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       let dustSnapshot = "";
       try { dustSnapshot = sessionStorage.getItem("qvitrn-midnight-dust") || ""; } catch { /* private mode */ }
       let last = { ok: false, tx: "", url: "", detail: "Midnight did not return a hash." };
-      for (let pass = 0; pass < 120; pass += 1) {
-        const response = await fetch("/api/rail", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label, digest: statement, amount: 1, payload, dustSnapshot: dustSnapshot || undefined }),
-        });
+      for (let pass = 0; pass < 4; pass += 1) {
+        let response: Response;
+        try {
+          response = await fetch("/api/rail", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label, digest: statement, amount: 1, payload, dustSnapshot: dustSnapshot || undefined }),
+          });
+        } catch {
+          last = { ok: false, tx: "", url: "", detail: "The desk lost the Midnight request before a hash came back. Press the button again." };
+          continue;
+        }
         const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string; dustSnapshot?: string; applied?: string; target?: string };
         if (body.dustSnapshot) {
           dustSnapshot = body.dustSnapshot;
@@ -371,7 +377,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         }
         last = { ok: Boolean(body.ok && body.tx), tx: body.tx || "", url: body.url || "", detail: body.detail || "Midnight did not return a hash. Hedera was not called." };
         if (last.ok || !body.dustSnapshot) return last;
-        setNote(`Midnight fee sync ${body.applied || "?"} of ${body.target || "?"}. Continuing. Hedera was not called.`);
+        setNote(`Midnight fee cursor ${body.applied || "?"} of ${body.target || "?"}. Continuing. Hedera was not called.`);
       }
       return last;
     }
@@ -812,13 +818,13 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("commit")}>
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || (anchorChain !== "midnight" && !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("commit")}>
           {busy === "commit" ? "Filing commit report…" : "Approve commit"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("pull-request")}>
+        <button type="button" className={btn} disabled={!!busy || (anchorChain !== "midnight" && !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("pull-request")}>
           {busy === "pull-request" ? "Filing pull request report…" : "Approve pull request"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim())} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
+        <button type="button" className={btn} disabled={!!busy || (anchorChain !== "midnight" && !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
           {busy === "merge-allowed" || busy === "midnight-onchain" ? "Recording…" : anchorChain === "midnight" ? "Allow merge — Midnight Preview" : anchorChain === "none" ? "Allow merge — browser only" : "Allow merge — Hedera topic"}
         </button>
       </div>

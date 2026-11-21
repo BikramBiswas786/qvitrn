@@ -1,9 +1,10 @@
+import { createDecipheriv, createHash } from "node:crypto";
 import "@midnightntwrk/zkir-v2";
+import { dustCursorApplied, dustCursorCipher } from "@/lib/midnight/dust-cursor.enc";
 
 /**
- * One native Preview self-transfer.
- * Dust uses the ledger-v9 projections sync (collapsed trees), not a replay of every fee event.
- * A projections snapshot resumes the cursor on the next call.
+ * One native Preview self-transfer from the funded unshielded desk address.
+ * A dust cursor (shipped, remembered, or sent by the desk) skips the fee-tree replay.
  */
 
 const INDEXER = "https://indexer.preview.midnight.network/api/v4/graphql";
@@ -32,8 +33,100 @@ export type TransferResult = {
   target?: string;
 };
 
+type HeldCursor = { applied: number; snapshot: string };
+const held = globalThis as typeof globalThis & { __qvitrnDust?: HeldCursor };
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function bundledCursor(seedHex: string): HeldCursor | null {
+  if (!dustCursorCipher || dustCursorApplied < 1) return null;
+  try {
+    const key = createHash("sha256").update(`qvitrn-dust-cursor-v1\n${seedHex}`).digest();
+    const packed = Buffer.from(dustCursorCipher, "base64");
+    const iv = packed.subarray(0, 12);
+    const tag = packed.subarray(12, 28);
+    const data = packed.subarray(28);
+    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const snapshot = Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+    if (snapshot.length < 20) return null;
+    return { applied: dustCursorApplied, snapshot };
+  } catch {
+    return null;
+  }
+}
+
+function parseClientCursor(raw?: string): HeldCursor | null {
+  if (!raw || raw.length < 20) return null;
+  if (raw.startsWith("{")) {
+    try {
+      const body = JSON.parse(raw) as { applied?: number; snapshot?: string };
+      if (typeof body.snapshot === "string" && body.snapshot.length > 20) {
+        return { applied: Number(body.applied || 0), snapshot: body.snapshot };
+      }
+    } catch {
+      /* older clients sent the raw snapshot */
+    }
+  }
+  return { applied: 0, snapshot: raw };
+}
+
+function chooseCursor(candidates: Array<HeldCursor | null>): HeldCursor | null {
+  let best: HeldCursor | null = null;
+  for (const item of candidates) {
+    if (!item) continue;
+    if (!best || item.applied >= best.applied) best = item;
+  }
+  return best;
+}
+
+function remember(snapshot: string | undefined, applied: string) {
+  if (!snapshot || snapshot.length < 20 || snapshot.length > 4_500_000) return;
+  const next = Number(applied);
+  const prev = held.__qvitrnDust?.applied ?? -1;
+  if (!Number.isFinite(next) || next >= prev) {
+    held.__qvitrnDust = { applied: Number.isFinite(next) ? next : Math.max(prev, 0), snapshot };
+  }
+}
+
+async function dbCursor(): Promise<HeldCursor | null> {
+  if (!process.env.DATABASE_URL?.trim()) return null;
+  try {
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    const rows = await sql<{ cursor: string; applied: number }>`select cursor, applied from midnight_dust_cursor where id = 'desk'`;
+    const row = rows[0];
+    if (!row?.cursor || row.cursor.length < 20) return null;
+    return { applied: Number(row.applied || 0), snapshot: row.cursor };
+  } catch {
+    return null;
+  }
+}
+
+function saveDb(snapshot: string | undefined, applied: string) {
+  if (!snapshot || snapshot.length > 4_500_000 || !process.env.DATABASE_URL?.trim()) return;
+  void (async () => {
+    try {
+      const { getSql } = await import("@/lib/db");
+      const sql = await getSql();
+      const n = Number(applied);
+      const appliedN = Number.isFinite(n) ? Math.trunc(n) : 0;
+      await sql`insert into midnight_dust_cursor (id, cursor, applied) values ('desk', ${snapshot}, ${appliedN})
+        on conflict (id) do update set cursor = excluded.cursor, applied = excluded.applied, updated_at = now()
+        where midnight_dust_cursor.applied <= excluded.applied`;
+    } catch {
+      /* a shared cursor is optional */
+    }
+  })();
+}
+
+function publishCursor(snapshot: string | undefined, applied: string): string | undefined {
+  remember(snapshot, applied);
+  saveDb(snapshot, applied);
+  if (!snapshot || snapshot.length > 350_000) return undefined;
+  return JSON.stringify({ applied: Number(applied) || 0, snapshot });
 }
 
 export async function indexerBlock(): Promise<{ ok: boolean; height?: number; detail: string }> {
@@ -127,7 +220,7 @@ async function openWallet(seedHex: string, dustSnapshot?: string) {
   });
   await Promise.race([
     wallet.start(seeds),
-    sleep(30_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
+    sleep(25_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
   ]);
   return {
     sdk,
@@ -168,6 +261,16 @@ async function saveDust(wallet: { dust?: { serializeState?: () => Promise<string
   return undefined;
 }
 
+function dustTotal(snap: DustSnap | null): bigint {
+  try {
+    const reading = snap?.balance?.(new Date());
+    const total = typeof reading === "bigint" ? reading : reading?.total;
+    return typeof total === "bigint" ? total : 0n;
+  } catch {
+    return 0n;
+  }
+}
+
 export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): Promise<TransferResult> {
   if (star < 1n || star > 100n) return { ok: false, detail: "Midnight amount must be 1 to 100 raw units. Nothing was submitted." };
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
@@ -177,10 +280,12 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
   const health = await indexerBlock();
   if (!health.ok) return { ok: false, detail: health.detail };
 
+  const cursor = chooseCursor([parseClientCursor(dustSnapshot), held.__qvitrnDust ?? null, bundledCursor(seedHex), await dbCursor()]);
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
-    opened = await openWallet(seedHex, dustSnapshot);
-    const deadline = Date.now() + 20_000;
+    opened = await openWallet(seedHex, cursor?.snapshot);
+    const budget = (cursor?.applied ?? 0) > 20_000 ? 25_000 : 120_000;
+    const deadline = Date.now() + budget;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
       snap = await dustSnapshotOf(opened.wallet);
@@ -188,28 +293,19 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
       const version = snap?.protocolVersion;
       if (version != null) opened.bumpVersion(version);
       if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
+      if (dustTotal(snap) > 0n) break;
       await sleep(2_000);
     }
     const progress = snap?.progress;
     const applied = progress?.appliedIndex?.toString() ?? "0";
     const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
-    const caughtUp = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
-    let payable = caughtUp;
-    if (!payable) {
-      try {
-        const reading = snap?.balance?.(new Date());
-        const total = typeof reading === "bigint" ? reading : reading?.total;
-        if (typeof total === "bigint" && total > 0n) payable = true;
-      } catch {
-        /* balance is not readable until the fee tree moves */
-      }
-    }
+    const payable = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n)) || dustTotal(snap) > 0n;
     if (!payable) {
       const next = await saveDust(opened.wallet);
       return {
         ok: false,
-        detail: `Fee sync ${applied} of ${target}. Continuing from this cursor. No transfer yet.`,
-        dustSnapshot: next,
+        detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`,
+        dustSnapshot: publishCursor(next, applied),
         applied,
         target,
       };
@@ -234,7 +330,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
         [{ type: "unshielded", outputs: [{ amount: star, receiverAddress, type: opened.ledger.nativeToken().raw }] }],
         { ttl: new Date(Date.now() + 30 * 60 * 1000), payFees: true },
       ),
-      sleep(40_000).then(() => { throw new Error("Building the Midnight transfer timed out. No transfer was submitted."); }),
+      sleep(110_000).then(() => { throw new Error("Building the Midnight transfer timed out. No transfer was submitted."); }),
     ]);
     const signed = await opened.wallet.signRecipe(recipe, (data: Uint8Array) => opened!.keystore.signDataAsync(data));
     const finalized = await opened.wallet.finalizeRecipe(signed);
@@ -244,7 +340,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
     try {
       const sent = await Promise.race([
         opened.wallet.submitTransaction(finalized),
-        sleep(20_000).then(() => { throw new Error("Midnight submit timed out."); }),
+        sleep(25_000).then(() => { throw new Error("Midnight submit timed out."); }),
       ]);
       const ident = String(sent).replace(/^0x/i, "").toLowerCase();
       if (/^[0-9a-f]{32,128}$/.test(ident)) submitted = ident;
@@ -263,21 +359,21 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
     }
     const bare = (expected || submitted).replace(/^0x/i, "").toLowerCase();
     let hit: { hash: string; block?: { height?: number } } | null = null;
-    for (let i = 0; i < 3 && !hit; i += 1) {
+    for (let i = 0; i < 2 && !hit; i += 1) {
       hit = await indexed(bare);
       if (!hit && submitted && submitted !== bare) hit = await indexed(submitted);
-      if (!hit) await sleep(3_000);
+      if (!hit) await sleep(2_000);
     }
     const next = await saveDust(opened.wallet);
-    const hash = hit?.hash?.replace(/^0x/i, "") || bare;
+    const hash = (hit?.hash || (/^[0-9a-f]{64}$/.test(bare) ? bare : submitted)).replace(/^0x/i, "");
     if (!/^[0-9a-f]{32,128}$/.test(hash)) {
-      return { ok: false, detail: "Midnight did not return a transaction id.", dustSnapshot: next, applied, target };
+      return { ok: false, detail: "Midnight did not return a transaction id.", dustSnapshot: publishCursor(next, applied), applied, target };
     }
     return {
       ok: true,
       hash,
       block: hit?.block?.height,
-      dustSnapshot: next,
+      dustSnapshot: publishCursor(next, applied),
       applied,
       target,
       detail: hit
@@ -287,7 +383,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
   } catch (error) {
     const next = opened ? await saveDust(opened.wallet) : undefined;
     const message = error instanceof Error ? error.message.slice(0, 400) : "Midnight did not accept the transfer.";
-    return { ok: false, detail: message, dustSnapshot: next };
+    return { ok: false, detail: message, dustSnapshot: publishCursor(next, "0") };
   } finally {
     try {
       await opened?.wallet.stop?.();
