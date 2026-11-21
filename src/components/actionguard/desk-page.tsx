@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { LiveRepository } from "@/components/actionguard/live";
+import type { ComponentType } from "react";
 import { DeskLogin } from "@/components/actionguard/desk-login";
 import { createDesk, unlockDesk, writeDesk } from "@/lib/actionguard/gate.mjs";
 import { openKey, pendingKey, clearOpenDesk } from "@/lib/actionguard/seats/storage.mjs";
-import type { RailChain } from "@/lib/rail/client";
+import type { SeatChain as RailChain } from "@/lib/seats/route";
 import { approveReview, rememberEvidence, toCsv, toMarkdown, toWordHtml } from "@/lib/actionguard/lead.mjs";
 
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
@@ -46,7 +46,10 @@ type DeskBox = {
   archive: unknown[];
 };
 
-export function RepositoryDeskPage({ chain }: { chain: RailChain }) {
+export type LiveDesk = ComponentType<{ deskId?: string; onEvidence?: (evidence: { patchDigest?: string }) => void }>;
+
+/** Shared desk chrome. The chain-specific `Live` panel is passed in by that seat's route, so this file imports no chain client. */
+export function RepositoryDeskPage({ chain, Live }: { chain: RailChain; Live: LiveDesk }) {
   const [ready, setReady] = useState(false);
   const [note, setNote] = useState("This page stays empty until a repository passphrase opens it.");
   const [busy, setBusy] = useState("");
@@ -222,7 +225,7 @@ export function RepositoryDeskPage({ chain }: { chain: RailChain }) {
               </li>
             ))}
           </ul>
-          <LiveRepository deskId={session.deskId} chain={chain} onEvidence={(evidence) => void fileEvidence(evidence)} />
+          <Live deskId={session.deskId} onEvidence={(evidence) => void fileEvidence(evidence)} />
         </section>
       ) : null}
     </main>

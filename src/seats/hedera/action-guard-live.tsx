@@ -2,11 +2,8 @@ import { useEffect, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
-import { midnightWalletConnected, submitAnchorFromWallet } from "@/components/qvitrn/midnight-wallet";
 import { networkName } from "@/lib/actionguard/seats/ids.mjs";
-import { submitSeatAnchor } from "@/lib/actionguard/seats/session-client";
-import { dustKey } from "@/lib/actionguard/seats/storage.mjs";
-import type { RailChain } from "@/lib/rail/client";
+import { submitHederaAnchor } from "@/lib/actionguard/seats/session-client";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
 type Finding = { id?: string; path?: string; line?: number | string };
@@ -125,7 +122,7 @@ function noteHeld(account: string, item: Evidence, seat?: string) {
 }
 
 
-function midnightStatement(parts: string[]) {
+function deskStatement(parts: string[]) {
   return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/midnight-action-guard@1", ...parts].join("\n"))));
 }
 
@@ -152,10 +149,8 @@ function buildAnchorPayload(model: string, source: { repository?: string; decisi
   });
 }
 
-export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: string; chain: RailChain; onEvidence?: (evidence: Evidence) => void }) {
-  const hederaSeat = chain === "hedera";
-  const midnightSeat = chain === "midnight";
-  const starknetSeat = chain === "starknet";
+/** Hedera repository desk only. This file can reach /api/rail/hedera and nothing else. */
+export function HederaLiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [note, setNote] = useState(deskId ? "This repository desk has no GitHub connection yet." : "Open a repository desk before connecting GitHub.");
   const [repos, setRepos] = useState<Repo[]>([]);
@@ -180,7 +175,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
   async function call(body: Record<string, unknown>) {
-    return post({ deskId, seat: chain, chain, ...body });
+    return post({ deskId, seat: "hedera", chain: "hedera", ...body });
   }
 
   useEffect(() => {
@@ -303,11 +298,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
     return text.length <= size ? text : `${text.slice(0, size)}…`;
   }
 
-  function quantumHits(report: Analysis | null) {
-    const inventory = (report?.reports ?? []).find((item) => item.model === "crypto-inventory");
-    const hits = (inventory?.findings ?? []).slice(0, 4).map((item) => `${item.id} at ${item.path || "the change"}${item.line ? `:${item.line}` : ""}`);
-    return hits.length ? hits.join("; ") : "no classical algorithm in this diff";
-  }
+  
 
   async function verifyBundle() {
     if (!analysis?.signature) {
@@ -348,33 +339,15 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
 
 
   async function submitSelected(statement: string, label: string, payload?: string) {
-    if (chain === "midnight" && midnightWalletConnected()) {
-      try {
-        const sent = await submitAnchorFromWallet(statement);
-        if (sent.ok && sent.tx) {
-          return { ok: true, tx: sent.tx, url: sent.url || "", detail: "Browser wallet authorized the Preview transfer. The transfer does not carry the statement JSON. Hedera was not called." };
-        }
-      } catch {
-        /* desk wallet next */
-      }
-    }
-    let dustSnapshot = "";
-    if (chain === "midnight") {
-      try { dustSnapshot = sessionStorage.getItem(dustKey("midnight")) || sessionStorage.getItem("qvitrn-midnight-dust") || ""; } catch { /* private mode */ }
-    }
-    const body = await submitSeatAnchor(chain, {
+    const body = await submitHederaAnchor({
       action: "anchor",
       kind: "action-guard",
       label,
       digest: statement,
       amount: 1,
       payload,
-      dustSnapshot: dustSnapshot || undefined,
       deskId,
     }, true);
-    if (chain === "midnight" && body.dustSnapshot) {
-      try { sessionStorage.setItem(dustKey("midnight"), body.dustSnapshot); } catch { /* quota */ }
-    }
     return {
       ok: Boolean(body.ok && (body.tx || body.dryRun)),
       tx: body.tx || "",
@@ -386,13 +359,13 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
   function sourceOf(tag: string) {
     if (analysis?.bundleDigest) return { repository: analysis.repository || "", decision: analysis.consensus?.decision || "", digest: analysis.bundleDigest, head: analysis.headSha || "" };
     if (evidence?.patchDigest) return { repository: `${evidence.owner}/${evidence.repository}`, decision: evidence.decision, digest: evidence.patchDigest, head: evidence.headCommitSha };
-    return { repository: publicOwner && publicRepo ? `${publicOwner}/${publicRepo}` : "action-guard", decision: tag, digest: midnightStatement([tag, deskId, String(Date.now())]), head: "" };
+    return { repository: publicOwner && publicRepo ? `${publicOwner}/${publicRepo}` : "action-guard", decision: tag, digest: deskStatement([tag, deskId, String(Date.now())]), head: "" };
   }
 
   async function sealClassic() {
     await run("classic", async () => {
       const source = sourceOf("classic");
-      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "classic"]);
+      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "classic"]);
       const payload = buildAnchorPayload("classic", source, deskId);
       const sent = await submitSelected(statement, "classic", payload);
       setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
@@ -407,7 +380,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         return;
       }
       const source = sourceOf("new");
-      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "new"]);
+      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "new"]);
       const payload = buildAnchorPayload("new", source, deskId);
       const sent = await submitSelected(statement, "new", payload);
       setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
@@ -421,7 +394,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
   async function sealBoth() {
     await run("both", async () => {
       const source = sourceOf("both");
-      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "both"]);
+      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "both"]);
       const payload = buildAnchorPayload("both", source, deskId);
       const sent = await submitSelected(statement, "both", payload);
       setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
@@ -437,7 +410,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
   async function sealHybrid() {
     await run("hybrid", async () => {
       const source = sourceOf("hybrid");
-      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "hybrid"]);
+      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "hybrid"]);
       const payload = buildAnchorPayload("hybrid", source, deskId);
       const sent = await submitSelected(statement, "hybrid", payload);
       setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
@@ -453,7 +426,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
   async function anchorEverything() {
     await run("everything", async () => {
       const source = sourceOf("everything");
-      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "classic", "both", "hybrid"]);
+      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "classic", "both", "hybrid"]);
       const payload = buildAnchorPayload("everything", source, deskId);
       const sent = await submitSelected(statement, "everything", payload);
       setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
@@ -481,7 +454,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      noteHeld(status?.account || "", next, chain);
+      noteHeld(status?.account || "", next, "hedera");
       setNote("Read-only evaluation finished. No check was published.");
     });
   }
@@ -499,7 +472,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
       const next = body.evidence as Evidence;
       setEvidence(next);
       onEvidence?.(next);
-      noteHeld("", next, chain);
+      noteHeld("", next, "hedera");
       setNote("Public read finished. No token was used. No check was published.");
     });
   }
@@ -538,22 +511,19 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
     });
   }
 
-  async function onChainMidnight(label = "on-chain") {
+  async function onChainSeat(label = "on-chain") {
     const source = sourceOf(label);
-    await run("midnight-onchain", async () => {
-      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, label]);
+    await run("seat-onchain", async () => {
+      const statement = deskStatement([source.repository, source.decision, source.head, source.digest, label]);
       const payload = buildAnchorPayload(label, source, deskId);
       const sent = await submitSelected(statement, label, payload);
       setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
-      setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. Hedera was not called.` : `Midnight did not produce a transaction. ${sent.detail}`);
+      setNote(sent.ok ? `Hedera testnet transaction ${sent.tx}. Statement ${statement}. No other chain was called.` : `Hedera testnet did not produce a transaction. ${sent.detail}`);
     });
   }
 
   async function approve(kind: "commit" | "pull-request" | "merge-allowed") {
-    if (chain !== "hedera") {
-      await onChainMidnight(kind);
-      return;
-    }
+    
     await run(kind, async () => {
       const connected = Boolean(status?.connected && selected);
       const payload = connected
@@ -639,9 +609,9 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         Permissions: contents read, pull requests write (a review only when you press Approve), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
       </p>
       <p className="mt-2 text-sm">
-        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk and this seat. Secret patch text is dropped before it is hashed. {midnightSeat ? "This Midnight desk deploys one Preview contract per seal. The seal JSON is the contract state inside that transaction. It does not write a Hedera topic or a Starknet transfer." : starknetSeat ? "This Starknet desk asks the Sepolia desk account to submit. It does not write a Hedera topic or a Midnight transfer." : "This Hedera desk writes topic records on Hedera testnet only. It does not call Midnight or Starknet. The topic receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures."}
+        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk and this seat. Secret patch text is dropped before it is hashed. {"This Hedera desk writes topic records on Hedera testnet only. It does not call Midnight or Starknet. The topic receives the decision, digests, threat counts, and approval kind. It does not receive source text or the category-5 signatures."}
       </p>
-      {status?.connected && status.account ? <DeskNotices account={status.account} seat={chain} /> : null}
+      {status?.connected && status.account ? <DeskNotices account={status.account} seat={"hedera"} /> : null}
       {!!repos.length && (
         <label className="mt-3 block font-mono text-xs">
           Repository
@@ -752,15 +722,15 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
       </div>
       <div className="mt-4 border border-ink p-3" data-testid="anchor-chain">
         <p className="font-mono text-xs tracking-widest text-seal uppercase">Anchor chain</p>
-        <p className="mt-2 text-sm">This desk writes {networkName(chain)} only. It does not offer another chain, and it cannot fall back to one.</p>
+        <p className="mt-2 text-sm">This desk writes {networkName("hedera")} only. It does not offer another chain, and it cannot fall back to one.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${btn} bg-ink text-paper`} data-testid={`anchor-chain-${chain}`}>
-            {networkName(chain)}
+          <button type="button" className={`${btn} bg-ink text-paper`} data-testid={`anchor-chain-${"hedera"}`}>
+            {networkName("hedera")}
           </button>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainMidnight()} data-testid="onchain-seat">
-            {busy === "midnight-onchain" ? "Asking the chain…" : `On-chain ${networkName(chain)}`}
+          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainSeat()} data-testid="onchain-seat">
+            {busy === "seat-onchain" ? "Asking the chain…" : `On-chain ${networkName("hedera")}`}
           </button>
           <button type="button" className={btn} disabled={!!busy} onClick={() => void sealClassic()} data-testid="seal-classic-chain">
             {busy === "classic" ? "Asking…" : "Seal classic"}
@@ -775,7 +745,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName(chain)} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight the wallet deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction, including the desk id and the evidence digest. Hedera is not called.</p>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("hedera")} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Hedera testnet the desk operator submits one topic message carrying the statement. No other chain is called.</p>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
@@ -784,9 +754,9 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
           </div>
         ) : null}
         {chainTx ? (
-          <div className="mt-2 break-all text-sm" data-testid="midnight-tx">
+          <div className="mt-2 break-all text-sm" data-testid="seat-tx">
             <p>
-              {networkName(chain)} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {chain === "midnight" ? "On Midnight the seal JSON is the contract state inside this transaction. " : ""}{chainTx.detail}
+              {networkName("hedera")} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {""}{chainTx.detail}
             </p>
             {chainTx.payload ? (
               <pre className="mt-2 max-h-48 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]">{chainTx.payload}</pre>
@@ -795,18 +765,18 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || (chain !== "hedera" && chain !== "midnight" && chain !== "starknet") || (chain === "hedera" && !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("commit")}>
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || false || ((!(status?.connected && selected && base && head)) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("commit")}>
           {busy === "commit" ? "Filing commit report…" : "Approve commit"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || (chain === "hedera" && !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("pull-request")}>
+        <button type="button" className={btn} disabled={!!busy || ((!(status?.connected && selected && base && head)) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("pull-request")}>
           {busy === "pull-request" ? "Filing pull request report…" : "Approve pull request"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || (chain === "hedera" && !(status?.connected && selected && base && head) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
-          {busy === "merge-allowed" || busy === "midnight-onchain" ? "Recording…" : `Allow merge — ${networkName(chain)}`}
+        <button type="button" className={btn} disabled={!!busy || ((!(status?.connected && selected && base && head)) && !(publicOwner.trim() && publicRepo.trim()))} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
+          {busy === "merge-allowed" || busy === "seat-onchain" ? "Recording…" : `Allow merge — ${networkName("hedera")}`}
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. Approve commit on Person 1 or Person 2 records this seat only and never writes a Hedera topic. On Person 3 it writes the Hedera Action Guard topic. A secret path and a critical finding refuse the allowance.
+        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. Approve commit writes the Hedera Action Guard topic. A secret path and a critical finding refuse the allowance.
       </p>
       {analysis && (
         <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
@@ -860,7 +830,7 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
         <p className="mt-2 text-sm">
-          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). These resist known quantum attacks at the highest NIST level. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {midnightSeat ? "On Midnight the signed record stays in this browser. The anchor deploys a Preview contract whose state is the seal JSON, so the desk id and the evidence digest are inside the transaction." : starknetSeat ? "On Starknet the optional anchor is a Sepolia desk-account submit. The Hedera topic is not used." : "The Hedera topic is the ordered log for this seat only. A database, when DATABASE_URL is set, is the years-long index. Writing is opt-in because the ledger is public and permanent."}
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). Both are at NIST security category 5. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {"The Hedera topic is the ordered log for this seat only. A database, when DATABASE_URL is set, is the years-long index. Writing is opt-in because the ledger is public and permanent."}
         </p>
         <p className="mt-2 text-sm">{archiveNote}</p>
         {archive.length === 0 ? (
@@ -911,12 +881,12 @@ export function LiveRepository({ deskId = "", chain, onEvidence }: { deskId?: st
             <dt className="font-mono text-xs text-muted">SLH-DSA-SHA2-256f</dt><dd>{evidence.slhDsaStatus} · category 5</dd>
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
-            <dt className="font-mono text-xs text-muted">Midnight transfer</dt>
-            <dd>{chainTx?.tx ? <a className="underline" href={chainTx.url || `https://midnight-preview.subscan.io/extrinsic/0x${chainTx.tx}`}>Transaction {chainTx.tx}</a> : "not anchored on Midnight"}</dd>
-            {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Statement JSON (contract state)</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
-            {chainTx?.statement ? <><dt className="font-mono text-xs text-muted">Midnight statement</dt><dd className="break-all font-mono text-xs">{chainTx.statement}</dd></> : null}
-            <dt className="font-mono text-xs text-muted">{hederaSeat ? "Hedera topic" : networkName(chain)}</dt>
-            <dd>{hederaSeat && evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : hederaSeat ? "Hedera was not used for this record" : `This ${networkName(chain)} desk does not write a Hedera topic.`}</dd>
+            <dt className="font-mono text-xs text-muted">Hedera testnet transaction</dt>
+            <dd>{chainTx?.tx ? <a className="underline" href={chainTx.url || `https://hashscan.io/testnet/transaction/${chainTx.tx}`}>Transaction {chainTx.tx}</a> : "not anchored on Hedera testnet"}</dd>
+            {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Statement JSON</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
+            {chainTx?.statement ? <><dt className="font-mono text-xs text-muted">Statement</dt><dd className="break-all font-mono text-xs">{chainTx.statement}</dd></> : null}
+            <dt className="font-mono text-xs text-muted">{"Hedera topic"}</dt>
+            <dd>{evidence.chainAnchor ? <a className="underline" href={evidence.chainAnchor.transactionUrl}>Transaction {evidence.chainAnchor.transactionId}</a> : "Hedera was not used for this record"}</dd>
           </dl>
           <ul className="mt-3 divide-y divide-line border border-line">
             {evidence.files.map((file) => (
