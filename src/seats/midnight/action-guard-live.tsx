@@ -337,6 +337,16 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
    * No browser-wallet fallback, no other chain.
    */
   async function submitSelected(label: string, source: SealSource): Promise<Sent> {
+    if (!memberReceipt) {
+      return {
+        ok: false,
+        tx: "",
+        url: "",
+        detail: "Prove once first. The browser holds the secret. This page checks the path and spends the nullifier. The contract was not asked, and it would not have checked which leaf. Nothing was sent.",
+        statement: "none (nothing was sent)",
+        payload: "",
+      };
+    }
     const sealed = await sealOnMidnight({
       deskId,
       kind: label,
@@ -581,6 +591,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   }
 
   const allowanceOpen = Boolean(analysis?.bundleDigest) && analysis?.consensus?.decision === "PROPOSED" && analysis?.consensus?.blockMerge !== true;
+  const rollReady = Boolean(memberReceipt);
 
   return (
     <section className="mt-6 border border-ink bg-paper p-4" data-testid="action-guard-live">
@@ -786,11 +797,12 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
               ["hybrid", "Seal hybrid", sealHybrid],
             ] as const).map(([id, label, action]) => (
               <div key={id} className="border border-line px-3 py-2" data-testid={`seal-${id}`}>
-                <button type="button" className={btn} disabled={!!busy} onClick={action}>{busy === id ? "Working…" : label}</button>
+                <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={action}>{busy === id ? "Working…" : label}</button>
                 {sealOut[id] ? <p className="mt-2 text-sm">{sealOut[id]}</p> : null}
               </div>
             ))}
             <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
+            <p className="font-mono text-xs text-muted">These seals stay off until Prove once, in the Midnight section below, has a receipt. That receipt is not sent as the transaction.</p>
           </div>
           <ul className="mt-4 space-y-4">
             {(analysis.reports ?? []).map((report) => (
@@ -830,37 +842,14 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       <div className="mt-4 border border-ink p-3" data-testid="anchor-chain">
         <p className="font-mono text-xs tracking-widest text-seal uppercase">Anchor chain</p>
         <p className="mt-2 text-sm">This desk writes {networkName("midnight")} only. It does not offer another chain, and it cannot fall back to one.</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${btn} bg-ink text-paper`} data-testid={`anchor-chain-${"midnight"}`}>
-            {networkName("midnight")}
-          </button>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy} onClick={() => void onChainSeat()} data-testid="onchain-seat">
-            {busy === "seat-onchain" ? "Asking the chain…" : `On-chain ${networkName("midnight")}`}
-          </button>
-          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealClassic()} data-testid="seal-classic-chain">
-            {busy === "classic" ? "Asking…" : "Seal classic"}
-          </button>
-          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealBoth()} data-testid="seal-both-chain">
-            {busy === "both" ? "Asking…" : "Seal both"}
-          </button>
-          <button type="button" className={btn} disabled={!!busy} onClick={() => void sealHybrid()} data-testid="seal-hybrid-chain">
-            {busy === "hybrid" ? "Asking…" : "Seal hybrid"}
-          </button>
-          <button type="button" className={btn} disabled={!!busy} onClick={() => void anchorEverything()} data-testid="anchor-everything">
-            {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
-          </button>
-        </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Press one seal at a time. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
         <div className="mt-4 border border-line p-3" data-testid="member-roll">
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Approved signers</p>
-          <p className="mt-2 text-sm">This is the Midnight piece the other two seats do not have. The approved signers are leaves in a Merkle tree of depth 8. A signer proves their leaf is in the tree. The public receipt is the root and a nullifier. It does not name the leaf. The same nullifier cannot be used twice. This desk checks that path with SHA-256 in the browser. Compact <span className="font-mono">persistentHash</span> is a different hash, and <a className="underline" href="/papers/member-allowlist.compact">member-allowlist.compact</a> is not deployed, so Preview has not checked this proof.</p>
+          <p className="mt-2 text-sm">Anyone who can ask this desk can otherwise deploy a seal, and the contract cannot say which person did. This roll is the check the page can do today. The browser holds the secret and builds the leaf. This page checks that the Merkle path rebuilds the root, then spends the nullifier so the same secret cannot prove twice. The public receipt is the root and the nullifier. It does not name the leaf. The contract, when you seal, commits the seal JSON only: statement, desk, digest, signature digests. It does not store the leaf and it does not check the path. The wallet signs that deploy and pays DUST. <a className="underline" href="/papers/seal-allow.compact">seal-allow.compact</a> is the circuit that would check the path on the ledger. It has no Preview address. This page will not send the working seal through a proof server that is not here.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={btn} onClick={() => void enrollSigner()} data-testid="guard-enroll">Enroll one signer</button>
             <button type="button" className={btn} disabled={!roll.length} onClick={() => void proveSigner()} data-testid="guard-prove">Prove once</button>
           </div>
-          <p className="mt-2 font-mono text-xs text-muted">Roll size {roll.length}. Nullifiers spent in this tab {spentNullifiers.size}. Press Prove once a second time on the same signer and it is refused.</p>
+          <p className="mt-2 font-mono text-xs text-muted">Roll size {roll.length}. Nullifiers spent in this tab {spentNullifiers.size}. Press Prove once a second time on the same signer and it is refused. Seal stays off until this receipt exists.</p>
           {memberNote ? <p className="mt-2 text-sm" data-testid="guard-member-note">{memberNote}</p> : null}
           {memberReceipt ? (
             <div className="mt-2 break-all font-mono text-xs" data-testid="guard-member-receipt">
@@ -870,6 +859,29 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             </div>
           ) : null}
         </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={`${btn} bg-ink text-paper`} data-testid={`anchor-chain-${"midnight"}`}>
+            {networkName("midnight")}
+          </button>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !rollReady} onClick={() => void onChainSeat()} data-testid="onchain-seat">
+            {busy === "seat-onchain" ? "Asking the chain…" : `On-chain ${networkName("midnight")}`}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void sealClassic()} data-testid="seal-classic-chain">
+            {busy === "classic" ? "Asking…" : "Seal classic"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void sealBoth()} data-testid="seal-both-chain">
+            {busy === "both" ? "Asking…" : "Seal both"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void sealHybrid()} data-testid="seal-hybrid-chain">
+            {busy === "hybrid" ? "Asking…" : "Seal hybrid"}
+          </button>
+          <button type="button" className={btn} disabled={!!busy || !rollReady} onClick={() => void anchorEverything()} data-testid="anchor-everything">
+            {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
+          </button>
+        </div>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only, and only after Prove once has a receipt. Press one seal at a time. The receipt is not inside the transaction. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
@@ -889,13 +901,13 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !allowanceOpen} onClick={() => approve("commit")}>
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !allowanceOpen || !rollReady} onClick={() => approve("commit")}>
           {busy === "seat-onchain" ? "Recording…" : "Approve commit"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !allowanceOpen} onClick={() => approve("pull-request")}>
+        <button type="button" className={btn} disabled={!!busy || !allowanceOpen || !rollReady} onClick={() => approve("pull-request")}>
           {busy === "seat-onchain" ? "Recording…" : "Approve pull request"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || !allowanceOpen} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
+        <button type="button" className={btn} disabled={!!busy || !allowanceOpen || !rollReady} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
           {busy === "seat-onchain" ? "Recording…" : `Allow merge — ${networkName("midnight")}`}
         </button>
       </div>
