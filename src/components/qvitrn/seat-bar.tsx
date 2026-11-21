@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { SEATS, readSeat, writeSeat, type Seat } from "@/lib/rail/client";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { SEATS, readSeat, readStoredSeatId, writeSeat, type Seat } from "@/lib/rail/client";
 
 export function networkName(chain: Seat["chain"]) {
   if (chain === "midnight") return "Midnight Preview";
@@ -7,10 +8,14 @@ export function networkName(chain: Seat["chain"]) {
   return "Hedera testnet";
 }
 
-export function useSeat(): Seat {
+export function useSeatReady(): { seat: Seat; ready: boolean } {
+  const [ready, setReady] = useState(false);
   const [seat, setSeat] = useState<Seat>(SEATS[0]);
   useEffect(() => {
-    const sync = () => setSeat(readSeat());
+    const sync = () => {
+      setSeat(readSeat());
+      setReady(true);
+    };
     sync();
     window.addEventListener("qvitrn-seat", sync);
     window.addEventListener("storage", sync);
@@ -19,11 +24,25 @@ export function useSeat(): Seat {
       window.removeEventListener("storage", sync);
     };
   }, []);
-  return seat;
+  return { seat, ready: ready || Boolean(readStoredSeatId()) };
+}
+
+export function useSeat(): Seat {
+  return useSeatReady().seat;
 }
 
 export function SeatBar() {
-  const seat = useSeat();
+  const { seat } = useSeatReady();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  function choose(id: Seat["id"]) {
+    const next = SEATS.find((item) => item.id === id) ?? SEATS[0];
+    writeSeat(id);
+    if (pathname.startsWith("/action-guard/desk")) {
+      void navigate({ to: "/action-guard/desk/$chain", params: { chain: next.chain } });
+    }
+  }
 
   return (
     <div className="border-b border-line-dark bg-[#0d1513] px-3 py-2" data-testid="seat-bar">
@@ -33,7 +52,7 @@ export function SeatBar() {
           <button
             key={item.id}
             type="button"
-            onClick={() => writeSeat(item.id)}
+            onClick={() => choose(item.id)}
             className={`min-h-11 rounded-md border px-3 py-1 text-left ${seat.id === item.id ? "border-[#e85d04] bg-[#e85d04] text-[#1a0d09]" : "border-line-dark text-foam"}`}
           >
             <span className="block font-serif text-sm leading-tight">{item.name}</span>

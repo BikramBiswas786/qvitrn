@@ -47,8 +47,8 @@ import { Route as PitchRouteImport } from './routes/pitch'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as RailsRouteImport } from './routes/rails'
 import { Route as ReadyRouteImport } from './routes/ready'
-import { Route as RecoveryRouteImport } from './routes/recovery'
 import { Route as ReceiptRouteImport } from './routes/receipt'
+import { Route as RecoveryRouteImport } from './routes/recovery'
 import { Route as RelayRouteImport } from './routes/relay'
 import { Route as RollupRouteImport } from './routes/rollup'
 import { Route as RoyaltyGateRouteImport } from './routes/royalty-gate'
@@ -86,6 +86,7 @@ import { Route as ApiKemPayloadRouteImport } from './routes/api/kem-payload'
 import { Route as ApiLadderRouteImport } from './routes/api/ladder'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMembershipRouteImport } from './routes/api/membership'
+import { Route as ApiMidnightStatusRouteImport } from './routes/api/midnight-status'
 import { Route as ApiMigrateRouteImport } from './routes/api/migrate'
 import { Route as ApiOnboardRouteImport } from './routes/api/onboard'
 import { Route as ApiPassRouteImport } from './routes/api/pass'
@@ -101,6 +102,11 @@ import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVaultRouteImport } from './routes/api/vault'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
+import { Route as ActionGuardDeskChainRouteImport } from './routes/action-guard.desk.$chain'
+import { Route as ApiRailHederaRouteImport } from './routes/api/rail.hedera'
+import { Route as ApiRailMidnightRouteImport } from './routes/api/rail.midnight'
+import { Route as ApiRailSessionRouteImport } from './routes/api/rail.session'
+import { Route as ApiRailStarknetRouteImport } from './routes/api/rail.starknet'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -292,14 +298,14 @@ const ReadyRoute = ReadyRouteImport.update({
   path: '/ready',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RecoveryRoute = RecoveryRouteImport.update({
-  id: '/recovery',
-  path: '/recovery',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ReceiptRoute = ReceiptRouteImport.update({
   id: '/receipt',
   path: '/receipt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecoveryRoute = RecoveryRouteImport.update({
+  id: '/recovery',
+  path: '/recovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RelayRoute = RelayRouteImport.update({
@@ -487,6 +493,11 @@ const ApiMembershipRoute = ApiMembershipRouteImport.update({
   path: '/api/membership',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMidnightStatusRoute = ApiMidnightStatusRouteImport.update({
+  id: '/api/midnight-status',
+  path: '/api/midnight-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMigrateRoute = ApiMigrateRouteImport.update({
   id: '/api/migrate',
   path: '/api/migrate',
@@ -562,6 +573,31 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
   path: '/api/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ActionGuardDeskChainRoute = ActionGuardDeskChainRouteImport.update({
+  id: '/$chain',
+  path: '/$chain',
+  getParentRoute: () => ActionGuardDeskRoute,
+} as any)
+const ApiRailHederaRoute = ApiRailHederaRouteImport.update({
+  id: '/hedera',
+  path: '/hedera',
+  getParentRoute: () => ApiRailRoute,
+} as any)
+const ApiRailMidnightRoute = ApiRailMidnightRouteImport.update({
+  id: '/midnight',
+  path: '/midnight',
+  getParentRoute: () => ApiRailRoute,
+} as any)
+const ApiRailSessionRoute = ApiRailSessionRouteImport.update({
+  id: '/session',
+  path: '/session',
+  getParentRoute: () => ApiRailRoute,
+} as any)
+const ApiRailStarknetRoute = ApiRailStarknetRouteImport.update({
+  id: '/starknet',
+  path: '/starknet',
+  getParentRoute: () => ApiRailRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -602,8 +638,8 @@ export interface FileRoutesByFullPath {
   '/products': typeof ProductsRoute
   '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
-  '/recovery': typeof RecoveryRoute
   '/receipt': typeof ReceiptRoute
+  '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -621,7 +657,7 @@ export interface FileRoutesByFullPath {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/action-guard/desk': typeof ActionGuardDeskRoute
+  '/action-guard/desk': typeof ActionGuardDeskRouteWithChildren
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -640,12 +676,13 @@ export interface FileRoutesByFullPath {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/membership': typeof ApiMembershipRoute
+  '/api/midnight-status': typeof ApiMidnightStatusRoute
   '/api/migrate': typeof ApiMigrateRoute
   '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
-  '/api/rail': typeof ApiRailRoute
+  '/api/rail': typeof ApiRailRouteWithChildren
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/seal': typeof ApiSealRoute
@@ -656,6 +693,11 @@ export interface FileRoutesByFullPath {
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
   '/action-guard/': typeof ActionGuardIndexRoute
+  '/action-guard/desk/$chain': typeof ActionGuardDeskChainRoute
+  '/api/rail/hedera': typeof ApiRailHederaRoute
+  '/api/rail/midnight': typeof ApiRailMidnightRoute
+  '/api/rail/session': typeof ApiRailSessionRoute
+  '/api/rail/starknet': typeof ApiRailStarknetRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -695,8 +737,8 @@ export interface FileRoutesByTo {
   '/products': typeof ProductsRoute
   '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
-  '/recovery': typeof RecoveryRoute
   '/receipt': typeof ReceiptRoute
+  '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -714,7 +756,7 @@ export interface FileRoutesByTo {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/action-guard/desk': typeof ActionGuardDeskRoute
+  '/action-guard/desk': typeof ActionGuardDeskRouteWithChildren
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -733,12 +775,13 @@ export interface FileRoutesByTo {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/membership': typeof ApiMembershipRoute
+  '/api/midnight-status': typeof ApiMidnightStatusRoute
   '/api/migrate': typeof ApiMigrateRoute
   '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
-  '/api/rail': typeof ApiRailRoute
+  '/api/rail': typeof ApiRailRouteWithChildren
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/seal': typeof ApiSealRoute
@@ -749,6 +792,11 @@ export interface FileRoutesByTo {
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
   '/action-guard': typeof ActionGuardIndexRoute
+  '/action-guard/desk/$chain': typeof ActionGuardDeskChainRoute
+  '/api/rail/hedera': typeof ApiRailHederaRoute
+  '/api/rail/midnight': typeof ApiRailMidnightRoute
+  '/api/rail/session': typeof ApiRailSessionRoute
+  '/api/rail/starknet': typeof ApiRailStarknetRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -790,8 +838,8 @@ export interface FileRoutesById {
   '/products': typeof ProductsRoute
   '/rails': typeof RailsRoute
   '/ready': typeof ReadyRoute
-  '/recovery': typeof RecoveryRoute
   '/receipt': typeof ReceiptRoute
+  '/recovery': typeof RecoveryRoute
   '/relay': typeof RelayRoute
   '/rollup': typeof RollupRoute
   '/royalty-gate': typeof RoyaltyGateRoute
@@ -809,7 +857,7 @@ export interface FileRoutesById {
   '/vault': typeof VaultRoute
   '/verify': typeof VerifyRoute
   '/why': typeof WhyRoute
-  '/action-guard/desk': typeof ActionGuardDeskRoute
+  '/action-guard/desk': typeof ActionGuardDeskRouteWithChildren
   '/api/action-guard': typeof ApiActionGuardRoute
   '/api/attest': typeof ApiAttestRoute
   '/api/auction': typeof ApiAuctionRoute
@@ -828,12 +876,13 @@ export interface FileRoutesById {
   '/api/ladder': typeof ApiLadderRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/membership': typeof ApiMembershipRoute
+  '/api/midnight-status': typeof ApiMidnightStatusRoute
   '/api/migrate': typeof ApiMigrateRoute
   '/api/onboard': typeof ApiOnboardRoute
   '/api/pass': typeof ApiPassRoute
   '/api/pq-accumulator': typeof ApiPqAccumulatorRoute
   '/api/qpu': typeof ApiQpuRoute
-  '/api/rail': typeof ApiRailRoute
+  '/api/rail': typeof ApiRailRouteWithChildren
   '/api/relay': typeof ApiRelayRoute
   '/api/royalty-gate': typeof ApiRoyaltyGateRoute
   '/api/seal': typeof ApiSealRoute
@@ -844,6 +893,11 @@ export interface FileRoutesById {
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
   '/action-guard/': typeof ActionGuardIndexRoute
+  '/action-guard/desk/$chain': typeof ActionGuardDeskChainRoute
+  '/api/rail/hedera': typeof ApiRailHederaRoute
+  '/api/rail/midnight': typeof ApiRailMidnightRoute
+  '/api/rail/session': typeof ApiRailSessionRoute
+  '/api/rail/starknet': typeof ApiRailStarknetRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -886,8 +940,8 @@ export interface FileRouteTypes {
     | '/products'
     | '/rails'
     | '/ready'
-    | '/recovery'
     | '/receipt'
+    | '/recovery'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -924,6 +978,7 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/membership'
+    | '/api/midnight-status'
     | '/api/migrate'
     | '/api/onboard'
     | '/api/pass'
@@ -940,6 +995,11 @@ export interface FileRouteTypes {
     | '/api/vault'
     | '/api/verify'
     | '/action-guard/'
+    | '/action-guard/desk/$chain'
+    | '/api/rail/hedera'
+    | '/api/rail/midnight'
+    | '/api/rail/session'
+    | '/api/rail/starknet'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -979,8 +1039,8 @@ export interface FileRouteTypes {
     | '/products'
     | '/rails'
     | '/ready'
-    | '/recovery'
     | '/receipt'
+    | '/recovery'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -1017,6 +1077,7 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/membership'
+    | '/api/midnight-status'
     | '/api/migrate'
     | '/api/onboard'
     | '/api/pass'
@@ -1033,6 +1094,11 @@ export interface FileRouteTypes {
     | '/api/vault'
     | '/api/verify'
     | '/action-guard'
+    | '/action-guard/desk/$chain'
+    | '/api/rail/hedera'
+    | '/api/rail/midnight'
+    | '/api/rail/session'
+    | '/api/rail/starknet'
   id:
     | '__root__'
     | '/'
@@ -1073,8 +1139,8 @@ export interface FileRouteTypes {
     | '/products'
     | '/rails'
     | '/ready'
-    | '/recovery'
     | '/receipt'
+    | '/recovery'
     | '/relay'
     | '/rollup'
     | '/royalty-gate'
@@ -1111,6 +1177,7 @@ export interface FileRouteTypes {
     | '/api/ladder'
     | '/api/mcp'
     | '/api/membership'
+    | '/api/midnight-status'
     | '/api/migrate'
     | '/api/onboard'
     | '/api/pass'
@@ -1127,6 +1194,11 @@ export interface FileRouteTypes {
     | '/api/vault'
     | '/api/verify'
     | '/action-guard/'
+    | '/action-guard/desk/$chain'
+    | '/api/rail/hedera'
+    | '/api/rail/midnight'
+    | '/api/rail/session'
+    | '/api/rail/starknet'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1168,8 +1240,8 @@ export interface RootRouteChildren {
   ProductsRoute: typeof ProductsRoute
   RailsRoute: typeof RailsRoute
   ReadyRoute: typeof ReadyRoute
-  RecoveryRoute: typeof RecoveryRoute
   ReceiptRoute: typeof ReceiptRoute
+  RecoveryRoute: typeof RecoveryRoute
   RelayRoute: typeof RelayRoute
   RollupRoute: typeof RollupRoute
   RoyaltyGateRoute: typeof RoyaltyGateRoute
@@ -1205,12 +1277,13 @@ export interface RootRouteChildren {
   ApiLadderRoute: typeof ApiLadderRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMembershipRoute: typeof ApiMembershipRoute
+  ApiMidnightStatusRoute: typeof ApiMidnightStatusRoute
   ApiMigrateRoute: typeof ApiMigrateRoute
   ApiOnboardRoute: typeof ApiOnboardRoute
   ApiPassRoute: typeof ApiPassRoute
   ApiPqAccumulatorRoute: typeof ApiPqAccumulatorRoute
   ApiQpuRoute: typeof ApiQpuRoute
-  ApiRailRoute: typeof ApiRailRoute
+  ApiRailRoute: typeof ApiRailRouteWithChildren
   ApiRelayRoute: typeof ApiRelayRoute
   ApiRoyaltyGateRoute: typeof ApiRoyaltyGateRoute
   ApiSealRoute: typeof ApiSealRoute
@@ -1490,18 +1563,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReadyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/recovery': {
-      id: '/recovery'
-      path: '/recovery'
-      fullPath: '/recovery'
-      preLoaderRoute: typeof RecoveryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/receipt': {
       id: '/receipt'
       path: '/receipt'
       fullPath: '/receipt'
       preLoaderRoute: typeof ReceiptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recovery': {
+      id: '/recovery'
+      path: '/recovery'
+      fullPath: '/recovery'
+      preLoaderRoute: typeof RecoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relay': {
@@ -1763,6 +1836,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMembershipRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/midnight-status': {
+      id: '/api/midnight-status'
+      path: '/api/midnight-status'
+      fullPath: '/api/midnight-status'
+      preLoaderRoute: typeof ApiMidnightStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/migrate': {
       id: '/api/migrate'
       path: '/api/migrate'
@@ -1868,22 +1948,86 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/action-guard/desk/$chain': {
+      id: '/action-guard/desk/$chain'
+      path: '/$chain'
+      fullPath: '/action-guard/desk/$chain'
+      preLoaderRoute: typeof ActionGuardDeskChainRouteImport
+      parentRoute: typeof ActionGuardDeskRoute
+    }
+    '/api/rail/hedera': {
+      id: '/api/rail/hedera'
+      path: '/hedera'
+      fullPath: '/api/rail/hedera'
+      preLoaderRoute: typeof ApiRailHederaRouteImport
+      parentRoute: typeof ApiRailRoute
+    }
+    '/api/rail/midnight': {
+      id: '/api/rail/midnight'
+      path: '/midnight'
+      fullPath: '/api/rail/midnight'
+      preLoaderRoute: typeof ApiRailMidnightRouteImport
+      parentRoute: typeof ApiRailRoute
+    }
+    '/api/rail/session': {
+      id: '/api/rail/session'
+      path: '/session'
+      fullPath: '/api/rail/session'
+      preLoaderRoute: typeof ApiRailSessionRouteImport
+      parentRoute: typeof ApiRailRoute
+    }
+    '/api/rail/starknet': {
+      id: '/api/rail/starknet'
+      path: '/starknet'
+      fullPath: '/api/rail/starknet'
+      preLoaderRoute: typeof ApiRailStarknetRouteImport
+      parentRoute: typeof ApiRailRoute
+    }
   }
 }
 
+interface ActionGuardDeskRouteChildren {
+  ActionGuardDeskChainRoute: typeof ActionGuardDeskChainRoute
+}
+
+const ActionGuardDeskRouteChildren: ActionGuardDeskRouteChildren = {
+  ActionGuardDeskChainRoute: ActionGuardDeskChainRoute,
+}
+
+const ActionGuardDeskRouteWithChildren = ActionGuardDeskRoute._addFileChildren(
+  ActionGuardDeskRouteChildren,
+)
+
 interface ActionGuardRouteChildren {
-  ActionGuardDeskRoute: typeof ActionGuardDeskRoute
+  ActionGuardDeskRoute: typeof ActionGuardDeskRouteWithChildren
   ActionGuardIndexRoute: typeof ActionGuardIndexRoute
 }
 
 const ActionGuardRouteChildren: ActionGuardRouteChildren = {
-  ActionGuardDeskRoute: ActionGuardDeskRoute,
+  ActionGuardDeskRoute: ActionGuardDeskRouteWithChildren,
   ActionGuardIndexRoute: ActionGuardIndexRoute,
 }
 
 const ActionGuardRouteWithChildren = ActionGuardRoute._addFileChildren(
   ActionGuardRouteChildren,
 )
+
+interface ApiRailRouteChildren {
+  ApiRailHederaRoute: typeof ApiRailHederaRoute
+  ApiRailMidnightRoute: typeof ApiRailMidnightRoute
+  ApiRailSessionRoute: typeof ApiRailSessionRoute
+  ApiRailStarknetRoute: typeof ApiRailStarknetRoute
+}
+
+const ApiRailRouteChildren: ApiRailRouteChildren = {
+  ApiRailHederaRoute: ApiRailHederaRoute,
+  ApiRailMidnightRoute: ApiRailMidnightRoute,
+  ApiRailSessionRoute: ApiRailSessionRoute,
+  ApiRailStarknetRoute: ApiRailStarknetRoute,
+}
+
+const ApiRailRouteWithChildren =
+  ApiRailRoute._addFileChildren(ApiRailRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -1924,8 +2068,8 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsRoute: ProductsRoute,
   RailsRoute: RailsRoute,
   ReadyRoute: ReadyRoute,
-  RecoveryRoute: RecoveryRoute,
   ReceiptRoute: ReceiptRoute,
+  RecoveryRoute: RecoveryRoute,
   RelayRoute: RelayRoute,
   RollupRoute: RollupRoute,
   RoyaltyGateRoute: RoyaltyGateRoute,
@@ -1961,12 +2105,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLadderRoute: ApiLadderRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMembershipRoute: ApiMembershipRoute,
+  ApiMidnightStatusRoute: ApiMidnightStatusRoute,
   ApiMigrateRoute: ApiMigrateRoute,
   ApiOnboardRoute: ApiOnboardRoute,
   ApiPassRoute: ApiPassRoute,
   ApiPqAccumulatorRoute: ApiPqAccumulatorRoute,
   ApiQpuRoute: ApiQpuRoute,
-  ApiRailRoute: ApiRailRoute,
+  ApiRailRoute: ApiRailRouteWithChildren,
   ApiRelayRoute: ApiRelayRoute,
   ApiRoyaltyGateRoute: ApiRoyaltyGateRoute,
   ApiSealRoute: ApiSealRoute,
@@ -1980,12 +2125,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

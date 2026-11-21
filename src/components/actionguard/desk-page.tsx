@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { LiveRepository } from "@/components/actionguard/live";
 import { DeskLogin } from "@/components/actionguard/desk-login";
-import { OPEN_KEY, PENDING_KEY, createDesk, readDesk, unlockDesk, writeDesk } from "@/lib/actionguard/gate.mjs";
+import { createDesk, unlockDesk, writeDesk } from "@/lib/actionguard/gate.mjs";
+import { openKey, pendingKey, clearOpenDesk } from "@/lib/actionguard/seats/storage.mjs";
+import type { RailChain } from "@/lib/rail/client";
 import { approveReview, rememberEvidence, toCsv, toMarkdown, toWordHtml } from "@/lib/actionguard/lead.mjs";
 
 const btn = "min-h-11 border border-ink px-3 font-mono text-xs";
@@ -44,7 +46,7 @@ type DeskBox = {
   archive: unknown[];
 };
 
-export function RepositoryDeskPage() {
+export function RepositoryDeskPage({ chain }: { chain: RailChain }) {
   const [ready, setReady] = useState(false);
   const [note, setNote] = useState("This page stays empty until a repository passphrase opens it.");
   const [busy, setBusy] = useState("");
@@ -55,13 +57,13 @@ export function RepositoryDeskPage() {
     let cancel = false;
     async function boot() {
       try {
-        const pendingRaw = sessionStorage.getItem(PENDING_KEY);
+        const pendingRaw = sessionStorage.getItem(pendingKey(chain));
         if (pendingRaw) {
-          sessionStorage.removeItem(PENDING_KEY);
+          sessionStorage.removeItem(pendingKey(chain));
           const pending = JSON.parse(pendingRaw) as { repo?: string; password?: string; mode?: string };
           const result = pending.mode === "create"
-            ? await createDesk(localStorage, pending.repo || "", pending.password || "")
-            : await unlockDesk(localStorage, pending.repo || "", pending.password || "");
+            ? await createDesk(localStorage, pending.repo || "", pending.password || "", chain)
+            : await unlockDesk(localStorage, pending.repo || "", pending.password || "", chain);
           if (cancel) return;
           if (!result.ok) {
             setNote(textOf(result.detail, "Could not open this desk."));
@@ -72,17 +74,17 @@ export function RepositoryDeskPage() {
             setNote("Could not open this desk.");
             return;
           }
-          sessionStorage.setItem(OPEN_KEY, JSON.stringify({ deskId: next.deskId }));
+          sessionStorage.setItem(openKey(chain), JSON.stringify({ deskId: next.deskId, chain }));
           setSession(next);
           setBox(result.box);
           setNote(textOf(result.detail, `${next.deskId} is open in this tab. The key is held in memory only.`));
           return;
         }
-        const openRaw = sessionStorage.getItem(OPEN_KEY);
+        const openRaw = sessionStorage.getItem(openKey(chain));
         if (!openRaw) return;
         const open = JSON.parse(openRaw) as { deskId?: string };
         if (!open?.deskId) {
-          sessionStorage.removeItem(OPEN_KEY);
+          sessionStorage.removeItem(openKey(chain));
           return;
         }
         // Key is not stored. Require passphrase re-entry on reload.
@@ -98,11 +100,11 @@ export function RepositoryDeskPage() {
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [chain]);
 
   async function submit(repo: string, password: string, mode: "open" | "create") {
     setBusy(mode);
-    const result = mode === "create" ? await createDesk(localStorage, repo, password) : await unlockDesk(localStorage, repo, password);
+    const result = mode === "create" ? await createDesk(localStorage, repo, password, chain) : await unlockDesk(localStorage, repo, password, chain);
     if (!result.ok) {
       setNote(textOf(result.detail, "Could not open this desk."));
       setBusy("");
@@ -114,7 +116,7 @@ export function RepositoryDeskPage() {
       setBusy("");
       return;
     }
-    sessionStorage.setItem(OPEN_KEY, JSON.stringify({ deskId: next.deskId }));
+    sessionStorage.setItem(openKey(chain), JSON.stringify({ deskId: next.deskId, chain }));
     setSession(next);
     setBox(result.box);
     setNote(textOf(result.detail, `${next.deskId} is open in this tab. The key is held in memory only.`));
@@ -122,7 +124,7 @@ export function RepositoryDeskPage() {
   }
 
   function lock() {
-    sessionStorage.removeItem(OPEN_KEY);
+    clearOpenDesk(sessionStorage, chain);
     setSession(null);
     setBox(null);
     setNote("Desk locked in this tab. The sealed copy stays on this browser and cannot be read without the passphrase.");
@@ -133,7 +135,7 @@ export function RepositoryDeskPage() {
     setBusy(id);
     const out = approveReview(box, id, session.deskId);
     if (out.ok) {
-      const saved = await writeDesk(localStorage, session.deskId, session.key, box);
+      const saved = await writeDesk(localStorage, session.deskId, session.key, box, chain);
       if (!saved.ok) {
         setNote(textOf(saved.detail, "The seal was not stored."));
         setBusy("");
@@ -152,7 +154,7 @@ export function RepositoryDeskPage() {
       setNote(textOf(filed.detail, "Nothing new was filed."));
       return;
     }
-    const saved = await writeDesk(localStorage, session.deskId, session.key, box);
+    const saved = await writeDesk(localStorage, session.deskId, session.key, box, chain);
     setBox({ ...box });
     setNote(textOf(saved.ok ? filed.detail : saved.detail, "Filed on this desk."));
   }
@@ -220,7 +222,7 @@ export function RepositoryDeskPage() {
               </li>
             ))}
           </ul>
-          <LiveRepository deskId={session.deskId} onEvidence={(evidence) => void fileEvidence(evidence)} />
+          <LiveRepository deskId={session.deskId} chain={chain} onEvidence={(evidence) => void fileEvidence(evidence)} />
         </section>
       ) : null}
     </main>

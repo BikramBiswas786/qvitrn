@@ -3,7 +3,7 @@ import { dispatch, packageForAction, seedDesk, verifyPackage, type Command, type
 import { useSeat } from "@/components/qvitrn/seat-bar";
 import { ModelPanel } from "@/components/models/model-panel";
 import { DeskLogin } from "@/components/actionguard/desk-login";
-import { PENDING_KEY } from "@/lib/actionguard/gate.mjs";
+import { pendingKey } from "@/lib/actionguard/seats/storage.mjs";
 
 const TABS = ["Inbox", "Detail", "Policy", "Registry", "Timeline", "Evidence", "Recovery", "Limits"] as const;
 type Tab = (typeof TABS)[number];
@@ -22,8 +22,8 @@ export function ActionGuardPage() {
 
   function openDesk(repo: string, password: string, mode: "open" | "create") {
     setGateBusy(mode);
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ repo, password, mode }));
-    window.location.assign("/action-guard/desk");
+    sessionStorage.setItem(pendingKey(seat.chain), JSON.stringify({ repo, password, mode, chain: seat.chain }));
+    window.location.assign(`/action-guard/desk/${seat.chain}`);
   }
 
   function run(command: Command, nextTab?: Tab) {
