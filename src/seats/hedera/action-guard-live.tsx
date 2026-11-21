@@ -142,9 +142,9 @@ function buildAnchorPayload(model: string, source: { repository?: string; decisi
     reasons: ["POLICY_ALLOW"],
     policy: "private-policy@private-policy-desk",
     sealedAt: new Date().toISOString(),
-    contract: "preview-deploy",
-    publicState: "this-json",
-    sealedBy: "desk-wallet",
+    contract: "none",
+    publicState: "statement-digest-in-topic-message",
+    sealedBy: "desk-operator",
     signerDisclosed: false,
   });
 }

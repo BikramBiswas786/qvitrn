@@ -61,6 +61,6 @@ export async function anchorStarknet(input: StarknetAnchorInput): Promise<Starkn
     ok: true,
     tx: sent.transaction_hash,
     url,
-    detail: `The desk account moved ${input.units.toString()} raw unit(s) of the Sepolia QVUSD rail for ${input.label}. This is not the Hedera token and not mainnet.`,
+    detail: `The desk account moved ${input.units.toString()} raw unit(s) of the Sepolia QVUSD rail for ${input.label}. Not mainnet.`,
   };
 }
