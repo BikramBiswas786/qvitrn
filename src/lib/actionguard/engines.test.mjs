@@ -114,10 +114,13 @@ test("the proof comment names the digest and the threat classes, and does not ca
     signature: { mlDsa87: { status: "verified" }, slhDsa: { status: "verified" } },
   });
   assert.match(comment, /Bundle: sha384:/);
-  assert.match(comment, /Post-quantum/);
-  assert.match(comment, /AI threat/);
+  assert.match(comment, /Secrets and dangerous checks/);
+  assert.match(comment, /Constructions that will not hold a long record/);
+  assert.match(comment, /Code or text that can make a tool act on its own/);
   assert.match(comment, /RSA/);
   assert.match(comment, /HF_REMOTE_CODE/);
+  assert.equal(comment.includes("Post-quantum"), false);
+  assert.equal(comment.includes("AI threat"), false);
   assert.equal(comment.includes("REAL"), false);
   assert.equal(comment.includes("BEGIN"), false);
 });

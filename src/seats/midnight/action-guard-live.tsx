@@ -5,6 +5,7 @@ import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-no
 import { networkName } from "@/lib/actionguard/seats/ids.mjs";
 import { sealOnMidnight, verifyMidnightSeal } from "./rail";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
+import { hex, memberLeaf, openMembership, random32 } from "@/lib/midnight/membership.mjs";
 
 type Finding = {
   id?: string;
@@ -15,6 +16,7 @@ type Finding = {
   evidence?: string;
   fix?: string;
   migration?: string;
+  exposure?: string;
 };
 type EngineReport = {
   model?: string;
@@ -158,6 +160,10 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
   const [busy, setBusy] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [roll, setRoll] = useState<{ secret: Uint8Array; nonce: Uint8Array; leaf: Uint8Array }[]>([]);
+  const [spentNullifiers, setSpentNullifiers] = useState<Set<string>>(() => new Set());
+  const [memberNote, setMemberNote] = useState("");
+  const [memberReceipt, setMemberReceipt] = useState<{ root: string; nullifier: string } | null>(null);
   const reportRef = useRef<HTMLElement | null>(null);
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
@@ -487,6 +493,28 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     });
   }
 
+  async function enrollSigner() {
+    const secret = random32();
+    const nonce = random32();
+    const leaf = await memberLeaf(secret, nonce);
+    setRoll((prev) => [...prev, { secret, nonce, leaf }]);
+    setMemberNote(`Signer ${roll.length + 1} is on the roll. The public leaf starts ${hex(leaf).slice(0, 16)}. The secret stays in this tab. It is not the thing you publish.`);
+  }
+
+  async function proveSigner() {
+    if (!roll.length) {
+      setMemberNote("Enroll a signer first. Nothing was proved.");
+      return;
+    }
+    const leaves = roll.map((card) => card.leaf);
+    const opened = await openMembership({ secret: roll[0].secret, nonce: roll[0].nonce, index: 0, leaves, spent: spentNullifiers });
+    setMemberNote(opened.detail || "");
+    if (opened.ok && opened.nullifier && opened.root) {
+      setMemberReceipt({ root: opened.root, nullifier: opened.nullifier });
+      setSpentNullifiers((prev) => new Set(prev).add(opened.nullifier as string));
+    }
+  }
+
   async function publish() {
     await run("publish", async () => {
       const body = await call({ op: "publish-check", ...target(), previous: null });
@@ -723,9 +751,14 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             </button>
             <p className="mt-2 font-mono text-xs text-muted">Step 2, after the analysis. One press posts this proof. A pull request gets a review comment. A commit with no pull request gets the same proof as a check on that commit. Public and private repositories use this step. Connect GitHub first. Nothing is merged.</p>
           </div>
-          {(["post-quantum", "ai-threat", "other"] as const).map((category) => {
-            const rows = (analysis.reports ?? []).flatMap((report) => (report.findings ?? []).filter((item) => category === "other" ? item.category !== "post-quantum" && item.category !== "ai-threat" : item.category === category));
-            const title = category === "post-quantum" ? "Post-quantum proof" : category === "ai-threat" ? "AI-threat proof" : "Other proof";
+          <p className="mt-2 text-sm">Each line is one defect in this diff. A small one is a weak hash or an unpinned name. A serious one is a private key, a secret path, or code that runs whatever it is given. The decision follows the worst line. This is a pattern check, not a proof that the repository is safe.</p>
+          {([
+            ["security", "Secrets and dangerous checks"],
+            ["privacy", "Personal data"],
+            ["post-quantum", "Constructions that will not hold a long record"],
+            ["ai-threat", "Code or text that can make a tool act on its own"],
+          ] as const).map(([category, title]) => {
+            const rows = (analysis.reports ?? []).flatMap((report) => (report.findings ?? []).filter((item) => item.category === category));
             return (
               <div key={category} className="mt-3">
                 <p className="font-mono text-xs tracking-widest text-muted uppercase">{title}</p>
@@ -733,7 +766,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
                   <ul className="mt-1 list-disc pl-5 text-sm">
                     {rows.slice(0, 12).map((item) => (
                       <li key={`${category}-${item.id}-${item.path}-${item.line ?? ""}`} className="mt-1">
-                        {item.severity} {item.id} at {item.path || "change"}{item.line ? `:${item.line}` : ""}. {item.evidence}. {item.fix}{item.migration ? ` Migration: ${item.migration}` : ""}
+                        {item.severity} {item.id} at {item.path || "this change"}{item.line ? `:${item.line}` : ""}. Seen: {item.evidence}. {item.exposure && item.exposure !== "n/a" ? `Why it matters: ${item.exposure}. ` : ""}{item.fix}{item.migration ? ` Next: ${item.migration}` : ""}
                       </li>
                     ))}
                   </ul>
@@ -765,7 +798,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
                 <p className="font-serif text-lg">{report.name || report.model} · {report.decision}</p>
                 <p className="mt-1 text-sm">{report.brief?.paragraph}</p>
                 {report.model === "crypto-inventory" ? (
-                  <p className="mt-1 font-mono text-xs text-muted">Post-quantum readiness {report.pqReadiness?.score}/100 on this diff.</p>
+                  <p className="mt-1 font-mono text-xs text-muted">Constructions checked on this diff. Score {report.pqReadiness?.score}/100. A low score means a weak construction was added, not that a quantum computer ran.</p>
                 ) : null}
                 <ul className="mt-2 list-disc pl-5 text-sm">
                   {(report.brief?.points ?? []).map((line: string) => (
@@ -820,6 +853,23 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           </button>
         </div>
         <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Press one seal at a time. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
+        <div className="mt-4 border border-line p-3" data-testid="member-roll">
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Approved signers</p>
+          <p className="mt-2 text-sm">This is the Midnight piece the other two seats do not have. The approved signers are leaves in a Merkle tree of depth 8. A signer proves their leaf is in the tree. The public receipt is the root and a nullifier. It does not name the leaf. The same nullifier cannot be used twice. This desk checks that path with SHA-256 in the browser. Compact <span className="font-mono">persistentHash</span> is a different hash, and <a className="underline" href="/papers/member-allowlist.compact">member-allowlist.compact</a> is not deployed, so Preview has not checked this proof.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={btn} onClick={() => void enrollSigner()} data-testid="guard-enroll">Enroll one signer</button>
+            <button type="button" className={btn} disabled={!roll.length} onClick={() => void proveSigner()} data-testid="guard-prove">Prove once</button>
+          </div>
+          <p className="mt-2 font-mono text-xs text-muted">Roll size {roll.length}. Nullifiers spent in this tab {spentNullifiers.size}. Press Prove once a second time on the same signer and it is refused.</p>
+          {memberNote ? <p className="mt-2 text-sm" data-testid="guard-member-note">{memberNote}</p> : null}
+          {memberReceipt ? (
+            <div className="mt-2 break-all font-mono text-xs" data-testid="guard-member-receipt">
+              <p>root {memberReceipt.root}</p>
+              <p>nullifier {memberReceipt.nullifier}</p>
+              <p>leaf index is not in this receipt</p>
+            </div>
+          ) : null}
+        </div>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}

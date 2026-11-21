@@ -43,7 +43,6 @@ function draftLine(item) {
   const flags = [];
   if (item.severity === "critical") flags.push("RED FLAG");
   if (item.severity === "high") flags.push("HIGH");
-  if (item.category === "post-quantum") flags.push("PQ");
   if (item.category === "privacy") flags.push("PRIVACY");
   const flag = flags.length ? flags.join(" · ") + " " : "";
   const think = item.evidence ? `Observed: ${item.evidence}. ` : "";
@@ -689,14 +688,15 @@ export function proofComment(report) {
     }
   }
   const line = (item) => {
-    const where = `${item.path || "change"}${item.line ? `:${item.line}` : ""}`;
-    const migration = item.migration ? ` Migration: ${item.migration}` : "";
-    return `- ${item.severity || "note"} ${item.id} at ${where}. ${item.evidence || "matched"}. ${item.fix || ""}${migration}`.trim();
+    const where = `${item.path || "this change"}${item.line ? `:${item.line}` : ""}`;
+    const why = item.exposure && item.exposure !== "n/a" ? ` Why it matters: ${item.exposure}.` : "";
+    const change = item.fix ? ` Change: ${item.fix}` : "";
+    const next = item.migration ? ` Next: ${item.migration}` : "";
+    return `- ${item.severity || "note"} ${item.id} at ${where}. Seen: ${item.evidence || "a pattern matched"}.${why}${change}${next}`.trim();
   };
-  const block = (title, list) => [title, ...(list.length ? list.slice(0, 12).map(line) : ["- none in this diff"]), list.length > 12 ? `- ${list.length - 12} further hits are in the JSON only.` : ""].filter(Boolean);
-  const pq = rows.filter((item) => item.category === "post-quantum");
-  const ai = rows.filter((item) => item.category === "ai-threat");
-  const rest = rows.filter((item) => item.category !== "post-quantum" && item.category !== "ai-threat");
+  const block = (title, list, empty) => [title, ...(list.length ? list.slice(0, 12).map(line) : [empty]), list.length > 12 ? `- ${list.length - 12} further hits are in the JSON only.` : ""].filter(Boolean);
+  const of = (category) => rows.filter((item) => item.category === category);
+  const named = new Set(["security", "privacy", "post-quantum", "ai-threat"]);
   return [
     "Q-VITRN Action Guard",
     `Repository: ${report?.repository || "unset"}`,
@@ -704,12 +704,15 @@ export function proofComment(report) {
     `Decision: ${report?.consensus?.decision || "unset"}`,
     `Bundle: ${report?.bundleDigest || "unset"}`,
     `Head: ${report?.headSha || "unset"}`,
-    ...block("Post-quantum", pq),
-    ...block("AI threat", ai),
-    ...block("Other", rest),
+    "Each line is one defect in this diff. A small one is a weak hash or an unpinned name. A serious one is a private key, a secret path, or code that runs whatever it is given. The decision follows the worst line. This is a pattern check of the diff, not a proof that the repository is safe.",
+    ...block("Secrets and dangerous checks", of("security"), "- none in this diff"),
+    ...block("Personal data", of("privacy"), "- none in this diff"),
+    ...block("Constructions that will not hold a long record", of("post-quantum"), "- none in this diff. No RSA, ECDSA-only signature, SHA-1, or short key was added."),
+    ...block("Code or text that can make a tool act on its own", of("ai-threat"), "- none in this diff. No remote-code flag, pickle load, or planted instruction was added."),
+    ...block("Other", rows.filter((item) => !named.has(item.category)), "- none in this diff"),
     `ML-DSA-87: ${report?.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f: ${report?.signature?.slhDsa?.status || "not signed"}.`,
-    "These engines are deterministic. They are not a vendor model and not a formal proof. The same compare produces this bundle digest again.",
-    "Seal that digest on Midnight Preview. The contract state is the evidence: statement, desk, digest, and the desk ML-DSA-87 and SLH-DSA-SHA2-256f signature digests.",
+    "These engines are deterministic pattern checks. They do not call a model. The same compare produces this bundle digest again.",
+    "Seal that digest on Midnight Preview. The contract state is the evidence: statement, desk, digest, and the desk signature digests.",
     "This comment does not merge. Source text is not in this comment.",
   ].filter(Boolean).join("\n");
 }
