@@ -6,7 +6,7 @@
  */
 import { createPrivateKey } from "node:crypto";
 import { SignJWT } from "jose";
-import { buildEvidence, checkRunPayload, evidenceDigestOf, patchDigestOf, staleReasons } from "./live.mjs";
+import { buildEvidence, checkRunPayload, evidenceDigestOf, githubCheckConclusion, patchDigestOf, staleReasons, stricterDecision } from "./live.mjs";
 import { createGitHubProvider, safeName, safeRef } from "./github.mjs";
 import { cookieHeader, cookieKeyMissingInProduction, newState, openPayload, readCookie, sealPayload, tokenStorageMode, verifyGithubSignature } from "./session.mjs";
 import { deskIdForArchive, makeArchiveRecord } from "./archive.mjs";
@@ -444,6 +444,49 @@ async function handleOp(request, body, fetchImpl, hedera) {
   return json({ ok: false, detail: "Unknown operation." }, 400, held.cookies);
 }
 
+function privateRepo(error) {
+  if (error?.status !== 404) return null;
+  return Object.assign(new Error("This repository is private or does not exist. Connect GitHub on this desk."), { status: 404 });
+}
+
+function readOf(kind, body, base, head, files, commits, baseSha, headSha) {
+  const short = (sha) => String(sha || "").slice(0, 12);
+  const pull = body.pullNumber ? Number(body.pullNumber) : null;
+  const askedHead = String(body.head || "").trim();
+  const askedBase = String(body.base || "").trim();
+  const collapsed = kind !== "history" && kind !== "commit" && (!askedHead || askedHead === (askedBase || base));
+  let note = "";
+  if (kind === "history") {
+    note = `Old commits: ${commits.length} commit message${commits.length === 1 ? "" : "s"} ending at ${short(headSha) || "unknown"}. The file diff, when GitHub returned one, is the span from the oldest of those commits to the newest. This is not a pull request.`;
+  } else if (kind === "commit") {
+    note = `One commit ${short(headSha)} against parent ${short(baseSha)}. ${files.length} file${files.length === 1 ? "" : "s"}. Not a pull request and not the last 20 commits.`;
+  } else if (kind === "merge") {
+    note = collapsed
+      ? `No separate head. Analyze merge read the latest commit on ${base} (${short(headSha)}), not a merge of two branches. Pick a head that is not the base.`
+      : `Merge candidate ${base}@${short(baseSha)}..${head}@${short(headSha)}, ${files.length} files. This does not merge.`;
+  } else {
+    note = pull
+      ? `Pull request #${pull}: ${base}@${short(baseSha)}..${head}@${short(headSha)}, ${files.length} files.`
+      : collapsed
+        ? `No pull request and no separate head. This read is the latest commit on ${base} (${short(headSha)}), not an open pull request.`
+        : `Branch diff ${base}@${short(baseSha)}..${head}@${short(headSha)}, ${files.length} files. No pull request number was selected, so this is the compare, not a GitHub pull-request review.`;
+  }
+  return {
+    kind,
+    fileCount: files.length,
+    commitCount: commits.length,
+    baseSha,
+    headSha,
+    pullNumber: Number.isInteger(pull) ? pull : null,
+    collapsed,
+    subjects: commits.slice(0, 20).map((commit) => ({
+      sha: short(commit.sha),
+      message: String(commit.message || "").slice(0, 120),
+    })),
+    note,
+  };
+}
+
 async function evaluatePublic(body, fetchImpl) {
   const owner = safeName(body.owner, "Owner");
   const repo = safeName(body.repo, "Repository");
@@ -452,9 +495,8 @@ async function evaluatePublic(body, fetchImpl) {
   try {
     meta = await provider.getRepository(owner, repo);
   } catch (error) {
-    if (error?.status === 404) {
-      throw Object.assign(new Error("That repository is not public, or it does not exist. Connect GitHub to read a private repository."), { status: 404 });
-    }
+    const refused = privateRepo(error);
+    if (refused) throw refused;
     throw error;
   }
   if (meta.private) {
@@ -475,7 +517,14 @@ async function publicRefs(body, fetchImpl) {
   const owner = safeName(body.owner, "Owner");
   const repo = safeName(body.repo, "Repository");
   const provider = createGitHubProvider(null, fetchImpl);
-  const meta = await provider.getRepository(owner, repo);
+  let meta;
+  try {
+    meta = await provider.getRepository(owner, repo);
+  } catch (error) {
+    const refused = privateRepo(error);
+    if (refused) throw refused;
+    throw error;
+  }
   if (meta.private) throw Object.assign(new Error("This repository is private. Connect GitHub on this desk."), { status: 404 });
   const branches = await provider.getBranches(owner, repo);
   return { defaultBranch: meta.defaultBranch, branches };
@@ -489,7 +538,14 @@ async function analyzeDesk(request, body, fetchImpl) {
   const provider = held.session
     ? createGitHubProvider(held.session.token, fetchImpl)
     : createGitHubProvider(null, fetchImpl);
-  const meta = await provider.getRepository(owner, repo);
+  let meta;
+  try {
+    meta = await provider.getRepository(owner, repo);
+  } catch (error) {
+    const refused = privateRepo(error);
+    if (refused) throw refused;
+    throw error;
+  }
   if (!held.session && meta.private) {
     throw Object.assign(new Error("This repository is private. Connect GitHub on this desk."), { status: 404 });
   }
@@ -557,6 +613,7 @@ async function analyzeDesk(request, body, fetchImpl) {
   return json({
     ok: true,
     kind,
+    read: readOf(kind, body, base, head, files, commits, baseSha, headSha),
     repository: `${owner}/${repo}`,
     baseSha,
     headSha,
@@ -599,18 +656,94 @@ async function finishEvidence(provider, body) {
 }
 
 async function publish(provider, body) {
-  const evidence = await evaluateConnected(provider, body);
+  const owner = safeName(body.owner, "Owner");
+  const repo = safeName(body.repo, "Repository");
+  const meta = await provider.getRepository(owner, repo);
+  const base = body.base ? safeRef(String(body.base)) : meta.defaultBranch || "main";
+  const head = body.head ? safeRef(String(body.head)) : "";
+  if (!head) throw Object.assign(new Error("Pick a head before publishing a check."), { status: 400 });
+  const compared = await provider.getCompare(owner, repo, base, head);
+  const evidence = buildEvidence({
+    provider: "github",
+    owner,
+    repository: repo,
+    visibility: meta.visibility,
+    pullRequestNumber: body.pullNumber == null || body.pullNumber === "" ? null : Number(body.pullNumber),
+    baseRef: String(base),
+    headRef: String(head),
+    baseCommitSha: compared.baseCommitSha,
+    headCommitSha: compared.headCommitSha,
+    files: compared.files,
+  });
   if (evidence.decision === "MOCK_STAGED") throw new Error("Refusing to publish a mock state.");
-  const payload = checkRunPayload(evidence);
-  const check = await provider.createCheckRun(evidence.owner, evidence.repository, payload);
+  const guard = stampSeals(runAnalysis("all", {
+    owner,
+    repo,
+    base,
+    head,
+    baseSha: compared.baseCommitSha,
+    headSha: compared.headCommitSha,
+    pullNumber: evidence.pullRequestNumber,
+    intent: typeof body.intent === "string" ? body.intent.slice(0, 240) : "",
+    files: compared.files,
+    commits: compared.commits || [],
+  }), null);
+  const shown = stricterDecision(evidence.decision, guard.consensus?.decision || "PROPOSED");
+  const blocked = shown === "DENIED" || shown === "HELD" || shown === "FAILED";
+  const payload = checkRunPayload({
+    ...evidence,
+    decision: shown,
+    explanation: [
+      evidence.explanation,
+      guard.consensus?.draft?.paragraph || guard.consensus?.note || "",
+      `Bundle ${guard.bundleDigest}. The same compare produces this digest again.`,
+      "GitHub stops the merge only if this repository requires the check Q-VITRN Action Guard, or requires approving reviews. This app cannot turn that requirement on.",
+    ].filter(Boolean).join(" "),
+  });
+  payload.conclusion = githubCheckConclusion(shown);
+  if (shown === "DENIED") payload.output.title = "DENIED — gate refuses this change";
+  else if (shown === "HELD") payload.output.title = "HELD — gate refuses this merge";
+  else if (shown === "FAILED") payload.output.title = "FAILED — this compare could not be read";
+  else payload.output.title = "PROPOSED — no high or critical finding in this diff";
+  const check = await provider.createCheckRun(owner, repo, payload);
+  let review = null;
+  let reviewDetail = "";
+  if (blocked && evidence.pullRequestNumber) {
+    try {
+      review = await provider.createReview(owner, repo, evidence.pullRequestNumber, {
+        commit_id: evidence.headCommitSha,
+        event: "REQUEST_CHANGES",
+        body: [
+          "Q-VITRN Action Guard",
+          `Decision: ${shown}`,
+          `Bundle: ${guard.bundleDigest}`,
+          guard.consensus?.draft?.paragraph || "",
+          "This review does not merge. GitHub blocks the merge only if this repository requires this check or approving reviews.",
+        ].filter(Boolean).join("\n"),
+      });
+      reviewDetail = `GitHub review ${review.id} requested changes.`;
+    } catch (error) {
+      reviewDetail = `Check published. Pull-request review was not posted: ${error instanceof Error ? error.message : "refused"}.`;
+    }
+  }
   return {
     evidence: {
       ...evidence,
+      decision: shown,
       externalWrites: "check-run",
-      postcondition: { type: "github-check-run", id: check.id, url: check.url, name: check.name },
+      postcondition: { type: "github-check-run", id: check.id, url: check.url, name: check.name, conclusion: payload.conclusion },
       providerState: "GITHUB_CHECKED",
+      bundleDigest: guard.bundleDigest,
     },
     check,
+    review,
+    bundleDigest: guard.bundleDigest,
+    gate: shown,
+    detail: [
+      blocked ? `Gate ${shown}. The GitHub check conclusion is failure.` : "Gate clear. The GitHub check conclusion is success. This is not a proof the code is safe.",
+      reviewDetail,
+      "Nothing was merged.",
+    ].filter(Boolean).join(" "),
   };
 }
 

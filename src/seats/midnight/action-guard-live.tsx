@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
@@ -29,6 +29,8 @@ type Analysis = {
   bundleDigest?: string;
   repository?: string;
   headSha?: string;
+  baseSha?: string;
+  read?: { kind?: string; note?: string; fileCount?: number; commitCount?: number; collapsed?: boolean };
 };
 
 type Repo = { owner: string; name: string; visibility: "public" | "private"; defaultBranch: string };
@@ -146,6 +148,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   const [publicBranches, setPublicBranches] = useState<Branch[]>([]);
   const [busy, setBusy] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const reportRef = useRef<HTMLElement | null>(null);
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
   const [chainTx, setChainTx] = useState<{ tx?: string; url?: string; statement: string; detail: string; payload?: string; signatures?: { mlDsa87: string; slhDsa: string } } | null>(null);
@@ -261,9 +264,11 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       setVerifyText("");
       setSealOut({});
       const count = report.reports?.length ?? 0;
-      const gate = report.consensus?.blockMerge ? "Merge gate held." : "Merge gate clear. This is not a merge.";
+      const gate = report.consensus?.blockMerge ? "Gate held. Allow merge stays off." : "Gate clear. This is not a merge.";
       const agree = report.comparison?.agreement;
-      setNote(`${count} engine report${count === 1 ? "" : "s"}. ${agree === "disagree" ? "Engines disagree — a person reviews." : "No severity contradiction."} ${gate} Category-5 pair is on the bundle. Classic, Both, and Hybrid are not submitted until you seal them.`);
+      const scope = report.read?.note ? `${report.read.note} ` : "";
+      setNote(`${scope}${count} engine report${count === 1 ? "" : "s"}. ${agree === "disagree" ? "Engines disagree — a person reviews." : "No severity contradiction."} ${gate} Bundle ${report.bundleDigest || ""}. Run the same compare again and this digest matches. Classic, Both, and Hybrid are not submitted until you seal them.`);
+      requestAnimationFrame(() => reportRef.current?.scrollIntoView({ block: "nearest" }));
     });
   }
 
@@ -451,7 +456,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     await run("publish", async () => {
       const body = await call({ op: "publish-check", ...target(), previous: null });
       setEvidence(body.evidence as Evidence);
-      setNote("GitHub check published. Nothing was merged or deployed.");
+      setNote(body.detail || "GitHub check published. Nothing was merged. A failing check stops the merge only if this repository requires Q-VITRN Action Guard.");
     });
   }
 
@@ -492,9 +497,14 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   }
 
   async function approve(kind: "commit" | "pull-request" | "merge-allowed") {
-    
-      await onChainSeat(kind);
+    if (!analysis?.bundleDigest || analysis.consensus?.decision !== "PROPOSED" || analysis.consensus?.blockMerge) {
+      const decision = analysis?.consensus?.decision;
+      setNote(decision
+        ? `Refused. The report is ${decision}. Approve commit, Approve pull request, and Allow merge stay off until the decision is PROPOSED. Nothing was sent.`
+        : "Refused. Analyze a repository first. An allowance without a report is not sent.");
       return;
+    }
+    await onChainSeat(kind);
   }
 
   function download() {
@@ -507,6 +517,8 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     URL.revokeObjectURL(url);
   }
 
+  const allowanceOpen = Boolean(analysis?.bundleDigest) && analysis?.consensus?.decision === "PROPOSED" && analysis?.consensus?.blockMerge !== true;
+
   return (
     <section className="mt-6 border border-ink bg-paper p-4" data-testid="action-guard-live">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">This desk only</p>
@@ -517,7 +529,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       </p>
       <section className="mt-4 border border-ink p-3" data-testid="desk-engines">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Four engines · always on</p>
-        <p className="mt-2 text-sm">Every check runs all four independent engines (v1.4 advanced patterns). They do not call each other. Verify this bundle checks the report. Each seal below does its own post-quantum or ledger work and keeps its own paragraph built from this run’s numbers.</p>
+        <p className="mt-2 text-sm">Four local engines. They do not call a vendor model and they do not call each other. Rules, crypto inventory, AI-surface patterns, and commit history. The bundle digest is a pure function of this diff: the same compare returns the same sha384. ML-DSA-87 and SLH-DSA-SHA2-256f sign that digest. A high or critical finding holds the gate. A secret path denies it.</p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {ENGINES.map(([id, name, blurb]) => (
             <li key={id} className="border border-line px-3 py-2">
@@ -652,8 +664,59 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Analyze pull request and Analyze merge read the diff between base and head. Analyze commit reads one commit against its parent. Analyze old commits reads the last 20 messages and the span of those commits. Post-quantum findings are listed first. Privacy and AI findings sit in the same report shape. A secret path or a critical finding holds the decision. Nothing here merges.
+        Analyze pull request reads the selected pull request, or the branch diff if you did not pick one. Analyze commit reads one commit against its parent. Analyze old commits reads the last 20 commit messages. Analyze merge reads a head that is not the base, and it does not merge. The result is the panel directly under these buttons. A secret path denies the report. A high or critical finding holds it. Nothing here merges.
       </p>
+      {note ? <p className="mt-2 text-sm" data-testid="analyze-result-note">{note}</p> : null}
+      {analysis && (
+        <section ref={reportRef} className="mt-4 border border-ink p-3" data-testid="analysis-reports">
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Draft · four readings, one bundle</p>
+          <h3 className="mt-1 font-serif text-2xl" data-testid="gate-line">{analysis.consensus?.blockMerge ? "Gate held." : "Gate clear."}</h3>
+          {analysis.read?.note ? <p className="mt-2 text-sm" data-testid="analyze-scope">{analysis.read.note}</p> : null}
+          <p className="mt-2 text-sm">{analysis.consensus?.draft?.paragraph}</p>
+          <p className="mt-2 font-mono text-xs text-muted">Same compare, same bundle digest. The signature keys on this response are new each time; the digest is not. A denied or held report can still be sealed as a receipt. It cannot be approved.</p>
+          <ul className="mt-2 list-disc pl-5 text-sm">
+            {(analysis.consensus?.draft?.points ?? []).map((line: string) => (
+              <li key={line} className="mt-1">{line}</li>
+            ))}
+          </ul>
+          <p className="mt-3 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
+          <p className="mt-1 text-sm">ML-DSA-87 {analysis.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f {analysis.signature?.slhDsa?.status || "not signed"}.</p>
+          <div className="mt-3">
+            <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle} data-testid="verify-bundle">Verify this bundle</button>
+            {verifyText ? <p className="mt-2 text-sm" data-testid="verify-text">{verifyText}</p> : null}
+          </div>
+          <div className="mt-4 space-y-3" data-testid="seal-once">
+            {([
+              ["classic", "Seal classic", sealClassic],
+              ["new", "Seal new", sealNew],
+              ["both", "Seal both", sealBoth],
+              ["hybrid", "Seal hybrid", sealHybrid],
+            ] as const).map(([id, label, action]) => (
+              <div key={id} className="border border-line px-3 py-2" data-testid={`seal-${id}`}>
+                <button type="button" className={btn} disabled={!!busy} onClick={action}>{busy === id ? "Working…" : label}</button>
+                {sealOut[id] ? <p className="mt-2 text-sm">{sealOut[id]}</p> : null}
+              </div>
+            ))}
+            <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
+          </div>
+          <ul className="mt-4 space-y-4">
+            {(analysis.reports ?? []).map((report) => (
+              <li key={report.requestId} className="list-none border-t border-line pt-3">
+                <p className="font-serif text-lg">{report.name || report.model} · {report.decision}</p>
+                <p className="mt-1 text-sm">{report.brief?.paragraph}</p>
+                {report.model === "crypto-inventory" ? (
+                  <p className="mt-1 font-mono text-xs text-muted">Post-quantum readiness {report.pqReadiness?.score}/100 on this diff.</p>
+                ) : null}
+                <ul className="mt-2 list-disc pl-5 text-sm">
+                  {(report.brief?.points ?? []).map((line: string) => (
+                    <li key={`${report.requestId}-${line}`} className="mt-1">{line}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !selected || !base || !head} onClick={evaluateConnected} data-testid="action-guard-evaluate">
           {busy === "evaluate" ? "Reading…" : "Run read-only evaluation"}
@@ -716,67 +779,19 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || false || false} onClick={() => approve("commit")}>
-          {busy === "commit" ? "Filing commit report…" : "Approve commit"}
+        <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !allowanceOpen} onClick={() => approve("commit")}>
+          {busy === "seat-onchain" ? "Recording…" : "Approve commit"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || false} onClick={() => approve("pull-request")}>
-          {busy === "pull-request" ? "Filing pull request report…" : "Approve pull request"}
+        <button type="button" className={btn} disabled={!!busy || !allowanceOpen} onClick={() => approve("pull-request")}>
+          {busy === "seat-onchain" ? "Recording…" : "Approve pull request"}
         </button>
-        <button type="button" className={btn} disabled={!!busy || false} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
-          {busy === "merge-allowed" || busy === "seat-onchain" ? "Recording…" : `Allow merge — ${networkName("midnight")}`}
+        <button type="button" className={btn} disabled={!!busy || !allowanceOpen} onClick={() => approve("merge-allowed")} data-testid="allow-merge">
+          {busy === "seat-onchain" ? "Recording…" : `Allow merge — ${networkName("midnight")}`}
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Read public repository needs only an owner and a name. Publish GitHub check needs a connected repository with a base and a head. Approve commit records this seat's network only. A secret path and a critical finding refuse the allowance.
+        Approve commit, Approve pull request, and Allow merge stay off until this report is PROPOSED. A held or denied report is not sent as an allowance. Publish GitHub check posts conclusion failure when the gate is held, and requests changes when a pull request is selected. GitHub blocks the merge only if this repository requires the check Q-VITRN Action Guard or approving reviews. This app cannot turn that requirement on.
       </p>
-      {analysis && (
-        <section className="mt-4 border border-ink p-3" data-testid="analysis-reports">
-          <p className="font-mono text-xs tracking-widest text-muted uppercase">Draft · four readings, one bundle</p>
-          <h3 className="mt-1 font-serif text-2xl">{analysis.consensus?.blockMerge ? "Gate held." : "Gate clear."}</h3>
-          <p className="mt-2 text-sm">{analysis.consensus?.draft?.paragraph}</p>
-          <ul className="mt-2 list-disc pl-5 text-sm">
-            {(analysis.consensus?.draft?.points ?? []).map((line: string) => (
-              <li key={line} className="mt-1">{line}</li>
-            ))}
-          </ul>
-          <p className="mt-3 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
-          <p className="mt-1 text-sm">ML-DSA-87 {analysis.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f {analysis.signature?.slhDsa?.status || "not signed"}.</p>
-          <div className="mt-3">
-            <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle} data-testid="verify-bundle">Verify this bundle</button>
-            {verifyText ? <p className="mt-2 text-sm" data-testid="verify-text">{verifyText}</p> : null}
-          </div>
-          <div className="mt-4 space-y-3" data-testid="seal-once">
-            {([
-              ["classic", "Seal classic", sealClassic],
-              ["new", "Seal new", sealNew],
-              ["both", "Seal both", sealBoth],
-              ["hybrid", "Seal hybrid", sealHybrid],
-            ] as const).map(([id, label, action]) => (
-              <div key={id} className="border border-line px-3 py-2" data-testid={`seal-${id}`}>
-                <button type="button" className={btn} disabled={!!busy} onClick={action}>{busy === id ? "Working…" : label}</button>
-                {sealOut[id] ? <p className="mt-2 text-sm">{sealOut[id]}</p> : null}
-              </div>
-            ))}
-            <button type="button" className={btn} onClick={downloadAnalysis}>Download analysis JSON</button>
-          </div>
-          <ul className="mt-4 space-y-4">
-            {(analysis.reports ?? []).map((report) => (
-              <li key={report.requestId} className="list-none border-t border-line pt-3">
-                <p className="font-serif text-lg">{report.name || report.model} · {report.decision}</p>
-                <p className="mt-1 text-sm">{report.brief?.paragraph}</p>
-                {report.model === "crypto-inventory" ? (
-                  <p className="mt-1 font-mono text-xs text-muted">Post-quantum readiness {report.pqReadiness?.score}/100 on this diff.</p>
-                ) : null}
-                <ul className="mt-2 list-disc pl-5 text-sm">
-                  {(report.brief?.points ?? []).map((line: string) => (
-                    <li key={`${report.requestId}-${line}`} className="mt-1">{line}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       <section className="mt-4 border border-ink bg-paper p-3" data-testid="action-guard-archive">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>

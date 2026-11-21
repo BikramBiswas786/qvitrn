@@ -524,7 +524,9 @@ export function runEngine(id, input) {
     if (a.category === "post-quantum" && b.category !== "post-quantum") return -1;
     if (b.category === "post-quantum" && a.category !== "post-quantum") return 1;
     const rank = { critical: 0, high: 1, medium: 2, low: 3 };
-    return (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9);
+    const severity = (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9);
+    if (severity) return severity;
+    return `${a.id}|${a.path}|${a.line ?? ""}`.localeCompare(`${b.id}|${b.path}|${b.line ?? ""}`);
   });
   const decision = decide(findings);
   const body = {
@@ -533,7 +535,6 @@ export function runEngine(id, input) {
     model: engine.model,
     version: engine.version,
     kind: engine.kind,
-    requestId: requestId(),
     tokenUse: 0,
     findings,
     brief: briefOf(engine, findings, decision, input),
@@ -541,7 +542,7 @@ export function runEngine(id, input) {
     decision,
   };
   const engineDigest = digest(body);
-  return { ...body, latencyMs: Date.now() - started, digest: engineDigest, seals: sealsFor(engine.id, engineDigest) };
+  return { ...body, requestId: requestId(), latencyMs: Date.now() - started, digest: engineDigest, seals: sealsFor(engine.id, engineDigest) };
 }
 
 /** @param {any} input */
@@ -665,7 +666,7 @@ export function analyze(model, input) {
   const consensus = consensusOf(reports);
   consensus.draft = deskDraft(reports, consensus, input);
   const bundle = {
-    t: "qv-action-guard-bundle@2",
+    t: "qv-action-guard-bundle@3",
     reports: reports.map((report) => ({ model: report.model, provider: report.provider, digest: report.digest, decision: report.decision })),
     comparison: comparison.agreement,
     contradictionCount: comparison.contradictions.length,

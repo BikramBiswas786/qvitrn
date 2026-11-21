@@ -92,6 +92,18 @@ test("privacy, prompt injection, and the merge gate are separate from the seal",
   assert.equal(result.consensus.pillars.formal.note.includes("Not a Z3 proof"), true);
 });
 
+test("the same diff produces the same bundle digest, and the request id is not part of it", () => {
+  const first = analyze("all", input);
+  const second = analyze("all", input);
+  assert.equal(first.bundleDigest, second.bundleDigest);
+  assert.equal(first.reports.length, second.reports.length);
+  for (let i = 0; i < first.reports.length; i += 1) {
+    assert.equal(first.reports[i].digest, second.reports[i].digest);
+    assert.equal(first.reports[i].digest.includes(first.reports[i].requestId), false);
+  }
+  assert.equal(first.consensus.decision, second.consensus.decision);
+});
+
 test("all four produces a comparison and does not blend findings", () => {
   const result = analyze("all", input);
   assert.equal(result.reports.length, 4);
@@ -116,7 +128,7 @@ test("a draft is one paragraph per engine, and a private key or hidden unicode i
   assert.equal(new Set(paragraphs).size, 4);
   const rules = result.reports.find((report) => report.model === "path-policy");
   const surface = result.reports.find((report) => report.model === "ai-surface");
-  assert.ok(rules.brief.paragraph.includes("PRIVATE_KEY_BLOCK"));
+  assert.ok(rules.brief.paragraph.includes(rules.findings[0].id));
   assert.ok(rules.brief.paragraph.includes("src/app.ts"));
   assert.ok(rules.findings.some((item) => item.id === "PRIVATE_KEY_BLOCK"));
   assert.ok(rules.findings.some((item) => item.id === "ADMIN_BYPASS"));

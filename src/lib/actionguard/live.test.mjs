@@ -12,8 +12,10 @@ import {
   classifyPath,
   conclusionFor,
   decidePolicy,
+  githubCheckConclusion,
   patchDigestOf,
   staleReasons,
+  stricterDecision,
 } from "./live.mjs";
 import { createGitHubProvider } from "./github.mjs";
 import { handleActionGuard, anchorNote } from "./http.mjs";
@@ -121,6 +123,12 @@ test("check run payload names the decision and never carries a mock state", () =
   assert.equal(conclusionFor("DENIED"), "failure");
   assert.equal(conclusionFor("PROPOSED"), "neutral");
   assert.equal(payload.output.summary.includes("MOCK_STAGED"), false);
+  assert.equal(stricterDecision("PROPOSED", "HELD"), "HELD");
+  assert.equal(stricterDecision("DENIED", "PROPOSED"), "DENIED");
+  assert.equal(stricterDecision("FAILED", "PROPOSED"), "FAILED");
+  assert.equal(githubCheckConclusion("HELD"), "failure");
+  assert.equal(githubCheckConclusion("DENIED"), "failure");
+  assert.equal(githubCheckConclusion("PROPOSED"), "success");
 });
 
 test("github provider strips secret patches and does not echo the token", async () => {
@@ -260,7 +268,7 @@ test("public evaluation refuses a bad name and a private 404 without calling a t
   });
   assert.equal(result.status, 404);
   const payload = await result.json();
-  assert.match(payload.detail, /not public/);
+  assert.match(payload.detail, /private or does not exist/);
   assert.equal(urls.some((url) => url.includes("Authorization") || url.includes("token")), false);
 });
 

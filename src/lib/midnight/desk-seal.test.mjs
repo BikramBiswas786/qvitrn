@@ -59,7 +59,11 @@ test("an empty desk cannot make a policy seal", () => {
   assert.equal(normalizeSealFields(fields({ repository: "" })).ok, false);
   assert.equal(normalizeSealFields(fields({ decision: "commit" })).ok, false);
   assert.equal(normalizeSealFields(fields({ kind: "commit", decision: "DENIED" })).ok, false);
+  assert.equal(normalizeSealFields(fields({ kind: "commit", decision: "HELD" })).ok, false);
+  assert.equal(normalizeSealFields(fields({ kind: "pull-request", decision: "HELD" })).ok, false);
   assert.equal(normalizeSealFields(fields({ kind: "merge-allowed", decision: "HELD" })).ok, false);
+  assert.equal(normalizeSealFields(fields({ kind: "merge-allowed", decision: "PROPOSED" })).ok, true);
+  assert.equal(normalizeSealFields(fields({ kind: "classic", decision: "DENIED" })).ok, true);
   assert.equal(normalizeSealFields({ kind: "public", label: "x", nonce: "0f".repeat(16), evidenceDigest: "cd".repeat(32), decision: "PROPOSED" }).ok, false);
   assert.equal(normalizeSealFields({ kind: "public", label: "x", nonce: "0f".repeat(16), evidenceDigest: "cd".repeat(32) }).ok, true);
 });

@@ -64,11 +64,8 @@ export function normalizeSealFields(input) {
     if (!DESK_DECISIONS.includes(decision)) {
       return { ok: false, status: 422, detail: "The decision did not come from an analysis. Nothing was sent." };
     }
-    if (APPROVAL_KINDS.includes(kind) && (decision === "DENIED" || decision === "MOCK_STAGED")) {
-      return { ok: false, status: 422, detail: `A ${decision} report cannot be approved. Nothing was sent.` };
-    }
-    if (kind === "merge-allowed" && decision === "HELD") {
-      return { ok: false, status: 422, detail: "Merge allowance refused while the report is HELD. Nothing was sent." };
+    if (APPROVAL_KINDS.includes(kind) && decision !== "PROPOSED" && decision !== "APPROVED") {
+      return { ok: false, status: 422, detail: `A ${decision} report cannot be approved. Allow merge, approve commit, and approve pull request accept only PROPOSED. Nothing was sent.` };
     }
     const head = text(raw.head).trim().toLowerCase();
     if (head && !/^[0-9a-f]{7,64}$/.test(head)) return { ok: false, status: 400, detail: "Head must be a commit id. Nothing was sent." };

@@ -310,6 +310,26 @@ export function applyEvidence(evidence, attachment) {
   return next;
 }
 
+/** Stricter of the path policy and the four-engine consensus. */
+export function stricterDecision(policy, engine) {
+  const rank = { PASSED: 0, PROPOSED: 1, HELD: 2, FAILED: 3, DENIED: 4 };
+  const left = rank[policy] ?? 1;
+  const right = rank[engine] ?? 1;
+  return left >= right ? policy : engine;
+}
+
+/**
+ * Conclusion GitHub uses for a required check.
+ * failure blocks when the repository requires this check.
+ * success is the only conclusion that lets a required check pass.
+ * This app cannot turn the requirement on.
+ */
+export function githubCheckConclusion(decision) {
+  if (decision === "DENIED" || decision === "HELD" || decision === "FAILED") return "failure";
+  if (decision === "PROPOSED" || decision === "PASSED") return "success";
+  return "neutral";
+}
+
 /** @param {string} decision */
 export function conclusionFor(decision) {
   if (decision === "PASSED") return "success";
