@@ -1,7 +1,7 @@
 // @ts-nocheck
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ENGINES, analyze, runEngine } from "./engines.mjs";
+import { ENGINES, analyze, proofComment, runEngine } from "./engines.mjs";
 
 const input = {
   owner: "ada",
@@ -102,6 +102,24 @@ test("the same diff produces the same bundle digest, and the request id is not p
     assert.equal(first.reports[i].digest.includes(first.reports[i].requestId), false);
   }
   assert.equal(first.consensus.decision, second.consensus.decision);
+});
+
+test("the proof comment names the digest and the threat classes, and does not carry patch text", () => {
+  const result = analyze("all", input);
+  const comment = proofComment({
+    ...result,
+    repository: "ada/ledger",
+    headSha: "abc123def456",
+    read: { note: "One commit." },
+    signature: { mlDsa87: { status: "verified" }, slhDsa: { status: "verified" } },
+  });
+  assert.match(comment, /Bundle: sha384:/);
+  assert.match(comment, /Post-quantum/);
+  assert.match(comment, /AI threat/);
+  assert.match(comment, /RSA/);
+  assert.match(comment, /HF_REMOTE_CODE/);
+  assert.equal(comment.includes("REAL"), false);
+  assert.equal(comment.includes("BEGIN"), false);
 });
 
 test("all four produces a comparison and does not blend findings", () => {

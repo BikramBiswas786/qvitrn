@@ -15,7 +15,7 @@ import { appCookieName, handshakeDeskCookie, legacyAppCookieName, legacyTokenCoo
 import { ACTION_GUARD_SCHEMA, LEGACY_ACTION_GUARD_SCHEMA, actionGuardTopicId } from "./seats/hedera/schema.mjs";
 import { isTrustedTopicWriter, messagePayer } from "../qvitrn/topic-trust.mjs";
 import { normalizeRepo } from "./lead.mjs";
-import { analyze as runAnalysis, stampSeals } from "./engines.mjs";
+import { analyze as runAnalysis, proofComment, stampSeals } from "./engines.mjs";
 import { dealPq, signPq, verifyPq } from "./pq.mjs";
 
 const APP_COOKIE = "ag_app";
@@ -391,7 +391,7 @@ async function handleOp(request, body, fetchImpl, hedera) {
       manifest: manifestFor(origin, state),
       permissions: [
         "Contents: read (including workflow files)",
-        "Pull requests: write — a review is posted only when you press Approve",
+        "Pull requests: write — a comment or a review is posted only when you press that button",
         "Checks: write — only when you publish a result",
         "Metadata: read",
         "Secrets: none",
@@ -422,6 +422,7 @@ async function handleOp(request, body, fetchImpl, hedera) {
   if (body.op === "evaluate-public") return json({ ok: true, evidence: await evaluatePublic(body, fetchImpl) });
   if (body.op === "public-refs") return json({ ok: true, ...(await publicRefs(body, fetchImpl)) });
   if (body.op === "analyze") return analyzeDesk(request, body, fetchImpl);
+  if (body.op === "post-comment") return postDeskComment(request, body, fetchImpl);
   if (body.op === "verify-report") return json({ ok: verifyPq(body.proof, body.message), detail: verifyPq(body.proof, body.message) ? "Category-5 pair verifies over this bundle." : "Category-5 pair refused." });
   if (body.op === "anchor-public") return json({ ok: true, ...(await anchorPublic(request, body, fetchImpl, hedera)) });
   if (body.op === "archive-public") return json({ ok: true, ...(await listPublicArchive(body, fetchImpl)) });
@@ -610,7 +611,7 @@ async function analyzeDesk(request, body, fetchImpl) {
   const proof = signPq(keys, result.bundleDigest);
   const verified = verifyPq(proof, result.bundleDigest);
   stampSeals(result, verified);
-  return json({
+  const report = {
     ok: true,
     kind,
     read: readOf(kind, body, base, head, files, commits, baseSha, headSha),
@@ -626,6 +627,47 @@ async function analyzeDesk(request, body, fetchImpl) {
       verified,
       note: "One process. The signing keys were made for this response and are not kept. Source text is not in the signed message.",
     },
+  };
+  report.comment = proofComment(report);
+  return json(report, 200, held.cookies);
+}
+
+/** One step after analysis. Private and public repositories use the same post. Nothing is merged. */
+async function postDeskComment(request, body, fetchImpl) {
+  const asked = askedDesk(body);
+  const held = await ensureSession(request, asked, fetchImpl, askedSeat(body));
+  if (!held.session) {
+    throw Object.assign(new Error("Connect GitHub on this desk. A public repository and a private repository use the same comment. Nothing was posted."), { status: 401 });
+  }
+  const response = await analyzeDesk(request, body, fetchImpl);
+  const report = await response.json();
+  if (!report.ok) return json(report, response.status, held.cookies);
+  if (!report.headSha) throw Object.assign(new Error("That read has no commit to comment on. Nothing was posted."), { status: 422 });
+  const [owner, repo] = String(report.repository || "").split("/");
+  const provider = createGitHubProvider(held.session.token, fetchImpl);
+  const decision = report.consensus?.decision || "PROPOSED";
+  const pull = Number(body.pullNumber);
+  const posted = Number.isInteger(pull) && pull > 0
+    ? await provider.createReview(owner, repo, pull, { commit_id: report.headSha, event: "COMMENT", body: report.comment })
+    : await provider.createCheckRun(owner, repo, {
+        name: "Q-VITRN Action Guard",
+        head_sha: report.headSha,
+        status: "completed",
+        conclusion: githubCheckConclusion(decision),
+        output: { title: `Comment — ${decision}`, summary: report.comment },
+      });
+  const where = Number.isInteger(pull) && pull > 0 ? "pull-request" : "commit";
+  return json({
+    ok: true,
+    where,
+    url: posted.url,
+    id: posted.id,
+    comment: report.comment,
+    bundleDigest: report.bundleDigest,
+    decision,
+    detail: where === "pull-request"
+      ? "Posted the proof as a pull request comment. A private repository and a public repository use this same step. Nothing was merged."
+      : "Posted the proof as a check on the commit. A private repository and a public repository use this same step. Nothing was merged.",
   }, 200, held.cookies);
 }
 

@@ -6,7 +6,16 @@ import { networkName } from "@/lib/actionguard/seats/ids.mjs";
 import { sealOnMidnight, verifyMidnightSeal } from "./rail";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
-type Finding = { id?: string; path?: string; line?: number | string };
+type Finding = {
+  id?: string;
+  path?: string;
+  line?: number | string | null;
+  severity?: string;
+  category?: string;
+  evidence?: string;
+  fix?: string;
+  migration?: string;
+};
 type EngineReport = {
   model?: string;
   name?: string;
@@ -31,6 +40,7 @@ type Analysis = {
   headSha?: string;
   baseSha?: string;
   read?: { kind?: string; note?: string; fileCount?: number; commitCount?: number; collapsed?: boolean };
+  comment?: string;
 };
 
 type Repo = { owner: string; name: string; visibility: "public" | "private"; defaultBranch: string };
@@ -452,6 +462,31 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     });
   }
 
+  async function postComment() {
+    if (!analysis?.bundleDigest || !analysis.repository) {
+      setNote("Analyze first. The comment is the proof of that read. Nothing was posted.");
+      return;
+    }
+    if (!status?.connected) {
+      setNote("Connect GitHub on this desk. A public repository and a private repository use the same comment. Nothing was posted.");
+      return;
+    }
+    const [owner, repo] = analysis.repository.split("/");
+    await run("comment", async () => {
+      const body = await call({
+        op: "post-comment",
+        kind: analysis.read?.kind || "commit",
+        model: "all",
+        owner,
+        repo,
+        base: analysis.baseSha || base,
+        head: analysis.headSha || head,
+        pullNumber: pullNumber ? Number(pullNumber) : null,
+      });
+      setNote(String(body.detail || "Comment posted. Nothing was merged."));
+    });
+  }
+
   async function publish() {
     await run("publish", async () => {
       const body = await call({ op: "publish-check", ...target(), previous: null });
@@ -569,7 +604,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         </button>
       </div>
       <p className="mt-2 font-mono text-xs text-muted">
-        Permissions: contents read, pull requests write (a review only when you press Approve), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
+        Permissions: contents read, pull requests write (a comment or a review only when you press that button), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
       </p>
       <p className="mt-2 text-sm">
         Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk and this seat. Secret patch text is dropped before it is hashed. {"This Midnight desk deploys one Preview contract per seal. The seal JSON is the contract state inside that transaction. No other chain is called."}
@@ -681,6 +716,31 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           </ul>
           <p className="mt-3 font-mono text-xs">Bundle {analysis.bundleDigest}</p>
           <p className="mt-1 text-sm">ML-DSA-87 {analysis.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f {analysis.signature?.slhDsa?.status || "not signed"}.</p>
+          {analysis.comment ? <pre className="mt-3 max-h-64 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]" data-testid="proof-comment">{analysis.comment}</pre> : null}
+          <div className="mt-3">
+            <button type="button" className={`${btn} bg-ink text-paper`} disabled={!!busy || !status?.connected} onClick={() => void postComment()} data-testid="post-comment">
+              {busy === "comment" ? "Posting comment…" : "Post this comment"}
+            </button>
+            <p className="mt-2 font-mono text-xs text-muted">Step 2, after the analysis. One press posts this proof. A pull request gets a review comment. A commit with no pull request gets the same proof as a check on that commit. Public and private repositories use this step. Connect GitHub first. Nothing is merged.</p>
+          </div>
+          {(["post-quantum", "ai-threat", "other"] as const).map((category) => {
+            const rows = (analysis.reports ?? []).flatMap((report) => (report.findings ?? []).filter((item) => category === "other" ? item.category !== "post-quantum" && item.category !== "ai-threat" : item.category === category));
+            const title = category === "post-quantum" ? "Post-quantum proof" : category === "ai-threat" ? "AI-threat proof" : "Other proof";
+            return (
+              <div key={category} className="mt-3">
+                <p className="font-mono text-xs tracking-widest text-muted uppercase">{title}</p>
+                {rows.length === 0 ? <p className="mt-1 text-sm">None in this diff.</p> : (
+                  <ul className="mt-1 list-disc pl-5 text-sm">
+                    {rows.slice(0, 12).map((item) => (
+                      <li key={`${category}-${item.id}-${item.path}-${item.line ?? ""}`} className="mt-1">
+                        {item.severity} {item.id} at {item.path || "change"}{item.line ? `:${item.line}` : ""}. {item.evidence}. {item.fix}{item.migration ? ` Migration: ${item.migration}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
           <div className="mt-3">
             <button type="button" className={btn} disabled={!!busy} onClick={verifyBundle} data-testid="verify-bundle">Verify this bundle</button>
             {verifyText ? <p className="mt-2 text-sm" data-testid="verify-text">{verifyText}</p> : null}
@@ -759,7 +819,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("midnight")} only. Press one seal at a time. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Midnight Preview the desk signs the 32-byte statement with its ML-DSA-87 and SLH-DSA-SHA2-256f keys first, then deploys a contract and pays DUST. The seal JSON is that contract's state, inside the transaction: the statement, the desk id, the evidence digest, and both signature digests. An empty desk is refused. No other chain is called.</p>
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}

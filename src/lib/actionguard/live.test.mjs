@@ -244,6 +244,18 @@ test("GitHub App manifest uses only valid least-privilege permissions", async ()
   assert.equal(payload.permissions.includes("Contents: read (including workflow files)"), true);
 });
 
+test("a comment is refused until GitHub is connected, for a public or a private repository", async () => {
+  const response = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
+    method: "POST",
+    headers: { origin: "https://qvitrn.vercel.app", "content-type": "application/json" },
+    body: JSON.stringify({ op: "post-comment", owner: "octocat", repo: "Hello-World", kind: "commit", seat: "midnight", deskId: "bikram/biswas" }),
+  }));
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.match(body.detail, /same comment/);
+  assert.match(body.detail, /Nothing was posted/);
+});
+
 test("public evaluation refuses a bad name and a private 404 without calling a token", async () => {
   const bad = await handleActionGuard(new Request("https://qvitrn.vercel.app/api/action-guard", {
     method: "POST",

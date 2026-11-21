@@ -675,3 +675,41 @@ export function analyze(model, input) {
   };
   return stampSeals({ selected, reports, comparison, consensus, bundleDigest: digest(bundle) }, null);
 }
+
+/** Plain-text proof of one analysis. No patch text. The same compare keeps the same bundle digest. */
+export function proofComment(report) {
+  const seen = new Set();
+  const rows = [];
+  for (const engine of report?.reports || []) {
+    for (const item of engine.findings || []) {
+      const key = `${item.id}|${item.path}|${item.line ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(item);
+    }
+  }
+  const line = (item) => {
+    const where = `${item.path || "change"}${item.line ? `:${item.line}` : ""}`;
+    const migration = item.migration ? ` Migration: ${item.migration}` : "";
+    return `- ${item.severity || "note"} ${item.id} at ${where}. ${item.evidence || "matched"}. ${item.fix || ""}${migration}`.trim();
+  };
+  const block = (title, list) => [title, ...(list.length ? list.slice(0, 12).map(line) : ["- none in this diff"]), list.length > 12 ? `- ${list.length - 12} further hits are in the JSON only.` : ""].filter(Boolean);
+  const pq = rows.filter((item) => item.category === "post-quantum");
+  const ai = rows.filter((item) => item.category === "ai-threat");
+  const rest = rows.filter((item) => item.category !== "post-quantum" && item.category !== "ai-threat");
+  return [
+    "Q-VITRN Action Guard",
+    `Repository: ${report?.repository || "unset"}`,
+    report?.read?.note || "",
+    `Decision: ${report?.consensus?.decision || "unset"}`,
+    `Bundle: ${report?.bundleDigest || "unset"}`,
+    `Head: ${report?.headSha || "unset"}`,
+    ...block("Post-quantum", pq),
+    ...block("AI threat", ai),
+    ...block("Other", rest),
+    `ML-DSA-87: ${report?.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f: ${report?.signature?.slhDsa?.status || "not signed"}.`,
+    "These engines are deterministic. They are not a vendor model and not a formal proof. The same compare produces this bundle digest again.",
+    "Seal that digest on Midnight Preview. The contract state is the evidence: statement, desk, digest, and the desk ML-DSA-87 and SLH-DSA-SHA2-256f signature digests.",
+    "This comment does not merge. Source text is not in this comment.",
+  ].filter(Boolean).join("\n");
+}
