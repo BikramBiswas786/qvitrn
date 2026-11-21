@@ -355,13 +355,25 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
           /* desk wallet next */
         }
       }
-      const response = await fetch("/api/rail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label, digest: statement, amount: 1, payload }),
-      });
-      const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string };
-      return { ok: Boolean(body.ok && body.tx), tx: body.tx || "", url: body.url || "", detail: body.detail || "Midnight did not return a hash. Hedera was not called." };
+      let dustSnapshot = "";
+      try { dustSnapshot = sessionStorage.getItem("qvitrn-midnight-dust") || ""; } catch { /* private mode */ }
+      let last = { ok: false, tx: "", url: "", detail: "Midnight did not return a hash." };
+      for (let pass = 0; pass < 16; pass += 1) {
+        const response = await fetch("/api/rail", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "anchor", chain: "midnight", seat: "1", kind: "action-guard", label, digest: statement, amount: 1, payload, dustSnapshot: dustSnapshot || undefined }),
+        });
+        const body = (await response.json()) as { ok?: boolean; tx?: string; url?: string; detail?: string; dustSnapshot?: string; applied?: string; target?: string };
+        if (body.dustSnapshot) {
+          dustSnapshot = body.dustSnapshot;
+          try { sessionStorage.setItem("qvitrn-midnight-dust", dustSnapshot); } catch { /* quota */ }
+        }
+        last = { ok: Boolean(body.ok && body.tx), tx: body.tx || "", url: body.url || "", detail: body.detail || "Midnight did not return a hash. Hedera was not called." };
+        if (last.ok || !body.dustSnapshot) return last;
+        setNote(`Midnight fee sync ${body.applied || "?"} of ${body.target || "?"}. Continuing. Hedera was not called.`);
+      }
+      return last;
     }
     const response = await fetch("/api/rail", {
       method: "POST",
@@ -527,20 +539,20 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
     });
   }
 
-  async function onChainMidnight() {
-    const source = sourceOf("on-chain");
+  async function onChainMidnight(label = "on-chain") {
+    const source = sourceOf(label);
     await run("midnight-onchain", async () => {
-      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, "on-chain"]);
-      const payload = buildAnchorPayload("on-chain", source, deskId);
-      const sent = await submitSelected(statement, "on-chain", payload);
+      const statement = midnightStatement([source.repository, source.decision, source.head, source.digest, label]);
+      const payload = buildAnchorPayload(label, source, deskId);
+      const sent = await submitSelected(statement, label, payload);
       setMidnightTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
       setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. Hedera was not called.` : `Midnight did not produce a transaction. ${sent.detail}`);
     });
   }
 
   async function approve(kind: "commit" | "pull-request" | "merge-allowed") {
-    if (kind === "merge-allowed" && anchorChain === "midnight") {
-      await onChainMidnight();
+    if (anchorChain === "midnight") {
+      await onChainMidnight(kind);
       return;
     }
     if (kind === "merge-allowed" && anchorChain === "none") {

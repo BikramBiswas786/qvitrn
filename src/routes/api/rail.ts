@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { previewSelfTransfer } from "@/lib/midnight/preview-transfer.server";
-import { submitRemark } from "@/lib/midnight/remark.server";
 import { buildIntent, canonicalIntent, intentDigest, sealIntent, verifyIntent, type Rail } from "@/lib/qvitrn/pq-bridge";
 
 export const config = { maxDuration: 300 };
@@ -24,8 +23,21 @@ type Body = {
   publicKey?: string;
   dryRun?: boolean;
   payload?: string;
+  dustSnapshot?: string;
 };
-type Receipt = { ok: boolean; chain: Chain; kind: string; seat: string; digest: string; detail: string; tx?: string; url?: string };
+type Receipt = {
+  ok: boolean;
+  chain: Chain;
+  kind: string;
+  seat: string;
+  digest: string;
+  detail: string;
+  tx?: string;
+  url?: string;
+  dustSnapshot?: string;
+  applied?: string;
+  target?: string;
+};
 
 const STARK_RPC = "https://starknet-sepolia.drpc.org";
 const STARK_ADDRESS = "0x00e57e84788fd40d5b49440010964d0452e06825eead73465bb763a2bff5b422";
@@ -44,45 +56,27 @@ function rawUnits(amount: number | undefined): bigint {
   return BigInt(n);
 }
 
-async function midnight(kind: string, seat: string, digest: string, label: string, units: bigint, payload?: string): Promise<Receipt> {
-  // When a payload is present, submit only via remarkWithEvent so the full JSON is visible
-  // in the extrinsic call arguments on Subscan. Do not fall back to the transfer path
-  // (it requires a long DUST sync that times out on Vercel).
-  if (payload && payload.length > 0 && payload.length < 16_000) {
-    // Use the funded Midnight unshielded wallet (mn_addr_preview from MIDNIGHT_SEED_HEX).
-    // The Substrate ss58 account is empty and cannot pay for remarkWithEvent.
-    const moved = await previewSelfTransfer(units);
-    if (moved.ok && moved.hash) {
-      return receipt(
+async function midnight(kind: string, seat: string, digest: string, label: string, units: bigint, payload?: string, dustSnapshot?: string): Promise<Receipt> {
+  const moved = await previewSelfTransfer(units, dustSnapshot);
+  const extra = { dustSnapshot: moved.dustSnapshot, applied: moved.applied, target: moved.target };
+  if (moved.ok && moved.hash) {
+    return {
+      ...receipt(
         "midnight",
         kind,
         seat,
         digest,
-        `${moved.detail} Full JSON payload (${payload.length} bytes) is shown in the UI and can be verified offline against this transaction. Not mainnet.`,
+        `${moved.detail} ${label}. JSON payload ${payload?.length ?? 0} bytes is shown beside this transaction. Not mainnet.`,
         moved.hash,
         `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`,
-      );
-    }
-    // If transfer fails, still return the payload info
-    return receipt(
-      "midnight",
-      kind,
-      seat,
-      digest,
-      `${moved.detail || "Transfer failed."} The full JSON is shown in the UI.`,
-    );
+      ),
+      ...extra,
+    };
   }
-  const moved = await previewSelfTransfer(units);
-  if (!moved.ok || !moved.hash) return receipt("midnight", kind, seat, digest, moved.detail || "Midnight did not accept the transfer.");
-  return receipt(
-    "midnight",
-    kind,
-    seat,
-    digest,
-    `${moved.detail} ${label}. The digest stays beside the transfer. No Compact QVUSD. Not mainnet.`,
-    moved.hash,
-    `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`,
-  );
+  return {
+    ...receipt("midnight", kind, seat, digest, `${moved.detail || "Transfer failed."} The full JSON is shown in the UI.`),
+    ...extra,
+  };
 }
 
 async function starknet(kind: string, seat: string, digest: string, label: string, units: bigint): Promise<Receipt> {
@@ -215,7 +209,7 @@ export const Route = createFileRoute("/api/rail")({
         const label = String(body.label || kind).slice(0, 80);
         try {
           const units = rawUnits(body.amount);
-          if (chain === "midnight") return json(await midnight(kind, seat, digest, label, units, body.payload));
+          if (chain === "midnight") return json(await midnight(kind, seat, digest, label, units, body.payload, body.dustSnapshot));
           if (chain === "starknet") return json(await starknet(kind, seat, digest, label, units));
           return json(await hedera(kind, seat, digest, label, units));
         } catch (error) {
