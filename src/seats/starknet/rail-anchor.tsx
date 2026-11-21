@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { anchorOnStarknet } from "./rail";
+import { anchorOnStarknet, type StarknetRailResult } from "./rail";
+import { StarknetSessionBox } from "./session-box";
 
-type Result = { ok: boolean; detail: string; tx?: string; url?: string; digest: string };
-
-/** Person 2 only. These buttons reach Starknet Sepolia through the desk account and nothing else. */
+/** Person 2 only. These buttons reach Starknet Sepolia through /api/starknet/anchor and nothing else. */
 export function StarknetAnchor({ kind, label, statement }: { kind: string; label: string; statement?: string }) {
   const [busy, setBusy] = useState("");
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<StarknetRailResult | null>(null);
   const ready = /^[0-9a-f]{64}$/.test((statement || "").toLowerCase());
 
   async function go(live: boolean) {
@@ -14,10 +13,9 @@ export function StarknetAnchor({ kind, label, statement }: { kind: string; label
     setBusy(live ? "live" : "dry");
     setResult(null);
     try {
-      const body = await anchorOnStarknet({ kind, label, digest: statement.toLowerCase() }, live);
-      setResult({ ok: Boolean(body.ok), detail: body.detail, tx: body.tx, url: body.url, digest: statement });
+      setResult(await anchorOnStarknet({ kind, label, digest: statement.toLowerCase() }, live));
     } catch {
-      setResult({ ok: false, digest: statement, detail: "The desk could not reach Starknet Sepolia. Nothing was submitted." });
+      setResult({ ok: false, chain: "starknet", digest: statement, detail: "The desk could not reach Starknet Sepolia. Nothing was submitted." });
     } finally {
       setBusy("");
     }
@@ -27,8 +25,9 @@ export function StarknetAnchor({ kind, label, statement }: { kind: string; label
     <section className="rounded-md border border-line-dark p-3" data-testid={`rail-${kind}`}>
       <p className="font-mono text-[11px] tracking-widest text-copper uppercase">On-chain · Starknet Sepolia</p>
       <p className="mt-1 text-sm">
-        The desk account sends 1 raw unit of its own Sepolia test rail to an address derived from your statement, so anyone can recompute the link between the two. Your post-quantum signature stays in this browser; the Sepolia transaction itself is signed with the desk's ordinary key. Not mainnet.
+        This browser signs your 32-byte statement with its own ML-DSA-65 key and sends only the public key and the signature. The server verifies them, then the desk account writes the statement and a hash binding it to that signature as two readable Approval events on its Sepolia test rail. No token moves. The Sepolia transaction itself uses the desk's ordinary key. Not mainnet.
       </p>
+      <StarknetSessionBox />
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 rounded-md border border-ink px-3 font-mono text-xs disabled:opacity-50" disabled={!ready || !!busy} onClick={() => void go(false)} data-testid={`dryrun-${kind}`}>
           {busy === "dry" ? "Checking…" : "Dry run"}
@@ -42,7 +41,8 @@ export function StarknetAnchor({ kind, label, statement }: { kind: string; label
         <p className="mt-2 break-all text-sm" data-testid={`onchain-result-${kind}`}>
           {result.detail}{" "}
           {result.ok && result.tx ? <a className="underline" href={result.url} target="_blank" rel="noreferrer">{result.tx}</a> : result.ok ? "" : "No transaction hash."}
-          {` Statement ${result.digest}.`}
+          {result.pq?.verified ? ` ML-DSA-65 verified, key ${result.pq.publicKeyFingerprint.slice(0, 16)}…, binding ${result.pq.binding.slice(0, 16)}….` : ""}
+          {` Statement ${result.digest || statement}.`}
         </p>
       ) : null}
     </section>

@@ -11,6 +11,7 @@ export const Route = createFileRoute("/api/rail/session")({
         try { body = (await request.json()) as { chain?: string; seat?: string; deskId?: string }; } catch { return railJson({ ok: false, detail: "The request was not JSON." }, 400); }
         const chain = asChain(body.chain || body.seat);
         if (!chain) return railJson({ ok: false, detail: "Pick Midnight, Starknet, or Hedera." }, 400);
+        if (chain === "starknet") return railJson({ ok: false, chain, detail: "Starknet write sessions are issued by /api/starknet/session, not here. No cookie was set." }, 410);
         const issued = issueRailSession(request, chain, String(body.deskId || ""));
         if (!issued.ok) return issued.response;
         return railJson(issued.body, 200, [issued.cookie]);

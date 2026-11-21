@@ -58,7 +58,8 @@ function walk(dir) {
 test("a seat folder does not import another chain's signer", () => {
   const hits = [];
   for (const [seat, patterns] of Object.entries(FORBIDDEN)) {
-    const dir = path.join(root, seat);
+    // The Starknet seat lives in src/seats/starknet (server and browser); see src/seats/starknet/boundary.test.mjs.
+    const dir = seat === "starknet" ? path.join(root, "..", "..", "..", "seats", "starknet") : path.join(root, seat);
     assert.equal(fs.existsSync(dir), true, `missing seat folder ${seat}`);
     for (const file of walk(dir)) {
       const text = fs.readFileSync(file, "utf8");

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
 import { networkName } from "@/lib/actionguard/seats/ids.mjs";
-import { submitStarknetAnchor } from "@/lib/actionguard/seats/session-client";
+import { recordOnStarknet } from "./client";
+import { STARKNET_COPY } from "./copy";
+import { StarknetSessionBox } from "./session-box";
+import { starknetStatement } from "./statement.mjs";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
 
 type Finding = { id?: string; path?: string; line?: number | string };
@@ -123,33 +124,10 @@ function noteHeld(account: string, item: Evidence, seat?: string) {
 
 
 function deskStatement(parts: string[]) {
-  return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/midnight-action-guard@1", ...parts].join("\n"))));
+  return starknetStatement(parts);
 }
 
-function buildAnchorPayload(model: string, source: { repository?: string; decision?: string; head?: string; digest?: string }, deskId: string) {
-  return JSON.stringify({
-    v: "qv-action-guard-anchor@1",
-    model,
-    kind: "seal",
-    deskId: deskId || "desk",
-    evidenceDigest: source.digest || "sha384:none",
-    repository: source.repository || "unknown",
-    pullRequest: null,
-    baseCommit: source.head || "",
-    headCommit: source.head || "",
-    patchDigest: source.digest || "",
-    decision: source.decision || "PROPOSED",
-    reasons: ["POLICY_ALLOW"],
-    policy: "private-policy@private-policy-desk",
-    sealedAt: new Date().toISOString(),
-    contract: "preview-deploy",
-    publicState: "this-json",
-    sealedBy: "desk-wallet",
-    signerDisclosed: false,
-  });
-}
-
-/** Starknet repository desk only. This file can reach /api/rail/starknet and nothing else. */
+/** Starknet repository desk only. Chain writes go to /api/starknet/anchor and nowhere else. */
 export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: string; onEvidence?: (evidence: Evidence) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [note, setNote] = useState(deskId ? "This repository desk has no GitHub connection yet." : "Open a repository desk before connecting GitHub.");
@@ -170,7 +148,7 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [verifyText, setVerifyText] = useState("");
   const [sealOut, setSealOut] = useState<Record<string, string>>({});
-  const [chainTx, setChainTx] = useState<{ tx?: string; url?: string; statement: string; detail: string; payload?: string } | null>(null);
+  const [chainTx, setChainTx] = useState<{ tx?: string; url?: string; statement: string; detail: string } | null>(null);
 
   const selected = repos.find((item) => `${item.owner}/${item.name}` === repoId) ?? null;
 
@@ -338,16 +316,9 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   }
 
 
-  async function submitSelected(statement: string, label: string, payload?: string) {
-    const body = await submitStarknetAnchor({
-      action: "anchor",
-      kind: "action-guard",
-      label,
-      digest: statement,
-      amount: 1,
-      payload,
-      deskId,
-    }, true);
+  async function submitSelected(statement: string, label: string) {
+    // Signed in this browser with ML-DSA-65 over the exact statement; only the public key and signature are sent.
+    const body = await recordOnStarknet({ digest: statement, label, deskId, live: true });
     return {
       ok: Boolean(body.ok && (body.tx || body.dryRun)),
       tx: body.tx || "",
@@ -366,9 +337,8 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     await run("classic", async () => {
       const source = sourceOf("classic");
       const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "classic"]);
-      const payload = buildAnchorPayload("classic", source, deskId);
-      const sent = await submitSelected(statement, "classic", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected(statement, "classic");
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
       writeSeal("classic", `Classic for ${source.repository || "this desk"}, decision ${source.decision || "unset"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`);
     });
   }
@@ -381,9 +351,8 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
       }
       const source = sourceOf("new");
       const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "new"]);
-      const payload = buildAnchorPayload("new", source, deskId);
-      const sent = await submitSelected(statement, "new", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected(statement, "new");
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
       const signed = await signSubject("new", sent.tx || "");
       const reports = analysis.reports || [];
       const inv = reports.find((r) => r.model === "inventory");
@@ -395,9 +364,8 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     await run("both", async () => {
       const source = sourceOf("both");
       const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "both"]);
-      const payload = buildAnchorPayload("both", source, deskId);
-      const sent = await submitSelected(statement, "both", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected(statement, "both");
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
       let signedNote = "";
       if (analysis?.bundleDigest) {
         const signed = await signSubject("both", sent.tx || "");
@@ -411,9 +379,8 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     await run("hybrid", async () => {
       const source = sourceOf("hybrid");
       const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "hybrid"]);
-      const payload = buildAnchorPayload("hybrid", source, deskId);
-      const sent = await submitSelected(statement, "hybrid", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected(statement, "hybrid");
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
       let signedNote = "";
       if (analysis?.bundleDigest) {
         const signed = await signSubject("hybrid", sent.tx || "");
@@ -427,9 +394,8 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     await run("everything", async () => {
       const source = sourceOf("everything");
       const statement = deskStatement([source.repository, source.decision, source.head, source.digest, "classic", "both", "hybrid"]);
-      const payload = buildAnchorPayload("everything", source, deskId);
-      const sent = await submitSelected(statement, "everything", payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected(statement, "everything");
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
       const line = `Everything for ${source.repository || "this desk"}. One chain record covers classic, both, and hybrid. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`;
       writeSeal("classic", line);
       writeSeal("both", line);
@@ -515,9 +481,8 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
     const source = sourceOf(label);
     await run("seat-onchain", async () => {
       const statement = deskStatement([source.repository, source.decision, source.head, source.digest, label]);
-      const payload = buildAnchorPayload(label, source, deskId);
-      const sent = await submitSelected(statement, label, payload);
-      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail, payload });
+      const sent = await submitSelected(statement, label);
+      setChainTx({ tx: sent.tx, url: sent.url, statement, detail: sent.detail });
       setNote(sent.ok ? `Starknet Sepolia transaction ${sent.tx}. Statement ${statement}. No other chain was called.` : `Starknet Sepolia did not produce a transaction. ${sent.detail}`);
     });
   }
@@ -591,7 +556,7 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         Permissions: contents read, pull requests write (a review only when you press Approve), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
       </p>
       <p className="mt-2 text-sm">
-        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk and this seat. Secret patch text is dropped before it is hashed. {"This Starknet desk asks the Sepolia desk account to submit. No other chain is called."}
+        Privacy: the passphrase and the sealed desk stay in this browser. The GitHub key is an httpOnly cookie named for this desk and this seat. Secret patch text is dropped before it is hashed. {STARKNET_COPY.deskPrivacy}
       </p>
       {status?.connected && status.account ? <DeskNotices account={status.account} seat={"starknet"} /> : null}
       {!!repos.length && (
@@ -727,7 +692,8 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("starknet")} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. On Starknet Sepolia the desk account sends a 1-unit transfer to an address derived from the statement; the seal JSON stays in this browser. No other chain is called.</p>
+        <p className="mt-2 font-mono text-xs text-muted">These buttons ask {networkName("starknet")} only. Classic, both, and hybrid each keep their own paragraph. Anchor everything covers those three in one record on this seat. Each press is signed in this browser with ML-DSA-65 over the exact statement, verified by the server, and written as readable Approval events (value = statement, then the signature binding). No token moves. The seal paragraphs stay in this browser. No other chain is called.</p>
+        <StarknetSessionBox deskId={deskId} />
         {sealOut.classic || sealOut.both || sealOut.hybrid ? (
           <div className="mt-2 space-y-1 text-sm">
             {sealOut.classic ? <p data-testid="seal-classic-out">{sealOut.classic}</p> : null}
@@ -740,9 +706,6 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             <p>
               {networkName("starknet")} {chainTx.tx ? <a className="underline" href={chainTx.url}>{`transaction ${chainTx.tx}`}</a> : "did not return a hash"}. Statement {chainTx.statement}. {""}{chainTx.detail}
             </p>
-            {chainTx.payload ? (
-              <pre className="mt-2 max-h-48 overflow-auto border border-line bg-paper p-2 font-mono text-[10px]">{chainTx.payload}</pre>
-            ) : null}
           </div>
         ) : null}
       </div>
@@ -812,7 +775,7 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Archive · quantum-resistant</p>
         <h3 className="mt-1 font-serif text-2xl">One record per commit. Category-5 signed. Yours only.</h3>
         <p className="mt-2 text-sm">
-          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). Both are at NIST security category 5. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {"On Starknet the optional anchor is a Sepolia desk-account submit."}
+          Each record is signed with a category-5 dual signature: ML-DSA-87 (NIST FIPS 204) and SLH-DSA-SHA2-256f (NIST FIPS 205). Both are at NIST security category 5. The patch text is never stored — only the digest, decision, and paths. There is no zero-knowledge proof; a ZK proof would hide the decision. This keeps the decision so a company can look it up. {STARKNET_COPY.archive}
         </p>
         <p className="mt-2 text-sm">{archiveNote}</p>
         {archive.length === 0 ? (
@@ -865,7 +828,6 @@ export function StarknetLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
             <dt className="font-mono text-xs text-muted">Starknet Sepolia transaction</dt>
             <dd>{chainTx?.tx ? <a className="underline" href={chainTx.url || `https://sepolia.voyager.online/tx/${chainTx.tx}`}>Transaction {chainTx.tx}</a> : "not anchored on Starknet Sepolia"}</dd>
-            {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Statement JSON</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
             {chainTx?.statement ? <><dt className="font-mono text-xs text-muted">Statement</dt><dd className="break-all font-mono text-xs">{chainTx.statement}</dd></> : null}
             <dt className="font-mono text-xs text-muted">{networkName("starknet")}</dt>
             <dd>{`This ${networkName("starknet")} desk writes only this network. No other chain is called.`}</dd>

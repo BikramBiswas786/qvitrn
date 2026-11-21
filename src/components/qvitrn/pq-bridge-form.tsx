@@ -4,7 +4,6 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 
 const RAILS = [
   { id: "hedera", name: "Hedera testnet" },
-  { id: "starknet", name: "Starknet Sepolia" },
   { id: "midnight", name: "Midnight Preview" },
 ] as const;
 
@@ -19,12 +18,10 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 /** Cross-rail intent seal. The browser signs; the server only rechecks. Nothing is written to any chain. */
 export function PqBridgeForm() {
   const [source, setSource] = useState<Rail>("hedera");
-  const [dest, setDest] = useState<Rail>("starknet");
+  const [dest, setDest] = useState<Rail>("midnight");
   const [amount, setAmount] = useState(1);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string>("");
-
-  const witness = RAILS.find((rail) => rail.id !== source && rail.id !== dest)?.name ?? "Pick two different rails";
 
   async function seal() {
     setBusy(true);
@@ -59,7 +56,7 @@ export function PqBridgeForm() {
       <h2 className="font-serif text-2xl">Cross-rail intent seal</h2>
       <p className="text-sm leading-relaxed">
         One intent names the source, the destination, the third rail, and the amount. Your browser makes a fresh ML-DSA-65 key and signs the intent; the server only rechecks the signature.
-        Nothing moves and no rail is written. The three test units stay different units. Not mainnet.
+        Nothing moves and no rail is written. The two test units stay different units. Not mainnet.
       </p>
       <label className="text-sm">
         Source
@@ -77,7 +74,7 @@ export function PqBridgeForm() {
         Amount, 1 to 100 raw units
         <input className="mt-1 block w-full border border-line bg-paper px-2 py-2" inputMode="numeric" value={amount} onChange={(event) => setAmount(Number(event.target.value))} />
       </label>
-      <p className="font-mono text-xs">Third rail, the witness: {witness}</p>
+      <p className="font-mono text-xs">Two rails only: Hedera testnet and Midnight Preview. Starknet Sepolia is not a bridge rail.</p>
       <button type="button" className="min-h-11 w-fit border border-ink px-3 font-mono text-xs" disabled={busy} onClick={() => void seal()} data-testid="intent-seal">
         {busy ? "Signing" : "Sign and check the intent"}
       </button>

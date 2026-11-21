@@ -8,7 +8,7 @@ import { buildIntent, canonicalIntent, intentDigest, verifyIntent } from "@/lib/
  * each of which imports only its own chain's signer and env.
  */
 
-const RAILS = { hedera: "/api/rail/hedera", starknet: "/api/rail/starknet", midnight: "/api/rail/midnight" } as const;
+const RAILS = { hedera: "/api/rail/hedera", starknet: "/api/starknet/anchor", midnight: "/api/rail/midnight" } as const;
 
 function intentCheck(request: Request, body: RailBody) {
   if (!sameOrigin(request)) return railJson({ ok: false, writes: [], detail: "This request did not come from this site." }, 403);
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/api/rail")({
         let body: RailBody;
         try { body = (await request.json()) as RailBody; } catch { return railJson({ ok: false, detail: "The request was not JSON." }, 400); }
         if (body.op === "bridge" || body.op === "intent") return intentCheck(request, body);
-        return railJson({ ok: false, rails: RAILS, detail: "This address does not write. POST to the rail for your seat: /api/rail/hedera, /api/rail/starknet, or /api/rail/midnight." }, 410);
+        return railJson({ ok: false, rails: RAILS, detail: "This address does not write. POST to the rail for your seat: /api/rail/hedera or /api/rail/midnight. Starknet (Person 2) has its own endpoint, /api/starknet/anchor." }, 410);
       },
     },
   },

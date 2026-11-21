@@ -1,7 +1,7 @@
 /**
  * Person 2 browser seal: one fresh ML-DSA-65 key signs the SHA-384 of the input.
  * Nothing here talks to a chain. The statement is SHA-256 of the canonical public JSON,
- * which is what the Sepolia desk transfer is derived from.
+ * which is the digest an optional Sepolia record carries.
  */
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256, sha384 } from "@noble/hashes/sha2.js";
@@ -53,7 +53,7 @@ export function checkSeal(raw: string): { ok: boolean; detail: string } {
     const good = ml_dsa65.verify(hexToBytes(seal.signature), signedBytes(seal.kind, seal.label, seal.sha384), hexToBytes(seal.publicKey));
     if (!good) return { ok: false, detail: "ML-DSA-65 signature rejected." };
     if (statementOf(seal) !== seal.statement) return { ok: false, detail: "Signature verified, but the statement does not match the file." };
-    return { ok: true, detail: `ML-DSA-65 verified. Statement ${seal.statement}. Compare it with the Sepolia transfer the desk made for it.` };
+    return { ok: true, detail: `ML-DSA-65 verified. Statement ${seal.statement}. Compare it with the first Approval value in the Sepolia record the desk made for it.` };
   } catch {
     return { ok: false, detail: "That is not a seal file." };
   }

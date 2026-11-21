@@ -1,13 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 
-export const BRIDGE_V = "q-vitrn/pq-bridge@1";
-export const RAILS = ["midnight", "starknet", "hedera"] as const;
+/** v2: Starknet is not a bridge rail. Midnight and Hedera only, no third "witness" leg. */
+export const BRIDGE_V = "q-vitrn/pq-bridge@2";
+export const RAILS = ["midnight", "hedera"] as const;
 export type Rail = (typeof RAILS)[number];
 
 export const ASSETS = {
   midnight: "preview-tNIGHT-raw",
-  starknet: "sepolia-qvusd-raw",
   hedera: "hedera-testnet-topic-note",
 } as const;
 
@@ -15,7 +15,6 @@ export type BridgeIntent = {
   v: typeof BRIDGE_V;
   source: Rail;
   dest: Rail;
-  witness: Rail;
   amount: number;
   nonce: string;
   expiry: number;
@@ -29,13 +28,11 @@ export function canonicalIntent(intent: BridgeIntent): string {
     v: intent.v,
     source: intent.source,
     dest: intent.dest,
-    witness: intent.witness,
     amount: intent.amount,
     nonce: intent.nonce,
     expiry: intent.expiry,
     assets: {
       midnight: intent.assets.midnight,
-      starknet: intent.assets.starknet,
       hedera: intent.assets.hedera,
     },
   });
@@ -65,18 +62,12 @@ export function verifyIntent(intent: BridgeIntent, signatureHex: string, publicK
 }
 
 function isRail(value: unknown): value is Rail {
-  return value === "midnight" || value === "starknet" || value === "hedera";
-}
-
-export function witnessFor(source: Rail, dest: Rail): Rail {
-  const left = RAILS.find((rail) => rail !== source && rail !== dest);
-  if (!left) throw new Error("Pick two different rails.");
-  return left;
+  return value === "midnight" || value === "hedera";
 }
 
 export function buildIntent(input: { source?: unknown; dest?: unknown; amount?: unknown; nonce?: unknown; expiry?: unknown }): { ok: true; intent: BridgeIntent } | { ok: false; detail: string } {
   if (!isRail(input.source) || !isRail(input.dest) || input.source === input.dest) {
-    return { ok: false, detail: "Pick two different rails: Midnight, Starknet, or Hedera." };
+    return { ok: false, detail: "Pick two different rails: Midnight or Hedera. Starknet is not a bridge rail." };
   }
   const amount = Math.trunc(Number(input.amount));
   if (!Number.isInteger(amount) || amount < 1 || amount > 100) {
@@ -95,7 +86,6 @@ export function buildIntent(input: { source?: unknown; dest?: unknown; amount?: 
       v: BRIDGE_V,
       source: input.source,
       dest: input.dest,
-      witness: witnessFor(input.source, input.dest),
       amount,
       nonce,
       expiry,

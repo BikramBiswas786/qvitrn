@@ -13,8 +13,8 @@ function BridgePage() {
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Not mainnet · nothing moves</p>
         <h1 className="mt-2 font-serif text-4xl">One intent, signed in your browser.</h1>
         <p className="mt-4 text-lg leading-relaxed">
-          This page signs a cross-rail intent (source, destination, witness, amount) with a fresh ML-DSA-65 key in your browser, and the server rechecks it.
-          It is not a bridge: no rail is written, no unit moves, and the three test units never become one asset. Each seat anchors on its own pages.{" "}
+          This page signs a cross-rail intent (source, destination, amount) between Hedera testnet and Midnight Preview with a fresh ML-DSA-65 key in your browser, and the server rechecks it.
+          It is not a bridge: no rail is written, no unit moves, and the two test units never become one asset. Starknet Sepolia is not part of this page. Each seat anchors on its own pages.{" "}
           <Link className="underline" to="/rails">Back to the rail page.</Link>
         </p>
       </header>

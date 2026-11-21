@@ -52,7 +52,7 @@ const GROUPS = {
       ...routes(/^action-guard\.desk\.starknet\.tsx$/),
       ...walk(path.join(src, "lib/starknet")),
       ...walk(path.join(src, "lib/actionguard/seats/starknet")),
-      ...api(["rail.starknet.ts"]),
+      ...api(["starknet.anchor.ts", "starknet.session.ts"]),
     ],
     forbidden: [...SIGNERS.midnight, ...SIGNERS.hedera, ...ANY_SEAT],
   },
