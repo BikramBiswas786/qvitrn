@@ -357,18 +357,74 @@ function spentDust(error) {
   return /custom error:\s*196/i.test(text) || /DustDoubleSpend/i.test(text);
 }
 
+function liveDustTip() {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket("wss://indexer.preview.midnight.network/api/v4/graphql/ws", ["graphql-transport-ws"]);
+    const timer = setTimeout(() => {
+      try { ws.close(); } catch { /* already closed */ }
+      reject(new Error("Midnight dust tip timed out."));
+    }, 15_000);
+    ws.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error("Midnight dust tip socket failed."));
+    });
+    ws.addEventListener("open", () => ws.send(JSON.stringify({ type: "connection_init", payload: {} })));
+    ws.addEventListener("message", (event) => {
+      let msg;
+      try {
+        msg = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8"));
+      } catch {
+        return;
+      }
+      if (msg.type === "connection_ack") {
+        ws.send(JSON.stringify({
+          id: "1",
+          type: "subscribe",
+          payload: { query: "subscription { dustLedgerEvents { id maxId } }" },
+        }));
+        return;
+      }
+      if (msg.type === "next") {
+        clearTimeout(timer);
+        try { ws.close(); } catch { /* already closed */ }
+        const maxId = msg.payload?.data?.dustLedgerEvents?.maxId;
+        if (maxId == null) reject(new Error("Midnight dust tip was empty."));
+        else resolve(BigInt(maxId));
+        return;
+      }
+      if (msg.type === "error" || msg.type === "connection_error") {
+        clearTimeout(timer);
+        try { ws.close(); } catch { /* already closed */ }
+        reject(new Error("Midnight dust tip was refused."));
+      }
+    });
+  });
+}
+
 async function waitForFreshDust(opened, budgetMs) {
   const start = Date.now();
   const deadline = start + budgetMs;
+  let tip = 0n;
   let view = null;
+  const tipJob = liveDustTip().then((value) => {
+    tip = value;
+    return value;
+  }).catch((error) => {
+    console.error("SEAL tip", error instanceof Error ? error.message : error);
+    return 0n;
+  });
   while (Date.now() < deadline) {
+    if (tip === 0n) await Promise.race([tipJob, sleep(1_000)]);
     view = await dustView(opened);
-    console.log("SEAL dust", view.applied, view.target, view.caught, view.silent ? "silent" : String(view.dust > 0n), rss());
-    // A restored cursor still reports the old coins. Spend only after the live sync has had time to drop them.
-    if (view.caught && view.dust > 0n && Date.now() - start >= 8_000) return view;
+    const applied = BigInt(view.applied || "0");
+    console.log("SEAL dust", view.applied, view.target, String(tip), view.silent ? "silent" : String(view.dust > 0n), rss());
+    // A restored cursor is complete only against the tip it was saved at. Custom error 196
+    // is that cursor spending a coin a later event already spent. Wait until this process
+    // has applied the indexer's current dust-event tip before selecting a coin.
+    if (tip > 0n && applied + 1n >= tip && view.dust > 0n) return { ...view, tip: tip.toString() };
     await sleep(2_000);
   }
-  return view;
+  return view ? { ...view, tip: tip > 0n ? tip.toString() : view.target } : view;
 }
 
 async function submitOnce(opened, payload, view) {
@@ -417,21 +473,23 @@ async function seal(payload) {
   let lastSpent = null;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     if (attempt > 1) {
-      dropWallet();
-      await sleep(10_000);
+      // Reopening would restore the saved cursor and spend the same coin again. Keep this wallet
+      // and let it apply the spend it just learned about.
+      await sleep(8_000);
     }
     const opened = await walletOf(seedHex);
-    const view = await waitForFreshDust(opened, attempt === 1 ? 30_000 : 40_000);
-    if (!view || !view.caught || view.dust <= 0n) {
-      return { ok: false, applied: view?.applied, target: view?.target, detail: `Fee cursor ${view?.applied ?? "0"} of ${view?.target ?? "?"}. The dust wallet is still syncing, so nothing was submitted. Press the button again in a moment.` };
+    const view = await waitForFreshDust(opened, attempt === 1 ? 170_000 : 60_000);
+    const applied = BigInt(view?.applied || "0");
+    const tip = BigInt(view?.tip || "0");
+    if (!view || tip === 0n || applied + 1n < tip || view.dust <= 0n) {
+      return { ok: false, applied: view?.applied, target: view?.tip || view?.target, detail: `Fee cursor ${view?.applied ?? "0"} of ${view?.tip || view?.target || "?"}. The dust wallet is still syncing, so nothing was submitted. Press the button again in a moment.` };
     }
     try {
       return await submitOnce(opened, payload, view);
     } catch (error) {
       if (attempt < 2 && spentDust(error)) {
         lastSpent = error;
-        console.error("SEAL dust coin already spent, syncing a fresh one");
-        dropWallet();
+        console.error("SEAL dust coin already spent, waiting for that event to apply");
         continue;
       }
       throw error;
