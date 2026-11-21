@@ -358,7 +358,7 @@ export function LiveRepository({ deskId = "", onEvidence }: { deskId?: string; o
       let dustSnapshot = "";
       try { dustSnapshot = sessionStorage.getItem("qvitrn-midnight-dust") || ""; } catch { /* private mode */ }
       let last = { ok: false, tx: "", url: "", detail: "Midnight did not return a hash." };
-      for (let pass = 0; pass < 16; pass += 1) {
+      for (let pass = 0; pass < 120; pass += 1) {
         const response = await fetch("/api/rail", {
           method: "POST",
           headers: { "content-type": "application/json" },

@@ -153,7 +153,7 @@ async function indexed(idOrHash: string): Promise<{ hash: string; block?: { heig
 async function saveDust(wallet: { dust?: { serializeState?: () => Promise<string> } }): Promise<string | undefined> {
   try {
     const raw = await wallet.dust?.serializeState?.();
-    if (typeof raw === "string" && raw.length > 20 && raw.length < 1_500_000) return raw;
+    if (typeof raw === "string" && raw.length > 20 && raw.length < 4_500_000) return raw;
   } catch {
     /* snapshot is optional */
   }
