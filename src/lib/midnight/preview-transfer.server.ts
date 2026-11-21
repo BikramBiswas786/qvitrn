@@ -66,7 +66,10 @@ async function dustSnapshotOf(wallet: { dust: { state: unknown } }): Promise<Dus
   const rx = await import("rxjs");
   const state = wallet.dust.state;
   if (!state || typeof state !== "object") return null;
-  return rx.firstValueFrom(state as import("rxjs").Observable<DustSnap>);
+  return Promise.race([
+    rx.firstValueFrom(state as import("rxjs").Observable<DustSnap>),
+    sleep(8_000).then(() => null),
+  ]);
 }
 
 async function openWallet(seedHex: string, dustSnapshot?: string) {
@@ -120,7 +123,10 @@ async function openWallet(seedHex: string, dustSnapshot?: string) {
       return built.startWithSeed(seeds.dust);
     },
   });
-  await wallet.start(seeds);
+  await Promise.race([
+    wallet.start(seeds),
+    sleep(30_000).then(() => { throw new Error("Midnight wallet start timed out. No transfer was submitted."); }),
+  ]);
   return {
     sdk,
     ledger: await import("@midnightntwrk/ledger-v9"),
@@ -172,7 +178,7 @@ export async function previewSelfTransfer(star: bigint, dustSnapshot?: string): 
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
     opened = await openWallet(seedHex, dustSnapshot);
-    const deadline = Date.now() + 70_000;
+    const deadline = Date.now() + 20_000;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
       snap = await dustSnapshotOf(opened.wallet);
