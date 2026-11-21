@@ -115,10 +115,32 @@ function keyMaterial() {
   };
 }
 
+function compactUint(n) {
+  if (n < 64) return Buffer.from([n << 2]);
+  if (n < 16384) {
+    const v = (n << 2) | 1;
+    return Buffer.from([v & 0xff, (v >> 8) & 0xff]);
+  }
+  const v = (n << 2) | 2;
+  const out = Buffer.alloc(4);
+  out.writeUInt32LE(v >>> 0);
+  return out;
+}
+
+// Unsigned midnight.sendMnTransaction. Call index 0x0500 on Preview, checked against the live runtime.
+function midnightExtrinsic(txBytes) {
+  const payload = Buffer.from(txBytes);
+  const inner = Buffer.concat([Buffer.from([0x04, 0x05, 0x00]), compactUint(payload.length), payload]);
+  return Buffer.concat([compactUint(inner.length), inner]);
+}
+
 async function httpSubmit(tx) {
-  const bytes = typeof tx?.serialize === "function" ? tx.serialize() : null;
-  if (!bytes) throw new Error("The finalized transaction had no bytes. Nothing was submitted.");
-  const hex = `0x${Buffer.from(bytes).toString("hex")}`;
+  const serialized = typeof tx?.serialize === "function" ? tx.serialize() : null;
+  if (!serialized) throw new Error("The finalized transaction had no bytes. Nothing was submitted.");
+  const raw = typeof serialized === "string"
+    ? Buffer.from(serialized.replace(/^0x/, ""), "hex")
+    : serialized;
+  const hex = `0x${midnightExtrinsic(raw).toString("hex")}`;
   const sent = await fetch("https://rpc.preview.midnight.network", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -126,7 +148,10 @@ async function httpSubmit(tx) {
     signal: AbortSignal.timeout(20_000),
   });
   const body = await sent.json().catch(() => null);
-  if (!body?.result) throw new Error(body?.error?.message || "Midnight HTTP submit was refused. Nothing was submitted.");
+  if (!body?.result) {
+    const reason = body?.error?.data || body?.error?.message || `HTTP ${sent.status}`;
+    throw new Error(`Midnight HTTP submit was refused: ${String(reason).slice(0, 240)}. Nothing was submitted.`);
+  }
   return body.result;
 }
 
