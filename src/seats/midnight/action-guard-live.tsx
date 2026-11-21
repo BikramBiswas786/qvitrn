@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
+import { MIDNIGHT_TX_NOTE } from "@/lib/actionguard/engines.mjs";
 import { networkName } from "@/lib/actionguard/seats/ids.mjs";
 import { sealOnMidnight, verifyMidnightSeal } from "./rail";
 import { noticeId } from "@/lib/actionguard/notices.mjs";
@@ -633,10 +634,10 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
 
   const allowanceOpen = Boolean(analysis?.bundleDigest) && analysis?.consensus?.decision === "PROPOSED" && analysis?.consensus?.blockMerge !== true;
   const groups = [
-    ["security", "Secrets"],
+    ["security", "Secrets and dangerous checks"],
     ["privacy", "Personal data"],
-    ["post-quantum", "Long record"],
-    ["ai-threat", "Acts on its own"],
+    ["post-quantum", "Constructions that will not hold a long record"],
+    ["ai-threat", "Code or text that can make a tool act on its own"],
   ] as const;
   const commentSheet = analysis ? (
     <section className="mt-4 border border-ink" data-testid="comment-sheet">
@@ -942,17 +943,33 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
               <p className="font-mono text-xs tracking-widest text-muted uppercase">{title}</p>
               {paragraph ? <p className="mt-2 text-sm" data-testid={id === "on-chain" ? undefined : `seal-${id}-out`}>{paragraph}</p> : null}
               {analysis ? (
-                <ul className="mt-2 space-y-1 text-sm">
+                <div className="mt-3 space-y-3 text-sm">
                   {groups.map(([category, name]) => {
                     const rows = (analysis.reports ?? []).flatMap((report) => (report.findings ?? []).filter((item) => item.category === category));
                     return (
-                      <li key={`${id}-${category}`}>
-                        {name}: {rows.length === 0 ? "none in this diff." : rows.slice(0, 3).map((item) => `${item.severity} ${item.id} at ${item.path || "this change"}${item.line ? `:${item.line}` : ""}`).join("; ")}
-                      </li>
+                      <div key={`${id}-${category}`}>
+                        <p className="font-mono text-xs tracking-widest text-muted uppercase">{name}</p>
+                        {rows.length === 0 ? <p className="mt-1">None in this diff.</p> : (
+                          <ul className="mt-1 list-disc pl-5">
+                            {rows.slice(0, 8).map((item) => (
+                              <li key={`${id}-${category}-${item.id}-${item.path}-${item.line ?? ""}`} className="mt-1">
+                                {item.severity} {item.id} at {item.path || "this change"}{item.line ? `:${item.line}` : ""}. Seen: {item.evidence}.{item.exposure && item.exposure !== "n/a" ? ` Why it matters: ${item.exposure}.` : ""} {item.fix}{item.migration ? ` Next: ${item.migration}` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     );
                   })}
-                </ul>
+                </div>
               ) : <p className="mt-2 text-sm">No reading yet. Analyze first, then this comment can name the defects.</p>}
+              <div className="mt-3 space-y-2 text-sm">
+                {MIDNIGHT_TX_NOTE.split("\n").map((line) => (
+                  line.endsWith(":")
+                    ? <p key={line} className="font-mono text-xs tracking-widest text-muted uppercase">{line}</p>
+                    : <p key={line}>{line}</p>
+                ))}
+              </div>
               {record?.tx ? (
                 <p className="mt-2 break-all text-sm" data-testid={record.tx === chainTx?.tx ? "seat-tx" : undefined}>
                   <a className="underline" href={record.url || `https://midnight-preview.subscan.io/extrinsic/0x${record.tx}`}>Transaction {record.tx}</a>

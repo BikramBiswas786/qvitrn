@@ -170,3 +170,20 @@ test("a draft is one paragraph per engine, and a private key or hidden unicode i
   assert.ok(surface.findings.some((item) => item.id === "TIMING_COMPARE"));
   assert.equal(rules.brief.points.some((line) => line.includes("PRIVATE_KEY_BLOCK")), true);
 });
+
+test("a small defect and a weak construction are both named, and a seal comment says what the transaction is for", () => {
+  const small = {
+    files: [{ path: "src/app.ts", patch: "+catch (err) {}\n+const password = \"hunter2\"\n+const cipher = \"aes-256-ecb\"\n" }],
+  };
+  const rules = runEngine("rules", small);
+  assert.ok(rules.findings.some((item) => item.id === "EMPTY_CATCH"));
+  assert.ok(rules.findings.some((item) => item.id === "HARDCODED_PASSWORD"));
+  const inventory = runEngine("inventory", small);
+  assert.ok(inventory.findings.some((item) => item.id === "ECB" && item.category === "post-quantum"));
+  const marked = proofComment(analyze("all", small), "", "cd".repeat(32));
+  assert.match(marked, /Midnight on-chain proof/);
+  assert.match(marked, /Why this transaction/);
+  assert.match(marked, /What to do with it/);
+  assert.equal(proofComment(analyze("all", small)).includes("Why this transaction"), false);
+});
+

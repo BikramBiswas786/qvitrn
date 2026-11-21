@@ -212,6 +212,13 @@ const FORMAL_RULES = [
   { id: "PROTO_POLLUTION", re: /__proto__|constructor\s*\[|Object\.assign\s*\([^,]+,\s*[^)]*user|merge\s*\(.*user/i, severity: "critical", evidence: "prototype pollution risk", confidence: 0.75, fix: "Use a null-prototype object or a reviewed merge." },
   { id: "INTEGER_OVERFLOW_RISK", re: /parseInt|Number\(|\+\+|\+=\s*\d{4,}/, severity: "medium", evidence: "integer handling that may overflow or truncate", confidence: 0.5, fix: "Use BigInt or checked arithmetic for sizes and offsets." },
   { id: "AUTH_INVARIANT_GAP", re: /if\s*\(\s*!?(isAdmin|is_admin|role\s*===\s*['"]admin['"])\s*\)/i, severity: "high", evidence: "admin check without MFA or second factor in the same branch", confidence: 0.65, fix: "Sensitive routes require MFA + valid credential. This is a pattern, not a formal proof." },
+  { id: "EMPTY_CATCH", re: /catch\s*(\([^)]*\))?\s*\{\s*\}/, severity: "medium", evidence: "an error is discarded", confidence: 0.8, fix: "Return the failure or record it. An empty catch hides a check that did not run." },
+  { id: "HARDCODED_PASSWORD", re: /(password|passwd|api[_-]?key|secret)\s*[:=]\s*["'][^"']{4,}["']/i, severity: "high", evidence: "a secret is written in the change", confidence: 0.75, fix: "Read it from the environment and rotate the value that was committed." },
+  { id: "TLS_OFF", re: /rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0/, severity: "high", evidence: "certificate check turned off", confidence: 0.85, fix: "Verify the certificate. A skipped check accepts any host." },
+  { id: "CORS_STAR", re: /Access-Control-Allow-Origin['"]?\s*[:=]\s*['"]\*['"]/, severity: "medium", evidence: "every origin is allowed", confidence: 0.7, fix: "Name the origin. A star shares the response with every site." },
+  { id: "OPEN_REDIRECT", re: /res\.redirect\s*\(\s*(req|request)\.|location\s*=\s*(req\.|request\.)/, severity: "high", evidence: "the next URL comes from the request", confidence: 0.75, fix: "Allow-list the destination. Do not redirect to a caller-supplied host." },
+  { id: "DEBUG_LEFT", re: /\bdebugger\b|pdb\.set_trace\s*\(|console\.log\s*\([^)]*(password|secret|token)/i, severity: "medium", evidence: "a debug statement is still in the change", confidence: 0.8, fix: "Remove the debugger. Do not print a secret." },
+  { id: "INSECURE_COOKIE", re: /httpOnly\s*:\s*false|secure\s*:\s*false/, severity: "medium", evidence: "a cookie is readable by script or sent on plain HTTP", confidence: 0.7, fix: "Set httpOnly and secure on a session cookie." },
 ];
 
 const HYBRID_KEM = /X25519MLKEM768|SecP256r1MLKEM768|ML-KEM|MLKEM/;
@@ -236,6 +243,8 @@ const PQ_RULES = [
   { id: "AES_GCM_NO_NONCE_CHECK", re: /AES-?GCM|aes-256-gcm/i, risk: "high", window: "nonce reuse destroys confidentiality", migration: "Unique nonce per message, or use a construction that enforces it.", fix: "Prove or enforce nonce uniqueness." },
   { id: "RSA_OAEP_SMALL", re: /RSA-OAEP|OAEP/i, risk: "critical", window: "small modulus still falls to Shor", migration: "ML-KEM-1024.", fix: "Do not use RSA-OAEP for new key agreement." },
   { id: "WEAK_CURVE", re: /secp192|secp224|prime192|P-192|P-224/i, risk: "critical", window: "already below margin", migration: "ML-KEM / ML-DSA.", fix: "Remove the weak curve." },
+  { id: "ECB", re: /\bECB\b|MODE_ECB|aes-[\w-]*-ecb/i, risk: "high", window: "now — equal blocks leak the plaintext", migration: "AES-256-GCM with a fresh nonce.", fix: "Do not encrypt with ECB." },
+  { id: "STATIC_IV", re: /\biv\s*[:=]\s*(Buffer\.from\(\s*["'][0-9a-fA-F]{16,}|["'][0-9a-fA-F]{16,}["'])/, risk: "high", window: "now — a fixed IV repeats the keystream", migration: "A new IV for every message, from the operating system generator.", fix: "Stop reusing the IV." },
 ];
 
 /** Engine 2. Cryptographic inventory. Shor, Grover margin, hybrid KEM, RNG. Not a binary disassembler. */
@@ -675,6 +684,15 @@ export function analyze(model, input) {
   return stampSeals({ selected, reports, comparison, consensus, bundleDigest: digest(bundle) }, null);
 }
 
+export const MIDNIGHT_TX_NOTE = [
+  "Midnight on-chain proof:",
+  "The transaction deploys a Preview contract. The seal JSON is that contract's state: the statement, the desk, the evidence digest, and the two signature digests. The chain does not read the source and does not decide the merge. It records that this desk committed this digest.",
+  "Why this transaction:",
+  "A later reader can open the hash and see the same JSON. The statement in the JSON is the 32-byte digest of that record. If it matches the statement on the page, the comment and the chain are the same seal.",
+  "What to do with it:",
+  "Open the transaction link. Check the statement in the JSON against the statement on the page. Keep the hash with the review. A hash is not an approval to merge. Merge only if the decision is PROPOSED and a person still agrees.",
+].join("\n");
+
 /** Plain-text proof of one analysis. No patch text. The same compare keeps the same bundle digest. */
 export function proofComment(report, sealJson, tx) {
   const seen = new Set();
@@ -713,6 +731,7 @@ export function proofComment(report, sealJson, tx) {
     `ML-DSA-87: ${report?.signature?.mlDsa87?.status || "not signed"}. SLH-DSA-SHA2-256f: ${report?.signature?.slhDsa?.status || "not signed"}.`,
     "These engines are deterministic pattern checks. They do not call a model. The same compare produces this bundle digest again.",
     "This comment does not merge. Source text is not in this comment.",
+    ...(seal || txLine(tx) ? MIDNIGHT_TX_NOTE.split("\n") : []),
     seal,
     txLine(tx),
   ].filter(Boolean).join("\n");
