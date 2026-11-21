@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
 import { DeskNotices, publishDeskNotice } from "@/components/actionguard/desk-notices";
 import { MIDNIGHT_TX_NOTE } from "@/lib/actionguard/engines.mjs";
 import { networkName } from "@/lib/actionguard/seats/ids.mjs";
@@ -134,11 +132,6 @@ function noteHeld(account: string, item: Evidence, seat?: string) {
       detail: "Held for you on this desk. Another GitHub account does not see this notice. It is not an approval.",
     }, seat);
   }
-}
-
-
-function deskStatement(parts: string[]) {
-  return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/midnight-action-guard@1", ...parts].join("\n"))));
 }
 
 
@@ -409,68 +402,119 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   }
 
   function sourceOf(tag: string) {
-    if (analysis?.bundleDigest) return { repository: analysis.repository || "", decision: analysis.consensus?.decision || "", digest: analysis.bundleDigest, head: analysis.headSha || "" };
-    if (evidence?.patchDigest) return { repository: `${evidence.owner}/${evidence.repository}`, decision: evidence.decision, digest: evidence.patchDigest, head: evidence.headCommitSha };
-    return { repository: publicOwner && publicRepo ? `${publicOwner}/${publicRepo}` : "action-guard", decision: tag, digest: deskStatement([tag, deskId, String(Date.now())]), head: "" };
+    if (analysis?.bundleDigest && /^sha384:[0-9a-f]{96}$/.test(analysis.bundleDigest) && analysis.repository?.includes("/")) {
+      return { repository: analysis.repository, decision: analysis.consensus?.decision || "", digest: analysis.bundleDigest, head: analysis.headSha || "" };
+    }
+    if (evidence?.patchDigest && /^sha384:[0-9a-f]{96}$/.test(evidence.patchDigest) && evidence.owner && evidence.repository) {
+      return { repository: `${evidence.owner}/${evidence.repository}`, decision: evidence.decision, digest: evidence.patchDigest, head: evidence.headCommitSha };
+    }
+    return null;
+  }
+
+  async function readingFor(tag: string): Promise<SealSource | null> {
+    const ready = sourceOf(tag);
+    if (ready?.digest) return ready;
+    const connected = Boolean(status?.connected && selected);
+    const owner = connected ? selected?.owner || "" : publicOwner.trim();
+    const repo = connected ? selected?.name || "" : publicRepo.trim();
+    if (!owner || !repo) {
+      setNote("Pick a repository. A seal with no reading is refused. Nothing was sent.");
+      return null;
+    }
+    const body = await call({
+      op: "analyze",
+      kind: pullNumber ? "pr" : head ? "merge" : "commit",
+      model: "all",
+      owner,
+      repo,
+      base: base || "main",
+      head,
+      pullNumber: pullNumber ? Number(pullNumber) : null,
+      intent: "",
+    });
+    const report = body as Analysis;
+    if (!report.bundleDigest || !/^sha384:[0-9a-f]{96}$/.test(report.bundleDigest) || !report.repository?.includes("/")) {
+      setNote("The reading did not return a digest. Nothing was sent.");
+      return null;
+    }
+    setAnalysis(report);
+    setVerifyText("");
+    return { repository: report.repository, decision: report.consensus?.decision || "", digest: report.bundleDigest, head: report.headSha || "" };
+  }
+
+  function sealed(sent: Sent) {
+    return Boolean(sent.ok && /^[0-9a-f]{64}$/.test(sent.tx));
   }
 
   async function sealClassic() {
     await run("classic", async () => {
-      const source = sourceOf("classic");
+      const source = await readingFor("classic");
+      if (!source) return;
       const sent = await submitSelected("classic", source);
-      const statement = sent.statement;
-      rememberSeal("classic", sent, statement);
-      writeSeal("classic", `Classic for ${source.repository || "this desk"}, decision ${source.decision || "unset"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`);
+      if (!sealed(sent)) {
+        setNote(sent.detail || "Midnight Preview did not produce a transaction. Nothing was sealed.");
+        return;
+      }
+      rememberSeal("classic", sent, sent.statement);
+      writeSeal("classic", `Classic for ${source.repository}, decision ${source.decision || "unset"}. Statement ${sent.statement}. Transaction ${sent.tx}. ${sent.detail}`);
     });
   }
 
   async function sealNew() {
     await run("new", async () => {
-      if (!analysis?.bundleDigest) {
-        writeSeal("new", "New has no report. Analyze first.");
+      const source = await readingFor("new");
+      if (!source) return;
+      const sent = await submitSelected("new", source);
+      if (!sealed(sent)) {
+        setNote(sent.detail || "Midnight Preview did not produce a transaction. Nothing was sealed.");
         return;
       }
-      const source = sourceOf("new");
-      const sent = await submitSelected("new", source);
-      const statement = sent.statement;
-      rememberSeal("new", sent, statement);
-      const reports = analysis.reports || [];
-      const inv = reports.find((r) => r.model === "inventory");
-      writeSeal("new", `New signed ${analysis.bundleDigest} for ${analysis.repository || "this repository"}, decision ${analysis.consensus?.decision || "unset"}, head ${clip(analysis.headSha, 12) || "unset"}. Inventory findings: ${inv?.findings?.length ?? 0}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${pairNote(sent)}`);
+      rememberSeal("new", sent, sent.statement);
+      writeSeal("new", `New for ${source.repository}, decision ${source.decision || "unset"}, head ${clip(source.head, 12) || "unset"}. Statement ${sent.statement}. Transaction ${sent.tx}. ${sent.detail}${pairNote(sent)}`);
     });
   }
 
   async function sealBoth() {
     await run("both", async () => {
-      const source = sourceOf("both");
+      const source = await readingFor("both");
+      if (!source) return;
       const sent = await submitSelected("both", source);
-      const statement = sent.statement;
-      rememberSeal("both", sent, statement);
-      const signedNote = pairNote(sent);
-      writeSeal("both", `Both for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
+      if (!sealed(sent)) {
+        setNote(sent.detail || "Midnight Preview did not produce a transaction. Nothing was sealed.");
+        return;
+      }
+      rememberSeal("both", sent, sent.statement);
+      writeSeal("both", `Both for ${source.repository}. Statement ${sent.statement}. Transaction ${sent.tx}. ${sent.detail}${pairNote(sent)}`);
     });
   }
 
   async function sealHybrid() {
     await run("hybrid", async () => {
-      const source = sourceOf("hybrid");
+      const source = await readingFor("hybrid");
+      if (!source) return;
       const sent = await submitSelected("hybrid", source);
-      const statement = sent.statement;
-      rememberSeal("hybrid", sent, statement);
-      const signedNote = pairNote(sent);
-      writeSeal("hybrid", `Hybrid for ${source.repository || "this desk"}. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}${signedNote}`);
+      if (!sealed(sent)) {
+        setNote(sent.detail || "Midnight Preview did not produce a transaction. Nothing was sealed.");
+        return;
+      }
+      rememberSeal("hybrid", sent, sent.statement);
+      writeSeal("hybrid", `Hybrid for ${source.repository}. Statement ${sent.statement}. Transaction ${sent.tx}. ${sent.detail}${pairNote(sent)}`);
     });
   }
 
   async function anchorEverything() {
     await run("everything", async () => {
-      const source = sourceOf("everything");
+      const source = await readingFor("everything");
+      if (!source) return;
       const sent = await submitSelected("everything", source);
-      const statement = sent.statement;
-      rememberSeal("classic", sent, statement);
-      rememberSeal("both", sent, statement);
-      rememberSeal("hybrid", sent, statement);
-      const line = `Everything for ${source.repository || "this desk"}. One chain record covers classic, both, and hybrid. Statement ${statement}. ${sent.ok ? `Transaction ${sent.tx}.` : "No transaction hash."} ${sent.detail}`;
+      if (!sealed(sent)) {
+        setNote(sent.detail || "Midnight Preview did not produce a transaction. Nothing was sealed.");
+        return;
+      }
+      const line = `Everything for ${source.repository}. One chain record covers classic, both, and hybrid. Statement ${sent.statement}. Transaction ${sent.tx}. ${sent.detail}`;
+      rememberSeal("classic", sent, sent.statement);
+      rememberSeal("both", sent, sent.statement);
+      rememberSeal("hybrid", sent, sent.statement);
       writeSeal("classic", line);
       writeSeal("both", line);
       writeSeal("hybrid", line);
@@ -602,12 +646,16 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
   }
 
   async function onChainSeat(label = "on-chain") {
-    const source = sourceOf(label);
     await run("seat-onchain", async () => {
+      const source = await readingFor(label);
+      if (!source) return;
       const sent = await submitSelected(label, source);
-      const statement = sent.statement;
-      rememberSeal(label === "on-chain" ? "on-chain" : label, sent, statement);
-      setNote(sent.ok ? `Midnight Preview transaction ${sent.tx}. Statement ${statement}. No other chain was called.${pairNote(sent)}` : `Midnight Preview did not produce a transaction. ${sent.detail}`);
+      if (!sealed(sent)) {
+        setNote(sent.detail || "Midnight Preview did not produce a transaction. Nothing was sealed.");
+        return;
+      }
+      rememberSeal(label === "on-chain" ? "on-chain" : label, sent, sent.statement);
+      setNote(`Midnight Preview transaction ${sent.tx}. Statement ${sent.statement}. No other chain was called.${pairNote(sent)}`);
     });
   }
 
@@ -938,7 +986,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         ] as const).map(([id, title]) => {
           const record = sealRecords[id];
           const paragraph = id === "on-chain" ? "" : sealOut[id];
-          if (!record && !paragraph) return null;
+          if (!record?.tx || !/^[0-9a-f]{64}$/.test(record.tx)) return null;
           return (
             <article key={id} className="mt-3 border border-line p-3" data-testid={`seal-card-${id}`}>
               <p className="font-mono text-xs tracking-widest text-muted uppercase">{title}</p>
