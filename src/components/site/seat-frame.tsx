@@ -74,14 +74,14 @@ export function SeatFrame({ seat, nav, banner, footer, children }: { seat: SeatI
           </p>
         </div>
       </aside>
-      <div className="flex min-h-screen flex-col">
-        <p className="border-b border-[#9a3412] bg-[#e85d04] px-4 py-1.5 text-center font-mono text-[11px] text-[#1a0d09]" data-testid="onboard-bar">
+      <div className="flex min-h-screen min-w-0 flex-col">
+        <p className="border-b border-[#9a3412] bg-[#e85d04] px-4 py-1.5 text-center font-mono text-[11px] text-[#1a0d09] [overflow-wrap:anywhere]" data-testid="onboard-bar">
           {banner}
         </p>
         <SeatBar />
-        <div className="flex-1">{children}</div>
+        <div className="min-w-0 flex-1 overflow-x-hidden [overflow-wrap:anywhere]">{children}</div>
         <footer className="mt-12 border-t border-line-dark bg-[#0d1513] px-4 py-8 sm:px-8" data-testid="site-footer">
-          <p className="mx-auto max-w-5xl font-mono text-[11px] leading-5 text-faint" data-testid="footer-chain">
+          <p className="mx-auto max-w-5xl font-mono text-[11px] leading-5 text-faint [overflow-wrap:anywhere]" data-testid="footer-chain">
             {footer}
           </p>
         </footer>

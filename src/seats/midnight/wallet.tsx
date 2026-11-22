@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
 import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
-import { COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
+import { BIND_HASH_CELL, COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
 import { ProofServerPanel } from "./proof-server";
@@ -161,34 +161,25 @@ async function readView(api: Connected, wallet: Found, networkId: string): Promi
 
 function CommitmentFacts() {
   return (
+    <>
     <BindingRecord active="file-hash" />
-    <section className="mt-3 border border-line p-3 text-sm" data-testid="midnight-commitment">
-      <p className="font-serif text-lg">What the contract stores</p>
-      <p className="mt-1">
-        Preview contract <span className="break-all font-mono text-xs">{COMMITMENT.address}</span>{" "}
-        <span className="font-mono text-xs" data-testid="legacy-cell-label">legacy build, source match unproven</span> stores one 32-byte digest.
-        The circuit named <span className="font-mono">commit</span> writes the bytes the caller passes. It does not hash a seal JSON, and it does not verify ML-DSA.
-      </p>
-      <p className="mt-2">The indexed call at block {COMMITMENT.block} stored SHA-256 of this sentence, with the newline, and of nothing else:</p>
-      <p className="mt-1 whitespace-pre-wrap border border-line bg-paper p-2 font-mono text-xs">{COMMITMENT.sentence}</p>
-      <p className="mt-2 break-all font-mono text-xs">{COMMITMENT.sha256}</p>
+    <section className="mt-3 border border-line p-3 text-sm [overflow-wrap:anywhere]" data-testid="midnight-commitment">
+      <p className="font-serif text-lg">What is on Preview, and what is not</p>
+      <p className="mt-2">The current check is bindHash. It recomputes one binding from the file hash and the statement. The application verifies ML-DSA-65 and SLH-DSA first. Compact does not verify those signatures.</p>
+      <p className="mt-2">Indexed binding cell <span className="font-mono text-xs">{BIND_HASH_CELL.address}</span>. Call <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${BIND_HASH_CELL.callTx}`}>block {BIND_HASH_CELL.callBlock}</a>. Network: Midnight Preview.</p>
+      <p className="mt-2">The older commit cell is historical. Address <span className="font-mono text-xs">{COMMITMENT.address}</span> still holds the sentence digest. It did not check a signature. Source <a className="underline" href={COMMITMENT.source}>epoch-commit.compact</a>.</p>
+      <p className="mt-2">A tNIGHT transfer is your own Lace or 1AM wallet authorizing a payment. It is not the receipt. Do not send a recovery phrase to this site. The later file-hash cell is <span className="font-mono text-xs">{EPOCH_STATEMENT_CELL.address}</span>.</p>
       <p className="mt-2">
-        That is not the whole seal JSON. The legacy cell above still holds the sentence digest. A later cell stores SHA-256 of the whole public seal file. A native tNIGHT transfer does not put that file inside the extrinsic. The wallet only authorizes the transfer.
-      </p>
-      <p className="mt-2">
-        The Compact source is public: <a className="underline" href={COMMITMENT.source}>epoch-commit.compact</a> and <a className="underline" href={COMMITMENT.memberSource}>member-allowlist.compact</a>.
-        The recorded cell is <a className="underline" href={COMMITMENT.evidence}>midnight-commitment.json</a>.
-        This repository did recompile those sources with Compact toolchain 0.36.1. The record is <a className="underline" href={COMMITMENT.build}>compact-build.json</a>.
-        Run <span className="font-mono">node scripts/verify-build.mjs</span> to recompile and check the hashes.
-        Address {COMMITMENT.address} is a legacy build, source match unproven. It still stores the sentence digest.
-        A later cell, {EPOCH_STATEMENT_CELL.address}, was deployed from this source. Its verifier key SHA-256 is {EPOCH_STATEMENT_CELL.verifierKeySha256}, the same hash in compact-build.json.
-        commit on {EPOCH_STATEMENT_CELL.address} wrote {EPOCH_STATEMENT_CELL.stored}. That is SHA-256 of the whole public seal file {EPOCH_STATEMENT_CELL.seal}, not the statement field {EPOCH_STATEMENT_CELL.statement} and not the sentence. The indexed call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>block {EPOCH_STATEMENT_CELL.callBlock}</a>.
-        Five preview wallets each bound a fresh epoch statement to one indexed self-transfer. That record is <a className="underline" href="/papers/midnight-user-bindings.json">midnight-user-bindings.json</a>. The statement is not inside those extrinsics.
-      </p>
-      <p className="mt-2">
-        <a className="underline" href={`https://preview.midnightexplorer.com/tx/${COMMITMENT.callTx}`} target="_blank" rel="noreferrer">Indexed call {COMMITMENT.callTx.slice(0, 16)}…</a>
+        <a className="underline" href="/papers/bind-hash.compact">bind-hash.compact</a>
+        {" · "}
+        <a className="underline" href="/papers/midnight-binding.json">binding record</a>
+        {" · "}
+        <a className="underline" href="/papers/midnight-epoch-statement-seal.json">public receipt</a>
+        {" · "}
+        <a className="underline" href={`https://preview.midnightexplorer.com/tx/${COMMITMENT.callTx}`}>legacy call</a>
       </p>
     </section>
+    </>
   );
 }
 

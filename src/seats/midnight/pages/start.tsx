@@ -118,9 +118,11 @@ export function MidnightStartPage() {
           <li className="border border-line px-3 py-2"><strong>What you need.</strong> Nothing for the cut. Lace or 1AM, Preview, and DUST only if you press Anchor.</li>
           <li className="border border-line px-3 py-2"><strong>What you get.</strong> A verified seal you can download. An explorer link only if you anchored and the indexer returned a hash.</li>
         </ul>
-        <p className="mt-3 text-sm leading-relaxed text-muted">
-          Press Run to cut an epoch with no extension. Seal, Verify, Vault, and Membership do the same. Anchor is separate: it asks a connected wallet for one native transfer of 1 tNIGHT to your own address. The faucet and Generate DUST happen in the wallet, not inside this page.
-        </p>
+        <ol className="mt-4 grid gap-2 text-sm" data-testid="first-visit">
+          <li className="border border-line px-3 py-2"><strong>1. Cut.</strong> Press Run. The browser signs with ML-DSA-65 and SLH-DSA-SHA2-128s. No wallet. Download the JSON.</li>
+          <li className="border border-line px-3 py-2"><strong>2. Check.</strong> Open Verify and paste that JSON. Application verification and the Midnight binding are two separate lines. A fresh cut is not confirmed on Preview.</li>
+          <li className="border border-line px-3 py-2"><strong>3. Your wallet, optional.</strong> Install Lace or 1AM on desktop Chrome or Edge, switch it to Midnight Preview, fund tNIGHT at the faucet, then press Connect. The key stays in the extension. This site never asks for the phrase.</li>
+        </ol>
         <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2" data-testid="midnight-paths">
           <Link className="border border-ink px-3 py-2 no-underline" to="/midnight/seal">Open Seal and cut an epoch</Link>
           <Link className="border border-line px-3 py-2 no-underline" to="/midnight/membership">Open the allowlist desk</Link>
