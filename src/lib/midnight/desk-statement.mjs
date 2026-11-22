@@ -14,7 +14,7 @@ export const MIDNIGHT_NETWORK = "preview";
 /** Seals that record an Action Guard decision. They need real evidence. */
 export const DESK_KINDS = ["classic", "new", "both", "hybrid", "everything", "commit", "pull-request", "merge-allowed", "on-chain"];
 /** Public anchors of a page digest. They make no policy claim. */
-export const PUBLIC_KINDS = ["public", "swap"];
+export const PUBLIC_KINDS = ["public", "swap", "vault"];
 export const APPROVAL_KINDS = ["commit", "pull-request", "merge-allowed"];
 export const DESK_DECISIONS = ["PROPOSED", "HELD", "DENIED", "APPROVED", "MOCK_STAGED"];
 

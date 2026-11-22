@@ -8,7 +8,7 @@ const NAV: SeatNavItem[] = [
   { to: "/midnight", label: "Home", note: "Person 1 · Midnight Preview" },
   { to: "/midnight/start", label: "Start here", note: "Cut an epoch in this browser" },
   { to: "/midnight/guide", label: "Guide", note: "Midnight manual, step by step" },
-  { to: "/midnight/products", label: "Products", note: "Seal a file hash. Bytes are not stored on Midnight" },
+  { to: "/midnight/products", label: "Products", note: "Seal, vault, verify, stamp" },
   { to: "/midnight/seal", label: "Seal files", note: "Two signature families" },
   { to: "/midnight/verify", label: "Verify", note: "Check an epoch file" },
   { to: "/midnight/action-guard", label: "Action Guard", note: "Synthetic demo, or a repository desk", featured: true },

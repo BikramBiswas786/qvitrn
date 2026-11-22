@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
+import { accountFromPhrase } from "@/lib/midnight/browser-wallet.mjs";
 import { BIND_HASH_CELL, COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
@@ -237,6 +238,8 @@ export function MidnightWallet({ statement }: { statement?: string }) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [signed, setSigned] = useState("");
+  const [phrase, setPhrase] = useState("");
+  const [imported, setImported] = useState("");
   const [anchorLine, setAnchorLine] = useState(gate.line);
   const [provingLine, setProvingLine] = useState("");
 
@@ -387,7 +390,29 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         </div>
       ) : (
         <div className="mt-3">
-          <p className="text-sm" data-testid="wallet-extension-line">No extension is injected. There is no box for a seed or a recovery phrase. Cut and verify need no wallet. Anchor and a transfer need your own Lace or 1AM on desktop Chrome or Edge. A phone cannot send them. This site never spends the operator wallet for you.</p>
+          <p className="text-sm" data-testid="wallet-extension-line">No extension is injected. Anchor and a transfer need Lace or 1AM on desktop Chrome or Edge. A phone cannot send them. This site never spends the operator wallet for you.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <a className="min-h-11 border border-ink px-2 py-1 font-mono text-[11px]" href="https://chromewebstore.google.com/detail/lace/gafhhkghbfjjkeiendhlofajokpaflmk" target="_blank" rel="noreferrer">Install Lace</a>
+            <a className="min-h-11 border border-ink px-2 py-1 font-mono text-[11px]" href="https://chromewebstore.google.com/detail/1am/xb4dpcookdgokjgfkfgfmbgfkfkbkjgp" target="_blank" rel="noreferrer">Install 1AM</a>
+          </div>
+          <label className="mt-3 block text-sm">
+            Import a 24-word Preview phrase in this tab. It is not sent. Use it only to read the address, then import the same phrase into Lace or 1AM and press Connect.
+            <textarea className="mt-1 block w-full border border-line bg-paper p-2 font-mono text-xs" rows={3} value={phrase} onChange={(event) => setPhrase(event.target.value)} spellCheck={false} data-testid="wallet-phrase" />
+          </label>
+          <button type="button" className="mt-2 min-h-11 border border-ink px-2 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void (async () => {
+            setBusy("import");
+            try {
+              const opened = await accountFromPhrase(phrase);
+              setImported(opened.address);
+              setPhrase("");
+              setNote("Address derived in this tab. The phrase was cleared from the box. Import that same phrase into Lace or 1AM, switch to Midnight Preview, reload, and press Connect. Nothing was sent.");
+            } catch (cause) {
+              setNote(cause instanceof Error ? cause.message : "That phrase did not open a Preview account.");
+            } finally {
+              setBusy("");
+            }
+          })()}>{busy === "import" ? "Reading…" : "Read address from phrase"}</button>
+          {imported ? <p className="mt-2 break-all font-mono text-xs" data-testid="wallet-imported">Unshielded {imported}</p> : null}
           {rejected.length ? (
             <p className="mt-1 text-sm">Rejected (wrong API version): {rejected.map((w) => w.rdns || w.name).join(", ")}</p>
           ) : null}

@@ -1,169 +1,206 @@
 import { useEffect, useState } from "react";
+import { generateVaultKeys, openVault, packSha384, sealVault } from "@/lib/qvitrn/vault-core.mjs";
+import { sealOnMidnight } from "@/lib/midnight/desk-client";
 
-const DB_NAME = "qv-midnight-cabinet";
-const STORE = "files";
+const SLOT = "qv-midnight-vault@1";
 
-type Row = { id: string; name: string; size: number; at: string; salt: string; iv: string; cipher: string };
+type Keys = {
+  kemPublicKey: string;
+  kemSecretKey: string;
+  dsaPublicKey: string;
+  dsaSecretKey: string;
+  xPublicKey?: string;
+  xSecretKey?: string;
+  slhPublicKey?: string;
+  slhSecretKey?: string;
+};
 
-function fresh(length: number) {
-  const buffer = new ArrayBuffer(length);
-  return new Uint8Array(buffer);
+type Pack = Record<string, unknown> & { name?: string; plainBytes?: number };
+
+type Stored = { keys?: Keys; packs?: Pack[]; lastTx?: string; lastUrl?: string; lastStatement?: string };
+
+function readStored(): Stored {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SLOT) || "{}") as Stored;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
-function b64(bytes: Uint8Array) {
-  let text = "";
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text);
+function writeStored(next: Stored) {
+  localStorage.setItem(SLOT, JSON.stringify(next));
 }
 
-function fromB64(text: string) {
-  const raw = atob(text);
-  const buffer = new ArrayBuffer(raw.length);
-  const out = new Uint8Array(buffer);
-  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-function openDb() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function readRows() {
-  const db = await openDb();
-  return new Promise<Row[]>((resolve, reject) => {
-    const request = db.transaction(STORE).objectStore(STORE).getAll();
-    request.onsuccess = () => resolve((request.result as Row[]) || []);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function writeRow(row: Row) {
-  const db = await openDb();
-  return new Promise<void>((resolve, reject) => {
-    const request = db.transaction(STORE, "readwrite").objectStore(STORE).put(row);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function dropRow(id: string) {
-  const db = await openDb();
-  return new Promise<void>((resolve, reject) => {
-    const request = db.transaction(STORE, "readwrite").objectStore(STORE).delete(id);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function keyFrom(passphrase: string, salt: ArrayBuffer) {
-  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 120_000, hash: "SHA-256" },
-    material,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 export function MidnightFileCabinet() {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [passphrase, setPassphrase] = useState("");
-  const [note, setNote] = useState("Nothing has been stored on Midnight. This list is this browser only.");
-  const [busy, setBusy] = useState(false);
+  const [keys, setKeys] = useState<Keys | null>(null);
+  const [packs, setPacks] = useState<Pack[]>([]);
+  const [note, setNote] = useState("Cut a vault key, seal a file, then store the package hash on Midnight Preview.");
+  const [busy, setBusy] = useState("");
+  const [last, setLast] = useState<{ tx?: string; url?: string; statement?: string }>({});
 
   useEffect(() => {
-    void readRows().then(setRows).catch(() => setNote("This browser refused local storage. Nothing was uploaded."));
+    const saved = readStored();
+    setKeys(saved.keys ?? null);
+    setPacks(saved.packs ?? []);
+    setLast({ tx: saved.lastTx, url: saved.lastUrl, statement: saved.lastStatement });
   }, []);
 
-  async function save(file: File | null) {
-    if (!file) return;
+  function cut() {
+    const next = generateVaultKeys() as Keys;
+    const saved = readStored();
+    writeStored({ ...saved, keys: next });
+    setKeys(next);
+    download("vault-keys.json", JSON.stringify(next, null, 2));
+    setNote("Vault key cut in this tab. vault-keys.json downloaded. It was not uploaded. Lose it and the sealed file cannot be opened.");
+  }
+
+  async function seal(file: File | null) {
+    if (!file || !keys) return;
     if (file.size > 8 * 1024 * 1024) {
-      setNote("This cabinet stops at 8 MB. Nothing was stored.");
+      setNote("Cap is 8 MB. Nothing was sealed.");
       return;
     }
-    if (passphrase.trim().length < 8) {
-      setNote("Use a passphrase of at least 8 characters. It is not a wallet seed, and it is not sent anywhere.");
-      return;
-    }
-    setBusy(true);
+    setBusy("seal");
     try {
-      const salt = fresh(16);
-      const iv = fresh(12);
-      crypto.getRandomValues(salt);
-      crypto.getRandomValues(iv);
-      const key = await keyFrom(passphrase, salt.buffer);
-      const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, await file.arrayBuffer()));
-      const row: Row = {
-        id: crypto.randomUUID(),
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const pack = await sealVault({
         name: file.name,
-        size: file.size,
-        at: new Date().toISOString(),
-        salt: b64(salt),
-        iv: b64(iv),
-        cipher: b64(cipher),
-      };
-      await writeRow(row);
-      setRows(await readRows());
-      setNote(`${file.name} is encrypted in this browser. Midnight Preview does not have the bytes. Clearing site data deletes the only copy.`);
+        mime: file.type || "application/octet-stream",
+        bytes,
+        recipientPublicKey: keys.kemPublicKey,
+        signerPublicKey: keys.dsaPublicKey,
+        signerSecretKey: keys.dsaSecretKey,
+        xPublicKey: keys.xPublicKey,
+        slhPublicKey: keys.slhPublicKey,
+        slhSecretKey: keys.slhSecretKey,
+      }) as Pack;
+      const next = [pack, ...packs].slice(0, 12);
+      const saved = readStored();
+      writeStored({ ...saved, keys, packs: next });
+      setPacks(next);
+      const base = file.name.replace(/\.[^.]+$/, "") || "file";
+      download(`${base}.qvault`, JSON.stringify(pack));
+      setNote(`${file.name} sealed. ${bytes.length} bytes of plaintext became a .qvault. Midnight does not have it until you press Store on Midnight.`);
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The file was not stored.");
+      setNote(cause instanceof Error ? cause.message : "The file was not sealed.");
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  async function open(row: Row) {
-    if (passphrase.trim().length < 8) {
-      setNote("Type the same passphrase. It never left this page.");
+  async function store(pack: Pack) {
+    setBusy("store");
+    try {
+      const digest = `sha384:${packSha384(pack)}`;
+      const label = String(pack.name || "vault").slice(0, 80);
+      const sealed = await sealOnMidnight({
+        deskId: "vault",
+        kind: "vault",
+        label,
+        evidenceDigest: digest,
+      }, true);
+      if (!sealed.ok || !sealed.tx) {
+        setNote(sealed.detail || "Midnight did not store this vault. The .qvault is still in this browser.");
+        return;
+      }
+      const saved = readStored();
+      writeStored({ ...saved, keys: keys ?? saved.keys, packs, lastTx: sealed.tx, lastUrl: sealed.url, lastStatement: sealed.statement });
+      setLast({ tx: sealed.tx, url: sealed.url, statement: sealed.statement });
+      setNote(`Stored on Midnight Preview. The contract state is the seal of ${digest}. The ciphertext stays in the .qvault. Open the transaction and match the statement.`);
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "Midnight did not store this vault.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function openPack(pack: Pack) {
+    if (!keys) {
+      setNote("Cut or import a vault key first. The .qvault does not open without it.");
       return;
     }
-    setBusy(true);
+    setBusy("open");
     try {
-      const key = await keyFrom(passphrase, fromB64(row.salt).buffer);
-      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(row.iv) }, key, fromB64(row.cipher));
-      const url = URL.createObjectURL(new Blob([plain]));
+      const opened = await openVault(pack, keys);
+      if (!opened.ok) {
+        setNote(opened.detail);
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([opened.bytes], { type: opened.mime || "application/octet-stream" }));
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = row.name;
+      anchor.download = opened.name || "opened";
       anchor.click();
       URL.revokeObjectURL(url);
-      setNote(`${row.name} opened in this browser. The Midnight contract was not asked.`);
-    } catch {
-      setNote("That passphrase does not open this file. Nothing was sent.");
+      setNote(`${opened.name} opened. ${opened.bytes.length} bytes. Midnight was not asked to decrypt it.`);
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "This key cannot open that package.");
     } finally {
-      setBusy(false);
+      setBusy("");
+    }
+  }
+
+  function importKeys(raw: string) {
+    try {
+      const parsed = JSON.parse(raw) as Keys;
+      if (!parsed.kemSecretKey || !parsed.dsaSecretKey) throw new Error("That file is not vault-keys.json.");
+      const saved = readStored();
+      writeStored({ ...saved, keys: parsed });
+      setKeys(parsed);
+      setNote("Vault key imported into this browser. It was not sent.");
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "That is not a vault key file.");
     }
   }
 
   return (
-    <section className="border border-ink p-3" data-testid="midnight-cabinet">
-      <p className="font-mono text-xs tracking-widest text-muted uppercase">Browser cabinet · not a chain store</p>
-      <h2 className="mt-1 font-serif text-2xl">Keep a file here. Midnight does not.</h2>
+    <section className="border border-ink p-3" data-testid="midnight-vault">
+      <p className="font-mono text-xs tracking-widest text-muted uppercase">Vault · Midnight Preview</p>
+      <h2 className="mt-1 font-serif text-2xl">Seal a file. Store the package hash on Midnight.</h2>
       <p className="mt-2 text-sm">
-        This is the vault on this seat. The ciphertext stays in this browser. It is not a Hedera file, and it is not written into a Preview contract. The epoch above can still seal the hash. Lose the passphrase or clear site data and the file is gone. There is no operator copy.
+        Same package as the Hedera vault: AES-256-GCM, wrapped with ML-KEM-768 and X25519, signed with ML-DSA-65 and SLH-DSA-SHA2-128s. Store on Midnight deploys a Preview contract whose state is that package hash. The ciphertext is the .qvault you download. Lose vault-keys.json and nobody can open it, including this site.
       </p>
-      <label className="mt-3 block text-sm">
-        Cabinet passphrase
-        <input className="mt-1 block w-full border border-line bg-paper px-2 py-1" type="password" autoComplete="new-password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} />
-      </label>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={cut} data-testid="vault-cut">
+          {keys ? "Cut a new vault key" : "Cut a vault key"}
+        </button>
+        <label className="min-h-11 border border-line px-3 py-2 font-mono text-xs">
+          Import vault-keys.json
+          <input className="sr-only" type="file" accept="application/json" onChange={async (event) => {
+            const file = event.target.files?.[0];
+            if (file) importKeys(await file.text());
+          }} />
+        </label>
+      </div>
+      <p className="mt-2 font-mono text-xs">{keys ? `Key in this browser. Fingerprint ${keys.dsaPublicKey.slice(0, 16)}…` : "No vault key in this browser."}</p>
       <label className="mt-3 block text-sm">
         File, up to 8 MB
-        <input className="mt-1 block w-full" type="file" disabled={busy} onChange={(event) => void save(event.target.files?.[0] ?? null)} />
+        <input className="mt-1 block w-full" type="file" disabled={!keys || busy !== ""} data-testid="vault-file" onChange={(event) => void seal(event.target.files?.[0] ?? null)} />
       </label>
-      <p className="mt-2 text-sm" data-testid="cabinet-note">{note}</p>
+      <p className="mt-2 text-sm" data-testid="vault-note">{busy ? `Working: ${busy}` : note}</p>
+      {last.tx ? (
+        <p className="mt-2 break-all text-sm" data-testid="vault-tx">
+          Last store <a className="underline" href={last.url || `https://midnight-preview.subscan.io/extrinsic/0x${last.tx}`} target="_blank" rel="noreferrer">{last.tx}</a>
+          {last.statement ? `. Statement ${last.statement}.` : ""}
+        </p>
+      ) : null}
       <ul className="mt-3 divide-y divide-line border border-line">
-        {rows.length === 0 ? <li className="px-3 py-2 text-sm">No file in this browser yet.</li> : rows.map((row) => (
-          <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-            <span className="text-sm">{row.name} · {row.size} bytes</span>
+        {packs.length === 0 ? <li className="px-3 py-2 text-sm">No sealed file in this browser yet.</li> : packs.map((pack, index) => (
+          <li key={`${pack.name}-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <span className="text-sm">{pack.name || "file"} · {pack.plainBytes ?? "?"} bytes</span>
             <span className="flex gap-2">
-              <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy} onClick={() => void open(row)}>Open</button>
-              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy} onClick={() => void dropRow(row.id).then(() => readRows().then(setRows))}>Delete here</button>
+              <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void store(pack)}>Store on Midnight</button>
+              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void openPack(pack)}>Open</button>
             </span>
           </li>
         ))}

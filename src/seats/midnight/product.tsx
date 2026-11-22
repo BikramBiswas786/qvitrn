@@ -17,8 +17,8 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
     seed: "seal on Midnight Preview",
   },
   vault: {
-    title: "A browser cabinet. Not a Midnight file store.",
-    body: "Midnight Preview does not store the file, and this is not the Hedera file service. The epoch signs the SHA-384. The cabinet below encrypts a copy in this browser only. Clearing site data deletes it. The contract never receives the bytes.",
+    title: "Seal a file. Store the package hash on Midnight.",
+    body: "Cut a vault key, seal the file into a .qvault, then store that package hash on Midnight Preview. The contract state is the seal. The ciphertext is the file you download. Lose vault-keys.json and the file stays shut.",
     seed: "vault on Midnight Preview",
   },
   stamp: {

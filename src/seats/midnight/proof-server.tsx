@@ -10,9 +10,15 @@ export function ProofServerPanel() {
     const stored = readProofServerUrl();
     setUrl(stored);
     setDraft(stored);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4000);
+    setLive("checking");
+    fetch(stored, { mode: "no-cors", signal: controller.signal })
+      .then(() => setLive("up"))
+      .catch(() => setLive("down"))
+      .finally(() => window.clearTimeout(timer));
   }, []);
 
-  // No request on page load. The check runs only when the visitor presses the button.
   function probe() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 4000);
@@ -37,7 +43,8 @@ export function ProofServerPanel() {
           Check this proof server
         </button>
       </p>
-      <p className="mt-1">Compact calls would send private witnesses to this URL. The default is http://localhost:6300 on your own machine. This hosted page cannot reach it, and this site does not run a proof server. Check it before any Compact prove. Prove once on the Action Guard desk does not call this URL.</p>
+      <p className="mt-1">Two working paths. 1AM proves inside the wallet, so Docker is not required. Lace needs proof server 9.0.2 on this machine at http://localhost:6300. This hosted page cannot reach a server that is not running on your computer. Prove once on Action Guard stays in the browser and does not call this URL.</p>
+      <p className="mt-1 break-all font-mono text-xs">docker run -p 6300:6300 midnightntwrk/proof-server:9.0.2</p>
       {remote ? (
         <p className="mt-2 border border-line px-2 py-2" data-testid="proof-server-remote">
           Remote proof server refused. It would see your private inputs. Only http://localhost:6300 or http://127.0.0.1:6300 can be saved.
