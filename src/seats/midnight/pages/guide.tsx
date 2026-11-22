@@ -47,7 +47,7 @@ export function MidnightGuidePage() {
           ["1. Read the Midnight manual", "Local proof server steps are at the top. The five separations are the pattern you can use today. Cell 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17 is a legacy build, source match unproven."],
           ["2. Name the object", "A browser receipt, a statement field, a file-hash commitment, a tNIGHT transfer, and an Ed25519 circuit check are different objects. The file-hash cell 5a43a086… stores a55dc93c…8d31. The older cell still stores the sentence. Compact checks Ed25519. It does not check ML-DSA or SLH-DSA, and it does not authorize the transaction."],
           ["3. Verify", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
-          ["4. Connect, fund, register DUST, test", "Generate a desk wallet or connect Lace/1AM. Fund at the Preview faucet. Generate tDUST. Then run any anchor. The commitment stores only a 32-byte SHA-256 of one sentence. Sources and compile record are public."],
+          ["4. Your wallet, only for a transfer", "Connect your own Lace or 1AM, or make a phrase in this tab and import it there. Fund at the Preview faucet. Generate tDUST in the wallet. The operator wallet is not used. A transfer does not prove the signatures."],
         ];
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-8" data-page="guide">

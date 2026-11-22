@@ -106,7 +106,7 @@ export function ActionGuardPage({ chain = "hedera" }: { chain?: "hedera" | "star
       <p className="font-mono text-xs tracking-widest text-seal uppercase">{desk.banner}</p>
       <h1 className="mt-2 font-serif text-4xl">Action Guard: your AI agent proposes, a human decides.</h1>
       <p className="mt-2 max-w-2xl text-lg leading-snug text-muted">
-        Stop an agent from shipping a secret or rewriting your CI. Deterministic policy, approval bound to one exact patch digest, and a one-byte change voids the grant. The synthetic desk below is labeled Mock. A real repository opens on its own page, after a name and passphrase.
+        A demo of a policy desk. A secret path is refused and a changed byte is a new digest. It does not stop a merge and it does not enforce a deployment. The synthetic desk below is labeled Mock. A real repository opens on its own page, after a name and passphrase.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <article className="border border-ink bg-paper p-4">

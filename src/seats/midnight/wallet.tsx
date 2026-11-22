@@ -404,7 +404,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         </div>
       ) : (
         <div className="mt-3">
-          <p className="text-sm">No compatible wallet injected. Desktop Chrome or Edge only. Phone browsers cannot inject Lace or 1AM.</p>
+          <p className="text-sm">No extension is injected. The receipt still works: cut and verify need no wallet. A transfer needs your own Lace or 1AM on desktop Chrome or Edge. This site never asks for a phrase and never spends the operator wallet for you.</p>
           {rejected.length ? (
             <p className="mt-1 text-sm">Rejected (wrong API version): {rejected.map((w) => w.rdns || w.name).join(", ")}</p>
           ) : null}
@@ -415,7 +415,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
               </button>
             ))}
             <button type="button" className="min-h-11 rounded-md border border-line px-2 py-1 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void makeBrowserWallet()}>
-              {busy === "browser" ? "Creating" : "Generate desk wallet (one-time phrase)"}
+              {busy === "browser" ? "Creating" : "Make a phrase for your own Lace or 1AM"}
             </button>
           </div>
           {browserWallet ? (
