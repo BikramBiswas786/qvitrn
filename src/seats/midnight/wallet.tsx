@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
-import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
 import { BIND_HASH_CELL, COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
@@ -238,8 +237,6 @@ export function MidnightWallet({ statement }: { statement?: string }) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [signed, setSigned] = useState("");
-  const [browserWallet, setBrowserWallet] = useState<{ phrase: string; address: string } | null>(null);
-  const [browserNote, setBrowserNote] = useState("");
   const [anchorLine, setAnchorLine] = useState(gate.line);
   const [provingLine, setProvingLine] = useState("");
 
@@ -358,20 +355,6 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     }
   }
 
-  async function makeBrowserWallet() {
-    setBusy("browser");
-    setBrowserNote("");
-    try {
-      const next = await createPreviewWallet();
-      setBrowserWallet(next);
-      setBrowserNote("24-word phrase created only in this tab. Copy it now, then import it into Lace or 1AM (desktop Chrome/Edge), switch that wallet to Midnight Preview, reload this page, and press Connect. Never paste a recovery phrase into any website. This page cannot inject the extension.");
-    } catch (cause) {
-      setBrowserNote(cause instanceof Error ? cause.message : "The browser wallet could not be created.");
-    } finally {
-      setBusy("");
-    }
-  }
-
   const dustEmpty = view?.dustSpeck === 0n;
 
   return (
@@ -404,7 +387,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         </div>
       ) : (
         <div className="mt-3">
-          <p className="text-sm">No extension is injected. The receipt still works: cut and verify need no wallet. A transfer needs your own Lace or 1AM on desktop Chrome or Edge. This site never asks for a phrase and never spends the operator wallet for you.</p>
+          <p className="text-sm" data-testid="wallet-extension-line">No extension is injected. There is no box for a seed or a recovery phrase. Cut and verify need no wallet. Anchor and a transfer need your own Lace or 1AM on desktop Chrome or Edge. A phone cannot send them. This site never spends the operator wallet for you.</p>
           {rejected.length ? (
             <p className="mt-1 text-sm">Rejected (wrong API version): {rejected.map((w) => w.rdns || w.name).join(", ")}</p>
           ) : null}
@@ -414,17 +397,8 @@ export function MidnightWallet({ statement }: { statement?: string }) {
                 {busy === (w.rdns || w.name) ? "Connecting" : `Connect ${w.name || w.rdns}`}
               </button>
             ))}
-            <button type="button" className="min-h-11 rounded-md border border-line px-2 py-1 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void makeBrowserWallet()}>
-              {busy === "browser" ? "Creating" : "Make a phrase for your own Lace or 1AM"}
-            </button>
           </div>
-          {browserWallet ? (
-            <div className="mt-3 border border-line p-2 text-sm" data-testid="browser-wallet">
-              <p>Address {browserWallet.address}</p>
-              <p className="mt-1 break-all font-mono text-xs">Phrase (shown once, never stored): {browserWallet.phrase}</p>
-              <p className="mt-1">{browserNote}</p>
-            </div>
-          ) : browserNote ? <p className="mt-2 text-sm">{browserNote}</p> : null}
+          {wallets.length === 0 ? <p className="mt-2 text-sm">No Lace or 1AM button appeared because this browser has no extension. Install one on desktop Chrome or Edge, switch it to Midnight Preview, then reload. Do not paste a phrase into this page.</p> : null}
         </div>
       )}
       {note ? <p className="mt-2 text-sm">{note}</p> : null}

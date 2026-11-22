@@ -37,12 +37,16 @@ export function ProofServerPanel() {
           Check this proof server
         </button>
       </p>
-      <p className="mt-1">Compact calls send private witnesses to this URL. The default is your own machine. This site does not run a proof server.</p>
+      <p className="mt-1">Compact calls would send private witnesses to this URL. The default is http://localhost:6300 on your own machine. This hosted page cannot reach it, and this site does not run a proof server. Check it before any Compact prove. Prove once on the Action Guard desk does not call this URL.</p>
       {remote ? (
         <p className="mt-2 border border-line px-2 py-2" data-testid="proof-server-remote">
-          Remote proof server refused for witnesses. It would see your private inputs. Use 1AM, or localhost:6300. A hosted box is only for a deploy job you control.
+          Remote proof server refused. It would see your private inputs. Only http://localhost:6300 or http://127.0.0.1:6300 can be saved.
         </p>
-      ) : null}
+      ) : (
+        <p className="mt-2 border border-line px-2 py-2" data-testid="proof-server-local-warning">
+          Not reachable from this hosted page until you start it yourself. A red or unchecked dot means a Compact prove will fail. Nothing is sent while the dot is not green.
+        </p>
+      )}
       <label className="mt-2 block">
         Proof server URL
         <input className="mt-1 block w-full border border-line bg-paper px-2 py-1 font-mono text-xs" value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />

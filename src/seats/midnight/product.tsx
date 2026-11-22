@@ -1,6 +1,7 @@
 import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
 import { MidnightWallet } from "./wallet";
+import { MidnightFileCabinet } from "./file-cabinet";
 import { RailAnchor } from "./rail-anchor";
 import { BindingRecord, PreviewLimits } from "./binding";
 import { prepareReceipt } from "@/lib/midnight/workflow.mjs";
@@ -16,8 +17,8 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
     seed: "seal on Midnight Preview",
   },
   vault: {
-    title: "The file hash is sealed here. The bytes stay on your machine.",
-    body: "Midnight Preview does not store the file. The epoch signs the SHA-384 of the file you pick. Opening the wrapped key needs this epoch's ML-KEM secret, which is not in the download. Lose the tab before you copy the secret and that wrap cannot be opened.",
+    title: "A browser cabinet. Not a Midnight file store.",
+    body: "Midnight Preview does not store the file, and this is not the Hedera file service. The epoch signs the SHA-384. The cabinet below encrypts a copy in this browser only. Clearing site data deletes it. The contract never receives the bytes.",
     seed: "vault on Midnight Preview",
   },
   stamp: {
@@ -310,7 +311,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
             <>
               Preview listed this product at block {system.block}:{" "}
               <a className="underline" href={system.url} target="_blank" rel="noreferrer">0x{system.tx}</a>
-              . The desk address {desk} paid the DUST fee and moved 1 raw unit of tNIGHT to itself. The statement hash is not a field inside that extrinsic. The full list is{" "}
+              . The desk address {desk} paid that fee. Desk, not yours. It moved 1 raw unit of tNIGHT to itself. The statement hash is not a field inside that extrinsic. The full list is{" "}
               <a className="underline" href="/papers/midnight-executions.json">midnight-executions.json</a>.
             </>
           ) : (
@@ -326,6 +327,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
         <li className="border border-line px-3 py-2"><strong>What you get.</strong> {brief[2]}</li>
       </ul>
       <p className="text-lg leading-relaxed">{copy.body}</p>
+      {kind === "vault" ? <MidnightFileCabinet /> : null}
       <table className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-line font-mono text-[11px] tracking-widest uppercase">

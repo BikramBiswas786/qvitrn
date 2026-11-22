@@ -16,7 +16,7 @@ export function isLocalProofServer(url) {
 export function readProofServerUrl() {
   try {
     const stored = globalThis.localStorage?.getItem(KEY) || "";
-    if (/^https?:\/\//.test(stored)) return stored;
+    if (isLocalProofServer(stored)) return stored;
   } catch {
     /* private mode */
   }
@@ -26,6 +26,7 @@ export function readProofServerUrl() {
 /** @param {string} url */
 export function writeProofServerUrl(url) {
   const next = String(url || "").trim() || DEFAULT_PROOF_SERVER;
+  if (!isLocalProofServer(next)) return readProofServerUrl();
   try {
     globalThis.localStorage?.setItem(KEY, next);
   } catch {

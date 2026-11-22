@@ -39,12 +39,19 @@ type ReviewRow = {
   status: string;
   analysis: string;
   canApprove?: boolean;
+  sample?: boolean;
 };
 type DeskBox = {
   reviews: ReviewRow[];
-  notices: { id: string; decision: string; path: string; ref: string; detail: string }[];
+  notices: { id: string; decision: string; path: string; ref: string; detail: string; sample?: boolean }[];
   archive: unknown[];
 };
+
+const SAMPLE_IDS = new Set(["pr-rules", "pr-ci", "commit-secret", "pr-invoice", "pr-release"]);
+
+function isSample(row: { id?: string; sample?: boolean }) {
+  return row.sample === true || SAMPLE_IDS.has(String(row.id || "").replace(/^notice-/, ""));
+}
 
 export type LiveDesk = ComponentType<{ deskId?: string; onEvidence?: (evidence: { patchDigest?: string }) => void }>;
 
@@ -162,7 +169,7 @@ export function RepositoryDeskPage({ chain, Live }: { chain: RailChain; Live: Li
     setNote(textOf(saved.ok ? filed.detail : saved.detail, "Filed on this desk."));
   }
 
-  const waiting = box?.reviews?.filter((row: { status: string }) => row.status === "HELD").length ?? 0;
+  const waiting = box?.reviews?.filter((row) => row.status === "HELD" && !isSample(row)).length ?? 0;
   const fileName = session?.deskId?.replaceAll("/", "-") || "desk";
 
   return (
@@ -190,11 +197,11 @@ export function RepositoryDeskPage({ chain, Live }: { chain: RailChain; Live: Li
             <button type="button" className={btn} onClick={() => download(`action-guard-${fileName}.doc`, toWordHtml(box), "application/msword")}>Download Word</button>
           </div>
           <h2 className="mt-6 font-serif text-2xl">Notices on {session.deskId}</h2>
-          {box.notices.length === 0 ? (
-            <p className="mt-2 text-sm">Nothing is waiting.</p>
+          {box.notices.filter((item) => !isSample(item)).length === 0 ? (
+            <p className="mt-2 text-sm">Nothing from this repository is waiting. Connect GitHub and analyze before treating a row as live.</p>
           ) : (
             <ul className="mt-2 divide-y divide-line border border-line">
-              {box.notices.map((item: { id: string; decision: string; path: string; ref: string; detail: string }) => (
+              {box.notices.filter((item) => !isSample(item)).map((item) => (
                 <li key={item.id} className="px-3 py-2">
                   <p className="font-mono text-xs text-seal">{item.decision} · {item.ref}</p>
                   <p className="font-serif text-lg">{item.path}</p>
@@ -204,27 +211,44 @@ export function RepositoryDeskPage({ chain, Live }: { chain: RailChain; Live: Li
             </ul>
           )}
           <h2 className="mt-6 font-serif text-2xl">Pull requests, merges, commits</h2>
-          <ul className="mt-2 divide-y divide-line border border-line">
-            {box.reviews.map((row) => (
-              <li key={row.id} className="px-3 py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-serif text-xl">{row.paths.join(", ")}</p>
-                    <p className="font-mono text-xs text-muted">{row.kind} {row.ref} · {row.author} · {row.repository}</p>
+          {box.reviews.filter((row) => !isSample(row)).length === 0 ? (
+            <p className="mt-2 text-sm" data-testid="desk-live-empty">No live reading yet. These are not pull requests on {session.deskId}.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-line border border-line">
+              {box.reviews.filter((row) => !isSample(row)).map((row) => (
+                <li key={row.id} className="px-3 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-serif text-xl">{row.paths.join(", ")}</p>
+                      <p className="font-mono text-xs text-muted">{row.kind} {row.ref} · {row.author} · {row.repository}</p>
+                    </div>
+                    <span className={`font-mono text-xs ${row.status === "APPROVED" ? "text-ink" : "text-seal"}`}>{row.status}</span>
                   </div>
-                  <span className={`font-mono text-xs ${row.status === "APPROVED" ? "text-ink" : "text-seal"}`}>{row.status}</span>
-                </div>
-                <p className="mt-2 text-sm">{row.analysis}</p>
-                {row.canApprove && row.status !== "APPROVED" ? (
-                  <button type="button" className={`${btn} mt-3 bg-ink text-paper`} disabled={busy === row.id} onClick={() => void approve(row.id)}>
-                    {busy === row.id ? "Sealing…" : "Approve this digest"}
-                  </button>
-                ) : (
-                  <p className="mt-2 font-mono text-xs text-muted">{row.canApprove ? "Sealed on this desk. Not a merge." : "No approve button. This path is refused."}</p>
-                )}
-              </li>
-            ))}
-          </ul>
+                  <p className="mt-2 text-sm">{row.analysis}</p>
+                  {row.canApprove && row.status !== "APPROVED" ? (
+                    <button type="button" className={`${btn} mt-3 bg-ink text-paper`} disabled={busy === row.id} onClick={() => void approve(row.id)}>
+                      {busy === row.id ? "Sealing…" : "Approve this digest"}
+                    </button>
+                  ) : (
+                    <p className="mt-2 font-mono text-xs text-muted">{row.canApprove ? "Sealed on this desk. Not a merge." : "No approve button. This path is refused."}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <details className="mt-4 border border-line p-3" data-testid="desk-sample">
+            <summary className="cursor-pointer font-mono text-xs">Sample, not this repository. Five walkthrough rows. They are not pull requests on {session.deskId}.</summary>
+            <ul className="mt-2 divide-y divide-line border border-line">
+              {box.reviews.filter((row) => isSample(row)).map((row) => (
+                <li key={row.id} className="px-3 py-3">
+                  <p className="font-mono text-xs text-muted">Sample, not this repository</p>
+                  <p className="font-serif text-xl">{row.paths.join(", ")}</p>
+                  <p className="font-mono text-xs text-muted">{row.kind} {row.ref} · {row.status}</p>
+                  <p className="mt-2 text-sm">{row.analysis}</p>
+                </li>
+              ))}
+            </ul>
+          </details>
           <Live deskId={session.deskId} onEvidence={(evidence) => void fileEvidence(evidence)} />
         </section>
       ) : null}

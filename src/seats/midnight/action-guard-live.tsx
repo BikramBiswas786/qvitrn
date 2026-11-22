@@ -783,6 +783,9 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
           Disconnect
         </button>
       </div>
+      <p className="mt-2 text-sm" data-testid="github-install-line">
+        Connect GitHub opens GitHub in this browser and asks you to install a new App on the account you sign into there. A login that already exists in another tool does not authorize this site. Analyze, seal, comment, and the check stay off until that install finishes and this page shows an account.
+      </p>
       <p className="mt-2 font-mono text-xs text-muted">
         Permissions: contents read, pull requests write (a comment or a review only when you press that button), checks write, metadata read. Secrets, administration, deployments, and merge are not requested. The app key is stored for this desk for 30 days so the hour-long GitHub token can be renewed without a disconnect.
       </p>
@@ -936,7 +939,10 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
         <p className="mt-2 text-sm">This desk writes {networkName("midnight")} only. It does not offer another chain, and it cannot fall back to one.</p>
         <div className="mt-4 border border-line p-3" data-testid="member-roll">
           <p className="font-mono text-xs tracking-widest text-muted uppercase">Approved signers</p>
-          <p className="mt-2 text-sm">Anyone who can ask this desk can otherwise deploy a seal, and the contract cannot say which person did. This roll is the check the page can do today. The browser holds the secret and builds the leaf. This page checks that the Merkle path rebuilds the root, then spends the nullifier so the same secret cannot prove twice. The public receipt is the root and the nullifier. It does not name the leaf. The contract, when you seal, commits the seal JSON only: statement, desk, digest, signature digests. It does not store the leaf and it does not check the path. The wallet signs that deploy and pays DUST. <a className="underline" href="/papers/seal-allow.compact">seal-allow.compact</a> is the circuit that would check the path on the ledger. It has no Preview address. This page will not send the working seal through a proof server that is not here.</p>
+          <p className="mt-2 text-sm">Anyone who can ask this desk can otherwise deploy a seal, and the contract cannot say which person did. This roll is the check the page can do today. The browser holds the secret and builds the leaf. This page checks that the Merkle path rebuilds the root, then spends the nullifier so the same secret cannot prove twice. The public receipt is the root and the nullifier. It does not name the leaf. The contract, when you seal, commits the seal JSON only: statement, desk, digest, signature digests. It does not store the leaf and it does not check the path. The wallet signs that deploy and pays DUST. <a className="underline" href="/papers/seal-allow.compact">seal-allow.compact</a> is the circuit that would check the path on the ledger. It has no Preview address.</p>
+          <p className="mt-2 text-sm" data-testid="proof-before-prove">
+            Prove once stays in this browser. It does not call a proof server. A Compact prove would send private witnesses to http://localhost:6300, and this hosted page cannot reach that port. Do not expect a ledger proof until that server is running on your own machine and the proof-server dot is green. This button will not send the witness there.
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={btn} onClick={() => void enrollSigner()} data-testid="guard-enroll">Enroll one signer</button>
             <button type="button" className={btn} disabled={!roll.length} onClick={() => void proveSigner()} data-testid="guard-prove">Prove once</button>
@@ -976,7 +982,13 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             {busy === "everything" ? "Asking the chain…" : "Anchor everything"}
           </button>
         </div>
-        <p className="mt-2 font-mono text-xs text-muted">One seal at a time. Each result keeps its own transaction and JSON, and its own comment.</p>
+        <p className="mt-2 text-sm" data-testid="seal-row-reason">
+          {analysis?.bundleDigest || (evidence?.patchDigest && /^sha384:/.test(evidence.patchDigest))
+            ? "A reading is on this page. One seal press deploys one Preview contract for that digest. The explorer link appears on this row only after a transaction hash comes back. A hash is not permission to merge."
+            : (status?.connected && selected) || (publicOwner.trim() && publicRepo.trim())
+              ? "No reading yet. A seal press reads this repository first. If that read fails, nothing is sent. The refusal is this line."
+              : "No repository and no reading. Seal classic, Seal new, Seal both, Seal hybrid, and Anchor everything are refused. Nothing is sent. Analyze first, or fill Owner and Repository."}
+        </p>
         {([
           ["on-chain", "On-chain Midnight Preview"],
           ["classic", "Classic"],

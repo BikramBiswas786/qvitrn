@@ -32,6 +32,15 @@ export function MidnightHomePage() {
         <p className="max-w-2xl text-lg leading-relaxed text-foam sm:text-xl">
           Person 1 signs your file's fingerprint in this browser with ML-DSA-65 and SLH-DSA-SHA2-128s, wraps a one-epoch key with ML-KEM-768, and binds it all with a one-time SHA-256 chain. A forger has to break two different assumptions.
         </p>
+        <section className="max-w-2xl border border-line p-3 text-sm" data-testid="launch-limits">
+          <p className="font-mono text-xs tracking-widest text-muted uppercase">Still open before a broader launch</p>
+          <ul className="mt-2 list-disc pl-5">
+            <li>A wallet transfer still needs Lace or 1AM on desktop Chrome or Edge. This site cannot install it, and it will not take a seed. Check the explorer yourself after Anchor. A browser cut that says verified is finished. It is not a pending transaction.</li>
+            <li>Private GitHub analyze needs the App installed in this browser. Another login does not count. A throwaway public repository can be read without that install.</li>
+            <li>The proof server is your localhost only. A remote URL is refused, so witnesses are not sent to a host this page does not control.</li>
+            <li>No independent security review is published. This is a Preview demo, not audited infrastructure, and it does not stop a merge by itself.</li>
+          </ul>
+        </section>
         <div className="flex flex-wrap gap-3" data-testid="home-ctas">
           <Link to="/midnight/seal" className="rounded-md bg-[#e85d04] px-5 py-3 font-mono text-sm text-[#1a0d09] no-underline hover:bg-[#ff7a1a]">Cut a seal</Link>
           <Link to="/midnight/verify" className="rounded-md border border-[#e85d04] px-5 py-3 font-mono text-sm text-[#ffb072] no-underline hover:bg-panel-2">Verify an epoch (free)</Link>

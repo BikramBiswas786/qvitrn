@@ -142,7 +142,7 @@ export async function createDesk(storage, repo, password, seat) {
     chain,
     key: b64(raw),
     box,
-    detail: `${deskId} is created on the ${chain} seat in this browser. The passphrase was not sent anywhere. Another seat cannot open this desk.`,
+    detail: `${deskId} is created on the ${chain} seat in this browser. The passphrase was not sent anywhere. Another seat cannot open this desk. The sample rows are not pull requests on this repository.`,
   };
 }
 

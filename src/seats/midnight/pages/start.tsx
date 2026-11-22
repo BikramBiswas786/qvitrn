@@ -141,7 +141,7 @@ export function MidnightStartPage() {
       <section className="flex flex-col gap-3 border border-line p-4">
         <h2 className="font-serif text-2xl">Run a service on Midnight Preview</h2>
         <p className="text-sm text-muted" data-testid="midnight-run-note">
-          Each Run cuts one epoch in this browser and does not wait for Preview. Anchor stays off until DUST is above zero and the indexer answers. {anchorLine}
+          Each Run cuts one epoch in this browser and does not wait for Preview. Anchor stays off until DUST is above zero and the indexer answers. {anchorLine} Anchor needs Lace or 1AM on desktop Chrome or Edge. This page has no field for a seed or a recovery phrase. A phone, or a browser without that extension, cannot send the transfer.
         </p>
         <ul className="flex flex-col divide-y divide-line">
           {SERVICES.map((r) => {
@@ -158,7 +158,7 @@ export function MidnightStartPage() {
                     <button type="button" className="border border-ink px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-run" disabled={run.state === "running"} onClick={() => void cut(r.id, r.name, r.what)}>
                       {run.state === "running" ? "Running…" : run.state === "ok" ? "Run again" : run.state === "fail" ? "Retry" : "Run"}
                     </button>
-                    <button type="button" className="border border-line px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-anchor" disabled={!anchorReady || run.state === "running" || !hasSeal} title={!hasSeal ? "Cut the epoch first. The anchor binds that statement." : anchorReady ? "Ask the connected wallet for a transfer" : anchorLine || "Waiting for DUST and the indexer"} onClick={() => void anchor(r.id)}>
+                    <button type="button" className="border border-line px-2 py-0.5 font-mono text-xs disabled:opacity-40" data-testid="service-anchor" disabled={!anchorReady || run.state === "running" || !hasSeal} title="Lace or 1AM on desktop Chrome or Edge only. No seed box. A phone cannot send this." onClick={() => void anchor(r.id)}>
                       Anchor
                     </button>
                   </span>

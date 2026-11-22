@@ -98,7 +98,7 @@ function seedBox(deskId, repository = deskId) {
   return {
     deskId: id,
     repository: repo,
-    reviews: SEED.map((item) => ({ ...item, paths: [...item.paths], status: item.decision, repository: repo })),
+    reviews: SEED.map((item) => ({ ...item, paths: [...item.paths], status: item.decision, repository: repo, sample: true })),
     notices: SEED.filter((item) => item.decision === "HELD").map((item) => ({
       id: `notice-${item.id}`,
       at: now,
@@ -106,7 +106,8 @@ function seedBox(deskId, repository = deskId) {
       path: item.paths[0],
       repository: repo,
       ref: item.ref,
-      detail: `${item.kind} ${item.ref} is waiting on ${repo} only. It is not sent to another repository.`,
+      detail: `${item.kind} ${item.ref} is a sample. It is not a pull request on ${repo}.`,
+      sample: true,
     })),
     archive: [],
   };

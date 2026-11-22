@@ -1,7 +1,7 @@
 function Row({ label, href, children }: { label: string; href: string; children: string }) {
   return (
     <p className="text-sm leading-relaxed">
-      <span className="font-mono text-xs text-muted uppercase">{label}. </span>
+      <span className="font-mono text-xs text-muted uppercase">Desk, not yours. {label}. </span>
       <a className="break-all underline" href={href} target="_blank" rel="noreferrer">
         {children}
       </a>
@@ -17,7 +17,8 @@ function Midnight() {
         The public node answers <span className="font-mono">system_chain</span> with “Midnight Preview”. This is not mainnet.
         There is no Compact QVUSD on this address. The hashes below are in the Preview indexer.
       </p>
-      <p className="font-mono text-xs break-all">mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz</p>
+      <p className="text-sm">Desk, not yours. The address below is the operator desk that paid the earlier transfers on this page. It is not your wallet, and a visitor cannot spend it.</p>
+      <p className="font-mono text-xs break-all" data-testid="desk-not-yours">mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz</p>
       <Row label="Block 145619 (verified)" href="https://midnight-preview.subscan.io/extrinsic/0x120181303de55d54db546bb84e5a6c68125e9525ea30bc856d47b91162dc6ff3">
         120181303de55d54db546bb84e5a6c68125e9525ea30bc856d47b91162dc6ff3
       </Row>
@@ -44,7 +45,7 @@ export function MidnightRailsPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Not mainnet</p>
         <h1 className="mt-2 font-serif text-4xl">Preview rail. Only hashes the indexer listed.</h1>
-        <p className="mt-4 text-lg leading-relaxed">Person 1 is Midnight Preview. Every hash below was returned by the Preview indexer. Each one is a native tNIGHT self-transfer; the statement it stands for is listed beside it, not inside it.</p>
+        <p className="mt-4 text-lg leading-relaxed">Person 1 is Midnight Preview. Every hash below was returned by the Preview indexer. Each one is a native tNIGHT self-transfer paid by the operator desk, not your wallet. The statement sits beside the hash, not inside the transaction.</p>
       </header>
       <Midnight />
     </main>
