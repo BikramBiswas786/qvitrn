@@ -1,19 +1,47 @@
 {
-  "network": "preview",
-  "kind": "In-circuit binding. The circuit computes the hash. It does not store a caller-supplied digest.",
+  "v": "qvitrn/midnight-evidence@1",
+  "network": "Midnight Preview",
+  "demo": true,
+  "unaudited": true,
+  "production": false,
+  "contract": "bindHash",
+  "contractVersion": "qvitrn/midnight-bind@1",
   "address": "7cd89f0a37bd8e6b336317079a0803f7f2b8bbd3a3b5f18f78526bed82cf8a3a",
+  "domain": "qvitrn/midnight-bind@1",
+  "domainEncoding": "UTF-8, zero-padded to 32 bytes, no length prefix",
   "fileHash": "a55dc93cc086e9134ac269450f6a17952f9b6c7f5d49e0768df483af504e8d31",
+  "fileHashAlgorithm": "SHA-256",
+  "filePreimage": "JSON.stringify of the public receipt. UTF-8. No extra space. No trailing newline.",
   "statement": "08d9cf7b7a5cf5904d1c73face564427127f16adc0425cab357b8ba4008f7ef7",
+  "statementBytes": 32,
   "binding": "94d1653bbd335f4dd8d94d62c31a37c5b10561002ada8fc643dd88189761bbdb",
-  "bindingPreimage": "persistentHash of pad(32, qvitrn/midnight-bind@1), the file hash, and the statement field",
-  "storedMatches": true,
-  "callTx": "e8e9d54ef27abe2dcdd52b5ac8b364d5b9d2c4bb691ad7166a51ada6fbaa2566",
-  "callBlock": 221107,
+  "bindingAlgorithm": "SHA-256(domain32 || fileHash32 || statement32)",
+  "pq": {
+    "mlDsa65": {
+      "parameterSet": "ML-DSA-65",
+      "verified": true
+    },
+    "slhDsaSha2_128s": {
+      "parameterSet": "SLH-DSA-SHA2-128s",
+      "verified": true
+    },
+    "mlKem768": {
+      "parameterSet": "ML-KEM-768",
+      "result": "ciphertext is inside the statement. The secret is not in this file."
+    },
+    "wots": {
+      "algorithm": "WOTS-SHA256",
+      "verified": true
+    }
+  },
+  "application": "verified-locally",
+  "midnight": "confirmed-on-preview",
+  "transaction": "e8e9d54ef27abe2dcdd52b5ac8b364d5b9d2c4bb691ad7166a51ada6fbaa2566",
+  "block": 221107,
+  "timestamp": "2026-11-22T13:27:14.356Z",
+  "replay": "The same pair hashes to the same binding. The contract overwrites its fields. A later call is a separate transaction. This record is one indexed call.",
+  "limitations": "Q-VITRN verifies ML-DSA and SLH-DSA receipts in the application layer and uses a Midnight Compact contract to recompute and store a domain-separated binding between the canonical file hash and statement. Midnight does not currently verify those PQ signatures inside this Compact flow, and wallet transaction authorization remains separate.",
+  "ed25519": "Classical signature check. Deployed. Proof not completed.",
   "source": "/papers/bind-hash.compact",
-  "doesNot": "Does not parse the seal JSON. Does not verify ML-DSA or SLH-DSA. Does not authorize the Midnight transaction.",
-  "ed25519Cell": "1f2c84ce6ac03cd2871e53dfb5d843f45b9aae1af6792064dbb6efcd36242480",
-  "ed25519Note": "seal-bind.compact is deployed. The Ed25519 prove needs more than 4 GB, so that call is not complete.",
-  "fileHashCell": "5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac",
-  "legacySentenceCell": "6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17",
   "callUrl": "https://midnight-preview.subscan.io/extrinsic/0xe8e9d54ef27abe2dcdd52b5ac8b364d5b9d2c4bb691ad7166a51ada6fbaa2566"
 }

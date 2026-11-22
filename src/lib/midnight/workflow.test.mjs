@@ -39,6 +39,28 @@ test("a verified receipt binds the file hash and the statement, and a binding ma
   assert.equal(check.slhDsaSha2_128s, true);
 });
 
+test("a valid binding is not a receipt when the application checks failed, and a refresh does not change the result", () => {
+  const { publicSeal } = epochSeal("negative");
+  const good = prepareReceipt(publicSeal);
+  const lattice = structuredClone(publicSeal);
+  lattice.mlDsa65.signature = `00${lattice.mlDsa65.signature.slice(2)}`;
+  const badLattice = prepareReceipt(lattice);
+  assert.equal(badLattice.ok, false);
+  assert.equal(badLattice.evidence, null);
+  assert.equal(presentReceipt(false, good.binding, good.binding).ok, false);
+  const slh = structuredClone(publicSeal);
+  slh.slhDsaSha2_128s.signature = `00${slh.slhDsaSha2_128s.signature.slice(2)}`;
+  assert.equal(prepareReceipt(slh).ok, false);
+  const other = "aa".repeat(32);
+  assert.notEqual(bindHashOf(other, good.statement), good.binding);
+  assert.equal(presentReceipt(true, good.binding, "bb".repeat(32)).ok, false);
+  const again = prepareReceipt(publicSeal);
+  assert.equal(again.binding, good.binding);
+  assert.equal(again.fileHash, good.fileHash);
+  assert.equal(again.statement, good.statement);
+  assert.equal(good.evidence.replay.includes("separate transaction"), true);
+});
+
 test("the published Preview receipt matches the indexed binding and rejects a different read-back", () => {
   const seal = JSON.parse(readFileSync(new URL("../../../public/papers/midnight-epoch-statement-seal.json", import.meta.url), "utf8"));
   const prepared = prepareReceipt(seal, { readBack: BIND_HASH_CELL.binding });
@@ -52,6 +74,9 @@ test("the published Preview receipt matches the indexed binding and rejects a di
   assert.equal(prepared.evidence.block, BIND_HASH_CELL.callBlock);
   assert.equal(prepared.evidence.network, "Midnight Preview");
   assert.equal(prepared.evidence.ed25519.includes("Proof not completed"), true);
+  assert.equal(prepared.evidence.pq.mlDsa65.parameterSet, "ML-DSA-65");
+  assert.equal(prepared.evidence.pq.slhDsaSha2_128s.parameterSet, "SLH-DSA-SHA2-128s");
+  assert.equal(typeof prepared.evidence.timestamp, "string");
   const drifted = prepareReceipt(seal, { readBack: "00".repeat(32) });
   assert.equal(drifted.midnight, "not-submitted");
   assert.equal(drifted.endToEnd, false);

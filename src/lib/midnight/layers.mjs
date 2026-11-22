@@ -1,9 +1,8 @@
 /**
  * Five separations for one Midnight epoch.
- * commit(digest) stores the 32 bytes the caller passes.
- * Those bytes are SHA-256 of the whole public seal JSON:
- * JSON.stringify of the seal, UTF-8, no extra space, no trailing newline.
- * That is not the epoch statement field, and not the legacy sentence.
+ * The current Compact check is bindHash: SHA-256 of three exact 32-byte fields
+ * (domain, file hash, statement). commit(digest) is historical. It stored the
+ * 32 bytes the caller passed, which were SHA-256 of the whole public seal JSON.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -17,7 +16,7 @@ export function isEpochStatement(value) {
   return STATEMENT.test(String(value || "").toLowerCase());
 }
 
-/** Exact file bytes whose SHA-256 is what commit(digest) stores. */
+/** Exact file bytes whose SHA-256 is the historical commit(digest) value. */
 /** @param {object} seal */
 export function sealFileText(seal) {
   return JSON.stringify(seal);
@@ -62,12 +61,12 @@ export function fiveLayers(seal, extra = {}) {
     },
     compactCommits: {
       role: "What the Compact contract commits to",
-      entry: "commit",
+      entry: "bindHash",
       digest,
       statement,
       writtenToLegacyCell: false,
       preimage: "SHA-256 of JSON.stringify(this public seal). UTF-8. No extra space. No trailing newline. The whole seal JSON, not the statement field alone.",
-      note: "commit(digest) stores these 32 bytes. They are SHA-256 of the whole public seal JSON. The circuit does not parse the JSON and does not check ML-DSA. The older cell still holds the sentence digest.",
+      note: "The current check is bindHash. It recomputes SHA-256 of the domain, this file hash, and the statement. commit(digest) is historical: it stored these 32 bytes and did not check signatures.",
     },
     walletAuthorizes: {
       role: "What the wallet authorizes",

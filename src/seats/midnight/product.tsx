@@ -422,6 +422,16 @@ export function MidnightProduct({ kind }: { kind: string }) {
               a.click();
               setTimeout(() => URL.revokeObjectURL(url), 1000);
             }}>Download five-layer pattern</button>
+            <button type="button" className="rounded-md border border-line px-3 py-2 font-mono text-xs uppercase" onClick={() => {
+              if (!receipt?.evidence) return;
+              const blob = new Blob([JSON.stringify(receipt.evidence, null, 2)], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "midnight-binding-evidence.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}>Download binding evidence</button>
           </div>
           <p className="mt-2 text-sm">The browser verifies the receipt. Compact recomputes the binding of the file hash and the statement. A tNIGHT transfer does neither. Action Guard on this seat is a demo desk, not production merge enforcement.</p>
           <div className="mt-3 flex flex-wrap gap-2">
