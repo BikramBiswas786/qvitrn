@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
 import { createPreviewWallet } from "@/lib/midnight/browser-wallet.mjs";
-import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
+import { COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
 import { ProofServerPanel } from "./proof-server";
@@ -178,7 +178,10 @@ function CommitmentFacts() {
         The recorded cell is <a className="underline" href={COMMITMENT.evidence}>midnight-commitment.json</a>.
         This repository did recompile those sources with Compact toolchain 0.36.1. The record is <a className="underline" href={COMMITMENT.build}>compact-build.json</a>.
         Run <span className="font-mono">node scripts/verify-build.mjs</span> to recompile and check the hashes.
-        Address {COMMITMENT.address} is a legacy build, source match unproven. The indexed state contains this sentence's digest. It does not contain the verifier key from the current build. No new cell was deployed, because that needs proof server 9.0.2 and Docker.
+        Address {COMMITMENT.address} is a legacy build, source match unproven. It still stores the sentence digest.
+        A later cell, {EPOCH_STATEMENT_CELL.address}, was deployed from this source. Its verifier key SHA-256 is {EPOCH_STATEMENT_CELL.verifierKeySha256}, the same hash in compact-build.json.
+        commit wrote the epoch statement {EPOCH_STATEMENT_CELL.statement}, not a hash of the seal JSON. The public seal is <a className="underline" href={EPOCH_STATEMENT_CELL.seal}>midnight-epoch-statement-seal.json</a>.
+        The indexed call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>block {EPOCH_STATEMENT_CELL.callBlock}</a>.
         Five preview wallets each bound a fresh epoch statement to one indexed self-transfer. That record is <a className="underline" href="/papers/midnight-user-bindings.json">midnight-user-bindings.json</a>. The statement is not inside those extrinsics.
       </p>
       <p className="mt-2">

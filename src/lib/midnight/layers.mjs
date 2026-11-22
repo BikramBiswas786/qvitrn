@@ -53,7 +53,7 @@ export function fiveLayers(seal, extra = {}) {
       entry: "commit",
       digest: statement,
       writtenToLegacyCell: false,
-      note: "commit(digest) would store these 32 bytes and nothing else. The legacy Preview cell still holds the sentence digest. Writing a new cell needs proof server 9.0.2.",
+      note: "commit(digest) stores these 32 bytes and nothing else. One Preview cell already holds one epoch statement. This cut is not written there unless a new commit is sent. The older cell still holds the sentence digest.",
     },
     walletAuthorizes: {
       role: "What the wallet authorizes",

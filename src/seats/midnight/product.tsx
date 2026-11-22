@@ -382,7 +382,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>ML-KEM-768 ciphertext {seal.mlKem768.cipherTextBytes} bytes · secret stays in this tab</p>
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="epoch-statement">Statement {seal.statement}</p>
-          <p className="mt-2 text-sm">This hex is the epoch statement. <span className="font-mono">commit(digest)</span> stores these 32 bytes and nothing else. It is not the downloaded seal JSON. The Compact source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. The legacy Preview cell still holds the sentence digest; a new cell needs proof server 9.0.2 on this machine.</p>
+          <p className="mt-2 text-sm">This hex is the epoch statement. <span className="font-mono">commit(digest)</span> stores these 32 bytes and nothing else. It is not the downloaded seal JSON. The Compact source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. One indexed cell stores statement f27f5785…b048. The call is <a className="underline" href="https://midnight-preview.subscan.io/extrinsic/0x3f4bb4307093a8be01dd160c12dcbe847da2c656a2ff5286f62847eb0c8c03d6">3f4bb430…03d6</a>. The older cell still holds the sentence digest.</p>
           <dl className="mt-3 grid gap-2 text-sm" data-testid="midnight-layers">
             {(() => {
               const layers = fiveLayers(seal);

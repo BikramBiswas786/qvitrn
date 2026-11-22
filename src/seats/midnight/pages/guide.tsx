@@ -45,7 +45,7 @@ export function MidnightGuidePage() {
   const network = "Midnight Preview";
   const steps = [
           ["1. Read the Midnight manual", "Local proof server steps are at the top. The five separations are the pattern you can use today. Cell 6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17 is a legacy build, source match unproven."],
-          ["2. What you commit", "Legacy cell holds the sentence digest 6703ccf7…66a2b. A real seal commits its own 32-byte statement. Download the seal and the five-layer pattern JSON. The wallet only authorizes a tNIGHT transfer; the ledger records the transfer, not the statement."],
+          ["2. What you commit", "The circuit stores the 32 bytes you pass. It does not hash the seal JSON. Cell 5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac stores epoch statement f27f5785…b048. The older cell 6847a6bf…0e17 still stores the sentence digest."],
           ["3. Verify", "Open Verify and paste that JSON. Both families and the hash chain are checked here. No wallet."],
           ["4. Connect, fund, register DUST, test", "Generate a desk wallet or connect Lace/1AM. Fund at the Preview faucet. Generate tDUST. Then run any anchor. The commitment stores only a 32-byte SHA-256 of one sentence. Sources and compile record are public."],
         ];

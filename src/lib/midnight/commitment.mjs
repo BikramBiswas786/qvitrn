@@ -26,3 +26,17 @@ export const COMMITMENT = {
   build: "/papers/compact-build.json",
   label: "legacy build, source match unproven",
 };
+
+/** A later cell. commit(digest) wrote the epoch statement itself. The legacy cell above is unchanged. */
+export const EPOCH_STATEMENT_CELL = {
+  address: "5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac",
+  statement: "f27f5785fb3efeb76dc578e476de6a1b7b15dbbddbb5ef14ba7fd177deb9b048",
+  deployTx: "b952cc6604d0754d59ee97746a29fcb7fa86af249c593c964bde6d58b4615f50",
+  deployBlock: 217359,
+  callTx: "3f4bb4307093a8be01dd160c12dcbe847da2c656a2ff5286f62847eb0c8c03d6",
+  callBlock: 217362,
+  verifierKeySha256: "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2",
+  source: "/papers/epoch-commit.compact",
+  seal: "/papers/midnight-epoch-statement-seal.json",
+  evidence: "/papers/midnight-epoch-statement.json",
+};

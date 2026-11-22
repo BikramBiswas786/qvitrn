@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { indexerBlock } from "@/lib/midnight/preview-transfer.server";
-import { COMMITMENT } from "@/lib/midnight/commitment.mjs";
+import { COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 
 export const Route = createFileRoute("/api/midnight-status")({
   server: {
@@ -15,6 +15,9 @@ export const Route = createFileRoute("/api/midnight-status")({
             detail: health.ok ? `Indexer at block ${health.height}.` : health.detail,
             legacyAddress: COMMITMENT.address,
             legacyLabel: "legacy build, source match unproven",
+            epochStatementCell: EPOCH_STATEMENT_CELL.address,
+            epochStatement: EPOCH_STATEMENT_CELL.statement,
+            epochCallTx: EPOCH_STATEMENT_CELL.callTx,
           }),
           { headers: { "content-type": "application/json", "cache-control": "no-store" } },
         );

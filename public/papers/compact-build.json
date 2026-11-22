@@ -89,7 +89,20 @@
     "verifierKeyInIndexedState": false,
     "identityProven": false,
     "deployTxId": null,
-    "reason": "No redeploy. Docker is required for proof server 9.0.2, and this environment cannot run it. The indexed state contains the sentence digest and does not contain this build's verifier key file.",
+    "reason": "The legacy cell was not redeployed. A later cell, 5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac, was deployed from this verifier key and stores an epoch statement. See epochStatementCell.",
     "indexerQuery": "query ($a: HexEncoded!) { contract(address: $a) { address state } }"
+  },
+  "epochStatementCell": {
+    "address": "5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac",
+    "network": "preview",
+    "stored": "f27f5785fb3efeb76dc578e476de6a1b7b15dbbddbb5ef14ba7fd177deb9b048",
+    "storedIs": "epoch statement bytes passed to commit. Not a hash of the seal JSON.",
+    "verifierKeySha256": "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2",
+    "verifierMatchesThisBuild": true,
+    "deployTx": "b952cc6604d0754d59ee97746a29fcb7fa86af249c593c964bde6d58b4615f50",
+    "deployBlock": 217359,
+    "callTx": "3f4bb4307093a8be01dd160c12dcbe847da2c656a2ff5286f62847eb0c8c03d6",
+    "callBlock": 217362,
+    "evidence": "/papers/midnight-epoch-statement.json"
   }
 }
