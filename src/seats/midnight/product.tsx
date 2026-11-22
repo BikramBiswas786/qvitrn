@@ -2,6 +2,7 @@ import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
 import { MidnightWallet } from "./wallet";
 import { RailAnchor } from "./rail-anchor";
+import { BindingRecord } from "./binding";
 import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
 import { compactCommitDigest, fiveLayers, sealFileText } from "@/lib/midnight/layers.mjs";
 import { EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
@@ -314,6 +315,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
         </p>
       ) : null}
       <h1 className="font-serif text-4xl">{copy.title}</h1>
+      <BindingRecord active={kind === "verify" || kind === "check" ? "browser-receipt" : "browser-receipt"} />
       <ul className="grid gap-2 text-sm sm:grid-cols-3">
         <li className="border border-line px-3 py-2"><strong>What this page does.</strong> {brief[0]}</li>
         <li className="border border-line px-3 py-2"><strong>What you need.</strong> {brief[1]}</li>
@@ -384,7 +386,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="epoch-statement">Statement {seal.statement}</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="seal-json-sha256">Seal file SHA-256 {compactCommitDigest(seal)}</p>
-          <p className="mt-2 text-sm">The statement is the signature binding. The value <span className="font-mono">commit(digest)</span> stores is SHA-256 of the whole public seal JSON: <span className="font-mono">JSON.stringify</span> of that file, UTF-8, no extra space, no trailing newline. The circuit does not parse the JSON and does not check the signatures. The Compact source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. Cell {EPOCH_STATEMENT_CELL.address.slice(0, 8)}… stores {EPOCH_STATEMENT_CELL.stored.slice(0, 8)}…{EPOCH_STATEMENT_CELL.stored.slice(-4)}. The call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>{EPOCH_STATEMENT_CELL.callTx.slice(0, 8)}…{EPOCH_STATEMENT_CELL.callTx.slice(-4)}</a>. The older cell still holds the sentence digest, which is not this file.</p>
+          <p className="mt-2 text-sm">These are different objects. The statement field is the signature binding. The file hash is SHA-256 of the whole public receipt. <span className="font-mono">commit</span> stores bytes it is given and does not check signatures. <span className="font-mono">bindHash</span> computes the binding in the circuit. Sources: <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>, <a className="underline" href="/papers/bind-hash.compact">bind-hash.compact</a>, <a className="underline" href="/papers/seal-bind.compact">seal-bind.compact</a>. Cell {EPOCH_STATEMENT_CELL.address.slice(0, 8)}… stores {EPOCH_STATEMENT_CELL.stored.slice(0, 8)}…{EPOCH_STATEMENT_CELL.stored.slice(-4)}. The call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>{EPOCH_STATEMENT_CELL.callTx.slice(0, 8)}…{EPOCH_STATEMENT_CELL.callTx.slice(-4)}</a>. The older cell still holds the sentence digest, which is not this file.</p>
           <dl className="mt-3 grid gap-2 text-sm" data-testid="midnight-layers">
             {(() => {
               const layers = fiveLayers(seal);

@@ -42,3 +42,15 @@ export const EPOCH_STATEMENT_CELL = {
   seal: "/papers/midnight-epoch-statement-seal.json",
   evidence: "/papers/midnight-epoch-statement.json",
 };
+
+/** Circuit-computed binding. Not a caller-supplied digest. Not an ML-DSA check. */
+export const BIND_HASH_CELL = {
+  address: "7cd89f0a37bd8e6b336317079a0803f7f2b8bbd3a3b5f18f78526bed82cf8a3a",
+  fileHash: "a55dc93cc086e9134ac269450f6a17952f9b6c7f5d49e0768df483af504e8d31",
+  statement: "08d9cf7b7a5cf5904d1c73face564427127f16adc0425cab357b8ba4008f7ef7",
+  binding: "94d1653bbd335f4dd8d94d62c31a37c5b10561002ada8fc643dd88189761bbdb",
+  callTx: "e8e9d54ef27abe2dcdd52b5ac8b364d5b9d2c4bb691ad7166a51ada6fbaa2566",
+  callBlock: 221107,
+  source: "/papers/bind-hash.compact",
+  evidence: "/papers/midnight-binding.json",
+};

@@ -5,6 +5,7 @@ import { COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs"
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
 import { ProofServerPanel } from "./proof-server";
+import { BindingRecord } from "./binding";
 
 const FAUCET = "https://midnight-tmnight-preview.nethermind.dev/";
 const SPECK = 10n ** 15n;
@@ -160,6 +161,7 @@ async function readView(api: Connected, wallet: Found, networkId: string): Promi
 
 function CommitmentFacts() {
   return (
+    <BindingRecord active="file-hash" />
     <section className="mt-3 border border-line p-3 text-sm" data-testid="midnight-commitment">
       <p className="font-serif text-lg">What the contract stores</p>
       <p className="mt-1">

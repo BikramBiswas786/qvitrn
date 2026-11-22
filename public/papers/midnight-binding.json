@@ -1,0 +1,19 @@
+{
+  "network": "preview",
+  "kind": "In-circuit binding. The circuit computes the hash. It does not store a caller-supplied digest.",
+  "address": "7cd89f0a37bd8e6b336317079a0803f7f2b8bbd3a3b5f18f78526bed82cf8a3a",
+  "fileHash": "a55dc93cc086e9134ac269450f6a17952f9b6c7f5d49e0768df483af504e8d31",
+  "statement": "08d9cf7b7a5cf5904d1c73face564427127f16adc0425cab357b8ba4008f7ef7",
+  "binding": "94d1653bbd335f4dd8d94d62c31a37c5b10561002ada8fc643dd88189761bbdb",
+  "bindingPreimage": "persistentHash of pad(32, qvitrn/midnight-bind@1), the file hash, and the statement field",
+  "storedMatches": true,
+  "callTx": "e8e9d54ef27abe2dcdd52b5ac8b364d5b9d2c4bb691ad7166a51ada6fbaa2566",
+  "callBlock": 221107,
+  "source": "/papers/bind-hash.compact",
+  "doesNot": "Does not parse the seal JSON. Does not verify ML-DSA or SLH-DSA. Does not authorize the Midnight transaction.",
+  "ed25519Cell": "1f2c84ce6ac03cd2871e53dfb5d843f45b9aae1af6792064dbb6efcd36242480",
+  "ed25519Note": "seal-bind.compact is deployed. The Ed25519 prove needs more than 4 GB, so that call is not complete.",
+  "fileHashCell": "5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac",
+  "legacySentenceCell": "6847a6bf312f1eb46d07f0bc8277b3426949390170b0efa2d2bc1913fa9a0e17",
+  "callUrl": "https://midnight-preview.subscan.io/extrinsic/0xe8e9d54ef27abe2dcdd52b5ac8b364d5b9d2c4bb691ad7166a51ada6fbaa2566"
+}

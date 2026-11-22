@@ -4,6 +4,7 @@ import { ActionGuardPage } from "@/components/actionguard/page";
 import { MidnightProduct } from "../product";
 import { RailAnchor } from "../rail-anchor";
 import { MIDNIGHT_DEMOS } from "../pages-list";
+import { BindingRecord } from "../binding";
 
 const NAMES: Record<string, string> = {
   batch: "Batch", rollup: "Rollup", segwit: "Witness", consume: "Consume", fault: "Fault", jobbatch: "Job batch", escrow: "Escrow",
@@ -26,9 +27,10 @@ export function MidnightProductsPage() {
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-10 sm:px-8" data-page="products">
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Products · Person 1 · Midnight Preview</p>
-        <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Seal, check and prove, all in this browser.</h1>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Every tool on Person 1 cuts a fresh dual-family seal in this browser. There is no token and no price on this seat. A Preview seal is optional. The Compact contract stores SHA-256 of the whole public seal JSON, not the statement field alone. The source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. The chain does not verify the signatures.</p>
+        <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Four objects. This page names each one.</h1>
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Midnight Preview technical demo. A browser receipt, a statement field, a file-hash commitment, a tNIGHT transfer, and an Ed25519 circuit check are different objects. There is no token and no price on this seat. Not production Action Guard. Not deployed membership enforcement. Not customer recovery. Not audited cryptographic infrastructure.</p>
       </header>
+      <BindingRecord />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tools.map(([to, name, line]) => (
           <article key={to} className="flex flex-col rounded-lg border border-line-dark bg-panel p-4" data-hub-card={to}>

@@ -1,0 +1,31 @@
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+// The circuit computes the binding. It does not store a caller-supplied hash.
+// binding = SHA-256 of the domain, the file hash, and the statement field.
+// It does not parse a seal JSON.
+// It does not verify ML-DSA or SLH-DSA. Those stay in the browser.
+// It does not authorize the Midnight transaction. The wallet does that.
+// seal-bind.compact is the Ed25519 check. Its prove needs more memory than this seat.
+
+export ledger fileHash: Bytes<32>;
+export ledger statement: Bytes<32>;
+export ledger binding: Bytes<32>;
+
+constructor() {
+  fileHash = disclose(pad(32, ""));
+  statement = disclose(pad(32, ""));
+  binding = disclose(pad(32, ""));
+}
+
+export circuit bindHash(fileHashIn: Bytes<32>, statementIn: Bytes<32>): [] {
+  const bound = persistentHash<Vector<3, Bytes<32>>>([
+    pad(32, "qvitrn/midnight-bind@1"),
+    fileHashIn,
+    statementIn
+  ]);
+  fileHash = disclose(fileHashIn);
+  statement = disclose(statementIn);
+  binding = disclose(bound);
+}

@@ -1,0 +1,41 @@
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+// On-chain check Compact can actually do.
+// bind computes one SHA-256 over the domain, the file hash, and the statement,
+// then checks one Ed25519 signature over that 32-byte binding.
+// It does not parse a seal JSON.
+// It does not verify ML-DSA or SLH-DSA. Those stay in the browser.
+// It does not authorize the Midnight transaction. The wallet does that.
+// Source is public at /papers/seal-bind.compact.
+
+export ledger fileHash: Bytes<32>;
+export ledger statement: Bytes<32>;
+export ledger binding: Bytes<32>;
+export ledger checked: Boolean;
+
+constructor() {
+  fileHash = disclose(pad(32, ""));
+  statement = disclose(pad(32, ""));
+  binding = disclose(pad(32, ""));
+  checked = disclose(false);
+}
+
+export circuit bind(
+  fileHashIn: Bytes<32>,
+  statementIn: Bytes<32>,
+  sig: Ed25519Signature,
+  pk: Curve25519Point
+): [] {
+  const bound = persistentHash<Vector<3, Bytes<32>>>([
+    pad(32, "qvitrn/midnight-bind@1"),
+    fileHashIn,
+    statementIn
+  ]);
+  assert(ed25519Verify<32>(bound, sig, pk), "Ed25519 rejected");
+  fileHash = disclose(fileHashIn);
+  statement = disclose(statementIn);
+  binding = disclose(bound);
+  checked = disclose(true);
+}
