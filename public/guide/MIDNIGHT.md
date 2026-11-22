@@ -68,7 +68,7 @@ The circuit `commit(digest: Bytes<32>)` writes the 32 bytes the caller supplies.
 - `/papers/member-allowlist.compact` (membership rehearsal)
 - `/papers/compact-build.json` (this compile record)
 
-The indexed contract state contains the sentence digest above. It does not contain the verifier key produced by the current 0.36.1 build. No replacement cell was deployed: proof server 9.0.2 needs Docker, and this deployment cannot run Docker. Earlier anchors remain readable against the legacy address. Do not delete it.
+The indexed contract state of the legacy cell contains the sentence digest above. It does not contain the verifier key produced by the current 0.36.1 build. A later cell, `5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac`, was deployed from this source. Do not delete the legacy cell.
 
 Anyone can check the published sources without asking us:
 
@@ -83,21 +83,27 @@ The indexer query for the live cell is `contract(address: $a) { address state }`
 
 ## What a developer commits
 
-The sentence digest is a deployment check. A seal has its own hash. That hash is what `commit(digest)` should store next.
+The sentence digest is a deployment check on the legacy cell. The value on cell `5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac` is SHA-256 of the whole public seal file.
 
-The preimage is the domain `qvitrn/midnight-epoch@1`, then the message, both public keys, both signatures, and the KEM public key and ciphertext. Each of those is prefixed with its length. The downloaded JSON file is not the preimage.
+The preimage is the exact UTF-8 of `/papers/midnight-epoch-statement-seal.json`: `JSON.stringify` of the public seal, no extra space, no trailing newline. That file is the whole seal JSON. It includes the statement field, both public keys, both signatures, the KEM public key and ciphertext, and the hash chain. The statement field is a different hash. The circuit does not parse the JSON and does not check ML-DSA. The source is `/papers/epoch-commit.compact`.
+
+```bash
+sha256sum public/papers/midnight-epoch-statement-seal.json
+```
+
+That digest is `a55dc93cc086e9134ac269450f6a17952f9b6c7f5d49e0768df483af504e8d31`. The statement field inside the file is `08d9cf7b7a5cf5904d1c73face564427127f16adc0425cab357b8ba4008f7ef7`. They are not the same.
 
 Five separations, and they are not the same object:
 
 | Layer | What it is |
 | --- | --- |
 | Browser signs | The message, with fresh ML-DSA-65 and SLH-DSA-SHA2-128s. The KEM secret stays in the tab. |
-| Application verifies | Recompute the statement. Both signatures and the SHA-256 chain must hold. |
-| Compact commits | `commit(digest)` stores that 32-byte statement and nothing else. |
+| Application verifies | Recompute the statement field. Both signatures and the SHA-256 chain must hold. |
+| Compact commits | `commit(digest)` stores SHA-256 of the whole public seal file. |
 | Wallet authorizes | One unshielded tNIGHT self-transfer. The wallet does not check the seal. |
-| Preview ledger records | The transfer. The statement is not a field inside the extrinsic. |
+| Preview ledger records | The commit call or the transfer. The seal JSON is not a field inside the extrinsic. |
 
-The legacy cell still holds the sentence digest. Writing the statement into a Compact cell needs proof server 9.0.2. Until then, the public binding is the downloaded seal plus the indexed transfer. Do not treat the transfer as proof of the signatures.
+The legacy cell still holds the sentence digest. The later cell holds the file hash. Do not treat a tNIGHT transfer as proof of the signatures.
 
-Five preview wallets each cut a fresh epoch and authorized one self-transfer of 1,000,000 raw tNIGHT. `commit(digest)` was not called. The record is `/papers/midnight-user-bindings.json`.
+Five preview wallets each cut a fresh epoch and authorized one self-transfer of 1,000,000 raw tNIGHT. Those transfers did not call `commit`. The record is `/papers/midnight-user-bindings.json`.
 

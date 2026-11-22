@@ -3,7 +3,8 @@ import { useState } from "react";
 import { MidnightWallet } from "./wallet";
 import { RailAnchor } from "./rail-anchor";
 import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
-import { fiveLayers } from "@/lib/midnight/layers.mjs";
+import { compactCommitDigest, fiveLayers, sealFileText } from "@/lib/midnight/layers.mjs";
+import { EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 import systems from "@/lib/midnight/systems.json";
 
 const COPY: Record<string, { title: string; body: string; seed: string }> = {
@@ -251,7 +252,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
 
   function download() {
     if (!seal) return;
-    const blob = new Blob([JSON.stringify(seal, null, 2)], { type: "application/json" });
+    const blob = new Blob([sealFileText(seal)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -382,7 +383,8 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>ML-KEM-768 ciphertext {seal.mlKem768.cipherTextBytes} bytes · secret stays in this tab</p>
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="epoch-statement">Statement {seal.statement}</p>
-          <p className="mt-2 text-sm">This hex is the epoch statement. <span className="font-mono">commit(digest)</span> stores these 32 bytes and nothing else. It is not the downloaded seal JSON. The Compact source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. One indexed cell stores statement 0179eace…690e. The call is <a className="underline" href="https://midnight-preview.subscan.io/extrinsic/0x17f428e6d3b0e3ce70a99727f2c9452c12182ec3eff514410b8673a0a049bcb3">17f428e6…bcb3</a>. The older cell still holds the sentence digest.</p>
+          <p className="mt-2 break-all font-mono text-xs" data-testid="seal-json-sha256">Seal file SHA-256 {compactCommitDigest(seal)}</p>
+          <p className="mt-2 text-sm">The statement is the signature binding. The value <span className="font-mono">commit(digest)</span> stores is SHA-256 of the whole public seal JSON: <span className="font-mono">JSON.stringify</span> of that file, UTF-8, no extra space, no trailing newline. The circuit does not parse the JSON and does not check the signatures. The Compact source is public at <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>. Cell {EPOCH_STATEMENT_CELL.address.slice(0, 8)}… stores {EPOCH_STATEMENT_CELL.stored.slice(0, 8)}…{EPOCH_STATEMENT_CELL.stored.slice(-4)}. The call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>{EPOCH_STATEMENT_CELL.callTx.slice(0, 8)}…{EPOCH_STATEMENT_CELL.callTx.slice(-4)}</a>. The older cell still holds the sentence digest, which is not this file.</p>
           <dl className="mt-3 grid gap-2 text-sm" data-testid="midnight-layers">
             {(() => {
               const layers = fiveLayers(seal);
@@ -408,7 +410,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
               setTimeout(() => URL.revokeObjectURL(url), 1000);
             }}>Download five-layer pattern</button>
           </div>
-          <p className="mt-2 text-sm">Same pattern for file integrity (hash of file + signatures), AI-agent approval (hash of prompt+model+output), research receipts, or recovery (hash of recovery statement). The browser signs, the app verifies, the Compact contract commits the 32-byte statement, the wallet only authorizes a transfer, and the ledger records the transfer. Press On-chain below to put this statement in a Preview contract. Action Guard anchoring is a separate desk.</p>
+          <p className="mt-2 text-sm">Same pattern for a file, an approval, a research receipt, or a recovery line. The browser signs, the app checks the signatures, the Compact contract stores SHA-256 of the whole public seal JSON, and the wallet only authorizes a transfer. Action Guard anchoring is a separate desk.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("lattice")}>Flip lattice byte</button>
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("slh")}>Flip hash-signature byte</button>

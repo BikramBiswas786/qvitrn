@@ -27,14 +27,16 @@ export const COMMITMENT = {
   label: "legacy build, source match unproven",
 };
 
-/** A later cell. commit(digest) wrote the epoch statement itself. The legacy cell above is unchanged. */
+/** A later cell. commit(digest) wrote SHA-256 of the whole public seal file. The legacy cell above is unchanged. */
 export const EPOCH_STATEMENT_CELL = {
   address: "5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac",
-  statement: "0179eace09cf0b88451ddb6b495c7dd8a5eff32a9a4011638f17ef490c24690e",
+  statement: "08d9cf7b7a5cf5904d1c73face564427127f16adc0425cab357b8ba4008f7ef7",
+  stored: "a55dc93cc086e9134ac269450f6a17952f9b6c7f5d49e0768df483af504e8d31",
+  stores: "SHA-256 of the exact UTF-8 bytes of the public seal file. JSON.stringify, no extra space, no trailing newline. The whole seal JSON, not the statement field and not the sentence.",
   deployTx: "b952cc6604d0754d59ee97746a29fcb7fa86af249c593c964bde6d58b4615f50",
   deployBlock: 217359,
-  callTx: "17f428e6d3b0e3ce70a99727f2c9452c12182ec3eff514410b8673a0a049bcb3",
-  callBlock: 218561,
+  callTx: "f497c269f0e34fe874ef0e05e3800b9fca44fad42f854bbf7f963f6943441d3c",
+  callBlock: 219124,
   verifierKeySha256: "a58c314c953f33bb4c0eaba643bf8d2a77cb4b4132ecf1d57f39b09631d2e5e2",
   source: "/papers/epoch-commit.compact",
   seal: "/papers/midnight-epoch-statement-seal.json",

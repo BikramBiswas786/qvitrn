@@ -171,7 +171,7 @@ function CommitmentFacts() {
       <p className="mt-1 whitespace-pre-wrap border border-line bg-paper p-2 font-mono text-xs">{COMMITMENT.sentence}</p>
       <p className="mt-2 break-all font-mono text-xs">{COMMITMENT.sha256}</p>
       <p className="mt-2">
-        That is not the whole seal JSON. The digest a developer should pass to commit(digest) is the epoch statement: domain qvitrn/midnight-epoch@1, then the message, both public keys, both signatures, and the KEM public key and ciphertext, each length-prefixed. The legacy cell above still holds the sentence digest. A native tNIGHT transfer does not put the statement inside the extrinsic. The wallet only authorizes the transfer.
+        That is not the whole seal JSON. The legacy cell above still holds the sentence digest. A later cell stores SHA-256 of the whole public seal file. A native tNIGHT transfer does not put that file inside the extrinsic. The wallet only authorizes the transfer.
       </p>
       <p className="mt-2">
         The Compact source is public: <a className="underline" href={COMMITMENT.source}>epoch-commit.compact</a> and <a className="underline" href={COMMITMENT.memberSource}>member-allowlist.compact</a>.
@@ -180,8 +180,7 @@ function CommitmentFacts() {
         Run <span className="font-mono">node scripts/verify-build.mjs</span> to recompile and check the hashes.
         Address {COMMITMENT.address} is a legacy build, source match unproven. It still stores the sentence digest.
         A later cell, {EPOCH_STATEMENT_CELL.address}, was deployed from this source. Its verifier key SHA-256 is {EPOCH_STATEMENT_CELL.verifierKeySha256}, the same hash in compact-build.json.
-        commit wrote the epoch statement {EPOCH_STATEMENT_CELL.statement}, not a hash of the seal JSON. The public seal is <a className="underline" href={EPOCH_STATEMENT_CELL.seal}>midnight-epoch-statement-seal.json</a>.
-        The indexed call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>block {EPOCH_STATEMENT_CELL.callBlock}</a>.
+        commit on {EPOCH_STATEMENT_CELL.address} wrote {EPOCH_STATEMENT_CELL.stored}. That is SHA-256 of the whole public seal file {EPOCH_STATEMENT_CELL.seal}, not the statement field {EPOCH_STATEMENT_CELL.statement} and not the sentence. The indexed call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>block {EPOCH_STATEMENT_CELL.callBlock}</a>.
         Five preview wallets each bound a fresh epoch statement to one indexed self-transfer. That record is <a className="underline" href="/papers/midnight-user-bindings.json">midnight-user-bindings.json</a>. The statement is not inside those extrinsics.
       </p>
       <p className="mt-2">
