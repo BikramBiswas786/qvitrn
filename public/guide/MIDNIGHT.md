@@ -81,6 +81,10 @@ Expected sentence digest: `6703ccf7091af2fe3a09b8b7e27811ba14edc8b17e930571f685e
 
 The indexer query for the live cell is `contract(address: $a) { address state }` on `https://indexer.preview.midnight.network/api/v4/graphql`. A verifier-key hash in `compact-build.json` proves the build matches the record. It does not prove the legacy cell was built from that record.
 
+The current check is `bindHash` in [bind-hash.compact](/papers/bind-hash.compact). It recomputes SHA-256 of three exact 32-byte fields: the domain `qvitrn/midnight-bind@1` padded with zeros, the file hash, and the statement. It does not verify ML-DSA or SLH-DSA. The application does that first. Cell `7cd89f0a37bd8e6b336317079a0803f7f2b8bbd3a3b5f18f78526bed82cf8a3a` stores binding `94d1653bbd335f4dd8d94d62c31a37c5b10561002ada8fc643dd88189761bbdb`. Call [e8e9d54e…2566](https://midnight-preview.subscan.io/extrinsic/0xe8e9d54ef27abe2dcdd52b5ac8b364d5b9d2c4bb691ad7166a51ada6fbaa2566), block 221107. Network: Midnight Preview.
+
+`commit(digest)` is historical. It stored caller-supplied bytes and did not recompute this binding.
+
 ## What a developer commits
 
 The sentence digest is a deployment check on the legacy cell. The value on cell `5a43a086757f481bbc84e1a3b7727ca8156ce3f660c777ccdc2a0559e112d0ac` is SHA-256 of the whole public seal file.

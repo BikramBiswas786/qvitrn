@@ -2,10 +2,11 @@ import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
 import { MidnightWallet } from "./wallet";
 import { RailAnchor } from "./rail-anchor";
-import { BindingRecord } from "./binding";
-import { epochCheck, epochPublicCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
+import { BindingRecord, PreviewLimits } from "./binding";
+import { prepareReceipt } from "@/lib/midnight/workflow.mjs";
+import { epochCheck, epochSeal } from "@/lib/midnight/epoch.mjs";
 import { compactCommitDigest, fiveLayers, sealFileText } from "@/lib/midnight/layers.mjs";
-import { EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
+import { BIND_HASH_CELL } from "@/lib/midnight/commitment.mjs";
 import systems from "@/lib/midnight/systems.json";
 
 const COPY: Record<string, { title: string; body: string; seed: string }> = {
@@ -220,8 +221,8 @@ export function MidnightProduct({ kind }: { kind: string }) {
   const [live, setLive] = useState<Live | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [pasted, setPasted] = useState<ReturnType<typeof epochPublicCheck> | null>(null);
-  const [flip, setFlip] = useState<string>("");
+  const [pasted, setPasted] = useState<ReturnType<typeof prepareReceipt> | null>(null);
+  const [receipt, setReceipt] = useState<ReturnType<typeof prepareReceipt> | null>(null);
 
   async function cut() {
     setBusy(true);
@@ -234,6 +235,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
         const next = epochSeal(statement);
         setSeal(next.publicSeal);
         setLive(next.live);
+        setReceipt(prepareReceipt(next.publicSeal));
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "The epoch did not finish.");
       } finally {
@@ -264,11 +266,12 @@ export function MidnightProduct({ kind }: { kind: string }) {
 
   function checkPasted(raw: string) {
     try {
-      setPasted(epochPublicCheck(JSON.parse(raw)));
+      const parsed = JSON.parse(raw);
+      setPasted(prepareReceipt(parsed));
       setError("");
     } catch (cause) {
       setPasted(null);
-      setError(cause instanceof Error ? cause.message : "That file is not an epoch seal.");
+      setError(cause instanceof Error ? cause.message : "That file is not an epoch receipt.");
     }
   }
 
@@ -299,6 +302,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page={`midnight-${kind}`}>
       <p className="font-mono text-xs tracking-widest text-copper uppercase">Midnight Preview · {kind}</p>
+      <PreviewLimits />
       {systemHash ? (
         <p className="break-all font-mono text-xs">
           System evidence SHA-256 {systemHash}.{" "}
@@ -386,7 +390,14 @@ export function MidnightProduct({ kind }: { kind: string }) {
           <p>WOTS {seal.wots.verified ? "verified" : "rejected"} · {seal.wots.hashes} SHA-256 steps</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="epoch-statement">Statement {seal.statement}</p>
           <p className="mt-2 break-all font-mono text-xs" data-testid="seal-json-sha256">Seal file SHA-256 {compactCommitDigest(seal)}</p>
-          <p className="mt-2 text-sm">These are different objects. The statement field is the signature binding. The file hash is SHA-256 of the whole public receipt. <span className="font-mono">commit</span> stores bytes it is given and does not check signatures. <span className="font-mono">bindHash</span> computes the binding in the circuit. Sources: <a className="underline" href="/papers/epoch-commit.compact">epoch-commit.compact</a>, <a className="underline" href="/papers/bind-hash.compact">bind-hash.compact</a>, <a className="underline" href="/papers/seal-bind.compact">seal-bind.compact</a>. Cell {EPOCH_STATEMENT_CELL.address.slice(0, 8)}… stores {EPOCH_STATEMENT_CELL.stored.slice(0, 8)}…{EPOCH_STATEMENT_CELL.stored.slice(-4)}. The call is <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${EPOCH_STATEMENT_CELL.callTx}`}>{EPOCH_STATEMENT_CELL.callTx.slice(0, 8)}…{EPOCH_STATEMENT_CELL.callTx.slice(-4)}</a>. The older cell still holds the sentence digest, which is not this file.</p>
+          <p className="mt-2 text-sm">Application verification and the Compact binding are separate. A fresh cut is verified in this browser and is not a Preview transaction until a bindHash call is indexed. The indexed binding is cell {BIND_HASH_CELL.address}, call <a className="underline" href={`https://midnight-preview.subscan.io/extrinsic/0x${BIND_HASH_CELL.callTx}`}>block {BIND_HASH_CELL.callBlock}</a>. Sources: <a className="underline" href="/papers/bind-hash.compact">bind-hash.compact</a>, <a className="underline" href="/papers/midnight-epoch-statement-seal.json">the public receipt</a>, <a className="underline" href="/papers/midnight-binding.json">the binding record</a>. Network: Midnight Preview.</p>
+          {receipt ? (
+              <div className="mt-2 text-sm" data-testid="receipt-status">
+                <p>Application: {receipt.application}. ML-DSA-65 {receipt.check.mlDsa65 ? "verified locally" : "rejected"}. SLH-DSA {receipt.check.slhDsaSha2_128s ? "verified locally" : "rejected"}.</p>
+                <p>Midnight binding: {receipt.midnight}. {receipt.endToEnd ? "Confirmed on Preview." : "Not submitted. This is not an end-to-end confirmation."}</p>
+                <p className="break-all font-mono text-xs">Expected binding {receipt.binding}</p>
+              </div>
+            ) : null}
           <dl className="mt-3 grid gap-2 text-sm" data-testid="midnight-layers">
             {(() => {
               const layers = fiveLayers(seal);
@@ -412,7 +423,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
               setTimeout(() => URL.revokeObjectURL(url), 1000);
             }}>Download five-layer pattern</button>
           </div>
-          <p className="mt-2 text-sm">Same pattern for a file, an approval, a research receipt, or a recovery line. The browser signs, the app checks the signatures, the Compact contract stores SHA-256 of the whole public seal JSON, and the wallet only authorizes a transfer. Action Guard anchoring is a separate desk.</p>
+          <p className="mt-2 text-sm">The browser verifies the receipt. Compact recomputes the binding of the file hash and the statement. A tNIGHT transfer does neither. Action Guard on this seat is a demo desk, not production merge enforcement.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("lattice")}>Flip lattice byte</button>
             <button type="button" className="rounded-md border border-line px-2 py-1 font-mono text-[11px]" onClick={() => breakOne("slh")}>Flip hash-signature byte</button>
@@ -424,12 +435,10 @@ export function MidnightProduct({ kind }: { kind: string }) {
         </section>
       ) : null}
       {pasted ? (
-        <section className="border border-line p-3 font-mono text-xs">
-          <p>statement {pasted.statementMatches ? "matches" : "does not match"}</p>
-          <p>ML-DSA-65 {pasted.mlDsa65 ? "verified" : "rejected"}</p>
-          <p>SLH-DSA {pasted.slhDsaSha2_128s ? "verified" : "rejected"}</p>
-          <p>WOTS {pasted.wots ? "verified" : `rejected (${pasted.wotsReason})`}</p>
-          <p>{pasted.kem}</p>
+        <section className="border border-line p-3 text-sm" data-testid="verify-split">
+          <p>Application verification: {pasted.application}. {pasted.ok ? "ML-DSA-65 and SLH-DSA verified locally." : "Rejected. No binding is treated as a receipt."}</p>
+          <p>Midnight binding verification: {pasted.midnight}. {pasted.endToEnd ? "Expected binding matches the indexed Preview read-back." : "Not confirmed on Preview."}</p>
+          {pasted.binding ? <p className="break-all font-mono text-xs">Expected binding {pasted.binding}</p> : null}
         </section>
       ) : null}
       <section className="flex flex-col gap-3 border border-line p-3">

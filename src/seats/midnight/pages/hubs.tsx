@@ -28,7 +28,7 @@ export function MidnightProductsPage() {
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Products · Person 1 · Midnight Preview</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Four objects. This page names each one.</h1>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Midnight Preview technical demo. A browser receipt, a statement field, a file-hash commitment, a tNIGHT transfer, and an Ed25519 circuit check are different objects. There is no token and no price on this seat. Not production Action Guard. Not deployed membership enforcement. Not customer recovery. Not audited cryptographic infrastructure.</p>
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Midnight Preview technical demo — testnet, unaudited, not production enforcement. The browser verifies ML-DSA and SLH-DSA. Compact recomputes the file-hash and statement binding. A tNIGHT transfer does neither. The Ed25519 circuit is a classical check, deployed, proof not completed.</p>
       </header>
       <BindingRecord />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

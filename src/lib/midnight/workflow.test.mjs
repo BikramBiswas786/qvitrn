@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { BIND_HASH_CELL } from "./commitment.mjs";
+import { epochPublicCheck, epochSeal } from "./epoch.mjs";
+import { bindHashOf, exact32, prepareReceipt, presentReceipt } from "./workflow.mjs";
+
+test("a verified receipt binds the file hash and the statement, and a binding match is not enough", () => {
+  const { publicSeal } = epochSeal("workflow");
+  const first = prepareReceipt(publicSeal, { readBack: "" });
+  const again = prepareReceipt(publicSeal, { readBack: first.binding });
+  assert.equal(first.application, "verified-locally");
+  assert.equal(first.midnight, "not-submitted");
+  assert.equal(first.endToEnd, false);
+  assert.equal(again.midnight, "not-submitted");
+  assert.equal(again.binding, first.binding);
+  assert.equal(again.evidence.binding, first.binding);
+  assert.notEqual(first.fileHash, first.statement);
+  assert.throws(() => exact32("abcd"), /32 bytes/);
+  assert.throws(() => exact32("zz".repeat(32)), /32 bytes/);
+  assert.throws(() => bindHashOf(`${"ab".repeat(31)}`, first.statement), /32 bytes/);
+  assert.notEqual(bindHashOf("ab".repeat(32), first.statement), first.binding);
+  assert.notEqual(bindHashOf(first.fileHash, "cd".repeat(32)), first.binding);
+  assert.notEqual(bindHashOf(first.fileHash, first.statement, "qvitrn/midnight-bind@2"), first.binding);
+  assert.notEqual(bindHashOf(first.statement, first.fileHash), first.binding);
+  const broken = structuredClone(publicSeal);
+  broken.mlDsa65.signature = `00${broken.mlDsa65.signature.slice(2)}`;
+  const lattice = prepareReceipt(broken);
+  assert.equal(lattice.ok, false);
+  assert.equal(lattice.evidence, null);
+  assert.equal(presentReceipt(false, first.binding, first.binding).ok, false);
+  const slh = structuredClone(publicSeal);
+  slh.slhDsaSha2_128s.signature = `00${slh.slhDsaSha2_128s.signature.slice(2)}`;
+  assert.equal(prepareReceipt(slh).ok, false);
+  assert.equal(presentReceipt(true, first.binding, "11".repeat(32)).ok, false);
+  assert.equal(presentReceipt(true, first.binding, first.binding).ok, true);
+  const check = epochPublicCheck(publicSeal);
+  assert.equal(check.mlDsa65, true);
+  assert.equal(check.slhDsaSha2_128s, true);
+});
+
+test("the published Preview receipt matches the indexed binding and rejects a different read-back", () => {
+  const seal = JSON.parse(readFileSync(new URL("../../../public/papers/midnight-epoch-statement-seal.json", import.meta.url), "utf8"));
+  const prepared = prepareReceipt(seal, { readBack: BIND_HASH_CELL.binding });
+  assert.equal(prepared.application, "verified-locally");
+  assert.equal(prepared.fileHash, BIND_HASH_CELL.fileHash);
+  assert.equal(prepared.statement, BIND_HASH_CELL.statement);
+  assert.equal(prepared.binding, BIND_HASH_CELL.binding);
+  assert.equal(prepared.midnight, "confirmed-on-preview");
+  assert.equal(prepared.endToEnd, true);
+  assert.equal(prepared.evidence.transaction, BIND_HASH_CELL.callTx);
+  assert.equal(prepared.evidence.block, BIND_HASH_CELL.callBlock);
+  assert.equal(prepared.evidence.network, "Midnight Preview");
+  assert.equal(prepared.evidence.ed25519.includes("Proof not completed"), true);
+  const drifted = prepareReceipt(seal, { readBack: "00".repeat(32) });
+  assert.equal(drifted.midnight, "not-submitted");
+  assert.equal(drifted.endToEnd, false);
+});

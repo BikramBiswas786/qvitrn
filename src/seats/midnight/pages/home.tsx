@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { MIDNIGHT_DEMOS } from "../pages-list";
+import { PreviewLimits } from "../binding";
 
 const STEPS = [
   { n: "1", title: "Cut it in this browser", body: "Open Start and press Run, or open Seal and press Cut epoch. You get a public seal signed by two NIST families. No extension is required." },
@@ -19,9 +20,15 @@ export function MidnightHomePage() {
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-14 px-4 py-10 sm:px-8" data-page="home">
       <section className="flex flex-col gap-5" data-testid="home-hero">
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase" data-testid="home-chain">
-          Person 1 · Midnight Preview · post-quantum file protection · not mainnet
+          Person 1 · Midnight Preview · not mainnet
         </p>
-        <h1 className="max-w-3xl font-serif text-4xl leading-[1.05] sm:text-6xl">Two signature families. One seal you can hand to anyone.</h1>
+        <h1 className="max-w-3xl font-serif text-4xl leading-[1.05] sm:text-6xl">The browser checks the receipt. Compact checks the binding.</h1>
+        <PreviewLimits />
+        <ol className="grid gap-2 text-sm sm:grid-cols-3" data-testid="home-layers">
+          <li className="border border-line px-3 py-2"><strong>Browser.</strong> Generates the receipt and verifies ML-DSA-65 and SLH-DSA-SHA2-128s.</li>
+          <li className="border border-line px-3 py-2"><strong>Compact.</strong> Recomputes the binding of the file hash and the statement. It does not verify those signatures.</li>
+          <li className="border border-line px-3 py-2"><strong>Public record.</strong> Receipt, hashes, contract, transaction, and block. Midnight Preview only.</li>
+        </ol>
         <p className="max-w-2xl text-lg leading-relaxed text-foam sm:text-xl">
           Person 1 signs your file's fingerprint in this browser with ML-DSA-65 and SLH-DSA-SHA2-128s, wraps a one-epoch key with ML-KEM-768, and binds it all with a one-time SHA-256 chain. A forger has to break two different assumptions.
         </p>
@@ -50,7 +57,7 @@ export function MidnightHomePage() {
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <article className="flex flex-col rounded-xl border border-[#9a3412] bg-panel p-5" data-featured-card="/midnight/action-guard">
             <h3 className="font-serif text-3xl">Action Guard</h3>
-            <p className="mt-2 text-lg leading-snug text-foam">Your AI agent proposes, a human decides. A secret path is refused, a changed byte is a new digest, and the Midnight desk seals the decision.</p>
+            <p className="mt-2 text-lg leading-snug text-foam">A demo desk. A secret path is refused and a changed byte is a new digest. It does not enforce a GitHub merge.</p>
             <Link to="/midnight/action-guard" className="mt-4 w-fit rounded-md bg-[#e85d04] px-5 py-2.5 font-mono text-sm text-[#1a0d09] no-underline">Open Action Guard</Link>
           </article>
           <article className="flex flex-col rounded-xl border border-[#9a3412] bg-panel p-5" data-featured-card="/midnight/recovery">

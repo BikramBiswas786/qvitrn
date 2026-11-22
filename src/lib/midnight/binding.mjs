@@ -44,11 +44,13 @@ export const ARTIFACTS = [
   },
   {
     id: "ed25519-bind",
-    name: "On-chain Ed25519 check",
-    checks: "The circuit hashes the domain, the file hash, and the statement, then checks one Ed25519 signature over that binding.",
+    name: "Classical Ed25519 check",
+    checks: "Deployed / proof not completed. One Ed25519 signature over the binding. This is a classical signature, not a post-quantum check.",
     where: "seal-bind.compact. Compact has this verifier. It does not have an ML-DSA or SLH-DSA verifier.",
     doesNot: "Compiled and a cell is deployed. The prove needs more than 4 GB, so this seat has not completed that call. Not post-quantum transaction authorization.",
   },
 ];
+
+export { CLAIM } from "./workflow.mjs";
 
 export const DEMO_LIMIT = "Midnight Preview technical demo. Not production Action Guard. Not deployed membership enforcement. Not customer recovery. Not audited cryptographic infrastructure.";

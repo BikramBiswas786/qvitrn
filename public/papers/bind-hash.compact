@@ -2,8 +2,12 @@ pragma language_version 0.28.0;
 
 import CompactStandardLibrary;
 
-// The circuit computes the binding. It does not store a caller-supplied hash.
-// binding = SHA-256 of the domain, the file hash, and the statement field.
+// Canonical preimage, 96 bytes, no length prefix, no truncation:
+// SHA-256( domain32 || fileHash32 || statement32 )
+// domain32 is UTF-8 "qvitrn/midnight-bind@1" then zero bytes.
+// fileHash32 and statement32 are exactly 32 bytes.
+// A different domain version is a different binding.
+// The contract overwrites these three fields. A second call is a new transaction.
 // It does not parse a seal JSON.
 // It does not verify ML-DSA or SLH-DSA. Those stay in the browser.
 // It does not authorize the Midnight transaction. The wallet does that.

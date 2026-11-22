@@ -231,7 +231,7 @@ export async function submitAnchorFromWallet(digest: string): Promise<{ ok: bool
     const submitted = await api.submitTransaction(txPayload);
     const hash = typeof submitted === "string" ? submitted.replace(/^0x/i, "") : typeof submitted === "object" && submitted && "txHash" in submitted ? String((submitted as { txHash?: string }).txHash || "").replace(/^0x/i, "") : "";
     const detail = hash
-      ? `Wallet authorized a 1 STAR tNIGHT self-transfer. Statement ${statement} is not inside it; it is what commit(digest) would store. The legacy cell was not written: that needs a proof server. The indexer lists the transfer, not the statement.`
+      ? `Wallet authorized a 1 STAR tNIGHT self-transfer. The statement is not inside it. The transfer does not verify the receipt. The indexed bindHash call is separate.`
       : `Wallet authorized a 1 STAR tNIGHT self-transfer. Statement ${statement} is not inside it. The indexer has not returned a hash yet. The legacy Compact cell was not written.`;
     return { ok: true, tx: hash || undefined, detail, url: hash ? `https://preview.midnightexplorer.com/tx/${hash}` : undefined };
   } catch (cause) {

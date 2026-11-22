@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { PreviewLimits } from "../binding";
 import { epochSeal } from "@/lib/midnight/epoch.mjs";
 import { MidnightWallet, ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected, submitAnchorFromWallet } from "../wallet";
 
@@ -108,9 +109,10 @@ export function MidnightStartPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10" data-page="start">
+      <PreviewLimits />
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here · Person 1 · Midnight Preview</p>
-        <h1 className="mt-2 font-serif text-4xl">Cut a post-quantum seal in this browser. No extension needed.</h1>
+        <h1 className="mt-2 font-serif text-4xl">Cut a receipt in this browser. Compact binds it only after both signatures verify.</h1>
         <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
           <li className="border border-line px-3 py-2"><strong>What this page does.</strong> It cuts one epoch per service in this browser. A connected wallet can also send one native transfer.</li>
           <li className="border border-line px-3 py-2"><strong>What you need.</strong> Nothing for the cut. Lace or 1AM, Preview, and DUST only if you press Anchor.</li>
