@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { generateVaultKeys, openVault, packSha384, sealVault } from "@/lib/qvitrn/vault-core.mjs";
 import { sealOnMidnight } from "@/lib/midnight/desk-client";
+import { midnightWalletConnected } from "./wallet";
 
 const SLOT = "qv-midnight-vault@1";
 
@@ -103,6 +104,7 @@ export function MidnightFileCabinet() {
     try {
       const digest = `sha384:${packSha384(pack)}`;
       const label = String(pack.name || "vault").slice(0, 80);
+      const hasVisitorWallet = midnightWalletConnected();
       const sealed = await sealOnMidnight({
         deskId: "vault",
         kind: "vault",
@@ -110,7 +112,10 @@ export function MidnightFileCabinet() {
         evidenceDigest: digest,
       }, true);
       if (!sealed.ok || !sealed.tx) {
-        setNote(sealed.detail || "Midnight did not store this vault. The .qvault is still in this browser.");
+        const extra = hasVisitorWallet
+          ? " A visitor wallet is connected, but this store still uses the desk session. Fund the desk or use the faucet for a self-transfer demo."
+          : " No visitor wallet is connected. Install Lace or 1AM, switch to Midnight Preview, connect, and fund from the faucet if you want the transfer from your own address. The .qvault stays in this browser either way.";
+        setNote((sealed.detail || "Midnight did not store this vault.") + extra);
         return;
       }
       const saved = readStored();
@@ -188,6 +193,9 @@ export function MidnightFileCabinet() {
         <input className="mt-1 block w-full" type="file" disabled={!keys || busy !== ""} data-testid="vault-file" onChange={(event) => void seal(event.target.files?.[0] ?? null)} />
       </label>
       <p className="mt-2 text-sm" data-testid="vault-note">{busy ? `Working: ${busy}` : note}</p>
+      <p className="mt-1 font-mono text-xs" data-testid="vault-wallet-status">
+        Visitor wallet: {midnightWalletConnected() ? "connected" : "not connected"}. Store uses the desk session. Connect Lace or 1AM if you want the transfer from your own address.
+      </p>
       {last.tx ? (
         <p className="mt-2 break-all text-sm" data-testid="vault-tx">
           Last store <a className="underline" href={last.url || `https://midnight-preview.subscan.io/extrinsic/0x${last.tx}`} target="_blank" rel="noreferrer">{last.tx}</a>

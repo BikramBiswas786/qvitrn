@@ -43,7 +43,7 @@ export function ProofServerPanel() {
           Check this proof server
         </button>
       </p>
-      <p className="mt-1">Two working paths. 1AM proves inside the wallet, so Docker is not required. Lace needs proof server 9.0.2 on this machine at http://localhost:6300. This hosted page cannot reach a server that is not running on your computer. Prove once on Action Guard stays in the browser and does not call this URL.</p>
+      <p className="mt-1">For most visitors: install 1AM. It proves inside the wallet with WASM. No Docker, no localhost, no witness leaves your machine. Lace needs proof server 9.0.2 on this computer at http://localhost:6300. This hosted page cannot reach a server that is not running on your computer. Prove once on Action Guard stays in the browser and does not call this URL.</p>
       <p className="mt-1 break-all font-mono text-xs">docker run -p 6300:6300 midnightntwrk/proof-server:9.0.2</p>
       {remote ? (
         <p className="mt-2 border border-line px-2 py-2" data-testid="proof-server-remote">
