@@ -455,8 +455,16 @@ export function MidnightFileCabinet() {
         <input className="mt-1 block w-full" type="file" disabled={!keys || !ack || busy !== ""} data-testid="vault-file" onChange={(event) => setPending(event.target.files?.[0] ?? null)} />
       </label>
       <p className="mt-2 text-sm" data-testid="vault-mode">{pendingMode}</p>
-      <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" disabled={!pending || !keys || !ack || busy !== ""} data-testid="vault-seal" onClick={() => void seal()}>
-        {busy === "seal" ? "Working…" : pending && vaultMode(pending.size) === "fingerprint" ? "Make a fingerprint — not a recoverable file" : "Seal encrypted copy"}
+      <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" disabled={!pending || !keys || !ack || busy !== "" || vaultMode(pending?.size ?? 0) === "too-large"} data-testid="vault-seal" onClick={() => void seal()}>
+        {busy === "seal"
+          ? "Working…"
+          : !pending
+            ? "Seal encrypted copy"
+            : vaultMode(pending.size) === "too-large"
+              ? "Too large — nothing will be sealed"
+              : vaultMode(pending.size) === "fingerprint"
+                ? "Make a fingerprint — not a recoverable file"
+                : "Seal encrypted copy"}
       </button>
       <p className="mt-2 text-sm" data-testid="vault-note">{busy && busy !== "seal" ? `Working: ${busy}` : note}</p>
       <p className="mt-1 text-sm" data-testid="vault-payer">
