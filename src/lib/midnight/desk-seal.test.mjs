@@ -189,14 +189,21 @@ test("anchor: live needs a Midnight session for the same desk; the payload sent 
   assert.equal(JSON.parse(sent[0]).statement, s);
 
   const replay = await handleMidnightAnchor(req("/api/rail/midnight", live, { cookie }), deps);
-  assert.equal(replay.status, 409);
+  assert.equal(replay.status, 200);
+  const replayBody = await replay.json();
+  assert.equal(replayBody.replay, true);
+  assert.equal(replayBody.tx, "cd".repeat(32));
   assert.equal(sent.length, 1);
 
+  const started = normalizeSealFields(fields({ nonce: "2b".repeat(16) })).fields;
   fail = true;
-  const f2 = normalizeSealFields(fields({ nonce: "1e".repeat(16) })).fields;
-  const failed = await handleMidnightAnchor(req("/api/rail/midnight", { fields: f2, statement: midnightSealStatement(f2), confirm: "midnight-preview-move" }, { cookie }), deps);
+  const failed = await handleMidnightAnchor(req("/api/rail/midnight", { fields: started, statement: midnightSealStatement(started), confirm: "midnight-preview-move" }, { cookie }), deps);
   assert.equal(failed.status, 502);
   assert.equal((await failed.json()).ok, false);
+  const again = await handleMidnightAnchor(req("/api/rail/midnight", { fields: started, statement: midnightSealStatement(started), confirm: "midnight-preview-move" }, { cookie }), deps);
+  assert.equal(again.status, 409);
+  assert.equal((await again.json()).unresolved, true);
+  assert.equal(sent.length, 2);
 });
 
 test("anchor: per-address quota returns 429 without submitting", async () => {

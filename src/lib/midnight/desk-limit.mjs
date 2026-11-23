@@ -10,6 +10,7 @@ export const MIDNIGHT_WINDOW_MS = 60 * 60 * 1000;
 
 const memoryQuota = new Map();
 const memoryNonces = new Map();
+const memoryReceipts = new Map();
 
 /** @typedef {{ query: (text: string, params?: unknown[]) => Promise<any[]> }} Sql */
 
@@ -88,8 +89,39 @@ export async function useMidnightNonce({ sql, nonce, now = Date.now() }) {
   }
 }
 
+/**
+ * Keep the receipt for a nonce that already submitted. A later call reads it and does not submit again.
+ * @param {{ sql: Sql | null, nonce: string, receipt: { tx: string, url?: string, statement?: string } }} input
+ */
+export async function rememberMidnightReceipt({ sql, nonce, receipt }) {
+  memoryReceipts.set(nonce, receipt);
+  if (!sql) return;
+  try {
+    await sql.query("update midnight_write_nonce set receipt = $2 where nonce = $1", [nonce, JSON.stringify(receipt)]);
+  } catch {
+    /* The receipt column is optional until migration 0007. The process map still has it. */
+  }
+}
+
+/**
+ * @param {{ sql: Sql | null, nonce: string }} input
+ */
+export async function readMidnightReceipt({ sql, nonce }) {
+  if (memoryReceipts.has(nonce)) return memoryReceipts.get(nonce);
+  if (!sql) return null;
+  try {
+    const rows = await sql.query("select receipt from midnight_write_nonce where nonce = $1", [nonce]);
+    const raw = rows?.[0]?.receipt;
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 /** Test hook. */
 export function resetMidnightMemory() {
   memoryQuota.clear();
   memoryNonces.clear();
+  memoryReceipts.clear();
 }

@@ -11,7 +11,7 @@ Midnight Preview, if a hash was stored, holds that hash only. It cannot restore 
 
 ## Open in any browser that already has the page
 
-On `/midnight/recovery`, choose the package and the key, then press Open and download. That read stays in the browser. Do not expect this to work after the site is gone unless you already saved the opener below.
+On `/midnight/vault`, import the package and `vault-keys.json`, then press Open. That read stays in the browser. The Recovery Lab page does not open a `.qvault`. Do not expect the site to work after it is gone unless you already saved the opener below.
 
 ## Open with the published script
 
