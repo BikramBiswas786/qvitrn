@@ -17,8 +17,8 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
     seed: "seal on Midnight Preview",
   },
   vault: {
-    title: "Seal a file. Store the package hash on Midnight.",
-    body: "Cut a vault key, seal the file into a .qvault, then store that package hash on Midnight Preview. The contract state is the seal. The ciphertext is the file you download. Lose vault-keys.json and the file stays shut.",
+    title: "Seal a file. Anchor the package on Midnight.",
+    body: "Cut a vault key. Files up to 8 MB become an encrypted .qvault. Larger files (up to 64 MB here) become a sealed manifest that commits to the file hash. Store on Midnight records that package hash in a Preview contract. The bytes stay with you. Lose vault-keys.json and the file stays shut.",
     seed: "vault on Midnight Preview",
   },
   stamp: {

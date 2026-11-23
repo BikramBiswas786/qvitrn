@@ -67,31 +67,67 @@ export function MidnightFileCabinet() {
 
   async function seal(file: File | null) {
     if (!file || !keys) return;
-    if (file.size > 8 * 1024 * 1024) {
-      setNote("Cap is 8 MB. Nothing was sealed.");
+    const isLarge = file.size > 8 * 1024 * 1024;
+    if (file.size > 64 * 1024 * 1024) {
+      setNote("Cap for this browser is 64 MB. Larger files can be hashed offline and the hash sealed the same way. Nothing was sealed.");
       return;
     }
     setBusy("seal");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const pack = await sealVault({
-        name: file.name,
-        mime: file.type || "application/octet-stream",
-        bytes,
-        recipientPublicKey: keys.kemPublicKey,
-        signerPublicKey: keys.dsaPublicKey,
-        signerSecretKey: keys.dsaSecretKey,
-        xPublicKey: keys.xPublicKey,
-        slhPublicKey: keys.slhPublicKey,
-        slhSecretKey: keys.slhSecretKey,
-      }) as Pack;
-      const next = [pack, ...packs].slice(0, 12);
-      const saved = readStored();
-      writeStored({ ...saved, keys, packs: next });
-      setPacks(next);
-      const base = file.name.replace(/\.[^.]+$/, "") || "file";
-      download(`${base}.qvault`, JSON.stringify(pack));
-      setNote(`${file.name} sealed. ${bytes.length} bytes of plaintext became a .qvault. Midnight does not have it until you press Store on Midnight.`);
+      if (isLarge) {
+        // Large path: seal a small manifest that commits to the file hash. The bytes never enter the package.
+        const { sha384 } = await import("@noble/hashes/sha2.js");
+        const { bytesToHex } = await import("@noble/hashes/utils.js");
+        const realHash = bytesToHex(sha384(bytes));
+        const manifest = JSON.stringify({
+          v: "q-vitrn/vault-manifest@1",
+          name: file.name,
+          mime: file.type || "application/octet-stream",
+          plainBytes: bytes.length,
+          plainSha384: realHash,
+          note: "Commitment only. The file bytes are not in this package and are not on Midnight.",
+        });
+        const pack = await sealVault({
+          name: `${file.name}.manifest`,
+          mime: "application/json",
+          bytes: new TextEncoder().encode(manifest),
+          recipientPublicKey: keys.kemPublicKey,
+          signerPublicKey: keys.dsaPublicKey,
+          signerSecretKey: keys.dsaSecretKey,
+          xPublicKey: keys.xPublicKey,
+          slhPublicKey: keys.slhPublicKey,
+          slhSecretKey: keys.slhSecretKey,
+        }) as Pack;
+        (pack as any).isManifest = true;
+        (pack as any).plainBytes = bytes.length;
+        const next = [pack, ...packs].slice(0, 12);
+        const saved = readStored();
+        writeStored({ ...saved, keys, packs: next });
+        setPacks(next);
+        const base = file.name.replace(/\.[^.]+$/, "") || "file";
+        download(`${base}.manifest.qvault`, JSON.stringify(pack));
+        setNote(`${file.name} (${bytes.length} bytes) committed. A sealed manifest was downloaded. The file itself is not in the package and is not on the chain. Store the manifest hash on Midnight if you want the contract to record it.`);
+      } else {
+        const pack = await sealVault({
+          name: file.name,
+          mime: file.type || "application/octet-stream",
+          bytes,
+          recipientPublicKey: keys.kemPublicKey,
+          signerPublicKey: keys.dsaPublicKey,
+          signerSecretKey: keys.dsaSecretKey,
+          xPublicKey: keys.xPublicKey,
+          slhPublicKey: keys.slhPublicKey,
+          slhSecretKey: keys.slhSecretKey,
+        }) as Pack;
+        const next = [pack, ...packs].slice(0, 12);
+        const saved = readStored();
+        writeStored({ ...saved, keys, packs: next });
+        setPacks(next);
+        const base = file.name.replace(/\.[^.]+$/, "") || "file";
+        download(`${base}.qvault`, JSON.stringify(pack));
+        setNote(`${file.name} sealed. ${bytes.length} bytes of plaintext became a .qvault. Midnight does not have the bytes until you press Store on Midnight (and even then only the package hash is stored).`);
+      }
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The file was not sealed.");
     } finally {
@@ -171,9 +207,9 @@ export function MidnightFileCabinet() {
   return (
     <section className="border border-ink p-3" data-testid="midnight-vault">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Vault · Midnight Preview</p>
-      <h2 className="mt-1 font-serif text-2xl">Seal a file. Store the package hash on Midnight.</h2>
+      <h2 className="mt-1 font-serif text-2xl">Seal a file. Anchor the package on Midnight.</h2>
       <p className="mt-2 text-sm">
-        Same package as the Hedera vault: AES-256-GCM, wrapped with ML-KEM-768 and X25519, signed with ML-DSA-65 and SLH-DSA-SHA2-128s. Store on Midnight deploys a Preview contract whose state is that package hash. The ciphertext is the .qvault you download. Lose vault-keys.json and nobody can open it, including this site.
+        Up to 8 MB: the file is encrypted into a .qvault (AES-256-GCM, ML-KEM-768 + X25519 wrap, ML-DSA-65 and SLH-DSA-SHA2-128s signatures). Over 8 MB (up to 64 MB in this browser): only a sealed manifest that commits to the file hash is created. In both cases the Midnight contract stores the package hash, not the file. Lose vault-keys.json and nobody can open it — not this site, not a compromised Midnight key.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={cut} data-testid="vault-cut">
@@ -189,7 +225,7 @@ export function MidnightFileCabinet() {
       </div>
       <p className="mt-2 font-mono text-xs">{keys ? `Key in this browser. Fingerprint ${keys.dsaPublicKey.slice(0, 16)}…` : "No vault key in this browser."}</p>
       <label className="mt-3 block text-sm">
-        File, up to 8 MB
+        File (up to 8 MB encrypted, up to 64 MB commitment)
         <input className="mt-1 block w-full" type="file" disabled={!keys || busy !== ""} data-testid="vault-file" onChange={(event) => void seal(event.target.files?.[0] ?? null)} />
       </label>
       <p className="mt-2 text-sm" data-testid="vault-note">{busy ? `Working: ${busy}` : note}</p>
