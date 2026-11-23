@@ -7,11 +7,26 @@ You need two files that you saved yourself:
 - `vault-keys.json` — the key. Anyone with this file and the package can open the package.
 - `file.qvault` — the sealed package. It does not contain the key.
 
-Midnight Preview, if a hash was stored, holds that hash only. It cannot restore the file. A pin on one computer's IPFS node is not a second backup.
+Midnight Preview, if a hash was stored, holds that hash only. It cannot restore the file. A pin on one computer's IPFS node is not a second backup. Vercel is not a copy of the file. If the website is removed, these two files are still the vault.
+
+## Open in any browser that already has the page
+
+On `/midnight/recovery`, choose the package and the key, then press Open and download. That read stays in the browser. Do not expect this to work after the site is gone unless you already saved the opener below.
+
+## Open with the published script
+
+Save `public/tools/open-vault.mjs` while you can, or take the same file from GitHub: `BikramBiswas786/qvitrn` path `public/tools/open-vault.mjs`. Check `open-vault.sha384` against the file you saved. Then, with Node.js 20 or newer:
+
+```
+npm i @noble/post-quantum@0.7.1 @noble/hashes@2.4.0 @noble/curves@1.9.1
+node open-vault.mjs file.qvault vault-keys.json restored.bin
+```
+
+The script does not call the website. Argument order is package first, then the key. A wrong key writes nothing.
 
 ## Open with the offline bundle
 
-The bundle `vault-offline-1.tgz` includes this note, the opener, and the libraries it needs. Check the checksum file, then:
+The bundle `vault-offline-1.tgz` includes this note, a second opener, and the libraries it needs. Check the checksum file, then:
 
 ```
 tar -xzf vault-offline-1.tgz
@@ -19,7 +34,7 @@ cd vault-offline-1
 node vault-open.mjs /path/to/vault-keys.json "/path/to/my file.qvault" /path/to/restored.bin
 ```
 
-Node.js 20 or newer is required. The command does not use the network. If `restored.bin` already exists, the command stops unless you add `--force`. A wrong key or a changed package writes nothing.
+That opener takes the key first, then the package. If `restored.bin` already exists, it stops unless you add `--force`.
 
 From a checkout of this repository the same command is:
 
@@ -32,6 +47,8 @@ That form needs the repository's installed dependencies.
 ## What is not a restore
 
 A file over 8 MB on the website is a fingerprint only. The downloaded manifest does not contain the file and cannot be opened back into it. Keep the original file yourself.
+
+The algorithms in the package are AES-256-GCM, ML-KEM-768, X25519, ML-DSA-65, and SLH-DSA-SHA2-128s. Carrying those names is not a certificate that the file is safe for a set number of years.
 
 ## Keep the copies apart
 

@@ -4,6 +4,7 @@ import { ActionGuardPage } from "@/components/actionguard/page";
 import { MidnightProduct } from "../product";
 import { RailAnchor } from "../rail-anchor";
 import { MIDNIGHT_DEMOS } from "../pages-list";
+import { VaultRestore } from "../vault-restore";
 import { BindingRecord } from "../binding";
 
 const NAMES: Record<string, string> = {
@@ -87,13 +88,16 @@ export function MidnightRecoveryPage() {
     <>
       <div className="mx-auto w-full max-w-5xl px-4 pt-6" data-page="recovery">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Recovery Lab · Person 1 · rehearsal</p>
-        <h2 className="mt-1 font-serif text-3xl">Rehearse a lost key. This does not restore a wallet.</h2>
+        <h2 className="mt-1 font-serif text-3xl">Open a sealed file. The rehearsal below does not do that.</h2>
         <ul className="mt-3 list-disc pl-5 text-sm">
-          <li>It does not recover a Lace or 1AM phrase.</li>
-          <li>It does not spend tNIGHT unless you press the seal button below.</li>
-          <li>A production deployment would still need separate devices, a real provider, and an operator you trust. This page is not that deployment.</li>
+          <li>A .qvault opens with vault-keys.json. It does not open with a wallet phrase, and this page never asks for one.</li>
+          <li>The open button reads the two files in this browser. It does not upload them and it does not need Midnight.</li>
+          <li>The buttons further down are a lost-key rehearsal. They do not restore a .qvault and they do not spend tNIGHT unless you press a seal button.</li>
         </ul>
-        <p className="mt-3 text-sm">The buttons below ask the Midnight desk to seal this rehearsal's digest in a Preview contract. This is not the recovery, and it does not open a wrap.</p>
+        <div className="mt-4">
+          <VaultRestore />
+        </div>
+        <p className="mt-4 text-sm">The rehearsal buttons ask the Midnight desk to seal a digest in a Preview contract. That record is not the file, and it does not open a wrap.</p>
         <RailAnchor kind="recovery" label="Recovery rehearsal digest" />
       </div>
       <RecoveryPage models={false} />
