@@ -415,7 +415,7 @@ export function MidnightFileCabinet() {
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm" data-testid="vault-session">
         <li>Unlock means import vault-keys.json. There is no account on this site and no password checked by Vercel.</li>
         <li>Restore means import the .qvault. That file is ciphertext. It does not contain the key.</li>
-        <li>Open decrypts in this browser. Midnight is not asked. If this site is gone, any copy of this page can do the same two imports. The operator cannot open it.</li>
+        <li>Open decrypts in this browser. Midnight is not asked. The operator cannot open it. If this site is gone, the same open is <span className="font-mono text-xs">node scripts/vault-open.mjs vault-keys.json file.qvault</span> from a copy of this repository. That command does not contact Vercel.</li>
         <li>Lock removes the key from this browser only. It does not delete the .qvault on your disk.</li>
       </ol>
       <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="vault-loss-warning">
