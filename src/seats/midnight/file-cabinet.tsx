@@ -27,6 +27,7 @@ type Item = {
   plainBytes: number;
   isManifest: boolean;
   packSha?: string;
+  cid?: string;
   tx?: string;
   url?: string;
   statement?: string;
@@ -235,7 +236,7 @@ export function MidnightFileCabinet() {
       const sealed = await sealOnMidnight({
         deskId: "vault",
         kind: "vault",
-        label: item.name.slice(0, 80),
+        label: (item.cid || item.name).slice(0, 80),
         evidenceDigest: digest,
       }, true);
       if (!sealed.ok || !sealed.tx) {
@@ -288,6 +289,92 @@ export function MidnightFileCabinet() {
     }
   }
 
+  async function importPack(raw: string) {
+    let pack: Pack;
+    try {
+      pack = JSON.parse(raw) as Pack;
+    } catch {
+      setNote("That file is not a .qvault. Nothing was imported.");
+      return;
+    }
+    if (!pack || typeof pack.ciphertext !== "string" || typeof pack.v !== "string") {
+      setNote("That file is not a sealed .qvault. The vault key was not asked for. Nothing was imported.");
+      return;
+    }
+    const id = newId();
+    try {
+      await putPack(id, pack);
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "This browser refused to keep that package.");
+      return;
+    }
+    const name = String(pack.name || "imported.qvault");
+    const item: Item = {
+      id,
+      name,
+      plainBytes: Number(pack.plainBytes || 0),
+      isManifest: name.endsWith(".manifest"),
+    };
+    const next = [item, ...items].slice(0, 12);
+    const saved = readStored();
+    writeStored({ ...saved, items: next, ack });
+    setItems(next);
+    setNote("Sealed package imported into this browser. It was already ciphertext. The key was not in that file and was not sent. This site is not required to keep the .qvault you already downloaded.");
+  }
+
+  async function downloadPack(item: Item) {
+    const pack = await getPack(item.id);
+    if (!pack) {
+      setNote("This browser no longer has that package. Nothing was downloaded.");
+      return;
+    }
+    const base = item.name.replace(/\.[^.]+$/, "") || "file";
+    download(item.isManifest ? `${base}.manifest.qvault` : `${base}.qvault`, JSON.stringify(pack));
+    setNote("Downloaded the sealed package again. Keep it with vault-keys.json, not on this website. Vercel does not have a copy.");
+  }
+
+  async function pinLocal(item: Item) {
+    const pack = await getPack(item.id);
+    if (!pack) {
+      setNote("This browser no longer has that package. Nothing was pinned.");
+      return;
+    }
+    setBusy("pin");
+    const endpoints = ["http://127.0.0.1:5001/api/v0/add?cid-version=1", "http://localhost:5001/api/v0/add?cid-version=1"];
+    let detail = "No IPFS node answered on port 5001.";
+    try {
+      for (const url of endpoints) {
+        const body = new FormData();
+        body.append("file", new Blob([JSON.stringify(pack)], { type: "application/json" }), `${item.name}.qvault`);
+        try {
+          const res = await fetch(url, { method: "POST", body });
+          const text = await res.text();
+          if (!res.ok) {
+            detail = `Local IPFS answered HTTP ${res.status}. The ciphertext was not pinned.`;
+            continue;
+          }
+          const row = text.trim().split("\n").filter(Boolean).pop() || "";
+          const parsed = JSON.parse(row) as { Hash?: string };
+          if (!parsed.Hash) {
+            detail = "Local IPFS did not return a content id. Nothing was recorded.";
+            continue;
+          }
+          const next = items.map((rowItem) => rowItem.id === item.id ? { ...rowItem, cid: parsed.Hash } : rowItem);
+          const saved = readStored();
+          writeStored({ ...saved, items: next, ack });
+          setItems(next);
+          setNote(`Ciphertext pinned on your IPFS node as ${parsed.Hash}. The vault key was not pinned. A public gateway can fetch the ciphertext later. It still cannot open it. Midnight was not asked to store the bytes.`);
+          return;
+        } catch {
+          detail = "No IPFS node on this computer. Install one and leave the API at http://127.0.0.1:5001. Public IPFS will not accept this upload from the page.";
+        }
+      }
+      setNote(`${detail} The .qvault file on your disk is the copy that survives this site. Midnight cannot store the file: one transaction may permanently write about 32 KB, and the transaction itself cannot exceed 1 MB.`);
+    } finally {
+      setBusy("");
+    }
+  }
+
   function importKeys(raw: string) {
     try {
       const parsed = JSON.parse(raw) as Keys;
@@ -317,8 +404,8 @@ export function MidnightFileCabinet() {
       <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="vault-loss-warning">
         Save vault-keys.json before you seal. If that file is lost, or this browser's site data is cleared and you have no copy, the sealed file cannot be opened. This site cannot recover it. A Midnight address, a forgotten wallet phrase, or a stolen chain key cannot open it either. Preview testnet. Not audited. Not custody.
       </p>
-      <p className="mt-2 text-sm">
-        Up to 8 MB: AES-256-GCM, wrapped with ML-KEM-768 and X25519, signed with ML-DSA-65 and SLH-DSA-SHA2-128s. The ciphertext stays in this browser and in the .qvault download. Over 8 MB and up to 64 MB: fingerprint only. The file is not kept. Midnight never receives file bytes. A contract stores the package hash. The operator desk signs and pays that store. Your wallet does not.
+      <p className="mt-2 text-sm" data-testid="vault-durability">
+        This website is not the vault. A Vercel block, a ban, or this page going offline does not delete a .qvault you already saved, and it does not delete a Midnight package hash already recorded. Midnight is not file storage. One transaction can permanently write about 32 KB, and cannot exceed 1 MB, so the contract keeps the package hash only. The file stays sealed with ML-KEM-768, X25519, ML-DSA-65, and SLH-DSA. The key never goes to IPFS or to Midnight. Pinning needs an IPFS node on this computer at port 5001. If that node is absent, the downloaded .qvault is the copy that remains.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={cut} data-testid="vault-cut">
@@ -329,6 +416,13 @@ export function MidnightFileCabinet() {
           <input className="sr-only" type="file" accept="application/json" data-testid="vault-import-key" onChange={async (event) => {
             const file = event.target.files?.[0];
             if (file) importKeys(await file.text());
+          }} />
+        </label>
+        <label className="min-h-11 border border-line px-3 py-2 font-mono text-xs">
+          Import .qvault
+          <input className="sr-only" type="file" accept="application/json,.qvault" data-testid="vault-import-pack" onChange={async (event) => {
+            const file = event.target.files?.[0];
+            if (file) await importPack(await file.text());
           }} />
         </label>
       </div>
@@ -358,11 +452,14 @@ export function MidnightFileCabinet() {
       <ul className="mt-3 divide-y divide-line border border-line">
         {items.length === 0 ? <li className="px-3 py-2 text-sm">No sealed file in this browser yet.</li> : items.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-            <span className="text-sm">
+            <span className="break-all text-sm">
               {item.name} · {item.plainBytes} bytes · {item.isManifest ? "fingerprint only, file not kept" : "encrypted copy kept here"}
+              {item.cid ? <> · <a className="underline" href={`https://ipfs.io/ipfs/${item.cid}`} target="_blank" rel="noreferrer">ipfs {item.cid}</a></> : null}
               {item.tx ? " · desk seal recorded" : ""}
             </span>
-            <span className="flex gap-2">
+            <span className="flex flex-wrap gap-2">
+              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void downloadPack(item)}>Download</button>
+              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void pinLocal(item)}>Pin on local IPFS</button>
               <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void store(item)}>Store hash</button>
               <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void openPack(item)}>{item.isManifest ? "Open fingerprint" : "Open"}</button>
             </span>
