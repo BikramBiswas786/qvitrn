@@ -457,7 +457,7 @@ export function MidnightFileCabinet() {
       </div>
       <p className="mt-2 font-mono text-xs" data-testid="vault-unlocked">{keys ? `Unlocked. Fingerprint ${keys.dsaPublicKey.slice(0, 16)}… The key is in this browser, not on the server.` : "Locked. Import vault-keys.json to unlock. No account is required."}</p>
       <label className="mt-3 flex items-start gap-2 text-sm" data-testid="vault-ack">
-        <input type="checkbox" className="mt-1" checked={ack} disabled={!keys} onChange={(event) => acceptAck(event.target.checked)} />
+        <input type="checkbox" className="mt-1" checked={ack} disabled={!keys || busy === "cut"} onChange={(event) => acceptAck(event.target.checked)} />
         <span>I saved vault-keys.json outside this browser. I understand a lost key means a lost file, and that Midnight cannot open it.</span>
       </label>
       <label className="mt-3 block text-sm">
