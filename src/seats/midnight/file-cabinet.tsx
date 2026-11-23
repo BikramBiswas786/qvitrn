@@ -375,6 +375,17 @@ export function MidnightFileCabinet() {
     }
   }
 
+  function lock() {
+    const saved = readStored();
+    const next: Stored = { ...saved, ack: false };
+    delete next.keys;
+    writeStored(next);
+    setKeys(null);
+    setAck(false);
+    setPending(null);
+    setNote("Locked. The key is no longer in this browser. Sealed packages stay here, and the .qvault on your disk is unchanged. Nothing was sent to Vercel or Midnight. Import vault-keys.json to unlock.");
+  }
+
   function importKeys(raw: string) {
     try {
       const parsed = JSON.parse(raw) as Keys;
@@ -383,7 +394,7 @@ export function MidnightFileCabinet() {
       writeStored({ ...saved, keys: parsed, ack: true });
       setKeys(parsed);
       setAck(true);
-      setNote("Vault key imported into this browser. It was not sent. Keep vault-keys.json. Clearing site data removes this copy. A Midnight key still cannot open the package.");
+      setNote("Unlocked in this browser. This is not an account and nothing was sent. Lock removes the key from this browser only. The .qvault on your disk stays. A Midnight key still cannot open the package.");
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "That is not a vault key file.");
     }
@@ -400,7 +411,13 @@ export function MidnightFileCabinet() {
   return (
     <section className="border border-ink p-3" data-testid="midnight-vault">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Vault · Midnight Preview</p>
-      <h2 className="mt-1 font-serif text-2xl">Keep a sealed file here. Midnight records the hash.</h2>
+      <h2 className="mt-1 font-serif text-2xl">Unlock with your key. Open the file here.</h2>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm" data-testid="vault-session">
+        <li>Unlock means import vault-keys.json. There is no account on this site and no password checked by Vercel.</li>
+        <li>Restore means import the .qvault. That file is ciphertext. It does not contain the key.</li>
+        <li>Open decrypts in this browser. Midnight is not asked. If this site is gone, any copy of this page can do the same two imports. The operator cannot open it.</li>
+        <li>Lock removes the key from this browser only. It does not delete the .qvault on your disk.</li>
+      </ol>
       <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="vault-loss-warning">
         Save vault-keys.json before you seal. If that file is lost, or this browser's site data is cleared and you have no copy, the sealed file cannot be opened. This site cannot recover it. A Midnight address, a forgotten wallet phrase, or a stolen chain key cannot open it either. Preview testnet. Not audited. Not custody.
       </p>
@@ -411,22 +428,27 @@ export function MidnightFileCabinet() {
         <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={cut} data-testid="vault-cut">
           {keys ? "Cut a new vault key" : "Cut a vault key"}
         </button>
-        <label className="min-h-11 border border-line px-3 py-2 font-mono text-xs">
-          Import vault-keys.json
+        <label className="min-h-11 border border-ink px-3 py-2 font-mono text-xs">
+          {keys ? "Unlock a different key" : "Unlock"}
           <input className="sr-only" type="file" accept="application/json" data-testid="vault-import-key" onChange={async (event) => {
             const file = event.target.files?.[0];
             if (file) importKeys(await file.text());
+            event.target.value = "";
           }} />
         </label>
+        <button type="button" className="min-h-11 border border-line px-3 font-mono text-xs" disabled={!keys} onClick={lock} data-testid="vault-lock">
+          Lock
+        </button>
         <label className="min-h-11 border border-line px-3 py-2 font-mono text-xs">
-          Import .qvault
+          Restore .qvault
           <input className="sr-only" type="file" accept="application/json,.qvault" data-testid="vault-import-pack" onChange={async (event) => {
             const file = event.target.files?.[0];
             if (file) await importPack(await file.text());
+            event.target.value = "";
           }} />
         </label>
       </div>
-      <p className="mt-2 font-mono text-xs">{keys ? `Key in this browser. Fingerprint ${keys.dsaPublicKey.slice(0, 16)}…` : "No vault key in this browser."}</p>
+      <p className="mt-2 font-mono text-xs" data-testid="vault-unlocked">{keys ? `Unlocked. Fingerprint ${keys.dsaPublicKey.slice(0, 16)}… The key is in this browser, not on the server.` : "Locked. Import vault-keys.json to unlock. No account is required."}</p>
       <label className="mt-3 flex items-start gap-2 text-sm" data-testid="vault-ack">
         <input type="checkbox" className="mt-1" checked={ack} disabled={!keys} onChange={(event) => acceptAck(event.target.checked)} />
         <span>I saved vault-keys.json outside this browser. I understand a lost key means a lost file, and that Midnight cannot open it.</span>
@@ -461,7 +483,7 @@ export function MidnightFileCabinet() {
               <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void downloadPack(item)}>Download</button>
               <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void pinLocal(item)}>Pin on local IPFS</button>
               <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void store(item)}>Store hash</button>
-              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void openPack(item)}>{item.isManifest ? "Open fingerprint" : "Open"}</button>
+              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== "" || !keys} onClick={() => void openPack(item)}>{item.isManifest ? "Open fingerprint" : "Open"}</button>
             </span>
           </li>
         ))}

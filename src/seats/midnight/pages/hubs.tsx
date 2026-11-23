@@ -17,7 +17,7 @@ const NAMES: Record<string, string> = {
 export function MidnightProductsPage() {
   const tools: [string, string, string][] = [
     ["/midnight/seal", "Seal files", "Hash every byte, then sign the list with two families."],
-    ["/midnight/vault", "Vault", "Keep an encrypted file in this browser. Midnight records the package hash, paid by the desk."],
+    ["/midnight/vault", "Vault", "Unlock with your key file. Restore a .qvault. Open it in the browser."],
     ["/midnight/verify", "Verify", "Paste an epoch file and recheck every signature. No wallet."],
     ["/midnight/stamp", "Stamp", "Sign a short text in this tab. The text never leaves it."],
     ["/midnight/receipt", "Portable receipt", "Make or check a receipt that works offline."],
