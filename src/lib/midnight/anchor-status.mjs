@@ -4,7 +4,8 @@
  */
 export function classifyAnchorResult(result) {
   if (result?.ok && result.tx) return "confirmed";
-  if (result?.unresolved || result?.pending || result?.status === 0) return "outcome-unknown";
+  if (result?.unresolved || result?.pending) return "outcome-unknown";
+  if (result?.status === 0) return "failed-before-submit";
   const status = Number(result?.status || 0);
   if (status === 409) return "outcome-unknown";
   if (status === 502 || status === 503) return "outcome-unknown";

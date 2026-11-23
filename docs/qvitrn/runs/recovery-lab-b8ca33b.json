@@ -1,0 +1,192 @@
+{
+  "revision": "b8ca33b",
+  "generatedAt": "2026-11-23T22:22:48.042Z",
+  "passed": 45,
+  "failed": 0,
+  "network": false,
+  "provenIndependentDevices": false,
+  "audit": "NOT AUDITED",
+  "label": "SIMULATED PILOT — TESTNET CREDITS ARE NOT MONEY — NO CUSTOMER",
+  "steps": [
+    {
+      "id": "primary-open",
+      "ok": true
+    },
+    {
+      "id": "one-share",
+      "ok": true
+    },
+    {
+      "id": "substituted-claimant",
+      "ok": true
+    },
+    {
+      "id": "missing-auth",
+      "ok": true
+    },
+    {
+      "id": "pair-1-2",
+      "ok": true
+    },
+    {
+      "id": "pair-1-3",
+      "ok": true
+    },
+    {
+      "id": "pair-2-3",
+      "ok": true
+    },
+    {
+      "id": "reshare-old-release-fails",
+      "ok": true
+    },
+    {
+      "id": "reshare-new-pair",
+      "ok": true
+    },
+    {
+      "id": "rotation-ciphertext-unchanged",
+      "ok": true
+    },
+    {
+      "id": "rotated-primary-open",
+      "ok": true
+    },
+    {
+      "id": "compromise-new-dek",
+      "ok": true
+    },
+    {
+      "id": "legacy-without-wrap",
+      "ok": true
+    },
+    {
+      "id": "offline-bundle",
+      "ok": true
+    },
+    {
+      "id": "offline-bundle-pinned",
+      "ok": true
+    },
+    {
+      "id": "carried-key-swap-refused",
+      "ok": true
+    },
+    {
+      "id": "public-pack-has-no-secret",
+      "ok": true
+    },
+    {
+      "id": "profile-one-share",
+      "ok": true
+    },
+    {
+      "id": "profile-pair-1-2",
+      "ok": true
+    },
+    {
+      "id": "separated-cards-clean",
+      "ok": true
+    },
+    {
+      "id": "separated-pack-clean",
+      "ok": true
+    },
+    {
+      "id": "separated-primary-open",
+      "ok": true
+    },
+    {
+      "id": "separated-one-share",
+      "ok": true
+    },
+    {
+      "id": "separated-pair-1-2",
+      "ok": true
+    },
+    {
+      "id": "separated-pair-1-3",
+      "ok": true
+    },
+    {
+      "id": "handoff-cards-public",
+      "ok": true
+    },
+    {
+      "id": "handoff-owner-key-stays",
+      "ok": true
+    },
+    {
+      "id": "handoff-signing-key-stays",
+      "ok": true
+    },
+    {
+      "id": "handoff-primary-open",
+      "ok": true
+    },
+    {
+      "id": "handoff-pad-required",
+      "ok": true
+    },
+    {
+      "id": "handoff-beacon-required",
+      "ok": true
+    },
+    {
+      "id": "handoff-witness-required",
+      "ok": true
+    },
+    {
+      "id": "handoff-one-release",
+      "ok": true
+    },
+    {
+      "id": "handoff-pair-1-2",
+      "ok": true
+    },
+    {
+      "id": "handoff-pair-2-3",
+      "ok": true
+    },
+    {
+      "id": "secret-stays-denied",
+      "ok": true
+    },
+    {
+      "id": "frost-engine",
+      "ok": true
+    },
+    {
+      "id": "workflow-stays-held",
+      "ok": true
+    },
+    {
+      "id": "agent-self-approval",
+      "ok": true
+    },
+    {
+      "id": "stage-without-quorum",
+      "ok": true
+    },
+    {
+      "id": "frost-alone-refused",
+      "ok": true
+    },
+    {
+      "id": "safe-walk-mock-staged",
+      "ok": true
+    },
+    {
+      "id": "frost-and-category5",
+      "ok": true
+    },
+    {
+      "id": "demo-tag-not-authenticity",
+      "ok": true
+    },
+    {
+      "id": "no-merged-claim",
+      "ok": true
+    }
+  ]
+}

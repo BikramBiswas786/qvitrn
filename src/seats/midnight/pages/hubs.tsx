@@ -16,8 +16,8 @@ const NAMES: Record<string, string> = {
 
 export function MidnightProductsPage() {
   const tools: [string, string, string][] = [
-    ["/midnight/seal", "Seal files", "Hash every byte, then sign the list with two families."],
-    ["/midnight/vault", "Vault", "Unlock with your key file. Restore a .qvault. Open it in the browser."],
+    ["/midnight/seal", "Seal files", "Prove a fingerprint. Seal does not encrypt or store the file."],
+    ["/midnight/vault", "Vault", "Encrypt up to 8 MiB into a .qvault you download. Midnight may record the package hash, not the file."],
     ["/midnight/verify", "Verify", "Paste an epoch file and recheck every signature. No wallet."],
     ["/midnight/stamp", "Stamp", "Sign a short text in this tab. The text never leaves it."],
     ["/midnight/receipt", "Portable receipt", "Make or check a receipt that works offline."],
@@ -91,7 +91,7 @@ export function MidnightRecoveryPage() {
         <ul className="mt-3 list-disc pl-5 text-sm">
           <li>This lab does not restore a sealed file. A .qvault opens on the vault page with vault-keys.json, or with the offline opener if the site is gone.</li>
           <li>It does not recover a Lace or 1AM phrase, and it never asks for one.</li>
-          <li>The buttons below are a same-tab rehearsal. One share does not open the synthetic file. Two shares do. This is not three separate devices.</li>
+          <li>The buttons below are a same-tab rehearsal. One share does not open the synthetic file. Two shares do. This is not three separate devices. The 45-case run is a self-test, not an audit.</li>
         </ul>
         <p className="mt-3 text-sm">The seal button asks the Midnight desk to record this rehearsal's digest. That record is not the file, and it does not open a wrap. The desk pays. Your wallet does not.</p>
         <RailAnchor kind="recovery" label="Recovery rehearsal digest" />
