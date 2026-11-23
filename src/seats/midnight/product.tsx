@@ -2,6 +2,7 @@ import { useState } from "react";
 // Person 1 only. Hedera and Starknet keep their own pages.
 import { MidnightWallet } from "./wallet";
 import { MidnightFileCabinet } from "./file-cabinet";
+import { VaultRestore } from "./vault-restore";
 import { RailAnchor } from "./rail-anchor";
 import { BindingRecord, PreviewLimits } from "./binding";
 import { prepareReceipt } from "@/lib/midnight/workflow.mjs";
@@ -328,6 +329,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
       </ul>
       <p className="text-lg leading-relaxed">{copy.body}</p>
       {kind === "vault" ? <MidnightFileCabinet /> : null}
+      {kind === "vault" ? <VaultRestore /> : null}
       {kind === "vault" ? (
         <section className="flex flex-col gap-3 border border-line p-3" data-testid="vault-wallet">
           <h2 className="font-serif text-2xl">Connect a Midnight Preview wallet</h2>

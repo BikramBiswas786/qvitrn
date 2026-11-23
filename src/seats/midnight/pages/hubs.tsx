@@ -4,7 +4,6 @@ import { ActionGuardPage } from "@/components/actionguard/page";
 import { MidnightProduct } from "../product";
 import { RailAnchor } from "../rail-anchor";
 import { MIDNIGHT_DEMOS } from "../pages-list";
-import { VaultRestore } from "../vault-restore";
 import { BindingRecord } from "../binding";
 
 const NAMES: Record<string, string> = {
@@ -88,16 +87,13 @@ export function MidnightRecoveryPage() {
     <>
       <div className="mx-auto w-full max-w-5xl px-4 pt-6" data-page="recovery">
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Recovery Lab · Person 1 · rehearsal</p>
-        <h2 className="mt-1 font-serif text-3xl">Open a sealed file. The rehearsal below does not do that.</h2>
+        <h2 className="mt-1 font-serif text-3xl">Rehearse a lost key. This does not open a .qvault.</h2>
         <ul className="mt-3 list-disc pl-5 text-sm">
-          <li>A .qvault opens with vault-keys.json. It does not open with a wallet phrase, and this page never asks for one.</li>
-          <li>The open button reads the two files in this browser. It does not upload them and it does not need Midnight.</li>
-          <li>The buttons further down are a lost-key rehearsal. They do not restore a .qvault and they do not spend tNIGHT unless you press a seal button.</li>
+          <li>This lab does not restore a sealed file. A .qvault opens on the vault page with vault-keys.json, or with the offline opener if the site is gone.</li>
+          <li>It does not recover a Lace or 1AM phrase, and it never asks for one.</li>
+          <li>The buttons below are a same-tab rehearsal. One share does not open the synthetic file. Two shares do. This is not three separate devices.</li>
         </ul>
-        <div className="mt-4">
-          <VaultRestore />
-        </div>
-        <p className="mt-4 text-sm">The rehearsal buttons ask the Midnight desk to seal a digest in a Preview contract. That record is not the file, and it does not open a wrap.</p>
+        <p className="mt-3 text-sm">The seal button asks the Midnight desk to record this rehearsal's digest. That record is not the file, and it does not open a wrap. The desk pays. Your wallet does not.</p>
         <RailAnchor kind="recovery" label="Recovery rehearsal digest" />
       </div>
       <RecoveryPage models={false} />
