@@ -1,18 +1,24 @@
 import { useEffect, useState } from "react";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
-import { sealOnMidnight } from "./rail";
+import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
+import { classifyAnchorResult } from "@/lib/midnight/anchor-status.mjs";
+import { midnightStatementFor, sealOnMidnight } from "@/lib/midnight/desk-client";
 import { ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected } from "./wallet";
 
-type Result = { ok: boolean; detail: string; tx?: string; url?: string; digest: string };
+type Phase = "idle" | "preparing" | "submitted" | "confirmed" | "failed-before-submit" | "outcome-unknown";
+type Result = { ok: boolean; detail: string; tx?: string; url?: string; digest: string; phase: Phase };
 
 function statementOf(kind: string, label: string, extra = "") {
   return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/onchain@1", kind, label, extra].join("\n"))));
 }
 
-/** Person 1 only. These buttons reach Midnight Preview and nothing else. */
+function slotKey(kind: string) {
+  return `qv-midnight-rail:${kind}`;
+}
+
+/** Person 1 only. These buttons reach Midnight Preview and nothing else. One press does not retry. */
 export function RailAnchor({ kind, label, statement }: { kind: string; label: string; statement?: string }) {
-  const [busy, setBusy] = useState("");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [walletOn, setWalletOn] = useState(false);
   const [anchorLine, setAnchorLine] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -24,54 +30,92 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
     };
     ensureMidnightWatch();
     syncWallet();
+    const saved = readSlot(kind);
+    if (saved?.phase === "outcome-unknown" || saved?.phase === "submitted") {
+      setPhase("outcome-unknown");
+      setResult({ ok: false, phase: "outcome-unknown", digest: saved.statement || "", detail: "An earlier press did not return a receipt. It was not sent again." });
+    } else if (saved?.phase === "confirmed" && saved.tx) {
+      setPhase("confirmed");
+      setResult({ ok: true, phase: "confirmed", digest: saved.statement || "", tx: saved.tx, url: saved.url, detail: "The last press was recorded. A new press is a different request." });
+    }
     window.addEventListener("qvitrn-midnight-wallet", syncWallet);
     return () => window.removeEventListener("qvitrn-midnight-wallet", syncWallet);
-  }, []);
-
-  async function submit(bound: string, tag: string): Promise<Result> {
-    // The Midnight desk binds this digest into a signed 32-byte statement inside the deploy. No wallet fallback.
-    const sealed = await sealOnMidnight({ deskId: "public", kind: "public", label: tag.slice(0, 80), evidenceDigest: bound }, true);
-    return { ok: sealed.ok, digest: sealed.statement || bound, detail: sealed.detail, tx: sealed.tx, url: sealed.url };
-  }
+  }, [kind]);
 
   async function go(everything = false) {
-    setBusy(everything ? "all" : "one");
-    setResult(null);
-    try {
-      const given = (statement || "").trim().toLowerCase();
-      const bound = /^[0-9a-f]{64}$/.test(given) ? given : statementOf(kind, label, everything ? "classic|both|hybrid" : String(Date.now()));
-      setResult(await submit(bound, everything ? `${label} · classic + both + hybrid` : label));
-    } catch {
-      setResult({ ok: false, digest: "", detail: "The desk could not reach Midnight Preview. Nothing was submitted." });
-    } finally {
-      setBusy("");
+    if (phase === "preparing" || phase === "submitted" || phase === "outcome-unknown") return;
+    const given = (statement || "").trim().toLowerCase();
+    const bound = /^[0-9a-f]{64}$/.test(given) ? given : statementOf(kind, label, everything ? "classic|both|hybrid" : "one");
+    const tag = everything ? `${label} · classic + both + hybrid` : label;
+    const nonce = bytesToHex(randomBytes(16));
+    const built = midnightStatementFor({ deskId: "public", kind: "public", label: tag.slice(0, 80), evidenceDigest: bound, nonce });
+    if (!built.ok) {
+      setPhase("failed-before-submit");
+      setResult({ ok: false, phase: "failed-before-submit", digest: "", detail: built.detail });
+      return;
     }
+    setPhase("preparing");
+    setResult({
+      ok: false,
+      phase: "preparing",
+      digest: built.statement,
+      detail: `Public fields only: label “${tag.slice(0, 80)}”, evidence ${bound}. Statement ${built.statement}. File bytes are not included. The desk pays. Not mainnet.`,
+    });
+    writeSlot(kind, { phase: "submitted", nonce, statement: built.statement, bound });
+    setPhase("submitted");
+    const sealed = await sealOnMidnight({ deskId: "public", kind: "public", label: tag.slice(0, 80), evidenceDigest: bound }, true, { nonce, timeoutMs: 45_000 });
+    const next = classifyAnchorResult(sealed) as Phase;
+    setPhase(next);
+    const shown: Result = { ok: Boolean(sealed.ok && sealed.tx), phase: next, digest: sealed.statement || built.statement, tx: sealed.tx, url: sealed.url, detail: sealed.detail };
+    setResult(shown);
+    writeSlot(kind, { phase: next, nonce, statement: shown.digest, bound, tx: sealed.tx, url: sealed.url });
   }
+
+  const locked = phase === "preparing" || phase === "submitted" || phase === "outcome-unknown";
+  const oneLabel = phase === "preparing" ? "Preparing…" : phase === "submitted" ? "Submitted. Waiting for a receipt…" : phase === "outcome-unknown" ? "Outcome unknown" : `On-chain ${label}`;
 
   return (
     <section className="rounded-md border border-line-dark p-3" data-testid={`rail-${kind}`}>
-      <p className="font-mono text-[11px] tracking-widest text-copper uppercase">On-chain · Midnight Preview</p>
+      <p className="font-mono text-[11px] tracking-widest text-copper uppercase">On-chain · Midnight Preview · testnet</p>
       <p className="mt-1 text-sm">
-        One press asks the Midnight desk to seal this digest. The desk signs a 32-byte statement that binds it with ML-DSA-87 and SLH-DSA-SHA2-256f, then deploys a Preview contract whose state carries the statement and both signature digests. A browser wallet is not used here, and a failure is reported, not retried elsewhere.
+        One press asks the Midnight desk to seal this digest. The desk signs a 32-byte statement and deploys a Preview contract. The contract stores the statement, not a file. The desk pays in test tokens. A browser wallet is not used. A press that does not return a receipt is not sent again.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={!!busy} onClick={() => void go(false)} data-testid={`onchain-${kind}`}>
-          {busy === "one" ? "Asking Midnight…" : `On-chain ${label}`}
+        <button type="button" className="min-h-11 rounded-md bg-[#e85d04] px-3 font-mono text-xs text-[#1a0d09] disabled:opacity-50" disabled={locked} onClick={() => void go(false)} data-testid={`onchain-${kind}`}>
+          {oneLabel}
         </button>
-        <button type="button" className="min-h-11 rounded-md border border-ink px-3 font-mono text-xs disabled:opacity-50" disabled={!!busy} onClick={() => void go(true)} data-testid={`onchain-all-${kind}`}>
-          {busy === "all" ? "Asking Midnight…" : "Anchor everything"}
+        <button type="button" className="min-h-11 rounded-md border border-ink px-3 font-mono text-xs disabled:opacity-50" disabled={locked} onClick={() => void go(true)} data-testid={`onchain-all-${kind}`}>
+          {phase === "submitted" ? "Waiting…" : "Anchor everything"}
         </button>
       </div>
-      <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{walletOn ? "A browser wallet is connected, but these buttons use the Midnight desk so the statement is inside the transaction." : anchorLine || "The Midnight desk signs and deploys."}</p>
+      <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{walletOn ? "A browser wallet is connected, but these buttons use the Midnight desk so the statement is inside the transaction." : anchorLine || "The Midnight desk signs and deploys. Test tokens are not money."}</p>
       {result ? (
         <p className="mt-2 break-all text-sm" data-testid={`onchain-result-${kind}`}>
+          {result.phase === "confirmed" ? "Confirmed. " : result.phase === "failed-before-submit" ? "Not submitted. " : result.phase === "outcome-unknown" ? "Outcome unknown. " : result.phase === "preparing" ? "Preparing. " : "Submitted. "}
           {result.detail}{" "}
           {result.ok && result.tx ? (
             <a className="underline" href={result.url || `https://midnight-preview.subscan.io/extrinsic/0x${result.tx}`} target="_blank" rel="noreferrer">{result.tx}</a>
-          ) : "No transaction hash."}
+          ) : result.phase === "confirmed" ? "" : "No transaction hash."}
           {result.digest ? ` Statement ${result.digest}.` : ""}
         </p>
       ) : null}
     </section>
   );
+}
+
+function readSlot(kind: string): { phase?: string; statement?: string; tx?: string; url?: string } | null {
+  try {
+    const raw = sessionStorage.getItem(slotKey(kind));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSlot(kind: string, value: unknown) {
+  try {
+    sessionStorage.setItem(slotKey(kind), JSON.stringify(value));
+  } catch {
+    /* a private window may refuse storage; the press still does not retry */
+  }
 }

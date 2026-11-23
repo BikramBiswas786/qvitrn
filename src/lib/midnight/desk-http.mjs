@@ -5,7 +5,7 @@
  */
 import { midnightIsProduction, midnightPqSeeds, midnightSessionKey } from "./desk-config.mjs";
 import { midnightDeskKeys, midnightPublicKeys, signMidnightStatement, verifyMidnightStatement } from "./desk-keys.mjs";
-import { takeMidnightWrite, useMidnightNonce } from "./desk-limit.mjs";
+import { takeMidnightWrite, useMidnightNonce, rememberMidnightReceipt, readMidnightReceipt } from "./desk-limit.mjs";
 import {
   MIDNIGHT_COOKIE_PATH,
   MIDNIGHT_HEADER,
@@ -181,7 +181,23 @@ export async function handleMidnightAnchor(request, deps = {}) {
   let sql = null;
   try { sql = await sqlOf(deps); } catch { return json({ ok: false, statement, detail: "The Midnight quota store did not answer. Nothing was sent." }, 503); }
   const nonce = await useMidnightNonce({ sql, nonce: fields.nonce, now });
-  if (!nonce.ok) return json({ ok: false, statement, detail: nonce.detail }, nonce.replay ? 409 : 503);
+  if (!nonce.ok) {
+    if (nonce.replay) {
+      const prior = await readMidnightReceipt({ sql, nonce: fields.nonce });
+      if (prior?.tx) {
+        return json({
+          ok: true,
+          replay: true,
+          statement: prior.statement || statement,
+          tx: prior.tx,
+          url: prior.url,
+          detail: "This request was already recorded. Nothing new was sent.",
+        });
+      }
+      return json({ ok: false, unresolved: true, statement, detail: "This request was already started and has no receipt. Nothing new was sent." }, 409);
+    }
+    return json({ ok: false, statement, detail: nonce.detail }, 503);
+  }
   const quota = await takeMidnightWrite({ sql, ip: clientIp(request), now });
   if (!quota.ok) return json({ ok: false, statement, detail: quota.detail }, 429);
   if (!deps.submit) return json({ ok: false, statement, detail: "No Midnight submitter on this deployment. Nothing was sent." }, 503);
@@ -193,7 +209,9 @@ export async function handleMidnightAnchor(request, deps = {}) {
     moved = { ok: false, detail: error instanceof Error ? error.message.slice(0, 220) : "Midnight did not accept the seal." };
   }
   if (moved.ok && moved.hash) {
-    return json({ ok: true, ...base, tx: moved.hash, url: `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`, detail: `${moved.detail} Statement ${statement} and both signature digests are in the contract state. Not mainnet.` });
+    const url = `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`;
+    await rememberMidnightReceipt({ sql, nonce: fields.nonce, receipt: { tx: moved.hash, url, statement } });
+    return json({ ok: true, ...base, tx: moved.hash, url, detail: `${moved.detail} Statement ${statement} and both signature digests are in the contract state. Not mainnet.` });
   }
   return json({ ok: false, ...base, pending: Boolean(moved.pending), detail: `${moved.detail || "Midnight did not accept the seal."} No other chain was called.` }, moved.pending ? 503 : 502);
 }

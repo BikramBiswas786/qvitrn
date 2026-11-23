@@ -20,6 +20,8 @@ export type MidnightSealResult = {
   status: number;
   dryRun?: boolean;
   pending?: boolean;
+  unresolved?: boolean;
+  replay?: boolean;
   tx?: string;
   url?: string;
   statement: string;
@@ -31,8 +33,8 @@ export type MidnightSealResult = {
 
 const HEADERS = { "content-type": "application/json", "x-midnight-desk": "1" };
 
-async function call(path: string, body: unknown): Promise<{ status: number; body: Record<string, any> }> {
-  const sent = await fetch(path, { method: "POST", headers: HEADERS, credentials: "same-origin", body: JSON.stringify(body) });
+async function call(path: string, body: unknown, signal?: AbortSignal): Promise<{ status: number; body: Record<string, any> }> {
+  const sent = await fetch(path, { method: "POST", headers: HEADERS, credentials: "same-origin", body: JSON.stringify(body), signal });
   const parsed = (await sent.json().catch(() => ({}))) as Record<string, any>;
   return { status: sent.status, body: parsed };
 }
@@ -46,40 +48,57 @@ export function midnightStatementFor(input: MidnightSealInput & { nonce: string 
 
 /**
  * Seal on Midnight Preview through the Midnight desk only.
+ * A caller that passes `nonce` can reconcile that same request. This function never retries.
  * @param live false asks for a signed dry run; true deploys after a Midnight session is issued.
  */
-export async function sealOnMidnight(input: MidnightSealInput, live = true): Promise<MidnightSealResult> {
-  const nonce = bytesToHex(randomBytes(16));
+export async function sealOnMidnight(input: MidnightSealInput, live = true, opts?: { nonce?: string; timeoutMs?: number }): Promise<MidnightSealResult> {
+  const nonce = opts?.nonce && /^[0-9a-f]{32}$/.test(opts.nonce) ? opts.nonce : bytesToHex(randomBytes(16));
   const built = midnightStatementFor({ ...input, nonce });
   if (!built.ok) return { ok: false, status: 0, statement: "", detail: built.detail };
-  if (live) {
-    const session = await call("/api/rail/midnight/session", { deskId: built.fields.deskId, chain: "midnight", seat: "1" });
-    if (session.status !== 200 || session.body.ok === false) {
-      return { ok: false, status: session.status, statement: built.statement, detail: String(session.body.detail || "No Midnight session. Nothing was sent.") };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts?.timeoutMs ?? 45_000);
+  let posted = false;
+  try {
+    if (live) {
+      const session = await call("/api/rail/midnight/session", { deskId: built.fields.deskId, chain: "midnight", seat: "1" }, controller.signal);
+      if (session.status !== 200 || session.body.ok === false) {
+        return { ok: false, status: session.status, statement: built.statement, detail: String(session.body.detail || "No Midnight session. Nothing was sent.") };
+      }
     }
+    posted = true;
+    const sent = await call("/api/rail/midnight", {
+      chain: "midnight",
+      seat: "1",
+      fields: built.fields,
+      statement: built.statement,
+      confirm: live ? "midnight-preview-move" : undefined,
+      dryRun: !live,
+    }, controller.signal);
+    const body = sent.body;
+    return {
+      ok: sent.status === 200 && body.ok === true,
+      status: sent.status,
+      dryRun: body.dryRun,
+      pending: body.pending,
+      unresolved: body.unresolved,
+      replay: body.replay,
+      tx: body.tx,
+      url: body.url,
+      statement: String(body.statement || built.statement),
+      payload: body.payload,
+      signatures: body.signatures,
+      keys: body.keys,
+      detail: String(body.detail || `Midnight answered HTTP ${sent.status}.`),
+    };
+  } catch (cause) {
+    const aborted = cause instanceof Error && cause.name === "AbortError";
+    if (!posted) {
+      return { ok: false, status: 0, statement: built.statement, detail: aborted ? "Stopped before the seal was sent. Nothing was submitted." : "The desk was not reached. Nothing was submitted." };
+    }
+    return { ok: false, status: 0, pending: true, unresolved: true, statement: built.statement, detail: "The desk did not return a receipt in time. This request was not sent again. The outcome is unknown." };
+  } finally {
+    clearTimeout(timer);
   }
-  const sent = await call("/api/rail/midnight", {
-    chain: "midnight",
-    seat: "1",
-    fields: built.fields,
-    statement: built.statement,
-    confirm: live ? "midnight-preview-move" : undefined,
-    dryRun: !live,
-  });
-  const body = sent.body;
-  return {
-    ok: sent.status === 200 && body.ok === true,
-    status: sent.status,
-    dryRun: body.dryRun,
-    pending: body.pending,
-    tx: body.tx,
-    url: body.url,
-    statement: String(body.statement || built.statement),
-    payload: body.payload,
-    signatures: body.signatures,
-    keys: body.keys,
-    detail: String(body.detail || `Midnight answered HTTP ${sent.status}.`),
-  };
 }
 
 /** Verify a Midnight seal under the desk's pinned keys. Keys are never sent. */
