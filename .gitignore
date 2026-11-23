@@ -33,3 +33,5 @@ scripts/bin/qvitrn-ajtai-acc
 
 # local audit PoCs (never commit)
 .audit-poc/
+
+release/

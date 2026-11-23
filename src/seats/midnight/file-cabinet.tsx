@@ -224,7 +224,11 @@ export function MidnightFileCabinet() {
     }
   }
 
-  async function store(item: Item) {
+  async function store(item: Item, again = false) {
+    if (item.tx && !again) {
+      setNote("This package hash is already recorded. Nothing was sent. Pay for another seal only if you intend a second desk-paid record.");
+      return;
+    }
     setBusy("store");
     try {
       const pack = await getPack(item.id);
@@ -405,8 +409,8 @@ export function MidnightFileCabinet() {
     : pending.size > FINGERPRINT_MAX
       ? `${pending.name} is over 64 MB. It will not be sealed, hashed, or kept.`
       : pending.size > ENCRYPTED_MAX
-        ? `${pending.name} is over 8 MB. Seal will NOT encrypt or keep this file. It writes a fingerprint only. You must keep the original. Opening the manifest does not restore the file.`
-        : `${pending.name} is within 8 MB. Seal encrypts it and keeps the ciphertext in this browser. You still need vault-keys.json.`;
+        ? `${pending.name} is over 8 MB. Fingerprint only. This is not encrypted storage and cannot restore the file.`
+        : `${pending.name} is within 8 MB. This seals an encrypted copy the offline opener can restore. You still need vault-keys.json.`;
 
   return (
     <section className="border border-ink p-3" data-testid="midnight-vault">
@@ -421,8 +425,11 @@ export function MidnightFileCabinet() {
       <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="vault-loss-warning">
         Save vault-keys.json before you seal. If that file is lost, or this browser's site data is cleared and you have no copy, the sealed file cannot be opened. This site cannot recover it. A Midnight address, a forgotten wallet phrase, or a stolen chain key cannot open it either. Preview testnet. Not audited. Not custody.
       </p>
+      <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="vault-fingerprint-rule">
+        Over 8 MB is a fingerprint only. It is not an encrypted copy, it is not stored, and it cannot be restored into the file. The original file must stay with you. A Midnight hash cannot bring it back.
+      </p>
       <p className="mt-2 text-sm" data-testid="vault-durability">
-        This website is not the vault. A Vercel block, a ban, or this page going offline does not delete a .qvault you already saved, and it does not delete a Midnight package hash already recorded. Midnight is not file storage. One transaction can permanently write about 32 KB, and cannot exceed 1 MB, so the contract keeps the package hash only. The file stays sealed with ML-KEM-768, X25519, ML-DSA-65, and SLH-DSA. The key never goes to IPFS or to Midnight. Pinning needs an IPFS node on this computer at port 5001. If that node is absent, the downloaded .qvault is the copy that remains.
+        This website is not the vault. A Vercel block does not delete a .qvault you already saved, and it does not delete a Midnight package hash already recorded. Midnight keeps the hash, not the file. One local IPFS pin is one computer, not a replica and not a backup. The key never goes to IPFS or to Midnight. Preview. Not audited. Not sized for thousands of users. Not a promise of protection for years.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={cut} data-testid="vault-cut">
@@ -459,7 +466,7 @@ export function MidnightFileCabinet() {
       </label>
       <p className="mt-2 text-sm" data-testid="vault-mode">{pendingMode}</p>
       <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" disabled={!pending || !keys || !ack || busy !== ""} data-testid="vault-seal" onClick={() => void seal()}>
-        {busy === "seal" ? "Sealing…" : "Seal this file"}
+        {busy === "seal" ? "Working…" : pending && pending.size > ENCRYPTED_MAX ? "Make a fingerprint — not a recoverable file" : "Seal encrypted copy"}
       </button>
       <p className="mt-2 text-sm" data-testid="vault-note">{busy && busy !== "seal" ? `Working: ${busy}` : note}</p>
       <p className="mt-1 text-sm" data-testid="vault-payer">
@@ -482,7 +489,8 @@ export function MidnightFileCabinet() {
             <span className="flex flex-wrap gap-2">
               <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void downloadPack(item)}>Download</button>
               <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void pinLocal(item)}>Pin on local IPFS</button>
-              <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void store(item)}>Store hash</button>
+              <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy !== "" || Boolean(item.tx)} onClick={() => void store(item)}>{item.tx ? "Hash recorded" : "Store hash"}</button>
+              {item.tx ? <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void store(item, true)}>Pay for another seal</button> : null}
               <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== "" || !keys} onClick={() => void openPack(item)}>{item.isManifest ? "Open fingerprint" : "Open"}</button>
             </span>
           </li>
