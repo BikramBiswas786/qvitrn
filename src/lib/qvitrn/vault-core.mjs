@@ -45,6 +45,37 @@ export const VAULT_DESK_COPY_MAX = 49_152;
 export const VAULT_STORE_TINYBARS = 100_000_000;
 /** One store request. A multi-megabyte package is uploaded in VAULT_CHUNK_BYTES pieces, not one body. */
 export const VAULT_HTTP_BODY_MAX = 200_000;
+/** Files larger than the encrypted package become a fingerprint. Nothing over this is hashed. */
+export const VAULT_FINGERPRINT_MAX = 64 * 1024 * 1024;
+
+/**
+ * @param {number} size
+ * @returns {"encrypted" | "fingerprint" | "too-large"}
+ */
+export function vaultMode(size) {
+  if (!Number.isInteger(size) || size < 0) return "too-large";
+  if (size > VAULT_FINGERPRINT_MAX) return "too-large";
+  if (size > VAULT_MAX_PLAIN) return "fingerprint";
+  return "encrypted";
+}
+
+/**
+ * Fingerprint only. The returned text does not contain the file bytes.
+ * @param {string} name
+ * @param {string} mime
+ * @param {Uint8Array} bytes
+ */
+export function fingerprintManifest(name, mime, bytes) {
+  return JSON.stringify({
+    v: "q-vitrn/vault-manifest@1",
+    name,
+    mime,
+    plainBytes: bytes.length,
+    plainSha384: sha384Hex(bytes),
+    note: "Fingerprint only. The file bytes are not in this package, not in this browser vault, and not on Midnight.",
+  });
+}
+
 
 export const ML_KEM_768 = { publicKeyBytes: 1184, secretKeyBytes: 2400, ciphertextBytes: 1088 };
 export const ML_DSA_65 = { publicKeyBytes: 1952, secretKeyBytes: 4032, signatureBytes: 3309 };

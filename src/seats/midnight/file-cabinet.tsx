@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { generateVaultKeys, openVault, packSha384, sealVault } from "@/lib/qvitrn/vault-core.mjs";
+import { generateVaultKeys, openVault, packSha384, sealVault, vaultMode, fingerprintManifest } from "@/lib/qvitrn/vault-core.mjs";
 import { sealOnMidnight } from "@/lib/midnight/desk-client";
 
 const SLOT = "qv-midnight-vault@1";
 const DB_NAME = "qv-midnight-vault";
 const DB_STORE = "packs";
-const ENCRYPTED_MAX = 8 * 1024 * 1024;
-const FINGERPRINT_MAX = 64 * 1024 * 1024;
 
 type Keys = {
   kemPublicKey: string;
@@ -167,11 +165,12 @@ export function MidnightFileCabinet() {
   async function seal() {
     const file = pending;
     if (!file || !keys || !ack) return;
-    if (file.size > FINGERPRINT_MAX) {
+    if (vaultMode(file.size) === "too-large") {
       setNote("Over 64 MB. Nothing was sealed and nothing was kept. This browser will not hash a larger file. Midnight cannot store the file either.");
       return;
     }
-    const isManifest = file.size > ENCRYPTED_MAX;
+    const mode = vaultMode(file.size);
+    const isManifest = mode === "fingerprint";
     setBusy("seal");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -179,16 +178,7 @@ export function MidnightFileCabinet() {
       let name = file.name;
       let mime = file.type || "application/octet-stream";
       if (isManifest) {
-        const { sha384 } = await import("@noble/hashes/sha2.js");
-        const { bytesToHex } = await import("@noble/hashes/utils.js");
-        const manifest = JSON.stringify({
-          v: "q-vitrn/vault-manifest@1",
-          name: file.name,
-          mime,
-          plainBytes: bytes.length,
-          plainSha384: bytesToHex(sha384(bytes)),
-          note: "Fingerprint only. The file bytes are not in this package, not in this browser vault, and not on Midnight.",
-        });
+        const manifest = fingerprintManifest(file.name, mime, bytes);
         plain = new TextEncoder().encode(manifest);
         name = `${file.name}.manifest`;
         mime = "application/json";
@@ -406,9 +396,9 @@ export function MidnightFileCabinet() {
 
   const pendingMode = !pending
     ? "No file selected."
-    : pending.size > FINGERPRINT_MAX
+    : vaultMode(pending.size) === "too-large"
       ? `${pending.name} is over 64 MB. It will not be sealed, hashed, or kept.`
-      : pending.size > ENCRYPTED_MAX
+      : vaultMode(pending.size) === "fingerprint"
         ? `${pending.name} is over 8 MB. Fingerprint only. This is not encrypted storage and cannot restore the file.`
         : `${pending.name} is within 8 MB. This seals an encrypted copy the offline opener can restore. You still need vault-keys.json.`;
 
@@ -466,7 +456,7 @@ export function MidnightFileCabinet() {
       </label>
       <p className="mt-2 text-sm" data-testid="vault-mode">{pendingMode}</p>
       <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" disabled={!pending || !keys || !ack || busy !== ""} data-testid="vault-seal" onClick={() => void seal()}>
-        {busy === "seal" ? "Working…" : pending && pending.size > ENCRYPTED_MAX ? "Make a fingerprint — not a recoverable file" : "Seal encrypted copy"}
+        {busy === "seal" ? "Working…" : pending && vaultMode(pending.size) === "fingerprint" ? "Make a fingerprint — not a recoverable file" : "Seal encrypted copy"}
       </button>
       <p className="mt-2 text-sm" data-testid="vault-note">{busy && busy !== "seal" ? `Working: ${busy}` : note}</p>
       <p className="mt-1 text-sm" data-testid="vault-payer">

@@ -6,7 +6,7 @@ Branch `vault-rc`. Not production. Do not merge or deploy from this note alone.
 
 | Gate | Verdict |
 | --- | --- |
-| Preview / testnet beta | Not ready to invite the public. Offline restore of an 8 MB-or-smaller package is tested. Store is still the operator desk. No visitor-signed store has been submitted. No independent review. |
+| Preview / testnet beta | Not ready to invite the public. Offline restore under network isolation passed for a synthetic file. Boundary sizes are tested in code. Local IPFS was exercised only with a mock and a missing node. No visitor-signed store has been submitted. No independent review. |
 | Production launch | Blocked. |
 | Thousands of users | Not claimed. No capacity measurement was run. |
 | Quantum-safe for years | Not claimed. |
@@ -16,10 +16,10 @@ Branch `vault-rc`. Not production. Do not merge or deploy from this note alone.
 | Claim | Evidence |
 | --- | --- |
 | A `.qvault` at or under 8 MB opens with `vault-keys.json` and fails closed on a wrong key or a changed package | `node --test scripts/vault-open.test.mjs` |
-| The opener does not call the network | The script has no `fetch`. The test checks that. |
-| Over 8 MB is a fingerprint, not a recoverable package | Vault page copy and `scripts/vault-local.test.mjs` |
+| The opener does not call the network | The script has no `fetch`. The test checks that. The extracted bundle restored a synthetic file under `unshare -n` (no network). Wrong key wrote nothing. |
+| Over 8 MB is a fingerprint, not a recoverable package | `node --test scripts/vault-boundary.test.mjs`. Exact sizes: 8 MB−1 and 8 MB seal and open; 8 MB+1 and 64 MB are fingerprint; over 64 MB is nothing. Opening a sealed fingerprint yields the manifest, not the file. |
 | Midnight store is signed and paid by the operator desk | `src/lib/midnight/desk-client.ts` and `desk-http.mjs`. No transaction was sent for this checklist. |
-| A local IPFS pin is one node on `127.0.0.1:5001` | Vault page. A missing node is a failure, not a backup. |
+| A local IPFS pin is one node on `127.0.0.1:5001` | No node answered on port 5001 in this environment. A mock local add accepted the package and rejected the key. A pin is not a backup. |
 | Independent cryptography review | Not done. Required before any production claim. |
 
 ## Crypto boundary (not a certification)
