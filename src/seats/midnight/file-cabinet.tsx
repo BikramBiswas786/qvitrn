@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { generateVaultKeys, openVault, packSha384, sealVault } from "@/lib/qvitrn/vault-core.mjs";
 import { sealOnMidnight } from "@/lib/midnight/desk-client";
-import { midnightWalletConnected } from "./wallet";
 
 const SLOT = "qv-midnight-vault@1";
+const DB_NAME = "qv-midnight-vault";
+const DB_STORE = "packs";
+const ENCRYPTED_MAX = 8 * 1024 * 1024;
+const FINGERPRINT_MAX = 64 * 1024 * 1024;
 
 type Keys = {
   kemPublicKey: string;
@@ -18,7 +21,26 @@ type Keys = {
 
 type Pack = Record<string, unknown> & { name?: string; plainBytes?: number };
 
-type Stored = { keys?: Keys; packs?: Pack[]; lastTx?: string; lastUrl?: string; lastStatement?: string };
+type Item = {
+  id: string;
+  name: string;
+  plainBytes: number;
+  isManifest: boolean;
+  packSha?: string;
+  tx?: string;
+  url?: string;
+  statement?: string;
+};
+
+type Stored = {
+  keys?: Keys;
+  items?: Item[];
+  packs?: Pack[];
+  ack?: boolean;
+  lastTx?: string;
+  lastUrl?: string;
+  lastStatement?: string;
+};
 
 function readStored(): Stored {
   try {
@@ -30,7 +52,9 @@ function readStored(): Stored {
 }
 
 function writeStored(next: Stored) {
-  localStorage.setItem(SLOT, JSON.stringify(next));
+  const copy: Stored = { ...next };
+  delete copy.packs;
+  localStorage.setItem(SLOT, JSON.stringify(copy));
 }
 
 function download(name: string, text: string) {
@@ -42,92 +66,156 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(DB_STORE)) request.result.createObjectStore(DB_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function putPack(id: string, pack: Pack) {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, "readwrite");
+    tx.objectStore(DB_STORE).put(pack, id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+async function getPack(id: string): Promise<Pack | null> {
+  const db = await openDb();
+  const pack = await new Promise<Pack | null>((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, "readonly");
+    const request = tx.objectStore(DB_STORE).get(id);
+    request.onsuccess = () => resolve((request.result as Pack) || null);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return pack;
+}
+
+function newId() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function MidnightFileCabinet() {
   const [keys, setKeys] = useState<Keys | null>(null);
-  const [packs, setPacks] = useState<Pack[]>([]);
-  const [note, setNote] = useState("Cut a vault key, seal a file, then store the package hash on Midnight Preview.");
+  const [items, setItems] = useState<Item[]>([]);
+  const [ack, setAck] = useState(false);
+  const [pending, setPending] = useState<File | null>(null);
+  const [note, setNote] = useState("Cut a vault key and save vault-keys.json before sealing a file.");
   const [busy, setBusy] = useState("");
   const [last, setLast] = useState<{ tx?: string; url?: string; statement?: string }>({});
 
   useEffect(() => {
     const saved = readStored();
     setKeys(saved.keys ?? null);
-    setPacks(saved.packs ?? []);
+    setAck(Boolean(saved.ack && saved.keys));
     setLast({ tx: saved.lastTx, url: saved.lastUrl, statement: saved.lastStatement });
+    const existing = saved.items ?? [];
+    if (saved.packs?.length) {
+      void (async () => {
+        const migrated: Item[] = [...existing];
+        for (const pack of saved.packs || []) {
+          const id = newId();
+          try {
+            await putPack(id, pack);
+            migrated.unshift({
+              id,
+              name: String(pack.name || "file"),
+              plainBytes: Number(pack.plainBytes || 0),
+              isManifest: Boolean((pack as { isManifest?: boolean }).isManifest),
+            });
+          } catch {
+            /* leave the old copy if this browser refuses IndexedDB */
+          }
+        }
+        writeStored({ ...saved, items: migrated.slice(0, 12), packs: undefined });
+        setItems(migrated.slice(0, 12));
+      })();
+    } else {
+      setItems(existing);
+    }
   }, []);
 
   function cut() {
     const next = generateVaultKeys() as Keys;
     const saved = readStored();
-    writeStored({ ...saved, keys: next });
+    writeStored({ ...saved, keys: next, ack: false });
     setKeys(next);
+    setAck(false);
+    setPending(null);
     download("vault-keys.json", JSON.stringify(next, null, 2));
-    setNote("Vault key cut in this tab. vault-keys.json downloaded. It was not uploaded. Lose it and the sealed file cannot be opened.");
+    setNote("vault-keys.json downloaded. It was not uploaded. Save a copy outside this browser before you seal. Lose it and the sealed file cannot be opened. A Midnight wallet key cannot open it.");
   }
 
-  async function seal(file: File | null) {
-    if (!file || !keys) return;
-    const isLarge = file.size > 8 * 1024 * 1024;
-    if (file.size > 64 * 1024 * 1024) {
-      setNote("Cap for this browser is 64 MB. Larger files can be hashed offline and the hash sealed the same way. Nothing was sealed.");
+  function acceptAck(checked: boolean) {
+    setAck(checked);
+    const saved = readStored();
+    writeStored({ ...saved, ack: checked });
+  }
+
+  async function seal() {
+    const file = pending;
+    if (!file || !keys || !ack) return;
+    if (file.size > FINGERPRINT_MAX) {
+      setNote("Over 64 MB. Nothing was sealed and nothing was kept. This browser will not hash a larger file. Midnight cannot store the file either.");
       return;
     }
+    const isManifest = file.size > ENCRYPTED_MAX;
     setBusy("seal");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      if (isLarge) {
-        // Large path: seal a small manifest that commits to the file hash. The bytes never enter the package.
+      let plain = bytes;
+      let name = file.name;
+      let mime = file.type || "application/octet-stream";
+      if (isManifest) {
         const { sha384 } = await import("@noble/hashes/sha2.js");
         const { bytesToHex } = await import("@noble/hashes/utils.js");
-        const realHash = bytesToHex(sha384(bytes));
         const manifest = JSON.stringify({
           v: "q-vitrn/vault-manifest@1",
           name: file.name,
-          mime: file.type || "application/octet-stream",
+          mime,
           plainBytes: bytes.length,
-          plainSha384: realHash,
-          note: "Commitment only. The file bytes are not in this package and are not on Midnight.",
+          plainSha384: bytesToHex(sha384(bytes)),
+          note: "Fingerprint only. The file bytes are not in this package, not in this browser vault, and not on Midnight.",
         });
-        const pack = await sealVault({
-          name: `${file.name}.manifest`,
-          mime: "application/json",
-          bytes: new TextEncoder().encode(manifest),
-          recipientPublicKey: keys.kemPublicKey,
-          signerPublicKey: keys.dsaPublicKey,
-          signerSecretKey: keys.dsaSecretKey,
-          xPublicKey: keys.xPublicKey,
-          slhPublicKey: keys.slhPublicKey,
-          slhSecretKey: keys.slhSecretKey,
-        }) as Pack;
-        (pack as any).isManifest = true;
-        (pack as any).plainBytes = bytes.length;
-        const next = [pack, ...packs].slice(0, 12);
-        const saved = readStored();
-        writeStored({ ...saved, keys, packs: next });
-        setPacks(next);
-        const base = file.name.replace(/\.[^.]+$/, "") || "file";
-        download(`${base}.manifest.qvault`, JSON.stringify(pack));
-        setNote(`${file.name} (${bytes.length} bytes) committed. A sealed manifest was downloaded. The file itself is not in the package and is not on the chain. Store the manifest hash on Midnight if you want the contract to record it.`);
-      } else {
-        const pack = await sealVault({
-          name: file.name,
-          mime: file.type || "application/octet-stream",
-          bytes,
-          recipientPublicKey: keys.kemPublicKey,
-          signerPublicKey: keys.dsaPublicKey,
-          signerSecretKey: keys.dsaSecretKey,
-          xPublicKey: keys.xPublicKey,
-          slhPublicKey: keys.slhPublicKey,
-          slhSecretKey: keys.slhSecretKey,
-        }) as Pack;
-        const next = [pack, ...packs].slice(0, 12);
-        const saved = readStored();
-        writeStored({ ...saved, keys, packs: next });
-        setPacks(next);
-        const base = file.name.replace(/\.[^.]+$/, "") || "file";
-        download(`${base}.qvault`, JSON.stringify(pack));
-        setNote(`${file.name} sealed. ${bytes.length} bytes of plaintext became a .qvault. Midnight does not have the bytes until you press Store on Midnight (and even then only the package hash is stored).`);
+        plain = new TextEncoder().encode(manifest);
+        name = `${file.name}.manifest`;
+        mime = "application/json";
       }
+      const pack = await sealVault({
+        name,
+        mime,
+        bytes: plain,
+        recipientPublicKey: keys.kemPublicKey,
+        signerPublicKey: keys.dsaPublicKey,
+        signerSecretKey: keys.dsaSecretKey,
+        xPublicKey: keys.xPublicKey,
+        slhPublicKey: keys.slhPublicKey,
+        slhSecretKey: keys.slhSecretKey,
+      }) as Pack;
+      const id = newId();
+      await putPack(id, pack);
+      const item: Item = { id, name, plainBytes: isManifest ? bytes.length : plain.length, isManifest };
+      const next = [item, ...items].slice(0, 12);
+      const saved = readStored();
+      writeStored({ ...saved, keys, items: next, ack });
+      setItems(next);
+      const base = file.name.replace(/\.[^.]+$/, "") || "file";
+      download(isManifest ? `${base}.manifest.qvault` : `${base}.qvault`, JSON.stringify(pack));
+      setPending(null);
+      setNote(isManifest
+        ? `${file.name} was not encrypted and was not kept. The download is a sealed fingerprint of ${bytes.length} bytes. Keep the original file yourself. Opening this manifest does not restore it. Midnight, if you store, records only the package hash.`
+        : `${file.name} is encrypted and kept in this browser. ${plain.length} bytes. A .qvault was also downloaded. Midnight does not have the file. Store records only the package hash, paid by the operator desk.`);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The file was not sealed.");
     } finally {
@@ -135,29 +223,31 @@ export function MidnightFileCabinet() {
     }
   }
 
-  async function store(pack: Pack) {
+  async function store(item: Item) {
     setBusy("store");
     try {
+      const pack = await getPack(item.id);
+      if (!pack) {
+        setNote("This browser no longer has that package. Import is not available for a missing .qvault. Nothing was sent.");
+        return;
+      }
       const digest = `sha384:${packSha384(pack)}`;
-      const label = String(pack.name || "vault").slice(0, 80);
-      const hasVisitorWallet = midnightWalletConnected();
       const sealed = await sealOnMidnight({
         deskId: "vault",
         kind: "vault",
-        label,
+        label: item.name.slice(0, 80),
         evidenceDigest: digest,
       }, true);
       if (!sealed.ok || !sealed.tx) {
-        const extra = hasVisitorWallet
-          ? " A visitor wallet is connected, but this store still uses the desk session. Fund the desk or use the faucet for a self-transfer demo."
-          : " No visitor wallet is connected. Install Lace or 1AM, switch to Midnight Preview, connect, and fund from the faucet if you want the transfer from your own address. The .qvault stays in this browser either way.";
-        setNote((sealed.detail || "Midnight did not store this vault.") + extra);
+        setNote(`${sealed.detail || "Midnight did not store this vault."} The operator desk signs and pays this store. Your wallet does not. The package is still in this browser.`);
         return;
       }
+      const next = items.map((row) => row.id === item.id ? { ...row, packSha: digest, tx: sealed.tx, url: sealed.url, statement: sealed.statement } : row);
       const saved = readStored();
-      writeStored({ ...saved, keys: keys ?? saved.keys, packs, lastTx: sealed.tx, lastUrl: sealed.url, lastStatement: sealed.statement });
+      writeStored({ ...saved, keys: keys ?? saved.keys, items: next, ack, lastTx: sealed.tx, lastUrl: sealed.url, lastStatement: sealed.statement });
+      setItems(next);
       setLast({ tx: sealed.tx, url: sealed.url, statement: sealed.statement });
-      setNote(`Stored on Midnight Preview. The contract state is the seal of ${digest}. The ciphertext stays in the .qvault. Open the transaction and match the statement.`);
+      setNote(`Desk signed and paid a Preview seal. The contract records ${digest}. File bytes were not sent. This is not your wallet's signature and it is not a tNIGHT transfer.`);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "Midnight did not store this vault.");
     } finally {
@@ -165,25 +255,32 @@ export function MidnightFileCabinet() {
     }
   }
 
-  async function openPack(pack: Pack) {
+  async function openPack(item: Item) {
     if (!keys) {
-      setNote("Cut or import a vault key first. The .qvault does not open without it.");
+      setNote("Import vault-keys.json first. The package does not open without it.");
       return;
     }
     setBusy("open");
     try {
+      const pack = await getPack(item.id);
+      if (!pack) {
+        setNote("This browser no longer has that package. Nothing was opened.");
+        return;
+      }
       const opened = await openVault(pack, keys);
       if (!opened.ok) {
         setNote(opened.detail);
         return;
       }
-      const url = URL.createObjectURL(new Blob([opened.bytes], { type: opened.mime || "application/octet-stream" }));
+      const url = URL.createObjectURL(new Blob([opened.bytes.slice()], { type: opened.mime || "application/octet-stream" }));
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = opened.name || "opened";
       anchor.click();
       URL.revokeObjectURL(url);
-      setNote(`${opened.name} opened. ${opened.bytes.length} bytes. Midnight was not asked to decrypt it.`);
+      setNote(item.isManifest
+        ? `Opened the fingerprint for ${item.name}, not the original file. ${opened.bytes.length} bytes of manifest. The original file is not in this vault and cannot be recovered from Midnight.`
+        : `${opened.name} opened. ${opened.bytes.length} bytes. The vault key decrypted it in this browser. Midnight was not asked to decrypt it.`);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "This key cannot open that package.");
     } finally {
@@ -196,20 +293,32 @@ export function MidnightFileCabinet() {
       const parsed = JSON.parse(raw) as Keys;
       if (!parsed.kemSecretKey || !parsed.dsaSecretKey) throw new Error("That file is not vault-keys.json.");
       const saved = readStored();
-      writeStored({ ...saved, keys: parsed });
+      writeStored({ ...saved, keys: parsed, ack: true });
       setKeys(parsed);
-      setNote("Vault key imported into this browser. It was not sent.");
+      setAck(true);
+      setNote("Vault key imported into this browser. It was not sent. Keep vault-keys.json. Clearing site data removes this copy. A Midnight key still cannot open the package.");
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "That is not a vault key file.");
     }
   }
 
+  const pendingMode = !pending
+    ? "No file selected."
+    : pending.size > FINGERPRINT_MAX
+      ? `${pending.name} is over 64 MB. It will not be sealed, hashed, or kept.`
+      : pending.size > ENCRYPTED_MAX
+        ? `${pending.name} is over 8 MB. Seal will NOT encrypt or keep this file. It writes a fingerprint only. You must keep the original. Opening the manifest does not restore the file.`
+        : `${pending.name} is within 8 MB. Seal encrypts it and keeps the ciphertext in this browser. You still need vault-keys.json.`;
+
   return (
     <section className="border border-ink p-3" data-testid="midnight-vault">
       <p className="font-mono text-xs tracking-widest text-muted uppercase">Vault · Midnight Preview</p>
-      <h2 className="mt-1 font-serif text-2xl">Seal a file. Anchor the package on Midnight.</h2>
+      <h2 className="mt-1 font-serif text-2xl">Keep a sealed file here. Midnight records the hash.</h2>
+      <p className="mt-2 border border-line px-2 py-2 text-sm" data-testid="vault-loss-warning">
+        Save vault-keys.json before you seal. If that file is lost, or this browser's site data is cleared and you have no copy, the sealed file cannot be opened. This site cannot recover it. A Midnight address, a forgotten wallet phrase, or a stolen chain key cannot open it either. Preview testnet. Not audited. Not custody.
+      </p>
       <p className="mt-2 text-sm">
-        Up to 8 MB: the file is encrypted into a .qvault (AES-256-GCM, ML-KEM-768 + X25519 wrap, ML-DSA-65 and SLH-DSA-SHA2-128s signatures). Over 8 MB (up to 64 MB in this browser): only a sealed manifest that commits to the file hash is created. In both cases the Midnight contract stores the package hash, not the file. Lose vault-keys.json and nobody can open it — not this site, not a compromised Midnight key.
+        Up to 8 MB: AES-256-GCM, wrapped with ML-KEM-768 and X25519, signed with ML-DSA-65 and SLH-DSA-SHA2-128s. The ciphertext stays in this browser and in the .qvault download. Over 8 MB and up to 64 MB: fingerprint only. The file is not kept. Midnight never receives file bytes. A contract stores the package hash. The operator desk signs and pays that store. Your wallet does not.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={cut} data-testid="vault-cut">
@@ -217,34 +326,45 @@ export function MidnightFileCabinet() {
         </button>
         <label className="min-h-11 border border-line px-3 py-2 font-mono text-xs">
           Import vault-keys.json
-          <input className="sr-only" type="file" accept="application/json" onChange={async (event) => {
+          <input className="sr-only" type="file" accept="application/json" data-testid="vault-import-key" onChange={async (event) => {
             const file = event.target.files?.[0];
             if (file) importKeys(await file.text());
           }} />
         </label>
       </div>
       <p className="mt-2 font-mono text-xs">{keys ? `Key in this browser. Fingerprint ${keys.dsaPublicKey.slice(0, 16)}…` : "No vault key in this browser."}</p>
-      <label className="mt-3 block text-sm">
-        File (up to 8 MB encrypted, up to 64 MB commitment)
-        <input className="mt-1 block w-full" type="file" disabled={!keys || busy !== ""} data-testid="vault-file" onChange={(event) => void seal(event.target.files?.[0] ?? null)} />
+      <label className="mt-3 flex items-start gap-2 text-sm" data-testid="vault-ack">
+        <input type="checkbox" className="mt-1" checked={ack} disabled={!keys} onChange={(event) => acceptAck(event.target.checked)} />
+        <span>I saved vault-keys.json outside this browser. I understand a lost key means a lost file, and that Midnight cannot open it.</span>
       </label>
-      <p className="mt-2 text-sm" data-testid="vault-note">{busy ? `Working: ${busy}` : note}</p>
-      <p className="mt-1 font-mono text-xs" data-testid="vault-wallet-status">
-        Visitor wallet: {midnightWalletConnected() ? "connected" : "not connected"}. Store uses the desk session. Connect Lace or 1AM if you want the transfer from your own address.
+      <label className="mt-3 block text-sm">
+        File
+        <input className="mt-1 block w-full" type="file" disabled={!keys || !ack || busy !== ""} data-testid="vault-file" onChange={(event) => setPending(event.target.files?.[0] ?? null)} />
+      </label>
+      <p className="mt-2 text-sm" data-testid="vault-mode">{pendingMode}</p>
+      <button type="button" className="mt-2 min-h-11 border border-ink px-3 font-mono text-xs" disabled={!pending || !keys || !ack || busy !== ""} data-testid="vault-seal" onClick={() => void seal()}>
+        {busy === "seal" ? "Sealing…" : "Seal this file"}
+      </button>
+      <p className="mt-2 text-sm" data-testid="vault-note">{busy && busy !== "seal" ? `Working: ${busy}` : note}</p>
+      <p className="mt-1 text-sm" data-testid="vault-payer">
+        Store on Midnight is signed and paid by the operator desk. Your Lace or 1AM wallet does not sign it and does not pay for it. The contract records the package hash only. A tNIGHT self-transfer on this page is a different action and does not store or verify the vault.
       </p>
       {last.tx ? (
         <p className="mt-2 break-all text-sm" data-testid="vault-tx">
-          Last store <a className="underline" href={last.url || `https://midnight-preview.subscan.io/extrinsic/0x${last.tx}`} target="_blank" rel="noreferrer">{last.tx}</a>
-          {last.statement ? `. Statement ${last.statement}.` : ""}
+          Last desk store <a className="underline" href={last.url || `https://midnight-preview.subscan.io/extrinsic/0x${last.tx}`} target="_blank" rel="noreferrer">{last.tx}</a>
+          {last.statement ? `. Statement ${last.statement}. Match this hash in the contract state. The file is not in the transaction.` : ""}
         </p>
       ) : null}
       <ul className="mt-3 divide-y divide-line border border-line">
-        {packs.length === 0 ? <li className="px-3 py-2 text-sm">No sealed file in this browser yet.</li> : packs.map((pack, index) => (
-          <li key={`${pack.name}-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-            <span className="text-sm">{pack.name || "file"} · {pack.plainBytes ?? "?"} bytes</span>
+        {items.length === 0 ? <li className="px-3 py-2 text-sm">No sealed file in this browser yet.</li> : items.map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <span className="text-sm">
+              {item.name} · {item.plainBytes} bytes · {item.isManifest ? "fingerprint only, file not kept" : "encrypted copy kept here"}
+              {item.tx ? " · desk seal recorded" : ""}
+            </span>
             <span className="flex gap-2">
-              <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void store(pack)}>Store on Midnight</button>
-              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void openPack(pack)}>Open</button>
+              <button type="button" className="min-h-11 border border-ink px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void store(item)}>Store hash</button>
+              <button type="button" className="min-h-11 border border-line px-2 font-mono text-xs" disabled={busy !== ""} onClick={() => void openPack(item)}>{item.isManifest ? "Open fingerprint" : "Open"}</button>
             </span>
           </li>
         ))}

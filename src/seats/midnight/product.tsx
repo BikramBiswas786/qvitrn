@@ -17,8 +17,8 @@ const COPY: Record<string, { title: string; body: string; seed: string }> = {
     seed: "seal on Midnight Preview",
   },
   vault: {
-    title: "Seal a file. Anchor the package on Midnight.",
-    body: "Cut a vault key. Files up to 8 MB become an encrypted .qvault. Larger files (up to 64 MB here) become a sealed manifest that commits to the file hash. Store on Midnight records that package hash in a Preview contract. The bytes stay with you. Lose vault-keys.json and the file stays shut.",
+    title: "Keep a sealed file here. Midnight records the hash.",
+    body: "Files up to 8 MB are encrypted and kept in this browser, and also downloaded as a .qvault. Files over 8 MB, up to 64 MB, are a fingerprint only: the file is not kept and cannot be restored. Store on Midnight is signed and paid by the operator desk. The contract records the package hash, not the file. Lose vault-keys.json and the sealed file stays shut. A Midnight wallet key cannot open it.",
     seed: "vault on Midnight Preview",
   },
   stamp: {
@@ -298,7 +298,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
   const brief = kind === "verify" || kind === "check"
     ? ["Check a downloaded epoch file in this browser.", "The JSON from a previous cut. No wallet.", "PASS or the family that failed. No Preview transaction."]
     : kind === "vault"
-      ? ["Hash a file and seal that hash here. The bytes stay on your machine.", "A file from this computer. No wallet for the cut.", "A public seal JSON. The wrap secret stays in this tab."]
+      ? ["Encrypt a file up to 8 MB and keep it in this browser. Larger files, up to 64 MB, get a fingerprint only.", "vault-keys.json, saved outside this browser, before you seal. No wallet for the seal.", "A .qvault you can open with that key. Store sends the package hash only. The desk pays. The file is not on Midnight."]
       : ["Cut a dual-family seal over the text or file hash below.", "Nothing outside this page for the cut. A wallet only if you later ask for a transfer.", "A downloadable public seal. Optional Preview transfer is separate and does not verify ML-DSA."];
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8" data-page={`midnight-${kind}`}>
