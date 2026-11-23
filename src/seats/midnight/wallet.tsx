@@ -260,6 +260,18 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     };
   }, []);
 
+  async function connectNow() {
+    if (busy) return;
+    const found = classifyWallets(injectedBag());
+    setWallets(found.compatible as Found[]);
+    setRejected(found.rejected as Found[]);
+    const first = (found.compatible as Found[])[0];
+    if (!first) {
+      setNote("No Lace or 1AM extension was found. Install one on desktop Chrome or Edge, switch it to Midnight Preview, reload this page, then press Connect again. This site never asks for the recovery phrase.");
+      return;
+    }
+    await connect(first);
+  }
   async function connect(wallet: Found) {
     setBusy(wallet.rdns || wallet.name || "wallet");
     setNote("");
@@ -389,6 +401,9 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         <div className="mt-3">
           <p className="text-sm" data-testid="wallet-extension-line">No extension is injected. Anchor and a transfer need Lace or 1AM on desktop Chrome or Edge. A phone cannot send them. This site never spends the operator wallet for you.</p>
           <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 border border-ink px-2 py-1 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void connectNow()} data-testid="midnight-connect">
+              {busy ? "Connecting…" : "Connect Lace or 1AM"}
+            </button>
             <a className="min-h-11 border border-ink px-2 py-1 font-mono text-[11px]" href="https://chromewebstore.google.com/detail/lace/gafhhkghbfjjkeiendhlofajokpaflmk" target="_blank" rel="noreferrer">Install Lace</a>
             <a className="min-h-11 border border-ink px-2 py-1 font-mono text-[11px]" href="https://chromewebstore.google.com/detail/1am/xb4dpcookdgokjgfkfgfmbgfkfkbkjgp" target="_blank" rel="noreferrer">Install 1AM</a>
           </div>
@@ -405,7 +420,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
               </button>
             ))}
           </div>
-          {wallets.length === 0 ? <p className="mt-2 text-sm">No Lace or 1AM button appeared because this browser has no extension. Install one on desktop Chrome or Edge, switch it to Midnight Preview, then reload.</p> : null}
+          {wallets.length === 0 ? <p className="mt-2 text-sm">No extension is injected yet. The Connect button above will look again. If none is found, install Lace or 1AM, switch it to Midnight Preview, and reload.</p> : null}
         </div>
       )}
       {note ? <p className="mt-2 text-sm">{note}</p> : null}

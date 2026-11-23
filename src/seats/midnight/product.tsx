@@ -328,6 +328,14 @@ export function MidnightProduct({ kind }: { kind: string }) {
       </ul>
       <p className="text-lg leading-relaxed">{copy.body}</p>
       {kind === "vault" ? <MidnightFileCabinet /> : null}
+      {kind === "vault" ? (
+        <section className="flex flex-col gap-3 border border-line p-3" data-testid="vault-wallet">
+          <h2 className="font-serif text-2xl">Connect a Midnight Preview wallet</h2>
+          <p className="text-sm">This is separate from the vault key above. Press Connect Lace or 1AM. If no extension is found, the button says so and nothing is sent. Do not paste a recovery phrase. A tNIGHT transfer from this wallet does not open the vault and does not pay the Store.</p>
+          <MidnightWallet />
+        </section>
+      ) : null}
+      {kind === "vault" ? <RailAnchor kind={kind} label={kind} statement={seal?.statement} /> : null}
       <table className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-line font-mono text-[11px] tracking-widest uppercase">
@@ -453,12 +461,14 @@ export function MidnightProduct({ kind }: { kind: string }) {
           {pasted.binding ? <p className="break-all font-mono text-xs">Expected binding {pasted.binding}</p> : null}
         </section>
       ) : null}
-      <section className="flex flex-col gap-3 border border-line p-3">
-        <h2 className="font-serif text-2xl">Optional Preview wallet</h2>
-        <p className="text-sm">The cut above does not need this. Connect only if you want a 1-unit tNIGHT self-transfer from your own wallet. That transfer does not carry the statement and does not verify the signatures. The desk seal below is separate: it signs the statement and puts it inside a Preview contract.</p>
-        <MidnightWallet statement={seal?.statement} />
-        <RailAnchor kind={kind} label={kind} statement={seal?.statement} />
-      </section>
+      {kind !== "vault" ? (
+        <section className="flex flex-col gap-3 border border-line p-3">
+          <h2 className="font-serif text-2xl">Optional Preview wallet</h2>
+          <p className="text-sm">The cut above does not need this. Connect only if you want a 1-unit tNIGHT self-transfer from your own wallet. That transfer does not carry the statement and does not verify the signatures. The desk seal below is separate: it signs the statement and puts it inside a Preview contract.</p>
+          <MidnightWallet statement={seal?.statement} />
+          <RailAnchor kind={kind} label={kind} statement={seal?.statement} />
+        </section>
+      ) : null}
     </main>
   );
 }

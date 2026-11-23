@@ -145,15 +145,25 @@ export function MidnightFileCabinet() {
     }
   }, []);
 
-  function cut() {
-    const next = generateVaultKeys() as Keys;
-    const saved = readStored();
-    writeStored({ ...saved, keys: next, ack: false });
-    setKeys(next);
-    setAck(false);
-    setPending(null);
-    download("vault-keys.json", JSON.stringify(next, null, 2));
-    setNote("vault-keys.json downloaded. It was not uploaded. Save a copy outside this browser before you seal. Lose it and the sealed file cannot be opened. A Midnight wallet key cannot open it.");
+  async function cut() {
+    if (busy === "cut") return;
+    setBusy("cut");
+    setNote("Generating key… This can take a few seconds. Do not close the tab.");
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+      const next = generateVaultKeys() as Keys;
+      const saved = readStored();
+      writeStored({ ...saved, keys: next, ack: false });
+      setKeys(next);
+      setAck(false);
+      setPending(null);
+      download("vault-keys.json", JSON.stringify(next, null, 2));
+      setNote("vault-keys.json downloaded. It was not uploaded. Save a copy outside this browser before you seal. Lose it and the sealed file cannot be opened. A Midnight wallet key cannot open it.");
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "The key was not generated. Press Cut a vault key to try again. Nothing was saved.");
+    } finally {
+      setBusy("");
+    }
   }
 
   function acceptAck(checked: boolean) {
@@ -422,8 +432,8 @@ export function MidnightFileCabinet() {
         This website is not the vault. A Vercel block does not delete a .qvault you already saved, and it does not delete a Midnight package hash already recorded. Midnight keeps the hash, not the file. One local IPFS pin is one computer, not a replica and not a backup. The key never goes to IPFS or to Midnight. Preview. Not audited. Not sized for thousands of users. Not a promise of protection for years.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={cut} data-testid="vault-cut">
-          {keys ? "Cut a new vault key" : "Cut a vault key"}
+        <button type="button" className="min-h-11 border border-ink px-3 font-mono text-xs" onClick={() => void cut()} disabled={busy === "cut"} data-testid="vault-cut">
+          {busy === "cut" ? "Generating key…" : keys ? "Cut a new vault key" : "Cut a vault key"}
         </button>
         <label className="min-h-11 border border-ink px-3 py-2 font-mono text-xs">
           {keys ? "Unlock a different key" : "Unlock"}
