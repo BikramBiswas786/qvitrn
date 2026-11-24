@@ -1,32 +1,30 @@
-# Data NFT — design proposal, not a product
+# PQ Data NFT — separate product
 
-This is not implemented on Midnight. It is not a completion of the downloadable Vault. No chain write was made for this proposal.
+This is a distinct product from the existing seal / vault / action-guard / recovery flows.
+It does not modify those pages or their contracts.
 
-## Size definition
+## Size
 
-1 MiB means the **ciphertext payload**, 1,048,576 bytes, not the original plaintext. UI, tests, and any later contract check must use that definition.
+There is no fixed 1 MiB requirement. The supported ciphertext payload is whatever the measured Midnight limits actually accept after contract compilation, proof size, and persistent-write budgeting.
+Chunks are sized to stay inside the published bytes_written and transaction envelopes. Capacity is recorded after testing on the named network, not assumed from documentation.
 
-## Midnight limits that block a single-transaction 1 MiB store
+## What it does
 
-Read from https://docs.midnight.network/api-reference/overview/usage-limits on 24 November 2026. The page says Mainnet, Preprod, and Preview share these block limits, and that governance can change them.
+- Client encrypts the file locally with a fresh DEK (AEAD). Plaintext never leaves the browser.
+- Ciphertext is planned into resumable chunks with per-chunk and whole-object commitments.
+- A Midnight desk seal records the object commitment and ownership.
+- Authorized parties receive a key envelope through a separate grant path and decrypt locally.
+- Marketplace page lets owners list and transfer the token. Transfer does not move ciphertext.
 
-- Maximum serialized transaction: 1 MiB.
-- `bytes_written` (persistent): 50,000 bytes per block.
-- One transaction may use about 65% of one block dimension.
-- Per-account rolling limit: 10 MB of transaction data per day.
+## Non-negotiable truths (shown in the UI)
 
-A 1 MiB ciphertext cannot fit in one persistent write. About 65% of 50,000 is roughly 32,500 bytes of persistent state per transaction. A 1 MiB ciphertext would need many blocks. That cost, DUST, and readback have not been measured. Until they are, this is a prototype design.
+- A PQ signature does not decrypt.
+- Public ciphertext can be copied.
+- Decryption exposes plaintext to its endpoint.
+- Key sanitization does not erase chain bytes.
 
-## Chunk protocol (local only)
+## Status
 
-`src/lib/midnight/data-nft-chunk.mjs` plans chunks with object id, index, count, total length, schema `qv-data-nft@0`, a per-chunk SHA-384, and a whole-ciphertext SHA-384. Assembly refuses a missing, duplicate, wrong-index, wrong-object, tampered, or unknown-format set and returns no bytes. These tests do not touch a chain.
-
-## What would have to be true before any “on-chain file” claim
-
-- Ciphertext chunks live in contract state, not a hash, CID, or URL.
-- An independent reader rebuilds and decrypts without Vercel.
-- If the product says PQ-owned, the contract rejects an owner change without a valid PQ authorization. A browser check does not count.
-- Negative tests cover the cases above on the named network.
-- Copy says the encrypted bytes are on Midnight only after that test passes.
-
-Until then: prototype. Not AI-proof, not impossible to copy, not forever safe, not production.
+Prototype routes live at /midnight/data-nft and /midnight/marketplace.
+Chunk planner and assembly tests already exist and refuse incomplete or conflicting sets.
+On-chain chunk writes reuse the existing desk-paid seal pattern until measured capacity and a dedicated contract schema are finalized.
