@@ -88,7 +88,7 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
           {phase === "submitted" ? "Waiting…" : "Anchor everything"}
         </button>
       </div>
-      <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">{walletOn ? "A browser wallet is connected, but these buttons use the Midnight desk so the statement is inside the transaction." : anchorLine || "The Midnight desk signs and deploys. Test tokens are not money."}</p>
+      <p className="mt-2 text-sm" data-testid="midnight-anchor-gate">"These buttons use the Midnight desk. A Lace or 1AM wallet is not required and is not used. The desk pays in test tokens."</p>
       {result ? (
         <p className="mt-2 break-all text-sm" data-testid={`onchain-result-${kind}`}>
           {result.phase === "confirmed" ? "Confirmed. " : result.phase === "failed-before-submit" ? "Not submitted. " : result.phase === "outcome-unknown" ? "Outcome unknown. " : result.phase === "preparing" ? "Preparing. " : "Submitted. "}
