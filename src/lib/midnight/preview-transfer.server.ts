@@ -340,7 +340,7 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
     opened = await openWallet(seedHex, cursor?.snapshot);
-    const budget = (cursor?.applied ?? 0) > 20_000 ? 25_000 : 120_000;
+    const budget = 25_000;
     const deadline = Date.now() + budget;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
@@ -369,7 +369,10 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
     }
 
     if (payload && payload.length > 2) {
-      const deployed = await deployEvidence(opened as never, payload);
+      const deployed = await Promise.race([
+        deployEvidence(opened as never, payload),
+        sleep(70_000).then(() => ({ ok: false as const, detail: "The deploy did not return a receipt in 70 seconds. Check this request before another seal." })),
+      ]);
       const next = await saveDust(opened.wallet);
       return { ...deployed, ...keepCursor(next, applied), applied, target };
     }
