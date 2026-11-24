@@ -194,3 +194,16 @@ test("a small defect and a weak construction are both named, and a seal comment 
   assert.equal(proofComment(analyze("all", small)).includes("Why this transaction"), false);
 });
 
+
+test("a Ghostscript or EPS delegate is held, and the word ghost alone is not", () => {
+  const hit = runEngine("rules", {
+    files: [{ path: "Dockerfile", patch: "+RUN apt-get install -y ghostscript\n+convert upload.eps out.png\n" }],
+  });
+  assert.ok(hit.findings.some((item) => item.id === "UNTRUSTED_GHOSTSCRIPT" && item.severity === "high"));
+  assert.equal(hit.decision, "HELD");
+  const miss = runEngine("rules", {
+    files: [{ path: "src/note.ts", patch: "+export const label = 'ghost of a receipt';\n" }],
+  });
+  assert.equal(miss.findings.some((item) => item.id === "UNTRUSTED_GHOSTSCRIPT"), false);
+  assert.equal(miss.decision, "PROPOSED");
+});

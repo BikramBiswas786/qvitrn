@@ -219,6 +219,7 @@ const FORMAL_RULES = [
   { id: "OPEN_REDIRECT", re: /res\.redirect\s*\(\s*(req|request)\.|location\s*=\s*(req\.|request\.)/, severity: "high", evidence: "the next URL comes from the request", confidence: 0.75, fix: "Allow-list the destination. Do not redirect to a caller-supplied host." },
   { id: "DEBUG_LEFT", re: /\bdebugger\b|pdb\.set_trace\s*\(|console\.log\s*\([^)]*(password|secret|token)/i, severity: "medium", evidence: "a debug statement is still in the change", confidence: 0.8, fix: "Remove the debugger. Do not print a secret." },
   { id: "INSECURE_COOKIE", re: /httpOnly\s*:\s*false|secure\s*:\s*false/, severity: "medium", evidence: "a cookie is readable by script or sent on plain HTTP", confidence: 0.7, fix: "Set httpOnly and secure on a session cookie." },
+  { id: "UNTRUSTED_GHOSTSCRIPT", re: /\bghostscript\b|\bgs\b[^\n]{0,48}(?:-dSAFER|-sDEVICE)|\b(?:magick|convert)\s+[^\n]*\.(?:ps|eps|pdf)\b|Imagick::readImage|EpsImagePlugin|load_eps/i, severity: "high", evidence: "a change names Ghostscript or hands a PostScript, EPS, or PDF name to a tool that often calls it (Upload2Shell class, CVE-2026-125396). Pattern only. Not proof the binary is unpatched, and not a parse of the file.", confidence: 0.72, fix: "Use Ghostscript 10.08.0 or newer. Do not send untrusted PostScript, EPS, or PDF through Ghostscript, ImageMagick, or Pillow. This match does not open the file." },
 ];
 
 const HYBRID_KEM = /X25519MLKEM768|SecP256r1MLKEM768|ML-KEM|MLKEM/;
@@ -619,7 +620,7 @@ function consensusOf(reports) {
       formal: {
         engine: "path-policy",
         findings: by("path-policy")?.findings.length ?? 0,
-        note: "Pattern constraints on auth, shell, SQL, and workflow. Not a Z3 proof.",
+        note: "Pattern constraints on auth, shell, SQL, workflow, and untrusted Ghostscript delegates. Not a Z3 proof and not a file parser.",
       },
       adversarial: {
         engine: "ai-surface",
