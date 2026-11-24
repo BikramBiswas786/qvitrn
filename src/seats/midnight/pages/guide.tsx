@@ -60,7 +60,7 @@ export function MidnightGuidePage() {
       </p>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed">
         <a className="underline" href="/papers/midnight-product-manual-84.pdf">Download the 84-page product manual (PDF)</a>
-        . This is the new file. If a download still shows 23 pages, that is the old cached manual — use this link. Each product is one chapter, from the first click to that product's own Midnight transaction: Seal, Vault, Action Guard, the private desk, Recovery Lab, Escrow, and each of the 27 demos.
+        . Reopen this link if an older copy is still on the phone. Pasting on Verify does not write a transaction. Private desk and Recovery print their receipts in the same form as the other products. Each product is one chapter, from the first click to that product's own Midnight transaction: Seal, Vault, Action Guard, the private desk, Recovery Lab, Escrow, and each of the 27 demos.
       </p>
       {<div className="mt-6"><MidnightWallet /></div>}
       <ol className="mt-6 flex flex-col gap-3" data-testid="guide-steps">
