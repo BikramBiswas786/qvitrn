@@ -60,6 +60,8 @@ export function MidnightGuidePage() {
       </p>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed">
         <a className="underline" href="/papers/midnight-visitor-manual.pdf">Download the visitor manual (PDF)</a>
+          <br/>
+          <a className="underline" href="/papers/midnight-visitor-manual-expanded.pdf">Download the expanded 53-page manual (PDF)</a>
         . One page for each menu item: where to click, what stays on your machine, and what a Midnight transaction does not store.
       </p>
       {<div className="mt-6"><MidnightWallet /></div>}
