@@ -225,6 +225,7 @@ export function MidnightProduct({ kind }: { kind: string }) {
   const [error, setError] = useState("");
   const [pasted, setPasted] = useState<ReturnType<typeof prepareReceipt> | null>(null);
   const [receipt, setReceipt] = useState<ReturnType<typeof prepareReceipt> | null>(null);
+  const [flip, setFlip] = useState("");
 
   async function cut() {
     setBusy(true);
