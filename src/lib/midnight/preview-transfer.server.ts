@@ -327,6 +327,14 @@ export async function previewDeploySeal(payload: string): Promise<TransferResult
   return previewSelfTransfer(1n, payload);
 }
 
+/** Data-NFT cell only. Does not change the 2048-byte seal path. */
+export async function previewDeployDataCell(payload: string): Promise<TransferResult> {
+  if (typeof payload !== "string" || payload.length < 3 || payload.length > 9000) {
+    return { ok: false, detail: "A data-NFT cell must be 3 to 9000 bytes. Nothing was submitted." };
+  }
+  return previewSelfTransfer(1n, payload);
+}
+
 async function previewSelfTransfer(star: bigint, payload?: string): Promise<TransferResult> {
   if (star < 1n || star > 100n) return { ok: false, detail: "Midnight amount must be 1 to 100 raw units. Nothing was submitted." };
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
