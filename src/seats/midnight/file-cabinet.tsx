@@ -240,7 +240,7 @@ export function MidnightFileCabinet() {
       const sealed = await sealOnMidnight({
         deskId: "vault",
         kind: "vault",
-        label: (item.cid || item.name).slice(0, 80),
+        label: "vault package",
         evidenceDigest: digest,
       }, true);
       if (!sealed.ok || !sealed.tx) {

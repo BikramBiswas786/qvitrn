@@ -24,6 +24,8 @@ export type MidnightSealResult = {
   replay?: boolean;
   tx?: string;
   url?: string;
+  block?: number;
+  address?: string;
   statement: string;
   payload?: string;
   signatures?: { mlDsa87: string; slhDsa: string };
@@ -84,6 +86,8 @@ export async function sealOnMidnight(input: MidnightSealInput, live = true, opts
       replay: body.replay,
       tx: body.tx,
       url: body.url,
+      block: body.block,
+      address: body.address,
       statement: String(body.statement || built.statement),
       payload: body.payload,
       signatures: body.signatures,

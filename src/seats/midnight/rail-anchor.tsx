@@ -6,7 +6,7 @@ import { midnightStatementFor, sealOnMidnight } from "@/lib/midnight/desk-client
 import { ensureMidnightWatch, midnightAnchorGate, midnightWalletConnected } from "./wallet";
 
 type Phase = "idle" | "preparing" | "submitted" | "confirmed" | "failed-before-submit" | "outcome-unknown";
-type Result = { ok: boolean; detail: string; tx?: string; url?: string; digest: string; phase: Phase };
+type Result = { ok: boolean; detail: string; tx?: string; url?: string; digest: string; phase: Phase; block?: number; address?: string };
 
 function statementOf(kind: string, label: string, extra = "") {
   return bytesToHex(sha256(new TextEncoder().encode(["qvitrn/onchain@1", kind, label, extra].join("\n"))));
@@ -66,7 +66,7 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
     const sealed = await sealOnMidnight({ deskId: "public", kind: "public", label: tag.slice(0, 80), evidenceDigest: bound }, true, { nonce, timeoutMs: 45_000 });
     const next = classifyAnchorResult(sealed) as Phase;
     setPhase(next);
-    const shown: Result = { ok: Boolean(sealed.ok && sealed.tx), phase: next, digest: sealed.statement || built.statement, tx: sealed.tx, url: sealed.url, detail: sealed.detail };
+    const shown: Result = { ok: Boolean(sealed.ok && sealed.tx), phase: next, digest: sealed.statement || built.statement, tx: sealed.tx, url: sealed.url, block: sealed.block, address: sealed.address, detail: sealed.detail };
     setResult(shown);
     writeSlot(kind, { phase: next, nonce, statement: shown.digest, bound, tx: sealed.tx, url: sealed.url });
   }
@@ -96,6 +96,9 @@ export function RailAnchor({ kind, label, statement }: { kind: string; label: st
           {result.ok && result.tx ? (
             <a className="underline" href={result.url || `https://midnight-preview.subscan.io/extrinsic/0x${result.tx}`} target="_blank" rel="noreferrer">{result.tx}</a>
           ) : result.phase === "confirmed" ? "" : "No transaction hash."}
+          {result.address ? ` Contract ${result.address}.` : ""}
+          {result.block != null ? ` Block ${result.block}.` : ""}
+          {result.phase === "confirmed" ? " Payer: the Midnight desk, in test tokens. Recorded: the statement only." : ""}
           {result.digest ? ` Statement ${result.digest}.` : ""}
         </p>
       ) : null}
