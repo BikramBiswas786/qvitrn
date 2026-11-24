@@ -35,7 +35,7 @@ const MIDNIGHT_TASKS: { want: string; to: string; where: string }[] = [
   { want: "Seal a file in the browser", to: "/midnight/seal", where: "Products → Seal files" },
   { want: "Check an epoch file", to: "/midnight/verify", where: "Products → Verify" },
   { want: "Run the synthetic Action Guard walkthrough", to: "/midnight/action-guard", where: "Action Guard · mock provider" },
-  { want: "Open a repository desk and connect GitHub", to: "/midnight/action-guard", where: "Action Guard · create desk, then Connect GitHub" },
+  { want: "Open a repository desk and connect GitHub", to: "/action-guard/desk/midnight", where: "Private desk. Passphrase is not a GitHub password." },
   { want: "Rehearse recovery without touching a wallet seed", to: "/midnight/recovery", where: "Recovery Lab" },
   { want: "Enroll an allowlist and prove once", to: "/midnight/membership", where: "Membership" },
 ];
@@ -57,6 +57,10 @@ export function MidnightGuidePage() {
       </h1>
       <p className="mt-3 max-w-2xl text-lg leading-relaxed">
         {"These steps are the epoch desk: two signature families, one wrap, one hash chain. The cut runs in this browser."}
+      </p>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed">
+        <a className="underline" href="/papers/midnight-visitor-manual.pdf">Download the visitor manual (PDF)</a>
+        . One page for each menu item: where to click, what stays on your machine, and what a Midnight transaction does not store.
       </p>
       {<div className="mt-6"><MidnightWallet /></div>}
       <ol className="mt-6 flex flex-col gap-3" data-testid="guide-steps">
