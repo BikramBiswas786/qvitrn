@@ -59,10 +59,8 @@ export function MidnightGuidePage() {
         {"These steps are the epoch desk: two signature families, one wrap, one hash chain. The cut runs in this browser."}
       </p>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed">
-        <a className="underline" href="/papers/midnight-visitor-manual.pdf">Download the visitor manual (PDF)</a>
-          <br/>
-          <a className="underline" href="/papers/midnight-visitor-manual-expanded.pdf">Download the expanded 53-page manual (PDF)</a>
-        . One page for each menu item: where to click, what stays on your machine, and what a Midnight transaction does not store.
+        <a className="underline" href="/papers/midnight-visitor-manual.pdf">Download the product manual (PDF)</a>
+        . Each product is one chapter, from the first click to that product's own Midnight transaction: Seal, Vault, Action Guard, the private desk, Recovery Lab, Escrow, and each of the 27 demos.
       </p>
       {<div className="mt-6"><MidnightWallet /></div>}
       <ol className="mt-6 flex flex-col gap-3" data-testid="guide-steps">
