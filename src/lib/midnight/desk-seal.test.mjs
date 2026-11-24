@@ -206,6 +206,34 @@ test("anchor: live needs a Midnight session for the same desk; the payload sent 
   assert.equal(sent.length, 2);
 });
 
+test("anchor: a not-yet-submitted cursor does not burn the nonce", async () => {
+  resetMidnightMemory();
+  let submits = 0;
+  const deps = {
+    env: ENV,
+    submit: async () => {
+      submits += 1;
+      if (submits === 1) return { ok: false, pending: true, detail: "Fee cursor 1 of 9. No transfer yet." };
+      return { ok: true, hash: "ab".repeat(32), detail: "Deployed." };
+    },
+  };
+  const issued = await handleMidnightSession(req("/api/rail/midnight/session", { deskId: "ada/ledger" }), deps);
+  const cookie = issued.headers.get("set-cookie").split(";")[0];
+  const f = normalizeSealFields(fields({ nonce: "3c".repeat(16) })).fields;
+  const body = { fields: f, statement: midnightSealStatement(f), confirm: "midnight-preview-move" };
+  const first = await handleMidnightAnchor(req("/api/rail/midnight", body, { cookie }), deps);
+  assert.equal(first.status, 503);
+  assert.equal((await first.json()).notSubmitted, true);
+  const second = await handleMidnightAnchor(req("/api/rail/midnight", body, { cookie }), deps);
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).tx, "ab".repeat(32));
+  assert.equal(submits, 2);
+  const status = await handleMidnightAnchor(req("/api/rail/midnight", { op: "status", nonce: "3c".repeat(16), chain: "midnight" }, { cookie }), deps);
+  const looked = await status.json();
+  assert.equal(looked.ok, true);
+  assert.equal(looked.tx, "ab".repeat(32));
+});
+
 test("anchor: per-address quota returns 429 without submitting", async () => {
   resetMidnightMemory();
   let submits = 0;

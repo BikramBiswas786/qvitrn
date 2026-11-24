@@ -90,6 +90,26 @@ export async function useMidnightNonce({ sql, nonce, now = Date.now() }) {
 }
 
 /**
+ * Drop a nonce that never got a receipt. Used only when the desk says nothing was submitted.
+ * @param {{ sql: Sql | null, nonce: string }} input
+ */
+export async function releaseMidnightNonce({ sql, nonce }) {
+  if (memoryReceipts.has(nonce)) return { ok: false, detail: "A receipt exists. The nonce stays." };
+  memoryNonces.delete(nonce);
+  if (!sql) return { ok: true, detail: "Nonce released." };
+  try {
+    await sql.query("delete from midnight_write_nonce where nonce = $1 and (receipt is null)", [nonce]);
+  } catch {
+    try {
+      await sql.query("delete from midnight_write_nonce where nonce = $1", [nonce]);
+    } catch {
+      /* The row may already be gone. A later press can use a new nonce. */
+    }
+  }
+  return { ok: true, detail: "Nonce released." };
+}
+
+/**
  * Keep the receipt for a nonce that already submitted. A later call reads it and does not submit again.
  * @param {{ sql: Sql | null, nonce: string, receipt: { tx: string, url?: string, statement?: string } }} input
  */

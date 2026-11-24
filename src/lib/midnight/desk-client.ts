@@ -22,6 +22,7 @@ export type MidnightSealResult = {
   pending?: boolean;
   unresolved?: boolean;
   replay?: boolean;
+  notSubmitted?: boolean;
   tx?: string;
   url?: string;
   block?: number;
@@ -58,7 +59,7 @@ export async function sealOnMidnight(input: MidnightSealInput, live = true, opts
   const built = midnightStatementFor({ ...input, nonce });
   if (!built.ok) return { ok: false, status: 0, statement: "", detail: built.detail };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts?.timeoutMs ?? 45_000);
+  const timer = setTimeout(() => controller.abort(), opts?.timeoutMs ?? 180_000);
   let posted = false;
   try {
     if (live) {
@@ -84,6 +85,7 @@ export async function sealOnMidnight(input: MidnightSealInput, live = true, opts
       pending: body.pending,
       unresolved: body.unresolved,
       replay: body.replay,
+      notSubmitted: body.notSubmitted,
       tx: body.tx,
       url: body.url,
       block: body.block,
@@ -105,7 +107,21 @@ export async function sealOnMidnight(input: MidnightSealInput, live = true, opts
   }
 }
 
-/** Verify a Midnight seal under the desk's pinned keys. Keys are never sent. */
+/** Read a stored receipt for one nonce. This does not submit. */
+export async function checkMidnightReceipt(nonce: string) {
+  const sent = await call("/api/rail/midnight", { op: "status", nonce, chain: "midnight", seat: "1" });
+  const body = sent.body;
+  return {
+    ok: sent.status === 200 && body.ok === true && Boolean(body.tx),
+    status: sent.status,
+    tx: body.tx as string | undefined,
+    url: body.url as string | undefined,
+    block: body.block as number | undefined,
+    address: body.address as string | undefined,
+    statement: String(body.statement || ""),
+    detail: String(body.detail || `HTTP ${sent.status}`),
+  };
+}
 export async function verifyMidnightSeal(statement: string, signatures: { mlDsa87: string; slhDsa: string }, payload?: string) {
   const sent = await call("/api/rail/midnight/verify", { statement, signatures, payload });
   return { ok: sent.status === 200 && sent.body.ok === true, detail: String(sent.body.detail || `HTTP ${sent.status}`) };

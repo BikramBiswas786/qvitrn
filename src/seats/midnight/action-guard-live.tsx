@@ -1115,7 +1115,7 @@ export function MidnightLiveRepository({ deskId = "", onEvidence }: { deskId?: s
             <dt className="font-mono text-xs text-muted">External postcondition</dt>
             <dd>{evidence.postcondition?.url ? <a className="underline" href={evidence.postcondition.url}>GitHub check {evidence.postcondition.id}</a> : "none yet"}</dd>
             <dt className="font-mono text-xs text-muted">Midnight Preview transaction</dt>
-            <dd>{chainTx?.tx ? <a className="underline" href={chainTx.url || `https://midnight-preview.subscan.io/extrinsic/0x${chainTx.tx}`}>Transaction {chainTx.tx}</a> : "not anchored on Midnight Preview"}</dd>
+            <dd>{chainTx?.tx ? <a className="underline" href={chainTx.url || `https://midnight-preview.subscan.io/extrinsic/0x${chainTx.tx}`}>Transaction {chainTx.tx}</a> : chainTx?.detail || "not anchored on Midnight Preview yet"}</dd>
             {chainTx?.payload ? <><dt className="font-mono text-xs text-muted">Seal JSON (contract state in this transaction)</dt><dd><pre className="max-h-32 overflow-auto font-mono text-[10px]">{chainTx.payload}</pre></dd></> : null}
             {chainTx?.statement ? <><dt className="font-mono text-xs text-muted">Statement</dt><dd className="break-all font-mono text-xs">{chainTx.statement}</dd></> : null}
             <dt className="font-mono text-xs text-muted">{networkName("midnight")}</dt>

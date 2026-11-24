@@ -5,7 +5,7 @@
  */
 import { midnightIsProduction, midnightPqSeeds, midnightSessionKey } from "./desk-config.mjs";
 import { midnightDeskKeys, midnightPublicKeys, signMidnightStatement, verifyMidnightStatement } from "./desk-keys.mjs";
-import { takeMidnightWrite, useMidnightNonce, rememberMidnightReceipt, readMidnightReceipt } from "./desk-limit.mjs";
+import { takeMidnightWrite, useMidnightNonce, rememberMidnightReceipt, readMidnightReceipt, releaseMidnightNonce } from "./desk-limit.mjs";
 import {
   MIDNIGHT_COOKIE_PATH,
   MIDNIGHT_HEADER,
@@ -147,6 +147,17 @@ export async function handleMidnightAnchor(request, deps = {}) {
   const body = read.body;
   const foreign = foreignSeat(body);
   if (foreign) return json({ ok: false, detail: foreign }, 403);
+  if (body.op === "status") {
+    const nonce = String(body.nonce || "");
+    if (!/^[0-9a-f]{32}$/.test(nonce)) return json({ ok: false, detail: "Bad nonce. Nothing was sent." }, 400);
+    let sql = null;
+    try { sql = await sqlOf(deps); } catch { sql = null; }
+    const prior = await readMidnightReceipt({ sql, nonce });
+    if (prior?.tx) {
+      return json({ ok: true, replay: true, statement: prior.statement, tx: prior.tx, url: prior.url, block: prior.block, address: prior.address, detail: "This request already has a receipt. Nothing new was sent." });
+    }
+    return json({ ok: false, detail: "No receipt is stored for this request. This check did not send a transaction." });
+  }
   const normalized = normalizeSealFields(body.fields);
   if (!normalized.ok) return json({ ok: false, detail: normalized.detail }, normalized.status);
   const fields = normalized.fields;
@@ -215,7 +226,11 @@ export async function handleMidnightAnchor(request, deps = {}) {
     await rememberMidnightReceipt({ sql, nonce: fields.nonce, receipt: { tx: moved.hash, url, statement, block: moved.block, address: moved.address } });
     return json({ ok: true, ...base, tx: moved.hash, url, block: moved.block, address: moved.address, detail: `${moved.detail} Statement ${statement} is the contract state. The desk paid in test tokens. The file is not in this state. Not mainnet.` });
   }
-  return json({ ok: false, ...base, pending: Boolean(moved.pending), detail: `${moved.detail || "Midnight did not accept the seal."} No other chain was called.` }, moved.pending ? 503 : 502);
+  if (moved.pending) {
+    await releaseMidnightNonce({ sql, nonce: fields.nonce });
+    return json({ ok: false, notSubmitted: true, pending: true, statement, detail: `${moved.detail || "The desk has not submitted yet."} Nothing was submitted. Press again to continue the same desk. No other chain was called.` }, 503);
+  }
+  return json({ ok: false, ...base, pending: Boolean(moved.pending), detail: `${moved.detail || "Midnight did not accept the seal."} No other chain was called.` }, 502);
 }
 
 /** POST /api/rail/midnight/verify — verify under the desk keys only. */
