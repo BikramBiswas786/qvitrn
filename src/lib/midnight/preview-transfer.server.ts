@@ -27,6 +27,7 @@ export type TransferResult = {
   ok: boolean;
   hash?: string;
   block?: number;
+  address?: string;
   detail: string;
   pending?: boolean;
   applied?: string;
@@ -300,7 +301,8 @@ async function deployEvidence(opened: { wallet: { currentVersion: () => unknown;
     ok: true,
     hash,
     block: hit?.block?.height,
-    detail: `Midnight Preview deployed contract ${String(deploy.address)} at block ${hit?.block?.height ?? "?"}. The seal JSON is the contract state inside the transaction.`,
+    address: String(deploy.address),
+    detail: `Midnight Preview deployed contract ${String(deploy.address)} at block ${hit?.block?.height ?? "?"}. The seal JSON is the contract state inside the transaction. The desk paid in test tokens. The file is not in this state.`,
   };
 }
 

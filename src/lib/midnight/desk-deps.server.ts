@@ -14,7 +14,7 @@ export async function midnightDeps(): Promise<MidnightDeps> {
     submit: async (payload: string) => {
       const { previewDeploySeal } = await import("./preview-transfer.server");
       const moved = await previewDeploySeal(payload);
-      return { ok: moved.ok, hash: moved.hash, detail: moved.detail, pending: moved.pending };
+      return { ok: moved.ok, hash: moved.hash, detail: moved.detail, pending: moved.pending, block: moved.block, address: moved.address };
     },
   };
 }

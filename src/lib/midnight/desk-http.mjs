@@ -32,7 +32,7 @@ const VERIFY_BODY_MAX = 131_072;
  * @typedef {{
  *   env?: Record<string, string | undefined>,
  *   sql?: () => Promise<{ query: (text: string, params?: unknown[]) => Promise<any[]> } | null>,
- *   submit?: (payload: string) => Promise<{ ok: boolean, hash?: string, detail: string, pending?: boolean }>,
+ *   submit?: (payload: string) => Promise<{ ok: boolean, hash?: string, detail: string, pending?: boolean, block?: number, address?: string }>,
  *   now?: () => number,
  * }} MidnightDeps
  */
@@ -191,6 +191,8 @@ export async function handleMidnightAnchor(request, deps = {}) {
           statement: prior.statement || statement,
           tx: prior.tx,
           url: prior.url,
+          block: prior.block,
+          address: prior.address,
           detail: "This request was already recorded. Nothing new was sent.",
         });
       }
@@ -210,8 +212,8 @@ export async function handleMidnightAnchor(request, deps = {}) {
   }
   if (moved.ok && moved.hash) {
     const url = `https://midnight-preview.subscan.io/extrinsic/0x${moved.hash}`;
-    await rememberMidnightReceipt({ sql, nonce: fields.nonce, receipt: { tx: moved.hash, url, statement } });
-    return json({ ok: true, ...base, tx: moved.hash, url, detail: `${moved.detail} Statement ${statement} and both signature digests are in the contract state. Not mainnet.` });
+    await rememberMidnightReceipt({ sql, nonce: fields.nonce, receipt: { tx: moved.hash, url, statement, block: moved.block, address: moved.address } });
+    return json({ ok: true, ...base, tx: moved.hash, url, block: moved.block, address: moved.address, detail: `${moved.detail} Statement ${statement} is the contract state. The desk paid in test tokens. The file is not in this state. Not mainnet.` });
   }
   return json({ ok: false, ...base, pending: Boolean(moved.pending), detail: `${moved.detail || "Midnight did not accept the seal."} No other chain was called.` }, moved.pending ? 503 : 502);
 }

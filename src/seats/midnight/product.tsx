@@ -328,6 +328,14 @@ export function MidnightProduct({ kind }: { kind: string }) {
         <li className="border border-line px-3 py-2"><strong>What you get.</strong> {brief[2]}</li>
       </ul>
       <p className="text-lg leading-relaxed">{copy.body}</p>
+      {kind === "vault" ? (
+        <ul className="grid gap-2 text-sm" data-testid="vault-keep">
+          <li className="border border-line px-3 py-2"><strong>Where is the file?</strong> In the .qvault you download. This website is not a copy.</li>
+          <li className="border border-line px-3 py-2"><strong>What is on Midnight?</strong> A package hash, only if you press Store. Not the file. The desk pays in test tokens.</li>
+          <li className="border border-line px-3 py-2"><strong>What do you keep?</strong> The .qvault and vault-keys.json, in two places. Losing either one can make the file unopenable.</li>
+          <li className="border border-line px-3 py-2"><strong>If this site is gone?</strong> Use open-vault.mjs from the repository with those two files. Midnight cannot restore the file.</li>
+        </ul>
+      ) : null}
       {kind === "vault" ? <MidnightFileCabinet /> : null}
       {kind === "vault" ? <VaultRestore /> : null}
       {kind === "vault" ? (

@@ -597,6 +597,46 @@ export async function openVault(pack, secret) {
   }
 }
 
+/**
+ * Open a package and seal it again as vault@2. The link names both package fingerprints.
+ * It does not make the old ciphertext safe, and it refuses a wrap that drops X25519 or SLH-DSA.
+ * @param {VaultPack} pack
+ * @param {string | Record<string, unknown>} secret
+ * @param {Record<string, string>} nextKeys
+ */
+export async function rewrapVault(pack, secret, nextKeys) {
+  const opened = await openVault(pack, secret);
+  if (!opened.ok) return opened;
+  if (!nextKeys?.xPublicKey || !nextKeys?.slhPublicKey || !nextKeys?.slhSecretKey) {
+    return { ok: false, detail: "Rewrap refuses a version that drops X25519 or SLH-DSA. Nothing was written." };
+  }
+  const next = await sealVault({
+    name: opened.name,
+    mime: opened.mime,
+    bytes: opened.bytes,
+    recipientPublicKey: nextKeys.kemPublicKey,
+    signerSecretKey: nextKeys.dsaSecretKey,
+    signerPublicKey: nextKeys.dsaPublicKey,
+    xPublicKey: nextKeys.xPublicKey,
+    slhPublicKey: nextKeys.slhPublicKey,
+    slhSecretKey: nextKeys.slhSecretKey,
+  });
+  if (next.v !== VAULT_V2) return { ok: false, detail: "Rewrap did not produce q-vitrn/vault@2." };
+  return {
+    ok: true,
+    pack: next,
+    link: {
+      v: "q-vitrn/vault-migrate@1",
+      fromVersion: pack.v,
+      toVersion: next.v,
+      fromSha384: packSha384(pack),
+      toSha384: packSha384(next),
+      plainSha384: opened.plainSha384,
+      note: "New ciphertext. The old package is unchanged. This link is not a claim that the old ciphertext is safe against a future break.",
+    },
+  };
+}
+
 /** @param {unknown} pack */
 export function packBytes(pack) {
   return utf8(stableStringify(pack));
