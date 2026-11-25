@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { sha384 } from "@noble/hashes/sha2.js";
 import catalog from "@/lib/midnight/dataset-catalog.json";
 
 export const config = { maxDuration: 300 };
@@ -62,9 +63,9 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
             limit 40
           `;
           const seen = new Set(rows.map((row) => row.object_id));
-          return json({ ok: true, revision: "desk-set-3", items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
+          return json({ ok: true, revision: "desk-set-4", items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
         } catch {
-          return json({ ok: true, revision: "desk-set-3", items: shipped });
+          return json({ ok: true, revision: "desk-set-4", items: shipped });
         }
       },
       POST: async ({ request }) => {
