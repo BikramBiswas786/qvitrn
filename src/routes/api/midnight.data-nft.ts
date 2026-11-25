@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { sha384 } from "@noble/hashes/sha2.js";
 
 export const config = { maxDuration: 300 };
 
@@ -121,8 +122,8 @@ async function mint(body: Record<string, unknown>) {
     total,
     commitment,
     pq: "ML-DSA-65",
-    pk: pkHex,
-    sig: sigHex,
+    pkHash: bytesToHex(sha384(pk)),
+    sigHash: bytesToHex(sha384(sig)),
     cells,
   });
   if (manifest.length > 9000) {
