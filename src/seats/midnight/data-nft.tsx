@@ -208,7 +208,7 @@ export function DataNftPage() {
         <pre className="overflow-x-auto border border-line p-3 font-mono text-xs text-mist">{JSON.stringify(receipt, null, 2)}</pre>
       ) : null}
       <p className="text-sm text-mist">
-        After a receipt, open the <Link className="text-[#ffb072] underline" to="/midnight/marketplace">marketplace</Link> with the same wallet to list a transfer.
+        After a receipt, open the <Link className="text-[#ffb072] underline" to="/midnight/marketplace">marketplace</Link> and list it for 1, 2, or 3 tNIGHT. The file is encrypted here and is never opened by an image or document renderer.
       </p>
     </main>
   );
