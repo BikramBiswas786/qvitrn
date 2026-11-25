@@ -91,8 +91,10 @@ async function dbCursor(): Promise<HeldCursor | null> {
   }
 }
 
-async function saveDb(snapshot: string | undefined, applied: string) {
-  if (!snapshot || snapshot.length > 20_000_000 || !process.env.DATABASE_URL?.trim()) return;
+async function saveDb(snapshot: string | undefined, applied: string): Promise<string> {
+  if (!snapshot) return "no snapshot";
+  if (snapshot.length > 20_000_000) return `snapshot too large (${snapshot.length})`;
+  if (!process.env.DATABASE_URL?.trim()) return "no DATABASE_URL";
   try {
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
@@ -101,15 +103,16 @@ async function saveDb(snapshot: string | undefined, applied: string) {
     await sql`insert into midnight_dust_cursor (id, cursor, applied) values ('desk', ${snapshot}, ${appliedN})
       on conflict (id) do update set cursor = excluded.cursor, applied = excluded.applied, updated_at = now()
       where midnight_dust_cursor.applied <= excluded.applied`;
-  } catch {
-    /* a shared cursor is optional */
+    return "";
+  } catch (cause) {
+    return cause instanceof Error ? cause.message.slice(0, 180) : "cursor save failed";
   }
 }
 
 /** Keep the cursor on the server (process memory and database). Nothing is returned to the client. */
 async function keepCursor(snapshot: string | undefined, applied: string) {
   remember(snapshot, applied);
-  await saveDb(snapshot, applied);
+  return saveDb(snapshot, applied);
 }
 
 export async function indexerBlock(): Promise<{ ok: boolean; height?: number; detail: string }> {
@@ -365,10 +368,10 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
     const payable = writing ? treesReady : treesReady || dustTotal(snap) > 0n;
     if (!payable) {
       const next = await saveDust(opened.wallet);
-      await keepCursor(next, applied);
+      const saved = await keepCursor(next, applied);
       return {
         ok: false,
-        detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`,
+        detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.${saved ? ` Cursor save: ${saved}` : ""}`,
         pending: true,
         applied,
         target,
