@@ -11,5 +11,57 @@
     "manifest_tx": "53b808de218e1a6293947f27d855f99f57192ced17cf421dba0280220ca45905",
     "manifest_url": "https://www.midnightexplorer.com/preview/tx/53b808de218e1a6293947f27d855f99f57192ced17cf421dba0280220ca45905",
     "price_tnight": 1
+  },
+  {
+    "object_id": "5091696c5ad1e93e765d886a5ffcdb63",
+    "owner": "mn_addr_preview1kzym84ep0n4hyl7j9ez26ljp6kw4f9nysc80cu2w4kxxjsx38alqac7a69",
+    "title": "Gauge sheet 2",
+    "kind": "NFT",
+    "supply": 1,
+    "bytes": 0,
+    "commitment": "on the owner record",
+    "pq_alg": "ML-DSA-65",
+    "manifest_tx": "4710a9cc2a0dfb027bcfcc8a4f2ab7f52f4fa49146b4822cc8e87817ffe3e40e",
+    "manifest_url": "https://www.midnightexplorer.com/preview/tx/4710a9cc2a0dfb027bcfcc8a4f2ab7f52f4fa49146b4822cc8e87817ffe3e40e",
+    "price_tnight": 1
+  },
+  {
+    "object_id": "4479f10c445ab4fcf08b9578df1a7966",
+    "owner": "mn_addr_preview1kzym84ep0n4hyl7j9ez26ljp6kw4f9nysc80cu2w4kxxjsx38alqac7a69",
+    "title": "Basin reading",
+    "kind": "NFT",
+    "supply": 1,
+    "bytes": 0,
+    "commitment": "on the owner record",
+    "pq_alg": "ML-DSA-65",
+    "manifest_tx": "2aae8913b4a96f9a337a678dbe1438d63f9cb8f4e3a3009d028f55281e0781f2",
+    "manifest_url": "https://www.midnightexplorer.com/preview/tx/2aae8913b4a96f9a337a678dbe1438d63f9cb8f4e3a3009d028f55281e0781f2",
+    "price_tnight": 2
+  },
+  {
+    "object_id": "0592224a9c06baa1a8e3d31cf3378eb7",
+    "owner": "mn_addr_preview1kzym84ep0n4hyl7j9ez26ljp6kw4f9nysc80cu2w4kxxjsx38alqac7a69",
+    "title": "Spill log",
+    "kind": "NFT",
+    "supply": 1,
+    "bytes": 0,
+    "commitment": "on the owner record",
+    "pq_alg": "ML-DSA-65",
+    "manifest_tx": "373e7f0e8ab98c7b80aea7b1a33fba585f71cf8d0ebb2e9b5248e69519f820b1",
+    "manifest_url": "https://www.midnightexplorer.com/preview/tx/373e7f0e8ab98c7b80aea7b1a33fba585f71cf8d0ebb2e9b5248e69519f820b1",
+    "price_tnight": 1
+  },
+  {
+    "object_id": "ff1793b7380f19251728f01633dcd4b6",
+    "owner": "mn_addr_preview1kzym84ep0n4hyl7j9ez26ljp6kw4f9nysc80cu2w4kxxjsx38alqac7a69",
+    "title": "Night ledger",
+    "kind": "NFT",
+    "supply": 1,
+    "bytes": 0,
+    "commitment": "on the owner record",
+    "pq_alg": "ML-DSA-65",
+    "manifest_tx": "19ee8c3771d815fbaaf823788bae49f34f5a47bea711ccc01fa08a1e71e7b4fd",
+    "manifest_url": "https://www.midnightexplorer.com/preview/tx/19ee8c3771d815fbaaf823788bae49f34f5a47bea711ccc01fa08a1e71e7b4fd",
+    "price_tnight": 2
   }
 ]
