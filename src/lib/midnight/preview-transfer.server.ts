@@ -348,7 +348,8 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
     opened = await openWallet(seedHex, cursor?.snapshot);
-    const budget = 25_000;
+    const writing = Boolean(payload && payload.length > 2);
+    const budget = writing ? 90_000 : 25_000;
     const deadline = Date.now() + budget;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
@@ -357,13 +358,14 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
       const version = snap?.protocolVersion;
       if (version != null) opened.bumpVersion(version);
       if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
-      if (dustTotal(snap) > 0n) break;
+      if (!writing && dustTotal(snap) > 0n) break;
       await sleep(2_000);
     }
     const progress = snap?.progress;
     const applied = progress?.appliedIndex?.toString() ?? "0";
     const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
-    const payable = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n)) || dustTotal(snap) > 0n;
+    const treesReady = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
+    const payable = writing ? treesReady : treesReady || dustTotal(snap) > 0n;
     if (!payable) {
       const next = await saveDust(opened.wallet);
       return {
