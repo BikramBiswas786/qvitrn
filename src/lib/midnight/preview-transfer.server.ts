@@ -69,7 +69,7 @@ function chooseCursor(candidates: Array<HeldCursor | null>): HeldCursor | null {
 }
 
 function remember(snapshot: string | undefined, applied: string) {
-  if (!snapshot || snapshot.length < 20 || snapshot.length > 4_500_000) return;
+  if (!snapshot || snapshot.length < 20 || snapshot.length > 20_000_000) return;
   const next = Number(applied);
   const prev = held.__qvitrnDust?.applied ?? -1;
   if (!Number.isFinite(next) || next >= prev) {
@@ -92,7 +92,7 @@ async function dbCursor(): Promise<HeldCursor | null> {
 }
 
 async function saveDb(snapshot: string | undefined, applied: string) {
-  if (!snapshot || snapshot.length > 4_500_000 || !process.env.DATABASE_URL?.trim()) return;
+  if (!snapshot || snapshot.length > 20_000_000 || !process.env.DATABASE_URL?.trim()) return;
   try {
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
@@ -258,7 +258,7 @@ async function indexed(idOrHash: string): Promise<{ hash: string; block?: { heig
 async function saveDust(wallet: { dust?: { serializeState?: () => Promise<string> } }): Promise<string | undefined> {
   try {
     const raw = await wallet.dust?.serializeState?.();
-    if (typeof raw === "string" && raw.length > 20 && raw.length < 4_500_000) return raw;
+    if (typeof raw === "string" && raw.length > 20 && raw.length < 20_000_000) return raw;
   } catch {
     /* snapshot is optional */
   }
