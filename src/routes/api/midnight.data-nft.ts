@@ -62,9 +62,9 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
             limit 40
           `;
           const seen = new Set(rows.map((row) => row.object_id));
-          return json({ ok: true, revision: "desk-set-2", items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
+          return json({ ok: true, revision: "desk-set-3", items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
         } catch {
-          return json({ ok: true, revision: "desk-set-2", items: shipped });
+          return json({ ok: true, revision: "desk-set-3", items: shipped });
         }
       },
       POST: async ({ request }) => {
@@ -73,13 +73,19 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
         const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : "mint";
         if (op === "transfer") return transfer(body);
         if (op === "list") return listForSale(body);
-        return mint(body);
+        try {
+          return await mint(body);
+        } catch (error) {
+          const message = error instanceof Error ? `${error.name}: ${error.message}` : "Mint threw before a receipt.";
+          return json({ ok: false, detail: message.slice(0, 400) }, 502);
+        }
       },
     },
   },
 });
 
 async function mint(body: Record<string, unknown>) {
+  if (body.probe === "enter") return json({ ok: true, detail: "mint entered" });
   const owner = typeof body.owner === "string" ? body.owner.trim() : "";
   const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "Dataset NFT";
