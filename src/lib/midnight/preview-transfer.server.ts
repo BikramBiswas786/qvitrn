@@ -335,6 +335,52 @@ export async function previewDeployDataCell(payload: string): Promise<TransferRe
   return previewSelfTransfer(1n, payload);
 }
 
+/** One wallet session for every cell of one mint, so the dust catch-up is not repeated. */
+export async function previewDeployDataSet(payloads: string[]): Promise<{ ok: boolean; detail: string; results: TransferResult[] }> {
+  if (payloads.length < 1 || payloads.length > 7) return { ok: false, detail: "A dataset mint is 1 to 7 cells. Nothing was submitted.", results: [] };
+  if (payloads.some((payload) => payload.length < 3 || payload.length > 9000)) {
+    return { ok: false, detail: "A data-NFT cell must be 3 to 9000 bytes. Nothing was submitted.", results: [] };
+  }
+  const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
+  if (!/^[0-9a-f]{64}$/.test(seedHex)) {
+    return { ok: false, detail: "Midnight seed is not set on the server. Nothing was submitted. Not mainnet.", results: [] };
+  }
+  const cursor = chooseCursor([held.__qvitrnDust ?? null, bundledCursor(seedHex), await dbCursor()]);
+  const opened = await openWallet(seedHex, cursor?.snapshot);
+  const deadline = Date.now() + 150_000;
+  let snap: DustSnap | null = null;
+  while (Date.now() < deadline) {
+    snap = await dustSnapshotOf(opened.wallet);
+    const progress = snap?.progress;
+    const version = snap?.protocolVersion;
+    if (version != null) opened.bumpVersion(version);
+    if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
+    await sleep(2_000);
+  }
+  const progress = snap?.progress;
+  const applied = progress?.appliedIndex?.toString() ?? "0";
+  const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
+  const ready = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
+  if (!ready) {
+    const next = await saveDust(opened.wallet);
+    await keepCursor(next, applied);
+    return { ok: false, detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`, results: [] };
+  }
+  const results: TransferResult[] = [];
+  for (const payload of payloads) {
+    const deployed = await deployEvidence(opened as never, payload);
+    results.push(deployed);
+    if (!deployed.ok || !deployed.hash) {
+      const next = await saveDust(opened.wallet);
+      await keepCursor(next, applied);
+      return { ok: false, detail: deployed.detail || "Midnight refused a cell.", results };
+    }
+  }
+  const next = await saveDust(opened.wallet);
+  await keepCursor(next, applied);
+  return { ok: true, detail: "Every cell was submitted from one wallet session.", results };
+}
+
 async function previewSelfTransfer(star: bigint, payload?: string): Promise<TransferResult> {
   if (star < 1n || star > 100n) return { ok: false, detail: "Midnight amount must be 1 to 100 raw units. Nothing was submitted." };
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
@@ -349,7 +395,7 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
   try {
     opened = await openWallet(seedHex, cursor?.snapshot);
     const writing = Boolean(payload && payload.length > 2);
-    const budget = writing ? 220_000 : 25_000;
+    const budget = writing ? 90_000 : 25_000;
     const deadline = Date.now() + budget;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {

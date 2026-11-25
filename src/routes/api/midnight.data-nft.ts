@@ -109,8 +109,8 @@ async function mint(body: Record<string, unknown>) {
     return json({ ok: false, detail: "The ML-DSA-65 signature did not verify. A signature does not decrypt the file. Nothing was submitted." }, 400);
   }
 
-  const { previewDeployDataCell } = await import("@/lib/midnight/preview-transfer.server");
-  const cells: Array<{ index: number; tx?: string; url?: string; address?: string }> = [];
+  const { previewDeployDataSet } = await import("@/lib/midnight/preview-transfer.server");
+  const payloads: string[] = [];
   for (let index = 0; index < raws.length; index += 1) {
     const payload = JSON.stringify({
       schema: "qv-data-nft-cell@1",
@@ -120,14 +120,9 @@ async function mint(body: Record<string, unknown>) {
       total,
       b64: chunks[index],
     });
-    if (payload.length > 9000) return json({ ok: false, detail: "A cell did not fit the deploy limit. Nothing further was submitted.", cells }, 400);
-    const deployed = await previewDeployDataCell(payload);
-    if (!deployed.ok || !deployed.hash) {
-      return json({ ok: false, detail: deployed.detail || "Midnight refused a ciphertext cell.", cells }, 502);
-    }
-    cells.push({ index, tx: deployed.hash, url: deployed.hash ? `https://www.midnightexplorer.com/preview/tx/${deployed.hash}` : undefined, address: deployed.address });
+    if (payload.length > 9000) return json({ ok: false, detail: "A cell did not fit the deploy limit. Nothing further was submitted." }, 400);
+    payloads.push(payload);
   }
-
   const manifest = JSON.stringify({
     schema: "qv-data-nft@1",
     kind,
@@ -140,15 +135,22 @@ async function mint(body: Record<string, unknown>) {
     pq: "ML-DSA-65",
     pkHash: bytesToHex(sha384(pk)),
     sigHash: bytesToHex(sha384(sig)),
-    cells,
+    cells: payloads.length,
   });
-  if (manifest.length > 9000) {
-    return json({ ok: false, detail: "Ciphertext cells were written, but the owner manifest did not fit one more cell.", cells }, 502);
+  if (manifest.length > 9000) return json({ ok: false, detail: "The owner record did not fit one cell. Nothing was submitted." }, 400);
+  payloads.push(manifest);
+  const set = await previewDeployDataSet(payloads);
+  if (!set.ok || set.results.length !== payloads.length) {
+    return json({ ok: false, detail: set.detail || "Midnight refused the dataset.", cells: set.results }, 502);
   }
-  const ownerCell = await previewDeployDataCell(manifest);
-  if (!ownerCell.ok || !ownerCell.hash) {
-    return json({ ok: false, detail: ownerCell.detail || "Ciphertext was written, but the owner record was not.", cells }, 502);
-  }
+  const cells = set.results.slice(0, -1).map((deployed, index) => ({
+    index,
+    tx: deployed.hash,
+    url: deployed.hash ? `https://www.midnightexplorer.com/preview/tx/${deployed.hash}` : undefined,
+    address: deployed.address,
+  }));
+  const ownerCell = set.results[set.results.length - 1];
+  if (!ownerCell?.hash) return json({ ok: false, detail: "The owner record was not submitted.", cells }, 502);
   const manifestUrl = `https://www.midnightexplorer.com/preview/tx/${ownerCell.hash}`;
   try {
     const { getSql } = await import("@/lib/db");
