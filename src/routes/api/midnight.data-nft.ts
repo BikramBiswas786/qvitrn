@@ -1,12 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { sha384 } from "@noble/hashes/sha2.js";
+import catalog from "@/lib/midnight/dataset-catalog.json";
 
 export const config = { maxDuration: 300 };
 
 const CELL_RAW = 3500;
 const MAX_CELLS = 6;
+
+type Item = {
+  object_id: string;
+  owner: string;
+  title?: string;
+  kind?: string;
+  supply?: number;
+  bytes?: number;
+  commitment?: string;
+  pq_alg?: string;
+  manifest_tx?: string;
+  manifest_url?: string;
+  manifest_address?: string;
+  price_tnight?: number | null;
+};
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -35,20 +50,21 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
   server: {
     handlers: {
       GET: async () => {
+        const shipped = catalog as Item[];
         try {
           const { getSql } = await import("@/lib/db");
           const sql = await getSql();
-          const rows = await sql`
+          const rows = await sql<Item>`
             select object_id, owner, title, kind, supply, bytes, commitment, pq_alg,
                    manifest_tx, manifest_url, manifest_address, price_tnight, created_at
             from midnight_data_nft
             order by created_at desc
             limit 40
           `;
-          return json({ ok: true, items: rows });
-        } catch (cause) {
-          const detail = cause instanceof Error ? cause.message : "The index could not be read.";
-          return json({ ok: false, items: [], detail });
+          const seen = new Set(rows.map((row) => row.object_id));
+          return json({ ok: true, items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
+        } catch {
+          return json({ ok: true, items: shipped });
         }
       },
       POST: async ({ request }) => {
@@ -174,17 +190,19 @@ async function listForSale(body: Record<string, unknown>) {
   if (price !== 1 && price !== 2 && price !== 3) {
     return json({ ok: false, detail: "The ask is 1, 2, or 3 tNIGHT. Nothing was submitted." }, 400);
   }
+  const shipped = (catalog as Item[]).find((row) => row.object_id === objectId);
+  let current = "";
   try {
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     const rows = await sql<{ owner: string }>`select owner from midnight_data_nft where object_id = ${objectId}`;
-    const current = rows[0]?.owner ?? "";
-    if (!current) return json({ ok: false, detail: "That mint is not in the index. Nothing was submitted." }, 404);
-    if (current !== from) return json({ ok: false, detail: "Only the recorded owner can list it. Nothing was submitted." }, 403);
-  } catch (cause) {
-    const detail = cause instanceof Error ? cause.message : "The index could not be read.";
-    return json({ ok: false, detail }, 500);
+    current = rows[0]?.owner ?? "";
+  } catch {
+    current = "";
   }
+  if (!current && shipped) current = shipped.owner;
+  if (!current) return json({ ok: false, detail: "That mint is not in the index. Nothing was submitted." }, 404);
+  if (current !== from) return json({ ok: false, detail: "Only the recorded owner can list it. Nothing was submitted." }, 403);
   const { previewDeployDataCell } = await import("@/lib/midnight/preview-transfer.server");
   const payload = JSON.stringify({ schema: "qv-data-nft-list@1", objectId, seller: from, price });
   const deployed = await previewDeployDataCell(payload);

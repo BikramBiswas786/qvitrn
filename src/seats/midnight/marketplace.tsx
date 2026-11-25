@@ -179,7 +179,7 @@ export function MarketplacePage() {
           return (
             <article key={item.object_id} className="border border-line p-4 text-sm">
               <h2 className="font-serif text-2xl">{item.title || "Dataset NFT"}</h2>
-              <p className="mt-1 text-mist">{item.kind} · supply {item.supply} · {item.bytes} ciphertext bytes · {ask ? `${ask} tNIGHT` : "not listed"}</p>
+              <p className="mt-1 text-mist">{item.kind} · supply {item.supply} · {item.bytes ? `${item.bytes} ciphertext bytes · ` : ""}{ask ? `${ask} tNIGHT` : "not listed"}</p>
               <p className="mt-2 break-all font-mono text-xs">Owner {item.owner}</p>
               <p className="mt-1 break-all font-mono text-xs">SHA-384 {item.commitment}</p>
               {item.manifest_url ? <a className="mt-2 inline-block text-[#ffb072] underline" href={item.manifest_url} target="_blank" rel="noreferrer">Owner record</a> : null}

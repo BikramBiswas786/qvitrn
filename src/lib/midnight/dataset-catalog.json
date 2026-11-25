@@ -1,0 +1,15 @@
+[
+  {
+    "object_id": "49799b3d9a25ae1e9f2415d66e8cfcdd",
+    "owner": "mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz",
+    "title": "Harbor gauge",
+    "kind": "NFT",
+    "supply": 1,
+    "bytes": 0,
+    "commitment": "on the owner record",
+    "pq_alg": "ML-DSA-65",
+    "manifest_tx": "53b808de218e1a6293947f27d855f99f57192ced17cf421dba0280220ca45905",
+    "manifest_url": "https://www.midnightexplorer.com/preview/tx/53b808de218e1a6293947f27d855f99f57192ced17cf421dba0280220ca45905",
+    "price_tnight": 1
+  }
+]

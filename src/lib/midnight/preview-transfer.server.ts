@@ -349,7 +349,7 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
   try {
     opened = await openWallet(seedHex, cursor?.snapshot);
     const writing = Boolean(payload && payload.length > 2);
-    const budget = writing ? 90_000 : 25_000;
+    const budget = writing ? 220_000 : 25_000;
     const deadline = Date.now() + budget;
     let snap: DustSnap | null = null;
     while (Date.now() < deadline) {
