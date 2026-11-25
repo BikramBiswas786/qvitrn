@@ -346,39 +346,47 @@ export async function previewDeployDataSet(payloads: string[]): Promise<{ ok: bo
     return { ok: false, detail: "Midnight seed is not set on the server. Nothing was submitted. Not mainnet.", results: [] };
   }
   const cursor = chooseCursor([held.__qvitrnDust ?? null, bundledCursor(seedHex), await dbCursor()]);
-  const opened = await openWallet(seedHex, cursor?.snapshot);
-  const deadline = Date.now() + 150_000;
-  let snap: DustSnap | null = null;
-  while (Date.now() < deadline) {
-    snap = await dustSnapshotOf(opened.wallet);
+  let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
+  try {
+    opened = await openWallet(seedHex, cursor?.snapshot);
+    const deadline = Date.now() + 150_000;
+    let snap: DustSnap | null = null;
+    while (Date.now() < deadline) {
+      snap = await dustSnapshotOf(opened.wallet);
+      const progress = snap?.progress;
+      const version = snap?.protocolVersion;
+      if (version != null) opened.bumpVersion(version);
+      if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
+      await sleep(2_000);
+    }
     const progress = snap?.progress;
-    const version = snap?.protocolVersion;
-    if (version != null) opened.bumpVersion(version);
-    if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
-    await sleep(2_000);
-  }
-  const progress = snap?.progress;
-  const applied = progress?.appliedIndex?.toString() ?? "0";
-  const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
-  const ready = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
-  if (!ready) {
-    const next = await saveDust(opened.wallet);
-    await keepCursor(next, applied);
-    return { ok: false, detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`, results: [] };
-  }
-  const results: TransferResult[] = [];
-  for (const payload of payloads) {
-    const deployed = await deployEvidence(opened as never, payload);
-    results.push(deployed);
-    if (!deployed.ok || !deployed.hash) {
+    const applied = progress?.appliedIndex?.toString() ?? "0";
+    const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
+    const ready = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
+    if (!ready) {
       const next = await saveDust(opened.wallet);
       await keepCursor(next, applied);
-      return { ok: false, detail: deployed.detail || "Midnight refused a cell.", results };
+      return { ok: false, detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`, results: [] };
     }
+    const results: TransferResult[] = [];
+    for (const payload of payloads) {
+      const deployed = await deployEvidence(opened as never, payload);
+      results.push(deployed);
+      if (!deployed.ok || !deployed.hash) {
+        const next = await saveDust(opened.wallet);
+        await keepCursor(next, applied);
+        return { ok: false, detail: deployed.detail || "Midnight refused a cell.", results };
+      }
+    }
+    const next = await saveDust(opened.wallet);
+    await keepCursor(next, applied);
+    return { ok: true, detail: "Every cell was submitted from one wallet session.", results };
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 400) : "Midnight did not accept the dataset.";
+    return { ok: false, detail: message, results: [] };
+  } finally {
+    try { await opened?.wallet.stop?.(); } catch { /* already closed */ }
   }
-  const next = await saveDust(opened.wallet);
-  await keepCursor(next, applied);
-  return { ok: true, detail: "Every cell was submitted from one wallet session.", results };
 }
 
 async function previewSelfTransfer(star: bigint, payload?: string): Promise<TransferResult> {
