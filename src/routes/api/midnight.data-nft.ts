@@ -62,9 +62,9 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
             limit 40
           `;
           const seen = new Set(rows.map((row) => row.object_id));
-          return json({ ok: true, items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
+          return json({ ok: true, revision: "desk-set-2", items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
         } catch {
-          return json({ ok: true, items: shipped });
+          return json({ ok: true, revision: "desk-set-2", items: shipped });
         }
       },
       POST: async ({ request }) => {
@@ -109,7 +109,13 @@ async function mint(body: Record<string, unknown>) {
     return json({ ok: false, detail: "The ML-DSA-65 signature did not verify. A signature does not decrypt the file. Nothing was submitted." }, 400);
   }
 
-  const { previewDeployDataSet } = await import("@/lib/midnight/preview-transfer.server");
+  let previewDeployDataSet: (payloads: string[]) => Promise<{ ok: boolean; detail: string; results: Array<{ ok?: boolean; hash?: string; address?: string; detail?: string }> }>;
+  try {
+    ({ previewDeployDataSet } = await import("@/lib/midnight/preview-transfer.server"));
+  } catch (error) {
+    const message = error instanceof Error ? `${error.name}: ${error.message}` : "The mint module did not load.";
+    return json({ ok: false, detail: message.slice(0, 400) }, 502);
+  }
   const payloads: string[] = [];
   for (let index = 0; index < raws.length; index += 1) {
     const payload = JSON.stringify({
@@ -139,7 +145,13 @@ async function mint(body: Record<string, unknown>) {
   });
   if (manifest.length > 9000) return json({ ok: false, detail: "The owner record did not fit one cell. Nothing was submitted." }, 400);
   payloads.push(manifest);
-  const set = await previewDeployDataSet(payloads);
+  let set: { ok: boolean; detail: string; results: Array<{ ok?: boolean; hash?: string; address?: string; detail?: string }> };
+  try {
+    set = await previewDeployDataSet(payloads);
+  } catch (error) {
+    const message = error instanceof Error ? `${error.name}: ${error.message}` : "The mint function threw.";
+    return json({ ok: false, detail: message.slice(0, 400) }, 502);
+  }
   if (!set.ok || set.results.length !== payloads.length) {
     return json({ ok: false, detail: set.detail || "Midnight refused the dataset.", cells: set.results }, 502);
   }
