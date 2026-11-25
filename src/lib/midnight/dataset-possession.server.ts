@@ -1,0 +1,401 @@
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
+import {
+  deskIdFromPublicKey,
+  kemPublicFromHex,
+  kemSecretFromHex,
+  openMessage,
+  openSeal,
+  possessMessage,
+  relistMessage,
+  rewrapSeal,
+  sealTo,
+  verifyDesk,
+} from "./dataset-seal.mjs";
+
+type CatalogRow = {
+  object_id: string;
+  owner: string;
+  title?: string;
+  price_tnight?: number | null;
+};
+
+type SealRow = {
+  objectId: string;
+  issuer: string;
+  possessor: string;
+  price: number | null;
+  generation: number;
+  kemCiphertextHex: string;
+  aesNonceHex: string;
+  aesCiphertextHex: string;
+  plaintextSha384: string;
+  possessorDsaPk: string | null;
+};
+
+type Store = {
+  escrowPk: string;
+  escrowSk: string;
+  seals: Map<string, SealRow>;
+};
+
+const memory = globalThis as typeof globalThis & { __qvDatasetStore?: Store };
+
+function askOf(value: number | null | undefined) {
+  return value === 1 || value === 2 || value === 3 ? value : null;
+}
+
+function hexKey(value: string) {
+  return hexToBytes(value);
+}
+
+function freshReading(title: string) {
+  const sample = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+  return `qv-dataset-reading@1\ntitle: ${title}\nsample: ${sample}\nThis reading is the sealed dataset. The market page does not store it.`;
+}
+
+function sealFromRow(row: SealRow) {
+  return {
+    kemCiphertextHex: row.kemCiphertextHex,
+    aesNonceHex: row.aesNonceHex,
+    aesCiphertextHex: row.aesCiphertextHex,
+    plaintextSha384: row.plaintextSha384,
+  };
+}
+
+async function db() {
+  const { getSql } = await import("@/lib/db");
+  return getSql();
+}
+
+async function ensureTables(sql: Awaited<ReturnType<typeof db>>) {
+  await sql`
+    create table if not exists midnight_dataset_escrow (
+      id text primary key,
+      public_key text not null,
+      escrow_sk text not null
+    )
+  `;
+  await sql`
+    create table if not exists midnight_dataset_seal (
+      object_id text primary key,
+      issuer text not null,
+      possessor text not null,
+      price_tnight integer,
+      generation integer not null default 1,
+      kem_ciphertext text not null,
+      aes_nonce text not null,
+      aes_ciphertext text not null,
+      plaintext_sha384 text not null,
+      possessor_dsa_pk text,
+      updated_at timestamptz not null default now()
+    )
+  `;
+}
+
+async function loadStore(catalog: CatalogRow[]): Promise<Store> {
+  if (memory.__qvDatasetStore) return memory.__qvDatasetStore;
+  try {
+    const sql = await db();
+    await ensureTables(sql);
+    const escrowRows = await sql<{ public_key: string; escrow_sk: string }>`
+      select public_key, escrow_sk from midnight_dataset_escrow where id = 'desk'
+    `;
+    let escrowPk = escrowRows[0]?.public_key ?? "";
+    let escrowSk = escrowRows[0]?.escrow_sk ?? "";
+    if (!escrowPk || !escrowSk) {
+      const keys = ml_kem768.keygen();
+      escrowPk = bytesToHex(keys.publicKey);
+      escrowSk = bytesToHex(keys.secretKey);
+      await sql`
+        insert into midnight_dataset_escrow (id, public_key, escrow_sk)
+        values ('desk', ${escrowPk}, ${escrowSk})
+        on conflict (id) do nothing
+      `;
+      const again = await sql<{ public_key: string; escrow_sk: string }>`
+        select public_key, escrow_sk from midnight_dataset_escrow where id = 'desk'
+      `;
+      escrowPk = again[0]?.public_key || escrowPk;
+      escrowSk = again[0]?.escrow_sk || escrowSk;
+    }
+    const existing = await sql<{
+      object_id: string;
+      issuer: string;
+      possessor: string;
+      price_tnight: number | null;
+      generation: number;
+      kem_ciphertext: string;
+      aes_nonce: string;
+      aes_ciphertext: string;
+      plaintext_sha384: string;
+      possessor_dsa_pk: string | null;
+    }>`select object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk from midnight_dataset_seal`;
+    const seals = new Map<string, SealRow>();
+    for (const row of existing) {
+      seals.set(row.object_id, {
+        objectId: row.object_id,
+        issuer: row.issuer,
+        possessor: row.possessor,
+        price: askOf(row.price_tnight),
+        generation: Number(row.generation) || 1,
+        kemCiphertextHex: row.kem_ciphertext,
+        aesNonceHex: row.aes_nonce,
+        aesCiphertextHex: row.aes_ciphertext,
+        plaintextSha384: row.plaintext_sha384,
+        possessorDsaPk: row.possessor_dsa_pk,
+      });
+    }
+    const pk = hexKey(escrowPk);
+    for (const item of catalog) {
+      if (seals.has(item.object_id)) continue;
+      const sealed = sealTo(freshReading(item.title || "Dataset NFT"), pk, item.object_id);
+      const row: SealRow = {
+        objectId: item.object_id,
+        issuer: item.owner,
+        possessor: "escrow",
+        price: askOf(item.price_tnight),
+        generation: 1,
+        kemCiphertextHex: sealed.kemCiphertextHex,
+        aesNonceHex: sealed.aesNonceHex,
+        aesCiphertextHex: sealed.aesCiphertextHex,
+        plaintextSha384: sealed.plaintextSha384,
+        possessorDsaPk: null,
+      };
+      seals.set(item.object_id, row);
+      await sql`
+        insert into midnight_dataset_seal
+          (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk)
+        values
+          (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk})
+        on conflict (object_id) do nothing
+      `;
+    }
+    const store = { escrowPk, escrowSk, seals };
+    memory.__qvDatasetStore = store;
+    return store;
+  } catch {
+    return memoryStore(catalog);
+  }
+}
+
+function memoryStore(catalog: CatalogRow[]): Store {
+  if (memory.__qvDatasetStore) return memory.__qvDatasetStore;
+  const keys = ml_kem768.keygen();
+  const seals = new Map<string, SealRow>();
+  for (const item of catalog) {
+    const sealed = sealTo(freshReading(item.title || "Dataset NFT"), keys.publicKey, item.object_id);
+    seals.set(item.object_id, {
+      objectId: item.object_id,
+      issuer: item.owner,
+      possessor: "escrow",
+      price: askOf(item.price_tnight),
+      generation: 1,
+      kemCiphertextHex: sealed.kemCiphertextHex,
+      aesNonceHex: sealed.aesNonceHex,
+      aesCiphertextHex: sealed.aesCiphertextHex,
+      plaintextSha384: sealed.plaintextSha384,
+      possessorDsaPk: null,
+    });
+  }
+  const store = { escrowPk: bytesToHex(keys.publicKey), escrowSk: bytesToHex(keys.secretKey), seals };
+  memory.__qvDatasetStore = store;
+  return store;
+}
+
+async function commit(previousPossessor: string, row: SealRow) {
+  const store = memory.__qvDatasetStore;
+  try {
+    const sql = await db();
+    const rows = await sql<{ object_id: string }>`
+      update midnight_dataset_seal set
+        possessor = ${row.possessor},
+        price_tnight = ${row.price},
+        generation = ${row.generation},
+        kem_ciphertext = ${row.kemCiphertextHex},
+        aes_nonce = ${row.aesNonceHex},
+        aes_ciphertext = ${row.aesCiphertextHex},
+        plaintext_sha384 = ${row.plaintextSha384},
+        possessor_dsa_pk = ${row.possessorDsaPk},
+        updated_at = now()
+      where object_id = ${row.objectId}
+        and possessor = ${previousPossessor}
+        and generation = ${row.generation - 1}
+      returning object_id
+    `;
+    if (!rows[0]) return false;
+    store?.seals.set(row.objectId, row);
+    return true;
+  } catch {
+    const current = store?.seals.get(row.objectId);
+    if (!current || current.possessor !== previousPossessor || current.generation !== row.generation - 1) return false;
+    store?.seals.set(row.objectId, row);
+    return true;
+  }
+}
+
+export function publicSeal(row: SealRow, fallbackPrice: number | null) {
+  const listed = row.possessor === "escrow";
+  return {
+    issuer: row.issuer,
+    possessor: listed ? "escrow" : row.possessor,
+    possession: listed ? "escrow" : "held",
+    sealed: true,
+    pq_seal: "ML-KEM-768+AES-256-GCM",
+    plaintext_sha384: row.plaintextSha384,
+    generation: row.generation,
+    price_tnight: listed ? askOf(row.price) ?? fallbackPrice : null,
+  };
+}
+
+export async function annotateCatalog<T extends CatalogRow>(items: T[]) {
+  const store = await loadStore(items);
+  return {
+    escrow_pk: store.escrowPk,
+    items: items.map((item) => {
+      const seal = store.seals.get(item.object_id);
+      if (!seal) return item;
+      return { ...item, owner: seal.issuer, ...publicSeal(seal, askOf(item.price_tnight)) };
+    }),
+  };
+}
+
+function wrapPayload(row: SealRow) {
+  return {
+    objectId: row.objectId,
+    generation: row.generation,
+    plaintextSha384: row.plaintextSha384,
+    kemCiphertextHex: row.kemCiphertextHex,
+    aesNonceHex: row.aesNonceHex,
+    aesCiphertextHex: row.aesCiphertextHex,
+  };
+}
+
+export async function possessDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const kemPkHex = typeof body.kemPk === "string" ? body.kemPk.trim() : "";
+  const dsaPkHex = typeof body.dsaPk === "string" ? body.dsaPk.trim() : "";
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const item = catalog.find((row) => row.object_id === objectId);
+  if (!item) return { ok: false as const, status: 404, detail: "That dataset is not on this desk." };
+  const kemPk = kemPublicFromHex(kemPkHex);
+  if (!kemPk || !/^desk_[0-9a-f]{32}$/.test(deskId)) {
+    return { ok: false as const, status: 400, detail: "Log in on this page first. The desk key was not valid." };
+  }
+  let claimed = "";
+  try {
+    claimed = deskIdFromPublicKey(hexToBytes(dsaPkHex));
+  } catch {
+    claimed = "";
+  }
+  if (claimed !== deskId || !verifyDesk(possessMessage(objectId, deskId, kemPkHex), sig, dsaPkHex)) {
+    return { ok: false as const, status: 400, detail: "The desk signature did not verify. Possession was not moved." };
+  }
+  const store = await loadStore(catalog);
+  const current = store.seals.get(objectId);
+  if (!current || current.possessor !== "escrow") {
+    return { ok: false as const, status: 409, detail: "This dataset is not in escrow. Someone already holds the reading." };
+  }
+  const escrowSk = kemSecretFromHex(store.escrowSk);
+  if (!escrowSk) return { ok: false as const, status: 502, detail: "Escrow is not ready. Possession was not moved." };
+  let next;
+  try {
+    next = rewrapSeal(sealFromRow(current), escrowSk, kemPk, objectId);
+  } catch {
+    return { ok: false as const, status: 502, detail: "The escrow wrap did not open. Possession was not moved." };
+  }
+  const row: SealRow = {
+    ...current,
+    possessor: deskId,
+    price: null,
+    generation: current.generation + 1,
+    kemCiphertextHex: next.kemCiphertextHex,
+    aesNonceHex: next.aesNonceHex,
+    aesCiphertextHex: next.aesCiphertextHex,
+    plaintextSha384: next.plaintextSha384,
+    possessorDsaPk: dsaPkHex,
+  };
+  if (!(await commit("escrow", row))) {
+    return { ok: false as const, status: 409, detail: "This dataset just left escrow. Possession was not moved." };
+  }
+  return {
+    ok: true as const,
+    status: 200,
+    issuer: row.issuer,
+    possessor: row.possessor,
+    generation: row.generation,
+    wrap: wrapPayload(row),
+    detail: "The minting authority still issues this dataset. A new opening key was sealed to this desk. The escrow copy is gone.",
+  };
+}
+
+export async function openDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const store = await loadStore(catalog);
+  const row = store.seals.get(objectId);
+  if (!row || row.possessor === "escrow" || row.possessor !== deskId || !row.possessorDsaPk) {
+    return { ok: false as const, status: 403, detail: "This desk does not hold the opening key." };
+  }
+  if (!verifyDesk(openMessage(objectId, deskId), sig, row.possessorDsaPk)) {
+    return { ok: false as const, status: 403, detail: "The desk signature did not verify. The reading stayed sealed." };
+  }
+  return { ok: true as const, status: 200, issuer: row.issuer, wrap: wrapPayload(row) };
+}
+
+export async function relistDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const price = Number(body.price);
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const incoming = {
+    kemCiphertextHex: typeof body.kemCiphertextHex === "string" ? body.kemCiphertextHex : "",
+    aesNonceHex: typeof body.aesNonceHex === "string" ? body.aesNonceHex : "",
+    aesCiphertextHex: typeof body.aesCiphertextHex === "string" ? body.aesCiphertextHex : "",
+    plaintextSha384: typeof body.plaintextSha384 === "string" ? body.plaintextSha384 : "",
+  };
+  if (price !== 1 && price !== 2 && price !== 3) {
+    return { ok: false as const, status: 400, detail: "The ask is 1, 2, or 3 tNIGHT." };
+  }
+  const store = await loadStore(catalog);
+  const current = store.seals.get(objectId);
+  if (!current || current.possessor !== deskId || !current.possessorDsaPk) {
+    return { ok: false as const, status: 403, detail: "Only the desk holding the reading can trade it." };
+  }
+  if (!verifyDesk(relistMessage(objectId, deskId, price, incoming), sig, current.possessorDsaPk)) {
+    return { ok: false as const, status: 400, detail: "The desk signature did not verify. The reading stayed with you." };
+  }
+  const escrowPk = kemPublicFromHex(store.escrowPk);
+  const escrowSk = kemSecretFromHex(store.escrowSk);
+  if (!escrowPk || !escrowSk) return { ok: false as const, status: 502, detail: "Escrow is not ready." };
+  let opened = "";
+  try {
+    opened = openSeal(incoming, escrowSk, objectId);
+  } catch {
+    return { ok: false as const, status: 400, detail: "The returned wrap was not sealed to the desk escrow. Nothing was listed." };
+  }
+  const next = sealTo(opened, escrowPk, objectId);
+  const row: SealRow = {
+    ...current,
+    possessor: "escrow",
+    price,
+    generation: current.generation + 1,
+    kemCiphertextHex: next.kemCiphertextHex,
+    aesNonceHex: next.aesNonceHex,
+    aesCiphertextHex: next.aesCiphertextHex,
+    plaintextSha384: next.plaintextSha384,
+    possessorDsaPk: null,
+  };
+  if (!(await commit(deskId, row))) {
+    return { ok: false as const, status: 409, detail: "The listing did not stick. Your desk still holds the previous key." };
+  }
+  return {
+    ok: true as const,
+    status: 200,
+    issuer: row.issuer,
+    price,
+    generation: row.generation,
+    detail: `Listed again for ${price} tNIGHT. Your opening key no longer works. The minting authority is still the issuer.`,
+  };
+}

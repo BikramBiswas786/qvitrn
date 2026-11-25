@@ -52,6 +52,7 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
     handlers: {
       GET: async () => {
         const shipped = catalog as Item[];
+        let items: Item[] = shipped;
         try {
           const { getSql } = await import("@/lib/db");
           const sql = await getSql();
@@ -63,15 +64,45 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
             limit 40
           `;
           const seen = new Set(rows.map((row) => row.object_id));
-          return json({ ok: true, revision: "desk-set-4", items: [...rows, ...shipped.filter((row) => !seen.has(row.object_id))] });
+          items = [...rows, ...shipped.filter((row) => !seen.has(row.object_id))];
         } catch {
-          return json({ ok: true, revision: "desk-set-4", items: shipped });
+          items = shipped;
+        }
+        const issued = new Map(shipped.map((row) => [row.object_id, row]));
+        items = items.map((item) => {
+          const authority = issued.get(item.object_id);
+          if (!authority) return item;
+          return {
+            ...item,
+            owner: authority.owner,
+            title: item.title || authority.title,
+            price_tnight: item.price_tnight ?? authority.price_tnight,
+          };
+        });
+        try {
+          const { annotateCatalog } = await import("@/lib/midnight/dataset-possession.server");
+          const annotated = await annotateCatalog(items);
+          return json({
+            ok: true,
+            revision: "desk-set-5",
+            escrow_pk: annotated.escrow_pk,
+            agent_view: "titles, issuer, price, and hashes — not the reading",
+            items: annotated.items,
+          });
+        } catch {
+          return json({ ok: true, revision: "desk-set-5", items });
         }
       },
       POST: async ({ request }) => {
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) return json({ ok: false, detail: "The mint body could not be read. Nothing was submitted." }, 400);
-        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : "mint";
+        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : body.op === "possess" ? "possess" : body.op === "open" ? "open" : body.op === "relist" ? "relist" : "mint";
+        if (op === "possess" || op === "open" || op === "relist") {
+          const { possessDataset, openDataset, relistDataset } = await import("@/lib/midnight/dataset-possession.server");
+          const shipped = catalog as Item[];
+          const result = op === "possess" ? await possessDataset(shipped, body) : op === "open" ? await openDataset(shipped, body) : await relistDataset(shipped, body);
+          return json(result, result.status);
+        }
         if (op === "transfer") return transfer(body);
         if (op === "list") return listForSale(body);
         try {
