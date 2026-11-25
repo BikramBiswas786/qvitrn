@@ -162,9 +162,9 @@ export function MarketplacePage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 text-foam sm:px-8">
       <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Person 1 · Midnight Preview · not mainnet</p>
-      <h1 className="font-serif text-4xl leading-tight">Data NFT market</h1>
+      <h1 className="font-serif text-4xl leading-tight">Post-quantum encrypted Dataset NFTs</h1>
       <p className="text-base leading-relaxed">
-        Connect the wallet that minted the file. List it for 1, 2, or 3 tNIGHT. A buyer connects their own wallet and pays that amount. The ciphertext stays encrypted. The seller still hands over the key file.
+        Connect the wallet that minted the dataset. List it for 1, 2, or 3 tNIGHT. A buyer connects their own wallet and pays that amount. The ciphertext stays encrypted. The seller still hands over the key file.
       </p>
       <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void connect()}>
         {busy ? "Working…" : "Connect Lace or 1AM"}
@@ -178,7 +178,7 @@ export function MarketplacePage() {
           const ask = item.price_tnight === 1 || item.price_tnight === 2 || item.price_tnight === 3 ? item.price_tnight : null;
           return (
             <article key={item.object_id} className="border border-line p-4 text-sm">
-              <h2 className="font-serif text-2xl">{item.title || "Data NFT"}</h2>
+              <h2 className="font-serif text-2xl">{item.title || "Dataset NFT"}</h2>
               <p className="mt-1 text-mist">{item.kind} · supply {item.supply} · {item.bytes} ciphertext bytes · {ask ? `${ask} tNIGHT` : "not listed"}</p>
               <p className="mt-2 break-all font-mono text-xs">Owner {item.owner}</p>
               <p className="mt-1 break-all font-mono text-xs">SHA-384 {item.commitment}</p>

@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
 async function mint(body: Record<string, unknown>) {
   const owner = typeof body.owner === "string" ? body.owner.trim() : "";
   const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
-  const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "Data NFT";
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "Dataset NFT";
   const kind = body.kind === "SFT" ? "SFT" : "NFT";
   const supply = kind === "SFT" ? Math.min(1_000_000, Math.max(2, Number(body.supply) || 2)) : 1;
   const commitment = typeof body.commitment === "string" ? body.commitment.trim() : "";

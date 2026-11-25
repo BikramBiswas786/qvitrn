@@ -169,9 +169,9 @@ export function DataNftPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 text-foam sm:px-8">
       <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Person 1 · Midnight Preview · not mainnet</p>
-      <h1 className="font-serif text-4xl leading-tight">Mint a data NFT</h1>
+      <h1 className="font-serif text-4xl leading-tight">Post-quantum encrypted Dataset NFTs</h1>
       <p className="text-base leading-relaxed text-foam">
-        Connect your Preview wallet, add a file, and this browser encrypts it before anything is sent. Midnight stores the ciphertext as contract state and a second record that names your address as owner. The key file stays on your machine.
+        Connect your Preview wallet, add a dataset, and this browser encrypts it with AES-256-GCM before anything is sent. ML-DSA-65 signs the mint. Midnight stores the ciphertext and a record that names your address as owner. The key file stays on your machine.
       </p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-mist">
         <li>A post-quantum signature proves the mint. It does not decrypt the file.</li>
