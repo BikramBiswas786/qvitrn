@@ -379,7 +379,7 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
     if (payload && payload.length > 2) {
       const deployed = await Promise.race([
         deployEvidence(opened as never, payload),
-        sleep(70_000).then(() => ({ ok: false as const, detail: "The deploy did not return a receipt in 70 seconds. Check this request before another seal." })),
+        sleep(180_000).then(() => ({ ok: false as const, detail: "The deploy did not return a receipt in 180 seconds. Check this request before another seal." })),
       ]);
       const next = await saveDust(opened.wallet);
       return { ...deployed, ...keepCursor(next, applied), applied, target };
