@@ -91,28 +91,25 @@ async function dbCursor(): Promise<HeldCursor | null> {
   }
 }
 
-function saveDb(snapshot: string | undefined, applied: string) {
+async function saveDb(snapshot: string | undefined, applied: string) {
   if (!snapshot || snapshot.length > 4_500_000 || !process.env.DATABASE_URL?.trim()) return;
-  void (async () => {
-    try {
-      const { getSql } = await import("@/lib/db");
-      const sql = await getSql();
-      const n = Number(applied);
-      const appliedN = Number.isFinite(n) ? Math.trunc(n) : 0;
-      await sql`insert into midnight_dust_cursor (id, cursor, applied) values ('desk', ${snapshot}, ${appliedN})
-        on conflict (id) do update set cursor = excluded.cursor, applied = excluded.applied, updated_at = now()
-        where midnight_dust_cursor.applied <= excluded.applied`;
-    } catch {
-      /* a shared cursor is optional */
-    }
-  })();
+  try {
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    const n = Number(applied);
+    const appliedN = Number.isFinite(n) ? Math.trunc(n) : 0;
+    await sql`insert into midnight_dust_cursor (id, cursor, applied) values ('desk', ${snapshot}, ${appliedN})
+      on conflict (id) do update set cursor = excluded.cursor, applied = excluded.applied, updated_at = now()
+      where midnight_dust_cursor.applied <= excluded.applied`;
+  } catch {
+    /* a shared cursor is optional */
+  }
 }
 
 /** Keep the cursor on the server (process memory and database). Nothing is returned to the client. */
-function keepCursor(snapshot: string | undefined, applied: string): Record<string, never> {
+async function keepCursor(snapshot: string | undefined, applied: string) {
   remember(snapshot, applied);
-  saveDb(snapshot, applied);
-  return {};
+  await saveDb(snapshot, applied);
 }
 
 export async function indexerBlock(): Promise<{ ok: boolean; height?: number; detail: string }> {
@@ -368,11 +365,11 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
     const payable = writing ? treesReady : treesReady || dustTotal(snap) > 0n;
     if (!payable) {
       const next = await saveDust(opened.wallet);
+      await keepCursor(next, applied);
       return {
         ok: false,
         detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`,
         pending: true,
-        ...keepCursor(next, applied),
         applied,
         target,
       };
@@ -384,7 +381,8 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
         sleep(180_000).then(() => ({ ok: false as const, detail: "The deploy did not return a receipt in 180 seconds. Check this request before another seal." })),
       ]);
       const next = await saveDust(opened.wallet);
-      return { ...deployed, ...keepCursor(next, applied), applied, target };
+      await keepCursor(next, applied);
+      return { ...deployed, applied, target };
     }
 
     const addresses = await import("@midnightntwrk/wallet-sdk-address-format");
@@ -415,10 +413,10 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
     })();
     if (!coinsReady) {
       const next = await saveDust(opened.wallet);
+      await keepCursor(next, applied);
       return {
         ok: false,
         detail: `Dust can pay, but no tNIGHT coin is visible yet on ${opened.keystore.getBech32Address().asString()}. Nothing was submitted.`,
-        ...keepCursor(next, applied),
         applied,
         target,
       };
@@ -466,13 +464,14 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
     const next = await saveDust(opened.wallet);
     const hash = (hit?.hash || (/^[0-9a-f]{64}$/.test(bare) ? bare : submitted)).replace(/^0x/i, "");
     if (!/^[0-9a-f]{32,128}$/.test(hash)) {
-      return { ok: false, detail: "Midnight did not return a transaction id.", ...keepCursor(next, applied), applied, target };
+      await keepCursor(next, applied);
+      return { ok: false, detail: "Midnight did not return a transaction id.", applied, target };
     }
+    await keepCursor(next, applied);
     return {
       ok: true,
       hash,
       block: hit?.block?.height,
-      ...keepCursor(next, applied),
       applied,
       target,
       detail: hit
@@ -482,7 +481,8 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
   } catch (error) {
     const next = opened ? await saveDust(opened.wallet) : undefined;
     const message = error instanceof Error ? error.message.slice(0, 400) : "Midnight did not accept the transfer.";
-    return { ok: false, detail: message, ...keepCursor(next, "0") };
+    await keepCursor(next, "0");
+    return { ok: false, detail: message };
   } finally {
     try {
       await opened?.wallet.stop?.();
