@@ -1,5 +1,19 @@
 [
   {
+    "object_id": "a5fc7e04fc3ff230acc4dc7613c0cf2b",
+    "owner": "mn_addr_preview1432rddluel942jfjq5w2aensphlgy6wmjts5k28j0k2kc776w0kq2fey78",
+    "title": "Hold and trade",
+    "kind": "NFT",
+    "supply": 1,
+    "bytes": 0,
+    "commitment": "on the owner record",
+    "pq_alg": "ML-KEM-768+AES-256-GCM",
+    "manifest_tx": "5029ac4107c4b483cf964ccc3223a73d0a1cece7516c07942301ad0c11a15dba",
+    "manifest_url": "https://www.midnightexplorer.com/preview/tx/5029ac4107c4b483cf964ccc3223a73d0a1cece7516c07942301ad0c11a15dba",
+    "price_tnight": 1,
+    "note": "Verified E2E: mint, buy, revoke, relist, buyback, return. Possession rekeyed each transfer."
+  },
+  {
     "object_id": "49799b3d9a25ae1e9f2415d66e8cfcdd",
     "owner": "mn_addr_preview13grkh40pnfs2ngm8592p8t32kfra94rk64p5ph5ar7wewf03x2kqp8tmxz",
     "title": "Harbor gauge",
