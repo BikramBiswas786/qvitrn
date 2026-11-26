@@ -11,6 +11,7 @@ import {
   rewrapSeal,
   sealTo,
   verifyDesk,
+  bindMessage,
 } from "./dataset-seal.mjs";
 
 type CatalogRow = {
@@ -31,6 +32,8 @@ type SealRow = {
   aesCiphertextHex: string;
   plaintextSha384: string;
   possessorDsaPk: string | null;
+  holder: string | null;
+  payTx: string | null;
 };
 
 type Store = {
@@ -88,9 +91,13 @@ async function ensureTables(sql: Awaited<ReturnType<typeof db>>) {
       aes_ciphertext text not null,
       plaintext_sha384 text not null,
       possessor_dsa_pk text,
+      holder text,
+      pay_tx text,
       updated_at timestamptz not null default now()
     )
   `;
+  await sql`alter table midnight_dataset_seal add column if not exists holder text`;
+  await sql`alter table midnight_dataset_seal add column if not exists pay_tx text`;
 }
 
 async function loadStore(catalog: CatalogRow[]): Promise<Store> {
@@ -129,7 +136,9 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
       aes_ciphertext: string;
       plaintext_sha384: string;
       possessor_dsa_pk: string | null;
-    }>`select object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk from midnight_dataset_seal`;
+      holder: string | null;
+      pay_tx: string | null;
+    }>`select object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx from midnight_dataset_seal`;
     const seals = new Map<string, SealRow>();
     for (const row of existing) {
       seals.set(row.object_id, {
@@ -143,6 +152,8 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
         aesCiphertextHex: row.aes_ciphertext,
         plaintextSha384: row.plaintext_sha384,
         possessorDsaPk: row.possessor_dsa_pk,
+        holder: row.holder,
+        payTx: row.pay_tx,
       });
     }
     const pk = hexKey(escrowPk);
@@ -160,13 +171,15 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
         aesCiphertextHex: sealed.aesCiphertextHex,
         plaintextSha384: sealed.plaintextSha384,
         possessorDsaPk: null,
+        holder: null,
+        payTx: null,
       };
       seals.set(item.object_id, row);
       await sql`
         insert into midnight_dataset_seal
-          (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk)
+          (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx)
         values
-          (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk})
+          (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk}, ${row.holder}, ${row.payTx})
         on conflict (object_id) do nothing
       `;
     }
@@ -195,6 +208,8 @@ function memoryStore(catalog: CatalogRow[]): Store {
       aesCiphertextHex: sealed.aesCiphertextHex,
       plaintextSha384: sealed.plaintextSha384,
       possessorDsaPk: null,
+      holder: null,
+      payTx: null,
     });
   }
   const store = { escrowPk: bytesToHex(keys.publicKey), escrowSk: bytesToHex(keys.secretKey), seals };
@@ -216,6 +231,8 @@ async function commit(previousPossessor: string, row: SealRow) {
         aes_ciphertext = ${row.aesCiphertextHex},
         plaintext_sha384 = ${row.plaintextSha384},
         possessor_dsa_pk = ${row.possessorDsaPk},
+        holder = ${row.holder},
+        pay_tx = ${row.payTx},
         updated_at = now()
       where object_id = ${row.objectId}
         and possessor = ${previousPossessor}
@@ -244,6 +261,8 @@ export function publicSeal(row: SealRow, fallbackPrice: number | null) {
     plaintext_sha384: row.plaintextSha384,
     generation: row.generation,
     price_tnight: listed ? askOf(row.price) ?? fallbackPrice : null,
+    holder: listed ? null : row.holder,
+    pay_tx: row.payTx,
   };
 }
 
@@ -276,6 +295,9 @@ export async function possessDataset(catalog: CatalogRow[], body: Record<string,
   const kemPkHex = typeof body.kemPk === "string" ? body.kemPk.trim() : "";
   const dsaPkHex = typeof body.dsaPk === "string" ? body.dsaPk.trim() : "";
   const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const wallet = typeof body.wallet === "string" ? body.wallet.trim() : "";
+  const payRaw = typeof body.payTx === "string" ? body.payTx.replace(/^0x/i, "").trim().toLowerCase() : "";
+  const payTx = /^[0-9a-f]{64}$/.test(payRaw) ? payRaw : "";
   const item = catalog.find((row) => row.object_id === objectId);
   if (!item) return { ok: false as const, status: 404, detail: "That dataset is not on this desk." };
   const kemPk = kemPublicFromHex(kemPkHex);
@@ -290,6 +312,9 @@ export async function possessDataset(catalog: CatalogRow[], body: Record<string,
   }
   if (claimed !== deskId || !verifyDesk(possessMessage(objectId, deskId, kemPkHex), sig, dsaPkHex)) {
     return { ok: false as const, status: 400, detail: "The desk signature did not verify. Possession was not moved." };
+  }
+  if (!wallet.startsWith("mn_addr_preview") || !payTx) {
+    return { ok: false as const, status: 400, detail: "Connect a Preview wallet and pay the listed tNIGHT first. Nothing was moved." };
   }
   const store = await loadStore(catalog);
   const current = store.seals.get(objectId);
@@ -314,6 +339,8 @@ export async function possessDataset(catalog: CatalogRow[], body: Record<string,
     aesCiphertextHex: next.aesCiphertextHex,
     plaintextSha384: next.plaintextSha384,
     possessorDsaPk: dsaPkHex,
+    holder: wallet,
+    payTx,
   };
   if (!(await commit("escrow", row))) {
     return { ok: false as const, status: 409, detail: "This dataset just left escrow. Possession was not moved." };
@@ -325,7 +352,9 @@ export async function possessDataset(catalog: CatalogRow[], body: Record<string,
     possessor: row.possessor,
     generation: row.generation,
     wrap: wrapPayload(row),
-    detail: "The minting authority still issues this dataset. A new opening key was sealed to this desk. The escrow copy is gone.",
+    holder: wallet,
+    pay_tx: payTx,
+    detail: `Paid on Preview (${payTx}). The seal is now held by ${wallet}. The previous opening key is void.`,
   };
 }
 
@@ -386,6 +415,8 @@ export async function relistDataset(catalog: CatalogRow[], body: Record<string, 
     aesCiphertextHex: next.aesCiphertextHex,
     plaintextSha384: next.plaintextSha384,
     possessorDsaPk: null,
+    holder: null,
+    payTx: current.payTx,
   };
   if (!(await commit(deskId, row))) {
     return { ok: false as const, status: 409, detail: "The listing did not stick. Your desk still holds the previous key." };
@@ -398,4 +429,38 @@ export async function relistDataset(catalog: CatalogRow[], body: Record<string, 
     generation: row.generation,
     detail: `Listed again for ${price} tNIGHT. Your opening key no longer works. The minting authority is still the issuer.`,
   };
+}
+
+export async function bindHolder(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const wallet = typeof body.wallet === "string" ? body.wallet.trim() : "";
+  const dsaPkHex = typeof body.dsaPk === "string" ? body.dsaPk.trim() : "";
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  if (!wallet.startsWith("mn_addr_preview") || !/^desk_[0-9a-f]{32}$/.test(deskId)) {
+    return { ok: false as const, status: 400, detail: "Connect a Preview wallet first." };
+  }
+  let claimed = "";
+  try {
+    claimed = deskIdFromPublicKey(hexToBytes(dsaPkHex));
+  } catch {
+    claimed = "";
+  }
+  if (claimed !== deskId || !verifyDesk(bindMessage(deskId, wallet), sig, dsaPkHex)) {
+    return { ok: false as const, status: 400, detail: "The wallet bind signature did not verify." };
+  }
+  const store = await loadStore(catalog);
+  let bound = 0;
+  for (const row of store.seals.values()) {
+    if (row.possessor !== deskId || !row.possessorDsaPk) continue;
+    if (!verifyDesk(bindMessage(deskId, wallet), sig, row.possessorDsaPk)) continue;
+    row.holder = wallet;
+    bound += 1;
+    try {
+      const sql = await db();
+      await sql`update midnight_dataset_seal set holder = ${wallet}, updated_at = now() where object_id = ${row.objectId} and possessor = ${deskId}`;
+    } catch {
+      /* memory store already updated */
+    }
+  }
+  return { ok: true as const, status: 200, holder: wallet, bound, detail: bound ? `${bound} holding${bound === 1 ? "" : "s"} now show under this wallet.` : "This wallet holds nothing yet. Buy from the market." };
 }

@@ -68,6 +68,10 @@ export function openMessage(objectId, deskId) {
   return `qv-open@1\n${objectId}\n${deskId}`;
 }
 
+export function bindMessage(deskId, wallet) {
+  return `qv-bind-wallet@1\n${deskId}\n${wallet}`;
+}
+
 export function relistMessage(objectId, deskId, price, seal) {
   return `qv-relist@1\n${objectId}\n${deskId}\n${price}\n${seal.plaintextSha384}\n${seal.kemCiphertextHex}\n${seal.aesNonceHex}\n${seal.aesCiphertextHex}`;
 }

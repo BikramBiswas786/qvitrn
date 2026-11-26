@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
+import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import {
+  bindMessage,
   generateDeskKeys,
   kemPublicFromHex,
   kemSecretFromHex,
@@ -31,6 +33,8 @@ type Item = {
   generation?: number;
   pq_seal?: string;
   note?: string;
+  holder?: string | null;
+  pay_tx?: string | null;
 };
 
 type Desk = {
@@ -63,6 +67,7 @@ type Wrap = {
 };
 
 const SESSION_KEY = "qv-desk-session-v1";
+const WALLET_KEYS = "qv-wallet-desk-v1";
 const NATIVE = "0000000000000000000000000000000000000000000000000000000000000000";
 let walletSession: { api: Connected; address: string } | null = null;
 
@@ -100,6 +105,29 @@ function loadDesk() {
   }
 }
 
+function walletMap(): Record<string, Desk> {
+  try {
+    const raw = localStorage.getItem(WALLET_KEYS);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, Desk>) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function deskForWallet(address: string) {
+  const hit = walletMap()[address];
+  if (!hit?.deskId?.startsWith("desk_") || !hit.kemSk || !hit.dsaSk) return null;
+  return hit;
+}
+
+function saveDeskForWallet(address: string, desk: Desk) {
+  const map = walletMap();
+  map[address] = desk;
+  localStorage.setItem(WALLET_KEYS, JSON.stringify(map));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(desk));
+}
+
 function downloadSeal(item: Item, wrap: Wrap, desk: Desk) {
   const blob = new Blob(
     [
@@ -133,7 +161,6 @@ function downloadSeal(item: Item, wrap: Wrap, desk: Desk) {
 export function MarketplacePage() {
   const [items, setItems] = useState<Item[]>([]);
   const [desk, setDesk] = useState<Desk | null>(null);
-  const [name, setName] = useState("");
   const [wallet, setWallet] = useState("");
   const [escrowPk, setEscrowPk] = useState("");
   const [note, setNote] = useState("Log in once. Attach a Preview wallet. Buy, open, download, or list from your portfolio.");
@@ -141,6 +168,9 @@ export function MarketplacePage() {
   const [readings, setReadings] = useState<Record<string, string>>({});
   const [lastPay, setLastPay] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<"market" | "portfolio">("market");
+  const [picked, setPicked] = useState("");
+  const [history, setHistory] = useState<Array<{ hash: string; block: number | null }>>([]);
+  const [historyNote, setHistoryNote] = useState("");
 
   async function load() {
     const sent = await fetch("/api/midnight/data-nft");
@@ -155,24 +185,6 @@ export function MarketplacePage() {
     void load();
   }, []);
 
-  function enter() {
-    setBusy(true);
-    setNote("Cutting a post-quantum desk key in this browser…");
-    window.setTimeout(() => {
-      try {
-        const keys = generateDeskKeys();
-        const next = { name: name.trim().slice(0, 40) || "Desk", ...keys };
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
-        setDesk(next);
-        setNote("Logged in. Attach a Midnight Preview wallet to pay with tNIGHT and see your profile.");
-      } catch (cause) {
-        setNote(cause instanceof Error ? cause.message : "The desk key was not cut.");
-      } finally {
-        setBusy(false);
-      }
-    }, 40);
-  }
-
   function leave() {
     sessionStorage.removeItem(SESSION_KEY);
     setDesk(null);
@@ -186,7 +198,7 @@ export function MarketplacePage() {
     const found = classifyWallets((window as unknown as { midnight?: Record<string, Found> }).midnight);
     const first = found.compatible[0] as Found | undefined;
     if (!first) {
-      setNote("No Lace or 1AM extension. Install one, switch to Midnight Preview, then attach. You can still open a held reading without paying.");
+      setNote("No Lace or 1AM extension on Midnight Preview. Install one, then connect. Holdings follow that address.");
       return;
     }
     setBusy(true);
@@ -199,13 +211,28 @@ export function MarketplacePage() {
       }
       const owner = readAddress(await api.getUnshieldedAddress?.());
       if (!owner.startsWith("mn_addr_preview")) {
-        setNote("The wallet did not return a Preview address. Switch the wallet to Midnight Preview and try again.");
+        setNote("The wallet did not return a Preview address. Switch it to Midnight Preview and connect again.");
         return;
       }
+      const bound = deskForWallet(owner) || loadDesk() || { name: short(owner), ...generateDeskKeys() };
+      saveDeskForWallet(owner, bound);
       walletSession = { api, address: owner };
+      setDesk(bound);
       setWallet(owner);
-      setNote("Wallet attached. Your profile is this address. Buys pay the listed tNIGHT on-chain, then rekey the seal to this desk.");
       setTab("portfolio");
+      setNote("Connected. Portfolio and opening key are for this address on this device.");
+      const sig = signDesk(bindMessage(bound.deskId, owner), bound.dsaSk);
+      const sent = await fetch("/api/midnight/data-nft", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ op: "bind", deskId: bound.deskId, wallet: owner, dsaPk: bound.dsaPk, sig }),
+      });
+      const body = (await sent.json()) as { detail?: string };
+      if (body.detail) setNote(body.detail);
+      await load();
+      const recent = await readRecentTxs(owner);
+      setHistory(recent.txs || []);
+      setHistoryNote(recent.detail || "");
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The wallet did not connect.");
     } finally {
@@ -223,8 +250,8 @@ export function MarketplacePage() {
   }
 
   async function buy(item: Item) {
-    if (!desk) {
-      setNote("Log in once at the top. You do not connect on each dataset.");
+    if (!desk || !wallet || !walletSession) {
+      setNote("Connect a Preview wallet first. A buy pays tNIGHT from that address, then the NFT shows in that wallet’s portfolio.");
       return;
     }
     const price = item.price_tnight;
@@ -235,23 +262,24 @@ export function MarketplacePage() {
     }
     setBusy(true);
     try {
-      let payTx = "";
       const issuer = item.issuer || item.owner;
-      if (walletSession && wallet) {
-        if (typeof walletSession.api.makeTransfer !== "function" || typeof walletSession.api.submitTransaction !== "function") {
-          setNote("This wallet cannot send tNIGHT. The reading was not moved.");
-          return;
-        }
-        const made = await walletSession.api.makeTransfer(
-          [{ kind: "unshielded", type: NATIVE, value: BigInt(ask), recipient: issuer }],
-          { payFees: true },
-        );
-        const txPayload = typeof made === "string" ? made : made?.tx || "";
-        if (!txPayload) {
-          setNote("The wallet returned no payment. The reading was not moved.");
-          return;
-        }
-        payTx = txHash(await walletSession.api.submitTransaction(txPayload));
+      if (typeof walletSession.api.makeTransfer !== "function" || typeof walletSession.api.submitTransaction !== "function") {
+        setNote("This wallet cannot send tNIGHT. Nothing was moved.");
+        return;
+      }
+      const made = await walletSession.api.makeTransfer(
+        [{ kind: "unshielded", type: NATIVE, value: BigInt(ask) * 1_000_000n, recipient: issuer }],
+        { payFees: true },
+      );
+      const txPayload = typeof made === "string" ? made : made?.tx || "";
+      if (!txPayload) {
+        setNote("The wallet returned no payment. The reading was not moved.");
+        return;
+      }
+      const payTx = txHash(await walletSession.api.submitTransaction(txPayload));
+      if (!/^[0-9a-f]{64}$/i.test(payTx)) {
+        setNote("The wallet did not return a Preview transaction hash. Possession was not moved.");
+        return;
       }
       const sig = signDesk(possessMessage(item.object_id, desk.deskId, desk.kemPk), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
@@ -265,6 +293,7 @@ export function MarketplacePage() {
           dsaPk: desk.dsaPk,
           sig,
           payTx,
+          wallet,
         }),
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
@@ -273,10 +302,14 @@ export function MarketplacePage() {
         return;
       }
       reveal(item.object_id, body.wrap);
-      if (payTx) setLastPay((current) => ({ ...current, [item.object_id]: payTx }));
-      setNote(payTx ? `Bought. Payment tx ${payTx}. The previous opening key is void. See your portfolio.` : `${body.detail} No wallet was attached, so no tNIGHT moved.`);
+      setLastPay((current) => ({ ...current, [item.object_id]: payTx }));
+      setPicked(item.object_id);
+      setNote(`Bought by ${short(wallet)}. Payment ${payTx}. Open or download it from Portfolio.`);
       setTab("portfolio");
       await load();
+      const recent = await readRecentTxs(wallet);
+      setHistory(recent.txs || []);
+      setHistoryNote(recent.detail || "");
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The buy did not finish.");
     } finally {
@@ -389,8 +422,9 @@ export function MarketplacePage() {
     }
   }
 
-  const held = items.filter((item) => desk && item.possessor === desk.deskId);
-  const listed = items.filter((item) => item.possessor === "escrow" || item.possession === "escrow");
+  const mineOf = (item: Item) => Boolean(wallet && desk && (item.holder === wallet || item.possessor === desk.deskId));
+  const held = items.filter(mineOf);
+  const listed = items.filter((item) => (item.possessor === "escrow" || item.possession === "escrow") && !mineOf(item));
   const visible = tab === "portfolio" ? held : listed;
 
   return (
@@ -401,11 +435,10 @@ export function MarketplacePage() {
       <section className="border border-line p-4 text-sm leading-relaxed">
         <h2 className="font-serif text-xl">How to use this page</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>Log in once. That cuts an ML-KEM-768 + ML-DSA-65 desk key that stays in this browser.</li>
-          <li>Attach a Midnight Preview wallet (Lace or 1AM). Your profile is that address.</li>
-          <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The seal is rekeyed to your desk. The previous key cannot open it.</li>
-          <li>Open for use, or download the sealed package and open it offline with your desk key.</li>
-          <li>List it again from your portfolio for 1, 2, or 3 tNIGHT. Your key is voided until someone buys it back.</li>
+          <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
+          <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
+          <li>Open Portfolio. Tap the NFT. Read it here, or download the sealed file.</li>
+          <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
           Midnight wallets do not natively display these contract-cell datasets. Your portfolio on this page is the holding view. Every owner record and payment is a real Preview transaction.{" "}
@@ -414,40 +447,39 @@ export function MarketplacePage() {
       </section>
 
       <section className="border border-line p-4">
-        <h2 className="font-serif text-xl">Your profile</h2>
-        {desk ? (
+        <h2 className="font-serif text-xl">Wallet profile</h2>
+        {wallet ? (
           <div className="mt-3 flex flex-col gap-3">
-            <p className="text-sm">Logged in as {desk.name}. Opening key stays in this tab until you log out.</p>
-            <p className="break-all font-mono text-xs text-mist">{desk.deskId}</p>
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void connectWallet()}>
-                {wallet ? "Wallet attached" : "Attach Preview wallet"}
-              </button>
-              <button type="button" className="min-h-11 rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={leave}>
-                Log out
-              </button>
+            <p className="font-mono text-xs text-copper">This portfolio is only for the connected address</p>
+            <p className="break-all font-mono text-xs">{wallet}</p>
+            <a className="text-xs text-[#ffb072] underline" href={`https://www.midnightexplorer.com/preview/address/${wallet}`} target="_blank" rel="noreferrer">
+              Address on explorer
+            </a>
+            <p className="text-sm">Holdings: {held.length}. Tap a holding to read it, download the seal, or list it.</p>
+            <div>
+              <p className="font-mono text-xs text-copper">Recent Preview transactions</p>
+              {history.length === 0 ? <p className="mt-1 text-xs text-mist">{historyNote || "No recent unshielded transactions listed yet."}</p> : (
+                <ul className="mt-1 flex flex-col gap-1">
+                  {history.map((tx) => (
+                    <li key={tx.hash}>
+                      <a className="break-all font-mono text-xs text-[#ffb072] underline" href={`https://www.midnightexplorer.com/preview/tx/${tx.hash}`} target="_blank" rel="noreferrer">
+                        {tx.hash}{tx.block ? ` · block ${tx.block}` : ""}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-            {wallet ? (
-              <div className="rounded-md border border-line p-3">
-                <p className="font-mono text-xs text-copper">Profile · Preview address</p>
-                <p className="mt-1 break-all font-mono text-xs">{wallet}</p>
-                <a className="mt-1 inline-block text-xs text-[#ffb072] underline" href={`https://www.midnightexplorer.com/preview/address/${wallet}`} target="_blank" rel="noreferrer">
-                  View on explorer
-                </a>
-                <p className="mt-2 text-xs text-mist">Holdings appear in the Portfolio tab. Buys from this address move tNIGHT and rekey the seal.</p>
-              </div>
-            ) : (
-              <p className="text-sm text-mist">No wallet attached. You can open a held reading, but a buy will not move tNIGHT.</p>
-            )}
+            <button type="button" className="min-h-11 w-fit rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={leave}>
+              Disconnect this page
+            </button>
           </div>
         ) : (
           <div className="mt-3 flex flex-col gap-3">
-            <label className="text-sm" htmlFor="desk-name">Name on this desk</label>
-            <input id="desk-name" className="min-h-11 border border-line bg-transparent px-3 py-2 text-base" value={name} maxLength={40} placeholder="Your name" onChange={(event) => setName(event.target.value)} />
-            <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={enter}>
-              {busy ? "Working…" : "Log in to this page"}
+            <p className="text-sm">Connect Lace or 1AM on Midnight Preview. Portfolio, payment history, and the opening key follow that address on this device.</p>
+            <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void connectWallet()}>
+              {busy ? "Connecting…" : "Connect Preview wallet"}
             </button>
-            <p className="text-sm text-mist">One login. Then attach a wallet and trade any listing.</p>
           </div>
         )}
       </section>
@@ -466,67 +498,73 @@ export function MarketplacePage() {
       <div className="flex flex-col gap-4">
         {visible.length === 0 ? (
           <p className="text-sm text-mist">
-            {tab === "portfolio" ? "Nothing in this desk yet. Buy a listing from the Market tab." : "No listings right now."}
+            {tab === "portfolio" ? (wallet ? "This address holds nothing yet. Buy from Market. After the payment confirms, the NFT appears here." : "Connect a Preview wallet. Portfolio lists only what that address bought.") : "No listings right now."}
             {" "}
             <Link className="text-[#ffb072] underline" to="/midnight/data-nft">Mint one</Link>.
           </p>
         ) : null}
         {visible.map((item) => {
           const ask = item.price_tnight === 1 || item.price_tnight === 2 || item.price_tnight === 3 ? item.price_tnight : null;
-          const mine = Boolean(desk && item.possessor === desk.deskId);
+          const mine = mineOf(item);
           const listedItem = item.possessor === "escrow" || item.possession === "escrow";
           const issuer = item.issuer || item.owner;
           const reading = readings[item.object_id];
-          const pay = lastPay[item.object_id];
+          const pay = lastPay[item.object_id] || item.pay_tx || "";
+          const openCard = picked === item.object_id;
           return (
             <article key={item.object_id} className="border border-line p-4 text-sm">
-              <h2 className="font-serif text-2xl">{item.title || "Dataset NFT"}</h2>
-              <p className="mt-1 text-mist">{item.kind} · supply {item.supply} · {ask ? `${ask} tNIGHT` : "held"} · {item.pq_seal || "ML-KEM-768+AES-256-GCM"}</p>
-              <p className="mt-2 break-all font-mono text-xs">Issuer {short(issuer)}</p>
-              <p className="mt-1 break-all font-mono text-xs">{mine ? "Possession: your desk" : listedItem ? "Possession: escrow" : `Possession: ${short(item.possessor || "other")}`}</p>
-              <p className="mt-1 break-all font-mono text-xs">Reading SHA-384 {item.plaintext_sha384 || item.commitment}</p>
-              {item.note ? <p className="mt-1 text-xs text-mist">{item.note}</p> : null}
-              <div className="mt-2 flex flex-col gap-1">
-                {item.manifest_url ? (
-                  <a className="text-[#ffb072] underline" href={item.manifest_url} target="_blank" rel="noreferrer">
-                    Owner record {item.manifest_tx ? short(item.manifest_tx) : ""}
-                  </a>
-                ) : null}
-                {pay ? (
-                  <a className="text-[#ffb072] underline" href={`https://www.midnightexplorer.com/preview/tx/${pay}`} target="_blank" rel="noreferrer">
-                    Your payment {short(pay)}
-                  </a>
-                ) : null}
-              </div>
-              {reading ? <pre className="mt-3 overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{reading}</pre> : null}
-              {mine ? (
+              <button type="button" className="w-full text-left" onClick={() => setPicked(openCard ? "" : item.object_id)}>
+                <h2 className="font-serif text-2xl">{item.title || "Dataset NFT"}</h2>
+                <p className="mt-1 text-mist">{item.kind} · supply {item.supply} · {ask ? `${ask} tNIGHT` : "held"} · {item.pq_seal || "ML-KEM-768+AES-256-GCM"}</p>
+                <p className="mt-2 break-all font-mono text-xs">{mine ? `Held by ${short(wallet)}` : listedItem ? "Listed · escrow" : `Held by ${short(item.holder || item.possessor || "other")}`}</p>
+                <p className="mt-1 text-xs text-[#ffb072]">{mine ? (openCard ? "Close" : "Tap to read, download, or list") : listedItem ? (openCard ? "Close" : "Tap to buy") : ""}</p>
+              </button>
+              {openCard ? (
                 <div className="mt-3 flex flex-col gap-2">
-                  <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40 sm:w-fit" disabled={busy} onClick={() => void openHeld(item)}>
-                    Open for use
-                  </button>
-                  <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40 sm:w-fit" disabled={busy} onClick={() => void downloadHeld(item)}>
-                    Download sealed package
-                  </button>
-                  <p className="text-xs text-mist">List for sale (your key is voided):</p>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                    {([1, 2, 3] as const).map((price) => (
-                      <button key={price} type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40 sm:w-auto" disabled={busy} onClick={() => void trade(item, price)}>
-                        List for {price} tNIGHT
+                  <p className="break-all font-mono text-xs">Issuer {short(issuer)}</p>
+                  <p className="break-all font-mono text-xs">Reading SHA-384 {item.plaintext_sha384 || item.commitment}</p>
+                  {item.manifest_url ? (
+                    <a className="text-[#ffb072] underline" href={item.manifest_url} target="_blank" rel="noreferrer">
+                      Owner record {item.manifest_tx ? short(item.manifest_tx) : ""}
+                    </a>
+                  ) : null}
+                  {pay ? (
+                    <a className="break-all text-[#ffb072] underline" href={`https://www.midnightexplorer.com/preview/tx/${pay}`} target="_blank" rel="noreferrer">
+                      Payment {pay}
+                    </a>
+                  ) : null}
+                  {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{reading}</pre> : null}
+                  {mine ? (
+                    <>
+                      <p className="text-xs text-mist">You hold this. Read shows the plaintext in this browser. Download saves the sealed file. Only the key saved for this wallet on this device can open it.</p>
+                      <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
+                        Read this NFT
                       </button>
-                    ))}
-                  </div>
+                      <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void downloadHeld(item)}>
+                        Download sealed file
+                      </button>
+                      <p className="text-xs text-mist">List for sale. Your key stops opening it.</p>
+                      {([1, 2, 3] as const).map((price) => (
+                        <button key={price} type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void trade(item, price)}>
+                          List for {price} tNIGHT
+                        </button>
+                      ))}
+                    </>
+                  ) : listedItem && ask ? (
+                    wallet ? (
+                      <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void buy(item)}>
+                        Pay {ask} tNIGHT and take possession
+                      </button>
+                    ) : (
+                      <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]" disabled={busy} onClick={() => void connectWallet()}>
+                        Connect wallet to buy
+                      </button>
+                    )
+                  ) : (
+                    <p className="text-xs text-mist">Held by another wallet. The reading is not on this page.</p>
+                  )}
                 </div>
-              ) : listedItem && ask ? (
-                desk ? (
-                  <button type="button" className="mt-3 min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40 sm:w-fit" disabled={busy} onClick={() => void buy(item)}>
-                    Buy for use · {ask} tNIGHT
-                  </button>
-                ) : (
-                  <p className="mt-3 text-xs text-mist">Log in above to buy this listing.</p>
-                )
-              ) : (
-                <p className="mt-3 text-xs text-mist">Held by another desk. The reading is not on this page.</p>
-              )}
+              ) : null}
             </article>
           );
         })}

@@ -89,3 +89,56 @@ export function readUnshielded(address) {
     socket.addEventListener("error", () => finish({ ok: false, detail: "The Preview indexer could not be reached from this browser. Nothing was changed." }));
   });
 }
+
+/** Last few unshielded txs the Preview indexer lists for one address. */
+export function readRecentTxs(address) {
+  const clean = String(address || "").trim();
+  if (!/^mn_addr_preview1[0-9a-z]+$/.test(clean) || clean.length > 120) {
+    return Promise.resolve({ ok: false, txs: [], detail: "That is not a Preview address." });
+  }
+  return new Promise((resolve) => {
+    const txs = [];
+    const seen = new Set();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      try { socket.close(); } catch { /* closed */ }
+      resolve({
+        ok: true,
+        txs: txs.slice(0, 8),
+        detail: txs.length ? `${txs.length} recent Preview transaction${txs.length === 1 ? "" : "s"}.` : "The indexer listed no recent unshielded transactions for this address.",
+      });
+    };
+    const socket = new WebSocket(WS, "graphql-transport-ws");
+    const timer = window.setTimeout(finish, 6000);
+    socket.addEventListener("open", () => {
+      socket.send(JSON.stringify({ type: "connection_init", payload: {} }));
+    });
+    socket.addEventListener("message", (event) => {
+      let msg;
+      try { msg = JSON.parse(String(event.data)); } catch { return; }
+      if (msg.type === "connection_ack") {
+        socket.send(JSON.stringify({ id: "1", type: "subscribe", payload: { query: QUERY, variables: { address: clean } } }));
+        return;
+      }
+      if (msg.type === "error") {
+        finish();
+        return;
+      }
+      const row = msg.payload?.data?.unshieldedTransactions;
+      if (row?.__typename === "UnshieldedTransaction") {
+        const hash = String(row.transaction?.hash || "").replace(/^0x/i, "");
+        if (hash && !seen.has(hash)) {
+          seen.add(hash);
+          txs.push({ hash, block: row.transaction?.block?.height ?? null });
+        }
+      }
+      if (row?.__typename === "UnshieldedTransactionsProgress" && (row.highestTransactionId === 0 || txs.length > 0)) {
+        window.setTimeout(finish, 400);
+      }
+    });
+    socket.addEventListener("error", () => finish());
+  });
+}
