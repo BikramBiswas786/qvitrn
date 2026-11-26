@@ -117,9 +117,6 @@ function downloadOriginal(reading: string) {
   URL.revokeObjectURL(href);
   return true;
 }
-  if (!addr || addr.length < 16) return addr;
-  return `${addr.slice(0, 10)}…${addr.slice(-6)}`;
-}
 
 function loadDesk() {
   try {
