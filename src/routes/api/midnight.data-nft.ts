@@ -6,8 +6,8 @@ import catalog from "@/lib/midnight/dataset-catalog.json";
 
 export const config = { maxDuration: 300 };
 
-const CELL_RAW = 3500;
-const MAX_CELLS = 6;
+const CELL_RAW = 6600;
+const MAX_CELLS = 12;
 
 type Item = {
   object_id: string;
@@ -228,7 +228,7 @@ async function mint(body: Record<string, unknown>) {
     manifestUrl,
     manifestAddress: ownerCell.address,
     cells,
-    detail: "Ciphertext cells and the owner record are Midnight Preview contract state. The key file was not sent. A signature does not decrypt the file.",
+    detail: "Each ciphertext chunk is a Midnight Preview contract cell. The desk stored the transaction hashes only, not the file. The key file was not sent.",
   });
 }
 

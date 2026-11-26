@@ -337,7 +337,7 @@ export async function previewDeployDataCell(payload: string): Promise<TransferRe
 
 /** One wallet session for every cell of one mint, so the dust catch-up is not repeated. */
 export async function previewDeployDataSet(payloads: string[]): Promise<{ ok: boolean; detail: string; results: TransferResult[] }> {
-  if (payloads.length < 1 || payloads.length > 7) return { ok: false, detail: "A dataset mint is 1 to 7 cells. Nothing was submitted.", results: [] };
+  if (payloads.length < 1 || payloads.length > 13) return { ok: false, detail: "A dataset mint is 1 to 13 cells. Nothing was submitted.", results: [] };
   if (payloads.some((payload) => payload.length < 3 || payload.length > 9000)) {
     return { ok: false, detail: "A data-NFT cell must be 3 to 9000 bytes. Nothing was submitted.", results: [] };
   }

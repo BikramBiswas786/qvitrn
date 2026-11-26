@@ -6,8 +6,8 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
 
-const CELL = 3500;
-const MAX_CELLS = 6;
+const CELL = 6600;
+const MAX_CELLS = 12;
 
 type Found = {
   name?: string;
@@ -101,12 +101,12 @@ export function DataNftPage() {
     try {
       const plain = new Uint8Array(await file.arrayBuffer());
       if (plain.length < 1) throw new Error("The file is empty.");
-      if (plain.length > CELL * MAX_CELLS) {
-        throw new Error(`This desk writes at most ${CELL * MAX_CELLS} ciphertext bytes (${MAX_CELLS} cells). A larger file is refused instead of storing a hash and calling it the file.`);
-      }
       const dek = randomBytes(32);
       const nonce = randomBytes(12);
       const ciphertext = gcm(dek, nonce).encrypt(plain);
+      if (ciphertext.length > CELL * MAX_CELLS) {
+        throw new Error(`Midnight Preview accepts at most ${MAX_CELLS} cells of ${CELL} ciphertext bytes (${CELL * MAX_CELLS} bytes). This file encrypts to ${ciphertext.length} bytes. It was not kept on the desk.`);
+      }
       const count = Math.ceil(ciphertext.length / CELL);
       const chunks: string[] = [];
       for (let index = 0; index < count; index += 1) chunks.push(b64(ciphertext.subarray(index * CELL, index * CELL + CELL)));
@@ -171,13 +171,13 @@ export function DataNftPage() {
       <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Person 1 · Midnight Preview · not mainnet</p>
       <h1 className="font-serif text-4xl leading-tight">Post-quantum encrypted Dataset NFTs</h1>
       <p className="text-base leading-relaxed text-foam">
-        Connect your Preview wallet, add a dataset, and this browser encrypts it with AES-256-GCM before anything is sent. ML-DSA-65 signs the mint. Midnight stores the ciphertext and a record that names your address as owner. The key file stays on your machine.
+        Connect your Preview wallet and add a file. This browser encrypts it, then each chunk is written as Midnight Preview contract state. The desk does not keep the file. It keeps the transaction hashes. The key file stays on your machine.
       </p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-mist">
         <li>A post-quantum signature proves the mint. It does not decrypt the file.</li>
         <li>Ciphertext on the chain can be copied. Copying it does not reveal the document while the key file stays off the chain.</li>
         <li>An AI that only reads the chain reads ciphertext, not the document. A stolen key file or a photo of the open document is outside what the chain can stop.</li>
-        <li>This desk writes at most {MAX_CELLS} cells ({CELL * MAX_CELLS} ciphertext bytes). A larger file is refused.</li>
+        <li>The file bytes are the on-chain cells. A larger file than {MAX_CELLS} × {CELL} ciphertext bytes ({CELL * MAX_CELLS} bytes) is refused. It is not saved on the desk instead.</li>
       </ul>
 
       <section className="border border-line p-4">
