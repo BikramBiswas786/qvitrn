@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
-import { openSeal, rewrapSeal, sealTo } from "./dataset-seal.mjs";
+import { openSeal, rewrapSeal, sealTo, holdMessage, signDesk, verifyDesk, generateDeskKeys } from "./dataset-seal.mjs";
 
 test("a new wrap opens for the buyer and the previous key fails", () => {
   const objectId = "a".repeat(32);
@@ -22,4 +22,12 @@ test("the public seal has no reading", () => {
   const packed = JSON.stringify(seal);
   assert.equal(packed.includes("secret reading"), false);
   assert.ok(seal.plaintextSha384.length === 96);
+});
+
+test("a hold signature names the owner and the payment", () => {
+  const desk = generateDeskKeys();
+  const message = holdMessage("c".repeat(32), "mn_addr_preview1example", desk.deskId, "ab".repeat(48), "cd".repeat(32));
+  const sig = signDesk(message, desk.dsaSk);
+  assert.equal(verifyDesk(message, sig, desk.dsaPk), true);
+  assert.equal(verifyDesk(message + "\nextra", sig, desk.dsaPk), false);
 });

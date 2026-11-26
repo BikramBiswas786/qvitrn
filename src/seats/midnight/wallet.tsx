@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
+import { classifyWallets, connectionDecision, explainConnectError } from "@/lib/midnight/connector.mjs";
 import { BIND_HASH_CELL, COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
@@ -267,7 +267,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     setRejected(found.rejected as Found[]);
     const first = (found.compatible as Found[])[0];
     if (!first) {
-      setNote("No Lace or 1AM extension was found. Install one on desktop Chrome or Edge, switch it to Midnight Preview, reload this page, then press Connect again. This site never asks for the recovery phrase.");
+      setNote("No Lace or 1AM wallet was found. On a phone, open this page inside the 1AM browser. On a computer, install Lace or 1AM, switch it to Midnight Preview, reload, and press Connect again. This site never asks for the recovery phrase.");
       return;
     }
     await connect(first);
@@ -278,24 +278,28 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     setSigned("");
     try {
       const api = await wallet.connect("preview");
-      if (typeof api.getConnectionStatus !== "function") {
-        setNote("This wallet has no getConnectionStatus, so Preview cannot be confirmed. The session was not stored. Update Lace or 1AM and try again.");
-        return;
+      let status: { status?: string; networkId?: string } | undefined;
+      if (typeof api.getConnectionStatus === "function") {
+        try {
+          status = await api.getConnectionStatus();
+        } catch {
+          status = undefined;
+        }
       }
-      const status = await api.getConnectionStatus();
-      const decision = connectionDecision(status);
+      const next = await readView(api, wallet, "preview");
+      const decision = connectionDecision(status, next.unshielded);
       if (!decision.ok) {
         setNote(decision.reason);
         return;
       }
-      const next = await readView(api, wallet, "preview");
       const proving = provingDecision({ hasWalletProver: next.walletProver, proofServerUrl: readProofServerUrl() });
       kept = { api, view: next };
       setView(next);
       setProvingLine(proving.line);
+      if (decision.reason) setNote(decision.reason);
       void pollAnchorGate();
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The wallet did not connect. If no popup appeared, allow popups for this site and press Connect again from this button.");
+      setNote(explainConnectError(cause));
     } finally {
       setBusy("");
     }
@@ -314,18 +318,28 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     if (!kept) return;
     setBusy("refresh");
     try {
-      const status = await kept.api.getConnectionStatus?.();
-      const decision = connectionDecision(status);
-      if (!decision.ok) {
-        kept = null;
-        setView(null);
-        setNote(decision.reason);
-        window.dispatchEvent(new Event("qvitrn-midnight-wallet"));
-        return;
+      let status: { status?: string; networkId?: string } | undefined;
+      try {
+        status = await kept.api.getConnectionStatus?.();
+      } catch {
+        status = undefined;
       }
       const next = await readView(kept.api, { name: kept.view.label, rdns: kept.view.rdns, apiVersion: kept.view.apiVersion, connect: async () => kept!.api }, "preview");
+      const decision = connectionDecision(status, next.unshielded || kept.view.unshielded);
+      if (!decision.ok) {
+        if (status?.networkId && status.networkId !== "preview") {
+          kept = null;
+          setView(null);
+          setNote(decision.reason);
+          window.dispatchEvent(new Event("qvitrn-midnight-wallet"));
+          return;
+        }
+        setNote(decision.reason);
+        return;
+      }
       kept = { api: kept.api, view: next };
       setView(next);
+      if (decision.reason) setNote(decision.reason);
       void pollAnchorGate();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The wallet did not refresh.");
@@ -399,7 +413,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
         </div>
       ) : (
         <div className="mt-3">
-          <p className="text-sm" data-testid="wallet-extension-line">No extension is injected. Anchor and a transfer need Lace or 1AM on desktop Chrome or Edge. A phone cannot send them. This site never spends the operator wallet for you.</p>
+          <p className="text-sm" data-testid="wallet-extension-line">No extension is injected yet. On a phone, open this page in the 1AM app browser. On a computer, use Lace or 1AM on Chrome or Edge. This site never asks for the recovery phrase.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 border border-ink px-2 py-1 font-mono text-[11px]" disabled={busy !== ""} onClick={() => void connectNow()} data-testid="midnight-connect">
               {busy ? "Connecting…" : "Connect Lace or 1AM"}
@@ -427,7 +441,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
       <p className="mt-2 text-sm">
         Fund tNIGHT at <a className="underline" href={FAUCET} target="_blank" rel="noreferrer">the Preview faucet</a>, then Generate tDUST in the wallet panel. DUST is generated from registered Night UTXOs. First registration is retroactive.
       </p>
-      <ProofServerPanel />
+      <ProofServerPanel inWallet={Boolean(view?.walletProver)} />
       <CommitmentFacts />
     </section>
   );

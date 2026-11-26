@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
+import { classifyWallets, connectionDecision, explainConnectError } from "@/lib/midnight/connector.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import {
   bindMessage,
@@ -68,6 +68,7 @@ type Wrap = {
 
 const SESSION_KEY = "qv-desk-session-v1";
 const WALLET_KEYS = "qv-wallet-desk-v1";
+const LAST_WALLET = "qv-wallet-last-v1";
 const NATIVE = "0000000000000000000000000000000000000000000000000000000000000000";
 let walletSession: { api: Connected; address: string } | null = null;
 
@@ -93,6 +94,33 @@ function short(addr: string) {
   return `${addr.slice(0, 10)}…${addr.slice(-6)}`;
 }
 
+function visibleReading(reading: string) {
+  return reading
+    .split("\n")
+    .filter((line) => !line.startsWith("payload-b64:"))
+    .join("\n");
+}
+
+function downloadOriginal(reading: string) {
+  const line = reading.split("\n").find((item) => item.startsWith("payload-b64:"));
+  if (!line) return false;
+  const nameLine = reading.split("\n").find((item) => item.startsWith("name: "));
+  const raw = atob(line.slice("payload-b64:".length).trim());
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+  const blob = new Blob([bytes]);
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  anchor.download = nameLine?.slice(6).trim() || "document.bin";
+  anchor.click();
+  URL.revokeObjectURL(href);
+  return true;
+}
+  if (!addr || addr.length < 16) return addr;
+  return `${addr.slice(0, 10)}…${addr.slice(-6)}`;
+}
+
 function loadDesk() {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
@@ -112,6 +140,15 @@ function walletMap(): Record<string, Desk> {
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
+  }
+}
+
+function rememberedWallet() {
+  try {
+    const address = localStorage.getItem(LAST_WALLET) || "";
+    return address.startsWith("mn_addr_preview") ? address : "";
+  } catch {
+    return "";
   }
 }
 
@@ -177,50 +214,77 @@ export function MarketplacePage() {
     const body = (await sent.json()) as { items?: Item[]; detail?: string; escrow_pk?: string };
     setItems(body.items ?? []);
     if (body.escrow_pk) setEscrowPk(body.escrow_pk);
-    if (body.detail && !body.items?.length) setNote(body.detail);
+    if (body.detail && !body.items?.length && !rememberedWallet()) setNote(body.detail);
   }
 
   useEffect(() => {
-    setDesk(loadDesk());
+    const saved = rememberedWallet();
+    const restored = (saved && deskForWallet(saved)) || loadDesk();
+    if (restored) setDesk(restored);
+    if (saved && restored) {
+      setWallet(saved);
+      setTab("portfolio");
+      setNote(`Signed in on this device as ${short(saved)}. Read and download work. A payment needs the wallet to reach Preview again.`);
+      void readRecentTxs(saved).then((recent) => {
+        setHistory(recent.txs || []);
+        setHistoryNote(recent.detail || "");
+      });
+    }
     void load();
   }, []);
 
   function leave() {
     sessionStorage.removeItem(SESSION_KEY);
+    try {
+      localStorage.removeItem(LAST_WALLET);
+    } catch {
+      /* the device blocked storage */
+    }
     setDesk(null);
     setReadings({});
     setWallet("");
     walletSession = null;
-    setNote("Logged out. Opening keys from this session are gone.");
+    setNote("Logged out of this page. The opening key for that address stays on this device until you connect it again.");
   }
 
   async function connectWallet() {
     const found = classifyWallets((window as unknown as { midnight?: Record<string, Found> }).midnight);
     const first = found.compatible[0] as Found | undefined;
     if (!first) {
-      setNote("No Lace or 1AM extension on Midnight Preview. Install one, then connect. Holdings follow that address.");
+      setNote("No Lace or 1AM extension on Midnight Preview. On a phone, open this page inside the 1AM browser. On a computer, install the extension, switch it to Preview, and press Connect.");
       return;
     }
     setBusy(true);
     try {
       const api = await first.connect("preview");
-      const decision = connectionDecision(await api.getConnectionStatus?.());
+      const owner = readAddress(await api.getUnshieldedAddress?.());
+      let status: { status?: string; networkId?: string } | undefined;
+      try {
+        status = await api.getConnectionStatus?.();
+      } catch {
+        status = undefined;
+      }
+      const decision = connectionDecision(status, owner);
       if (!decision.ok) {
         setNote(decision.reason);
         return;
       }
-      const owner = readAddress(await api.getUnshieldedAddress?.());
       if (!owner.startsWith("mn_addr_preview")) {
         setNote("The wallet did not return a Preview address. Switch it to Midnight Preview and connect again.");
         return;
       }
       const bound = deskForWallet(owner) || loadDesk() || { name: short(owner), ...generateDeskKeys() };
       saveDeskForWallet(owner, bound);
+      try {
+        localStorage.setItem(LAST_WALLET, owner);
+      } catch {
+        /* session still holds this tab */
+      }
       walletSession = { api, address: owner };
       setDesk(bound);
       setWallet(owner);
       setTab("portfolio");
-      setNote("Connected. Portfolio and opening key are for this address on this device.");
+      setNote(decision.reason || "Connected. Portfolio and opening key are for this address on this device.");
       const sig = signDesk(bindMessage(bound.deskId, owner), bound.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
@@ -234,7 +298,7 @@ export function MarketplacePage() {
       setHistory(recent.txs || []);
       setHistoryNote(recent.detail || "");
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The wallet did not connect.");
+      setNote(explainConnectError(cause));
     } finally {
       setBusy(false);
     }
@@ -435,13 +499,14 @@ export function MarketplacePage() {
       <section className="border border-line p-4 text-sm leading-relaxed">
         <h2 className="font-serif text-xl">How to use this page</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
           <li>Open Portfolio. Tap the NFT. Read it here, or download the sealed file.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
-          Midnight wallets do not natively display these contract-cell datasets. Your portfolio on this page is the holding view. Every owner record and payment is a real Preview transaction.{" "}
+          Midnight wallets do not show these sealed datasets inside the wallet app. Portfolio on this page is the holding view. The payment hash is a Preview transaction. The reading opens only for the key on the holder’s device. Listing moves that key to escrow, and the buyer receives a new one.{" "}
           <Link className="text-[#ffb072] underline" to="/midnight/guide">Full guide</Link>
         </p>
       </section>
@@ -473,6 +538,11 @@ export function MarketplacePage() {
             <button type="button" className="min-h-11 w-fit rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={leave}>
               Disconnect this page
             </button>
+            {walletSession ? null : (
+              <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void connectWallet()}>
+                {busy ? "Connecting…" : "Reconnect wallet for a payment"}
+              </button>
+            )}
           </div>
         ) : (
           <div className="mt-3 flex flex-col gap-3">
@@ -533,7 +603,12 @@ export function MarketplacePage() {
                       Payment {pay}
                     </a>
                   ) : null}
-                  {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{reading}</pre> : null}
+                  {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
+                  {mine && reading && reading.includes("payload-b64:") ? (
+                    <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs" onClick={() => downloadOriginal(reading)}>
+                      Download original bytes
+                    </button>
+                  ) : null}
                   {mine ? (
                     <>
                       <p className="text-xs text-mist">You hold this. Read shows the plaintext in this browser. Download saves the sealed file. Only the key saved for this wallet on this device can open it.</p>

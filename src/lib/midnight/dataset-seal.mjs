@@ -76,6 +76,10 @@ export function relistMessage(objectId, deskId, price, seal) {
   return `qv-relist@1\n${objectId}\n${deskId}\n${price}\n${seal.plaintextSha384}\n${seal.kemCiphertextHex}\n${seal.aesNonceHex}\n${seal.aesCiphertextHex}`;
 }
 
+export function holdMessage(objectId, owner, deskId, plaintextSha384, payTx) {
+  return `qv-hold@1\n${objectId}\n${owner}\n${deskId}\n${plaintextSha384}\n${payTx}`;
+}
+
 export function signDesk(message, secretKeyHex) {
   return bytesToHex(ml_dsa65.sign(text.encode(message), hexToBytes(secretKeyHex)));
 }

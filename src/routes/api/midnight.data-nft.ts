@@ -6,8 +6,8 @@ import catalog from "@/lib/midnight/dataset-catalog.json";
 
 export const config = { maxDuration: 300 };
 
-const CELL_RAW = 6600;
-const MAX_CELLS = 12;
+const CELL_RAW = 20000;
+const MAX_CELLS = 8;
 
 type Item = {
   object_id: string;
@@ -96,11 +96,11 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
       POST: async ({ request }) => {
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) return json({ ok: false, detail: "The mint body could not be read. Nothing was submitted." }, 400);
-        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : body.op === "possess" ? "possess" : body.op === "open" ? "open" : body.op === "relist" ? "relist" : body.op === "bind" ? "bind" : "mint";
-        if (op === "possess" || op === "open" || op === "relist" || op === "bind") {
-          const { possessDataset, openDataset, relistDataset, bindHolder } = await import("@/lib/midnight/dataset-possession.server");
+        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : body.op === "possess" ? "possess" : body.op === "open" ? "open" : body.op === "relist" ? "relist" : body.op === "bind" ? "bind" : body.op === "hold" ? "hold" : "mint";
+        if (op === "hold" || op === "possess" || op === "open" || op === "relist" || op === "bind") {
+          const { possessDataset, openDataset, relistDataset, bindHolder, registerHeld } = await import("@/lib/midnight/dataset-possession.server");
           const shipped = catalog as Item[];
-          const result = op === "possess" ? await possessDataset(shipped, body) : op === "open" ? await openDataset(shipped, body) : op === "bind" ? await bindHolder(shipped, body) : await relistDataset(shipped, body);
+          const result = op === "hold" ? await registerHeld(shipped, body) : op === "possess" ? await possessDataset(shipped, body) : op === "open" ? await openDataset(shipped, body) : op === "bind" ? await bindHolder(shipped, body) : await relistDataset(shipped, body);
           return json(result, result.status);
         }
         if (op === "transfer") return transfer(body);
@@ -164,7 +164,7 @@ async function mint(body: Record<string, unknown>) {
       total,
       b64: chunks[index],
     });
-    if (payload.length > 9000) return json({ ok: false, detail: "A cell did not fit the deploy limit. Nothing further was submitted." }, 400);
+    if (payload.length > 28000) return json({ ok: false, detail: "A cell did not fit the deploy limit. Nothing further was submitted." }, 400);
     payloads.push(payload);
   }
   const manifest = JSON.stringify({
@@ -180,8 +180,9 @@ async function mint(body: Record<string, unknown>) {
     pkHash: bytesToHex(sha384(pk)),
     sigHash: bytesToHex(sha384(sig)),
     cells: payloads.length,
+    privacy: "ciphertext-on-chain | ML-KEM-768 rekey on transfer | selective-disclosure via viewing-style key + Compact disclose()",
   });
-  if (manifest.length > 9000) return json({ ok: false, detail: "The owner record did not fit one cell. Nothing was submitted." }, 400);
+  if (manifest.length > 28000) return json({ ok: false, detail: "The owner record did not fit one cell. Nothing was submitted." }, 400);
   payloads.push(manifest);
   let set: { ok: boolean; detail: string; results: Array<{ ok?: boolean; hash?: string; address?: string; detail?: string }> };
   try {

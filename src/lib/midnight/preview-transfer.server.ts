@@ -37,6 +37,41 @@ export type TransferResult = {
 type HeldCursor = { applied: number; snapshot: string };
 const held = globalThis as typeof globalThis & { __qvitrnDust?: HeldCursor };
 
+async function forgetCursor() {
+  held.__qvitrnDust = undefined;
+  if (!process.env.DATABASE_URL?.trim()) return;
+  try {
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    await sql`delete from midnight_dust_cursor where id = 'desk'`;
+  } catch {
+    /* a stuck cursor is worse than a missing row */
+  }
+}
+
+async function watchDust(opened: { wallet: { dust: { state: unknown } }; bumpVersion: (version: unknown) => void }, ms: number) {
+  const deadline = Date.now() + ms;
+  let first = "";
+  let applied = "0";
+  let target = "?";
+  let connected = false;
+  let dust = 0n;
+  while (Date.now() < deadline) {
+    const snap = await dustSnapshotOf(opened.wallet);
+    const progress = snap?.progress;
+    if (snap?.protocolVersion != null) opened.bumpVersion(snap.protocolVersion);
+    applied = progress?.appliedIndex?.toString() ?? applied;
+    target = progress?.highestRelevantWalletIndex?.toString() ?? target;
+    if (!first) first = applied;
+    connected = Boolean(progress?.isConnected);
+    dust = dustTotal(snap);
+    const caught = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
+    if (caught || dust > 0n) return { go: true, applied, target, connected, dust, moved: applied !== first };
+    await sleep(2_000);
+  }
+  return { go: false, applied, target, connected, dust, moved: Boolean(first) && applied !== first };
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -153,7 +188,7 @@ async function dustSnapshotOf(wallet: { dust: { state: unknown } }): Promise<Dus
   ]);
 }
 
-async function openWallet(seedHex: string, dustSnapshot?: string) {
+async function openWallet(seedHex: string, dustSnapshot?: string, fresh = false) {
   if (typeof globalThis.WebSocket === "undefined") {
     throw new Error("This runtime has no WebSocket. No transfer was submitted.");
   }
@@ -214,8 +249,10 @@ async function openWallet(seedHex: string, dustSnapshot?: string) {
       });
     },
     dust: async (resolved) => {
-      const built = dustSdk.DustWallet({ ...(resolved as object), skipLedgerV8DustHistory: true } as never);
-      if (dustSnapshot && dustSnapshot.length > 20) {
+      const base = { ...(resolved as object), skipLedgerV8DustHistory: true };
+      const probes = typeof dustSdk.dustWalletProbes === "function" ? dustSdk.dustWalletProbes(base as never) : {};
+      const built = dustSdk.DustWallet({ ...base, ...probes } as never);
+      if (!fresh && dustSnapshot && dustSnapshot.length > 20) {
         try {
           return built.restore(dustSnapshot);
         } catch {
@@ -329,17 +366,17 @@ export async function previewDeploySeal(payload: string): Promise<TransferResult
 
 /** Data-NFT cell only. Does not change the 2048-byte seal path. */
 export async function previewDeployDataCell(payload: string): Promise<TransferResult> {
-  if (typeof payload !== "string" || payload.length < 3 || payload.length > 9000) {
-    return { ok: false, detail: "A data-NFT cell must be 3 to 9000 bytes. Nothing was submitted." };
+  if (typeof payload !== "string" || payload.length < 3 || payload.length > 28000) {
+    return { ok: false, detail: "A data-NFT cell must be 3 to 28000 bytes. Nothing was submitted." };
   }
   return previewSelfTransfer(1n, payload);
 }
 
 /** One wallet session for every cell of one mint, so the dust catch-up is not repeated. */
 export async function previewDeployDataSet(payloads: string[]): Promise<{ ok: boolean; detail: string; results: TransferResult[] }> {
-  if (payloads.length < 1 || payloads.length > 13) return { ok: false, detail: "A dataset mint is 1 to 13 cells. Nothing was submitted.", results: [] };
-  if (payloads.some((payload) => payload.length < 3 || payload.length > 9000)) {
-    return { ok: false, detail: "A data-NFT cell must be 3 to 9000 bytes. Nothing was submitted.", results: [] };
+  if (payloads.length < 1 || payloads.length > 9) return { ok: false, detail: "A dataset mint is 1 to 9 cells. Nothing was submitted.", results: [] };
+  if (payloads.some((payload) => payload.length < 3 || payload.length > 28000)) {
+    return { ok: false, detail: "A data-NFT cell must be 3 to 28000 bytes. Nothing was submitted.", results: [] };
   }
   const seedHex = (process.env.MIDNIGHT_SEED_HEX ?? "").replace(/^0x/, "").trim();
   if (!/^[0-9a-f]{64}$/.test(seedHex)) {
@@ -348,38 +385,39 @@ export async function previewDeployDataSet(payloads: string[]): Promise<{ ok: bo
   const cursor = chooseCursor([held.__qvitrnDust ?? null, bundledCursor(seedHex), await dbCursor()]);
   let opened: Awaited<ReturnType<typeof openWallet>> | null = null;
   try {
-    opened = await openWallet(seedHex, cursor?.snapshot);
-    const deadline = Date.now() + 150_000;
-    let snap: DustSnap | null = null;
-    while (Date.now() < deadline) {
-      snap = await dustSnapshotOf(opened.wallet);
-      const progress = snap?.progress;
-      const version = snap?.protocolVersion;
-      if (version != null) opened.bumpVersion(version);
-      if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
-      await sleep(2_000);
+    opened = await openWallet(seedHex, cursor?.snapshot, false);
+    let watch = await watchDust(opened, 15_000);
+    if (!watch.go) {
+      try { await opened.wallet.stop?.(); } catch { /* restart without the stuck cursor */ }
+      opened = null;
+      if (!watch.moved) await forgetCursor();
+      opened = await openWallet(seedHex, undefined, true);
+      watch = await watchDust(opened, 75_000);
     }
-    const progress = snap?.progress;
-    const applied = progress?.appliedIndex?.toString() ?? "0";
-    const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
-    const ready = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
-    if (!ready) {
+    if (!watch.go) {
       const next = await saveDust(opened.wallet);
-      await keepCursor(next, applied);
-      return { ok: false, detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.`, results: [] };
+      if (watch.moved && next) await keepCursor(next, watch.applied);
+      return {
+        ok: false,
+        detail: `Fee wallet ${watch.applied} of ${watch.target}, indexer ${watch.connected ? "yes" : "no"}. ${watch.moved ? "It moved. Press mint again and it continues from here." : "It did not move, so the old cursor was dropped. Press mint once more."} No transfer yet. The file size is not the wait.`,
+        results: [],
+      };
     }
     const results: TransferResult[] = [];
     for (const payload of payloads) {
-      const deployed = await deployEvidence(opened as never, payload);
+      const deployed = await Promise.race([
+        deployEvidence(opened as never, payload),
+        sleep(90_000).then(() => ({ ok: false as const, detail: "One cell did not return a receipt in 90 seconds. Nothing further was submitted." })),
+      ]);
       results.push(deployed);
       if (!deployed.ok || !deployed.hash) {
         const next = await saveDust(opened.wallet);
-        await keepCursor(next, applied);
+        if (next) await keepCursor(next, watch.applied);
         return { ok: false, detail: deployed.detail || "Midnight refused a cell.", results };
       }
     }
     const next = await saveDust(opened.wallet);
-    await keepCursor(next, applied);
+    if (next) await keepCursor(next, watch.applied);
     return { ok: true, detail: "Every cell was submitted from one wallet session.", results };
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 400) : "Midnight did not accept the dataset.";
@@ -412,20 +450,21 @@ async function previewSelfTransfer(star: bigint, payload?: string): Promise<Tran
       const version = snap?.protocolVersion;
       if (version != null) opened.bumpVersion(version);
       if (progress?.isConnected && progress.isCompleteWithin?.(2_000n)) break;
-      if (!writing && dustTotal(snap) > 0n) break;
+      if (dustTotal(snap) > 0n) break;
       await sleep(2_000);
     }
     const progress = snap?.progress;
     const applied = progress?.appliedIndex?.toString() ?? "0";
     const target = progress?.highestRelevantWalletIndex?.toString() ?? "?";
     const treesReady = Boolean(progress?.isConnected && progress.isCompleteWithin?.(2_000n));
-    const payable = writing ? treesReady : treesReady || dustTotal(snap) > 0n;
+    const dust = dustTotal(snap);
+    const payable = treesReady || dust > 0n;
     if (!payable) {
       const next = await saveDust(opened.wallet);
-      const saved = await keepCursor(next, applied);
+      const saved = next ? await keepCursor(next, applied) : "no snapshot";
       return {
         ok: false,
-        detail: `Fee cursor ${applied} of ${target}. The next press continues from here. No transfer yet.${saved ? ` Cursor save: ${saved}` : ""}`,
+        detail: `Fee wallet ${applied} of ${target}, dust none. ${saved ? `Cursor: ${saved}. ` : ""}No transfer yet. The file size is not the wait.`,
         pending: true,
         applied,
         target,

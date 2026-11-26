@@ -35,21 +35,46 @@ export function classifyWallets(bag) {
 
 /**
  * @param {{ status?: string, networkId?: string } | null | undefined} status
+ * @param {string | null | undefined} [address]
  * @returns {{ ok: boolean, reason: string }}
  */
-export function connectionDecision(status) {
+export function connectionDecision(status, address) {
+  const previewAddress = typeof address === "string" && address.startsWith("mn_addr_preview");
+  if (status && status.status === "connected" && status.networkId && status.networkId !== "preview") {
+    return {
+      ok: false,
+      reason: `This wallet connected to ${status.networkId}, not Preview. In Lace or 1AM, switch the network to Midnight Preview and connect again. This page will not keep a session on another network.`,
+    };
+  }
+  if (status && status.status === "connected" && status.networkId === "preview") {
+    return { ok: true, reason: "" };
+  }
+  if (previewAddress) {
+    return {
+      ok: true,
+      reason: "Signed in on the Preview address. The wallet has not confirmed a live indexer connection. This page can still show the portfolio. A payment waits until Lace or 1AM can reach Preview.",
+    };
+  }
   if (!status || status.status !== "connected") {
     return {
       ok: false,
-      reason: "The wallet did not report status connected. Approve the request in the extension, then press Connect again. Nothing was stored.",
+      reason: "The wallet did not report status connected. If 1AM shows NETWORK UNAVAILABLE, stay on PREV and tap Retry in the wallet, then press Connect again. Nothing was stored. The red proof-server dot is not this failure.",
     };
   }
-  if (status.networkId !== "preview") {
-    const seen = status.networkId ? String(status.networkId) : "an unreadable network";
-    return {
-      ok: false,
-      reason: `This wallet connected to ${seen}, not Preview. In Lace or 1AM, switch the network to Midnight Preview and connect again. This page will not keep a session on another network.`,
-    };
+  const seen = status.networkId ? String(status.networkId) : "an unreadable network";
+  return {
+    ok: false,
+    reason: `This wallet connected to ${seen}, not Preview. In Lace or 1AM, switch the network to Midnight Preview and connect again. This page will not keep a session on another network.`,
+  };
+}
+
+/**
+ * @param {unknown} cause
+ */
+export function explainConnectError(cause) {
+  const message = cause instanceof Error ? cause.message : "The wallet did not connect.";
+  if (/unreachable|indexer|rpc|network unavailable|failed to fetch|ECONN/i.test(message)) {
+    return `${message} Stay on PREV in 1AM and tap Retry there, then press Connect again. Preview did not move to Blockfrost. The red proof-server dot is not this failure.`;
   }
-  return { ok: true, reason: "" };
+  return message;
 }

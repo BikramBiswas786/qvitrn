@@ -24,6 +24,14 @@ test("wallets are discovered by value, not by a fixed injection key", () => {
   assert.deepEqual(classifyWallets(undefined), { compatible: [], rejected: [] });
 });
 
+test("a Preview address still signs in when the wallet cannot confirm the indexer", () => {
+  const loose = connectionDecision({ status: "disconnected" }, "mn_addr_preview1abc");
+  assert.equal(loose.ok, true);
+  assert.match(loose.reason, /indexer/);
+  assert.equal(connectionDecision(undefined, "mn_addr_preview1abc").ok, true);
+  assert.equal(connectionDecision({ status: "connected", networkId: "preprod" }, "mn_addr_preview1abc").ok, false);
+});
+
 test("a session is kept only when status is connected on Preview", () => {
   assert.equal(connectionDecision(undefined).ok, false);
   assert.equal(connectionDecision({ status: "connecting", networkId: "preview" }).ok, false);

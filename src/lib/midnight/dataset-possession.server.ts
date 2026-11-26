@@ -2,6 +2,7 @@ import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import {
   deskIdFromPublicKey,
+  holdMessage,
   kemPublicFromHex,
   kemSecretFromHex,
   openMessage,
@@ -42,7 +43,12 @@ type Store = {
   seals: Map<string, SealRow>;
 };
 
-const memory = globalThis as typeof globalThis & { __qvDatasetStore?: Store };
+const memory = globalThis as typeof globalThis & { __qvDatasetStore?: Store; __qvHeldTitles?: Map<string, string> };
+
+function heldTitles() {
+  if (!memory.__qvHeldTitles) memory.__qvHeldTitles = new Map();
+  return memory.__qvHeldTitles;
+}
 
 function askOf(value: number | null | undefined) {
   return value === 1 || value === 2 || value === 3 ? value : null;
@@ -268,13 +274,33 @@ export function publicSeal(row: SealRow, fallbackPrice: number | null) {
 
 export async function annotateCatalog<T extends CatalogRow>(items: T[]) {
   const store = await loadStore(items);
+  const annotated = items.map((item) => {
+    const seal = store.seals.get(item.object_id);
+    if (!seal) return item;
+    return { ...item, owner: seal.issuer, title: heldTitles().get(item.object_id) || item.title, ...publicSeal(seal, askOf(item.price_tnight)) };
+  });
+  const seen = new Set(annotated.map((item) => item.object_id));
+  const extras: T[] = [];
+  for (const seal of store.seals.values()) {
+    if (seen.has(seal.objectId) || !seal.payTx) continue;
+    extras.push({
+      object_id: seal.objectId,
+      owner: seal.issuer,
+      title: heldTitles().get(seal.objectId) || "Dataset NFT",
+      kind: "NFT",
+      supply: 1,
+      bytes: 0,
+      commitment: seal.plaintextSha384,
+      pq_alg: "ML-KEM-768+AES-256-GCM",
+      manifest_tx: seal.payTx,
+      manifest_url: `https://www.midnightexplorer.com/preview/tx/${seal.payTx}`,
+      price_tnight: seal.price,
+      ...publicSeal(seal, null),
+    } as T);
+  }
   return {
     escrow_pk: store.escrowPk,
-    items: items.map((item) => {
-      const seal = store.seals.get(item.object_id);
-      if (!seal) return item;
-      return { ...item, owner: seal.issuer, ...publicSeal(seal, askOf(item.price_tnight)) };
-    }),
+    items: [...extras, ...annotated],
   };
 }
 
@@ -286,6 +312,88 @@ function wrapPayload(row: SealRow) {
     kemCiphertextHex: row.kemCiphertextHex,
     aesNonceHex: row.aesNonceHex,
     aesCiphertextHex: row.aesCiphertextHex,
+  };
+}
+
+export async function registerHeld(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const owner = typeof body.owner === "string" ? body.owner.trim() : "";
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const dsaPkHex = typeof body.dsaPk === "string" ? body.dsaPk.trim() : "";
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const payRaw = typeof body.payTx === "string" ? body.payTx.replace(/^0x/i, "").trim().toLowerCase() : "";
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "Dataset NFT";
+  const wrap = {
+    kemCiphertextHex: typeof body.kemCiphertextHex === "string" ? body.kemCiphertextHex.trim() : "",
+    aesNonceHex: typeof body.aesNonceHex === "string" ? body.aesNonceHex.trim() : "",
+    aesCiphertextHex: typeof body.aesCiphertextHex === "string" ? body.aesCiphertextHex.trim() : "",
+    plaintextSha384: typeof body.plaintextSha384 === "string" ? body.plaintextSha384.trim() : "",
+  };
+  if (!/^[0-9a-f]{32}$/.test(objectId) || !owner.startsWith("mn_addr_preview") || !/^desk_[0-9a-f]{32}$/.test(deskId)) {
+    return { ok: false as const, status: 400, detail: "A hold needs a Preview owner, an object id, and this device's desk id. Nothing was recorded." };
+  }
+  if (!/^[0-9a-f]{64}$/.test(payRaw) || !/^[0-9a-f]{96}$/.test(wrap.plaintextSha384)) {
+    return { ok: false as const, status: 400, detail: "The wallet payment hash or the document hash is missing. Nothing was recorded." };
+  }
+  if (wrap.aesCiphertextHex.length < 2 || wrap.aesCiphertextHex.length > 400_000 || wrap.kemCiphertextHex.length < 2) {
+    return { ok: false as const, status: 400, detail: "The sealed document is missing or too large. Nothing was recorded." };
+  }
+  let claimed = "";
+  try {
+    claimed = deskIdFromPublicKey(hexToBytes(dsaPkHex));
+  } catch {
+    claimed = "";
+  }
+  if (claimed !== deskId || !verifyDesk(holdMessage(objectId, owner, deskId, wrap.plaintextSha384, payRaw), sig, dsaPkHex)) {
+    return { ok: false as const, status: 400, detail: "The desk signature did not verify. Nothing was recorded." };
+  }
+  const store = await loadStore(catalog);
+  if (store.seals.has(objectId)) {
+    return { ok: false as const, status: 409, detail: "That object id is already held." };
+  }
+  const row: SealRow = {
+    objectId,
+    issuer: owner,
+    possessor: deskId,
+    price: null,
+    generation: 1,
+    kemCiphertextHex: wrap.kemCiphertextHex,
+    aesNonceHex: wrap.aesNonceHex,
+    aesCiphertextHex: wrap.aesCiphertextHex,
+    plaintextSha384: wrap.plaintextSha384,
+    possessorDsaPk: dsaPkHex,
+    holder: owner,
+    payTx: payRaw,
+  };
+  store.seals.set(objectId, row);
+  heldTitles().set(objectId, title || "Dataset NFT");
+  try {
+    const sql = await db();
+    await sql`
+      insert into midnight_dataset_seal
+        (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx)
+      values
+        (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk}, ${row.holder}, ${row.payTx})
+      on conflict (object_id) do nothing
+    `;
+    await sql`
+      insert into midnight_data_nft
+        (object_id, owner, title, kind, supply, bytes, commitment, pq_alg, manifest_tx, manifest_url, manifest_address, cells)
+      values
+        (${objectId}, ${owner}, ${title || "Dataset NFT"}, ${"NFT"}, ${1}, ${0}, ${wrap.plaintextSha384}, ${"ML-KEM-768+AES-256-GCM"}, ${payRaw}, ${`https://www.midnightexplorer.com/preview/tx/${payRaw}`}, ${""}, ${"[]"})
+      on conflict (object_id) do nothing
+    `;
+  } catch {
+    /* the in-process seal is enough for this desk when the database is down */
+  }
+  return {
+    ok: true as const,
+    status: 200,
+    objectId,
+    owner,
+    payTx: payRaw,
+    manifestUrl: `https://www.midnightexplorer.com/preview/tx/${payRaw}`,
+    detail: `Held by ${owner}. The payment is the chain receipt. Read, download, or list it from Portfolio on this device. The opening key does not leave this browser.`,
   };
 }
 

@@ -1,23 +1,40 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { gcm } from "@noble/ciphers/aes.js";
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
-import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { classifyWallets, connectionDecision } from "@/lib/midnight/connector.mjs";
+import { classifyWallets, connectionDecision, explainConnectError } from "@/lib/midnight/connector.mjs";
+import { generateDeskKeys, holdMessage, kemPublicFromHex, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
 
-const CELL = 6600;
-const MAX_CELLS = 12;
+const MAX_BYTES = 60_000;
+const NATIVE = "0000000000000000000000000000000000000000000000000000000000000000";
+const WALLET_KEYS = "qv-wallet-desk-v1";
+const LAST_WALLET = "qv-wallet-last-v1";
+const SESSION_KEY = "qv-desk-session-v1";
+
+type Connected = {
+  getConnectionStatus?: () => Promise<{ status?: string; networkId?: string }>;
+  getUnshieldedAddress?: () => Promise<unknown>;
+  makeTransfer?: (outputs: Array<{ kind: string; type: string; value: bigint; recipient: string }>, options?: { payFees?: boolean }) => Promise<{ tx?: string } | string>;
+  submitTransaction?: (tx: string | { tx?: string }) => Promise<unknown>;
+};
 
 type Found = {
   name?: string;
   apiVersion?: string;
   rdns?: string;
-  connect: (networkId: string) => Promise<{
-    getConnectionStatus?: () => Promise<{ status?: string; networkId?: string }>;
-    getUnshieldedAddress?: () => Promise<unknown>;
-  }>;
+  connect: (networkId: string) => Promise<Connected>;
 };
+
+type Desk = {
+  name: string;
+  deskId: string;
+  dsaPk: string;
+  dsaSk: string;
+  kemPk: string;
+  kemSk: string;
+};
+
+let session: { api: Connected; address: string } | null = null;
 
 function bag() {
   return (window as unknown as { midnight?: Record<string, Found> }).midnight;
@@ -38,6 +55,65 @@ function b64(bytes: Uint8Array) {
   return btoa(text);
 }
 
+function txHash(submitted: unknown) {
+  if (typeof submitted === "string") return submitted.replace(/^0x/i, "").toLowerCase();
+  if (submitted && typeof submitted === "object") {
+    const record = submitted as { txHash?: string; hash?: string; tx?: string };
+    return String(record.txHash || record.hash || record.tx || "").replace(/^0x/i, "").toLowerCase();
+  }
+  return "";
+}
+
+function sensitiveHints(bytes: Uint8Array) {
+  let text = "";
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return [] as string[];
+  }
+  const hits: string[] = [];
+  if (/\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b/.test(text)) hits.push("a 12-digit identity number");
+  if (/\b[A-Z]{5}\d{4}[A-Z]\b/.test(text)) hits.push("a PAN-shaped token");
+  if (/\b(?:account|a\/c|acct)[:\s#-]*\d{6,18}\b/i.test(text)) hits.push("an account number");
+  return hits;
+}
+
+function documentText(name: string, bytes: Uint8Array, hints: string[]) {
+  const sha = bytesToHex(sha384(bytes));
+  let text = "";
+  let binary = false;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    if (text.includes("\u0000")) binary = true;
+  } catch {
+    binary = true;
+  }
+  const head = `qv-owner-doc@1\nname: ${name}\nbytes: ${bytes.length}\nsha384: ${sha}\nsensitive: ${hints.join(", ") || "none"}\n`;
+  if (!binary && text.length <= 50_000) return `${head}\n${text}`;
+  return `${head}\nbinary: yes\npayload-b64: ${b64(bytes)}`;
+}
+
+function loadDesk(address: string): Desk | null {
+  try {
+    const raw = localStorage.getItem(WALLET_KEYS);
+    const map = raw ? (JSON.parse(raw) as Record<string, Desk>) : {};
+    const hit = map[address];
+    if (!hit?.deskId?.startsWith("desk_") || !hit.kemSk || !hit.dsaSk) return null;
+    return hit;
+  } catch {
+    return null;
+  }
+}
+
+function saveDesk(address: string, desk: Desk) {
+  const raw = localStorage.getItem(WALLET_KEYS);
+  const map = raw ? (JSON.parse(raw) as Record<string, Desk>) : {};
+  map[address] = desk;
+  localStorage.setItem(WALLET_KEYS, JSON.stringify(map));
+  localStorage.setItem(LAST_WALLET, address);
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(desk));
+}
+
 export function DataNftPage() {
   const [address, setAddress] = useState("");
   const [walletName, setWalletName] = useState("");
@@ -46,6 +122,8 @@ export function DataNftPage() {
   const [kind, setKind] = useState<"NFT" | "SFT">("NFT");
   const [supply, setSupply] = useState(2);
   const [busy, setBusy] = useState(false);
+  const [ack, setAck] = useState(false);
+  const [hints, setHints] = useState<string[]>([]);
   const [note, setNote] = useState("Connect Lace or 1AM on Midnight Preview, then add a file.");
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
 
@@ -66,30 +144,41 @@ export function DataNftPage() {
     setBusy(true);
     try {
       const api = await first.connect("preview");
-      const status = await api.getConnectionStatus?.();
-      const decision = connectionDecision(status);
+      const owner = readAddress(await api.getUnshieldedAddress?.());
+      let status: { status?: string; networkId?: string } | undefined;
+      try {
+        status = await api.getConnectionStatus?.();
+      } catch {
+        status = undefined;
+      }
+      const decision = connectionDecision(status, owner);
       if (!decision.ok) {
         setNote(decision.reason);
         return;
       }
-      const owner = readAddress(await api.getUnshieldedAddress?.());
       if (!owner.startsWith("mn_addr_preview")) {
         setNote("The wallet did not return a Preview unshielded address. Nothing was minted.");
         return;
       }
       setAddress(owner);
       setWalletName(first.name || first.rdns || "Preview wallet");
-      setNote(`${first.name || "Wallet"} connected. The mint will name this address as owner.`);
+      session = { api, address: owner };
+      localStorage.setItem(LAST_WALLET, owner);
+      setNote(decision.reason || `${first.name || "Wallet"} connected. This address pays 1 tNIGHT and holds the NFT.`);
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The wallet did not connect.");
+      setNote(explainConnectError(cause));
     } finally {
       setBusy(false);
     }
   }
 
   async function mint() {
-    if (!address.startsWith("mn_addr_preview")) {
+    if (!address.startsWith("mn_addr_preview") || !session || session.address !== address) {
       setNote("Connect the wallet first. A mint without an owner address is refused.");
+      return;
+    }
+    if (typeof session.api.makeTransfer !== "function" || typeof session.api.submitTransaction !== "function") {
+      setNote("This wallet cannot pay. Update Lace or 1AM, then connect again. Nothing was recorded.");
       return;
     }
     if (!file) {
@@ -101,64 +190,57 @@ export function DataNftPage() {
     try {
       const plain = new Uint8Array(await file.arrayBuffer());
       if (plain.length < 1) throw new Error("The file is empty.");
-      const dek = randomBytes(32);
-      const nonce = randomBytes(12);
-      const ciphertext = gcm(dek, nonce).encrypt(plain);
-      if (ciphertext.length > CELL * MAX_CELLS) {
-        throw new Error(`Midnight Preview accepts at most ${MAX_CELLS} cells of ${CELL} ciphertext bytes (${CELL * MAX_CELLS} bytes). This file encrypts to ${ciphertext.length} bytes. It was not kept on the desk.`);
+      if (plain.length > MAX_BYTES) throw new Error(`This mint seals up to ${MAX_BYTES} bytes. This file is ${plain.length} bytes. It was not sent.`);
+      const found = sensitiveHints(plain);
+      setHints(found);
+      if (found.length > 0 && !ack) {
+        setNote(`This file looks like it contains ${found.join(" and ")}. Nothing was uploaded and nothing was sent to an AI. Tick the box to seal it anyway.`);
+        return;
       }
-      const count = Math.ceil(ciphertext.length / CELL);
-      const chunks: string[] = [];
-      for (let index = 0; index < count; index += 1) chunks.push(b64(ciphertext.subarray(index * CELL, index * CELL + CELL)));
+      const existing = loadDesk(address);
+      const desk = existing || { name: walletName || "Preview", ...generateDeskKeys() };
+      saveDesk(address, desk);
+      const recipient = kemPublicFromHex(desk.kemPk);
+      if (!recipient) throw new Error("The opening key on this device is not valid. Nothing was sent.");
       const objectId = bytesToHex(randomBytes(16));
-      const commitment = bytesToHex(sha384(ciphertext));
+      const doc = documentText(file.name, plain, found);
+      const sealed = sealTo(doc, recipient, objectId);
       const supplyN = kind === "SFT" ? supply : 1;
-      const canonical = `qv-data-nft@1\n${objectId}\n${address}\n${commitment}\n${ciphertext.length}\n${kind}\n${supplyN}`;
-      const keys = ml_dsa65.keygen(randomBytes(32));
-      const sig = ml_dsa65.sign(new TextEncoder().encode(canonical), keys.secretKey);
-      setNote("Encrypted in this browser. Submitting ciphertext cells to Midnight Preview…");
+      setNote("Sealed in this browser. Your wallet is paying 1 tNIGHT. That payment is the chain receipt.");
+      const made = await session.api.makeTransfer(
+        [{ kind: "native", type: NATIVE, value: 1n, recipient: address }],
+        { payFees: true },
+      );
+      const txPayload = typeof made === "string" ? made : made?.tx;
+      if (!txPayload) throw new Error("The wallet did not build a payment. Nothing was recorded.");
+      const payTx = txHash(await session.api.submitTransaction(txPayload));
+      if (!/^[0-9a-f]{64}$/.test(payTx)) throw new Error("The wallet did not return a payment hash. Nothing was recorded.");
+      const message = holdMessage(objectId, address, desk.deskId, sealed.plaintextSha384, payTx);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          op: "mint",
+          op: "hold",
           owner: address,
           objectId,
           title: title || file.name,
           kind,
           supply: supplyN,
-          commitment,
-          pk: bytesToHex(keys.publicKey),
-          sig: bytesToHex(sig),
-          chunks,
+          deskId: desk.deskId,
+          dsaPk: desk.dsaPk,
+          sig: signDesk(message, desk.dsaSk),
+          payTx,
+          ...sealed,
         }),
       });
       const body = (await sent.json()) as Record<string, unknown>;
       if (!body.ok) {
-        setNote(String(body.detail || "Midnight did not mint. Nothing incomplete was marked as done."));
-        if (body.cells) setReceipt(body);
+        setNote(String(body.detail || "The hold was refused. The payment may still be on Preview. Nothing was marked held."));
+        setReceipt(body);
         return;
       }
-      const keyFile = {
-        schema: "qv-data-nft-key@1",
-        objectId,
-        alg: "AES-256-GCM",
-        dek: bytesToHex(dek),
-        nonce: bytesToHex(nonce),
-        pq: "ML-DSA-65",
-        publicKey: bytesToHex(keys.publicKey),
-        secretKey: bytesToHex(keys.secretKey),
-        note: "This file decrypts the ciphertext. It was not written on Midnight. Losing it means the ciphertext stays unreadable.",
-      };
-      const blob = new Blob([JSON.stringify(keyFile, null, 2)], { type: "application/json" });
-      const href = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = href;
-      anchor.download = `${objectId}.qkey.json`;
-      anchor.click();
-      URL.revokeObjectURL(href);
       setReceipt(body);
-      setNote("Mint recorded. The key file downloaded in this browser. It is not on the chain. Only someone with that file can open the document.");
+      setNote("Held. Open the marketplace Portfolio on this same browser to read it, download the sealed file, or list it. The opening key stays on this device.");
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The mint stopped.");
     } finally {
@@ -171,14 +253,15 @@ export function DataNftPage() {
       <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Person 1 · Midnight Preview · not mainnet</p>
       <h1 className="font-serif text-4xl leading-tight">Post-quantum encrypted Dataset NFTs</h1>
       <p className="text-base leading-relaxed text-foam">
-        Connect your Preview wallet and add a file. This browser encrypts it, then each chunk is written as Midnight Preview contract state. The desk does not keep the file. It keeps the transaction hashes. The key file stays on your machine.
+        Connect a Preview wallet and add a file. This browser seals it to a key that stays on this device. Your wallet pays 1 tNIGHT. That payment is the chain receipt. The desk fee wallet is not used.
       </p>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-mist">
-        <li>A post-quantum signature proves the mint. It does not decrypt the file.</li>
-        <li>Ciphertext on the chain can be copied. Copying it does not reveal the document while the key file stays off the chain.</li>
-        <li>An AI that only reads the chain reads ciphertext, not the document. A stolen key file or a photo of the open document is outside what the chain can stop.</li>
-        <li>The file bytes are the on-chain cells. A larger file than {MAX_CELLS} × {CELL} ciphertext bytes ({CELL * MAX_CELLS} bytes) is refused. It is not saved on the desk instead.</li>
-      </ul>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-mist">
+        <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
+        <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
+        <li>Press seal. The wallet pays 1 tNIGHT to itself and submits that transaction. The hash is the receipt.</li>
+        <li>Open the marketplace Portfolio on this same browser. Read it, download the sealed file, or list it for 1, 2, or 3 tNIGHT.</li>
+        <li>A listing voids this device’s opening key. The buyer’s device gets a new key. The issuer address does not change.</li>
+      </ol>
 
       <section className="border border-line p-4">
         <p className="font-mono text-[11px] tracking-widest text-copper uppercase">1. Wallet</p>
@@ -198,8 +281,14 @@ export function DataNftPage() {
           <label className="flex items-center gap-2"><input type="radio" checked={kind === "SFT"} onChange={() => setKind("SFT")} /> SFT · same ciphertext, recorded supply</label>
           {kind === "SFT" ? <input className="w-24 border border-line bg-[#0d1513] px-2 py-1 text-foam" type="number" min={2} value={supply} onChange={(event) => setSupply(Number(event.target.value) || 2)} /> : null}
         </div>
+        {hints.length > 0 ? (
+          <label className="mt-3 flex items-start gap-2 text-sm text-[#ffb072]">
+            <input type="checkbox" checked={ack} onChange={(event) => setAck(event.target.checked)} />
+            <span>This file matches {hints.join(" and ")}. Seal it anyway. The pattern check stayed in this browser.</span>
+          </label>
+        ) : null}
         <button type="button" className="mt-4 min-h-11 rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void mint()}>
-          {busy ? "Writing on Midnight…" : "Encrypt and mint on Midnight"}
+          {busy ? "Waiting for the wallet…" : "Seal and pay 1 tNIGHT"}
         </button>
       </section>
 
@@ -208,7 +297,7 @@ export function DataNftPage() {
         <pre className="overflow-x-auto border border-line p-3 font-mono text-xs text-mist">{JSON.stringify(receipt, null, 2)}</pre>
       ) : null}
       <p className="text-sm text-mist">
-        After a receipt, open the <Link className="text-[#ffb072] underline" to="/midnight/marketplace">marketplace</Link> and list it for 1, 2, or 3 tNIGHT. The file is encrypted here and is never opened by an image or document renderer.
+        After the wallet returns a hash, open the <Link className="text-[#ffb072] underline" to="/midnight/marketplace">marketplace</Link> Portfolio on this browser. Read, download, or list from that card. Another wallet cannot open it.
       </p>
     </main>
   );
