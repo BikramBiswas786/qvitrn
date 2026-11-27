@@ -18,13 +18,12 @@ function packed(keys) {
   });
 }
 
-test("a quantum zip is not a normal zip and opens only with its key", () => {
+test("a quantum zip is a real zip and opens only with its key", () => {
   const keys = ml_kem768.keygen();
   const first = packed(keys);
   const second = packed(keys);
-  assert.equal(first.bytes[0], 0x51);
-  assert.notEqual(first.bytes[0], 0x50);
-  assert.equal(new TextDecoder().decode(first.bytes.slice(0, 6)), "QVZIP1");
+  assert.equal(first.bytes[0], 0x50);
+  assert.equal(first.bytes[1], 0x4b);
   assert.equal(new TextDecoder().decode(first.bytes).includes("SECRET-SENTENCE-991"), false);
   const opened = openQuantumZip(first.bytes, keys.secretKey);
   assert.equal(opened.name, "stamp-epoch.json");
@@ -48,7 +47,7 @@ test("the key CSV is the second file and does not hold the document", () => {
   const built = packed(ml_kem768.keygen());
   const csv = openingKeyCsv({ fileName: built.fileName, zipHash: built.hash, deskId: desk.deskId, kemSk: desk.kemSk });
   assert.equal(readOpeningCsv(csv).kemSk, desk.kemSk);
-  assert.match(csv, /does not open as a normal zip/);
+  assert.match(csv, /The other download is the zip/);
   assert.equal(csv.includes("SECRET-SENTENCE-991"), false);
 });
 

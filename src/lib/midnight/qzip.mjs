@@ -138,29 +138,39 @@ export function originalFile(reading) {
 export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey }) {
   const inner = zipStore([{ name: fileName, data: plainBytes }]);
   const wrap = sealTo(inner, publicKey, objectId);
-  const header = text.encode([
-    "QVZIP1",
-    `file: ${fileName}`,
-    `object: ${objectId}`,
-    `desk: ${deskId}`,
-    "pq: ML-KEM-768+AES-256-GCM",
-    `kem-hex: ${wrap.kemCiphertextHex}`,
-    `nonce-hex: ${wrap.aesNonceHex}`,
-    `sha384: ${wrap.plaintextSha384}`,
-    "",
-    "",
-  ].join("\n"));
-  const bytes = concat([header, hexToBytes(wrap.aesCiphertextHex)]);
+  const sealed = concat([
+    text.encode([
+      "QVZIP1",
+      `file: ${fileName}`,
+      `object: ${objectId}`,
+      `desk: ${deskId}`,
+      "pq: ML-KEM-768+AES-256-GCM",
+      `kem-hex: ${wrap.kemCiphertextHex}`,
+      `nonce-hex: ${wrap.aesNonceHex}`,
+      `sha384: ${wrap.plaintextSha384}`,
+      "",
+      "",
+    ].join("\n")),
+    hexToBytes(wrap.aesCiphertextHex),
+  ]);
+  const bytes = zipStore([{ name: `${fileName}.sealed`, data: sealed }]);
   return { bytes, hash: bytesToHex(sha384(bytes)), fileName };
 }
 
 export function openQuantumZip(bytes, secret) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (view[0] === 0x50 && view[1] === 0x4b) {
-    const opened = readQzip(view);
-    const reading = openSeal(opened.wrap, secret, opened.objectId);
-    const file = originalFile(reading);
-    return { name: file.name, bytes: file.bytes, hash: opened.hash, objectId: opened.objectId };
+    const entries = readStoredZip(view);
+    if (entries.has("HEADING.txt") && entries.has("seal.json")) {
+      const opened = readQzip(view);
+      const reading = openSeal(opened.wrap, secret, opened.objectId);
+      const file = originalFile(reading);
+      return { name: file.name, bytes: file.bytes, hash: opened.hash, objectId: opened.objectId };
+    }
+    for (const entry of entries.values()) {
+      if (entry[0] === 0x51) return openQuantumZip(entry, secret);
+    }
+    throw new Error("This zip has no sealed file.");
   }
   let split = -1;
   for (let index = 0; index < view.length - 1; index += 1) {
@@ -276,7 +286,7 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk }) {
     ["algorithm", "ML-KEM-768+AES-256-GCM"],
     ["desk", deskId],
     ["opening-key", kemSk],
-    ["instruction", "Write the opening key on paper. Then delete this CSV. The .qzip does not open as a normal zip. This key is the only way to open it."],
+    ["instruction", "Write the opening key on paper. Then delete this CSV. The other download is the zip. This key is the only way to open it."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
