@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { classifyWallets, connectionDecision, explainConnectError } from "@/lib/midnight/connector.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
+import { payFromWallet, holdsFor } from "@/lib/midnight/wallet-pay.mjs";
 import {
   bindMessage,
   generateDeskKeys,
@@ -35,6 +36,8 @@ type Item = {
   note?: string;
   holder?: string | null;
   pay_tx?: string | null;
+  localWrap?: Wrap;
+  localOnly?: boolean;
 };
 
 type Desk = {
@@ -69,7 +72,6 @@ type Wrap = {
 const SESSION_KEY = "qv-desk-session-v1";
 const WALLET_KEYS = "qv-wallet-desk-v1";
 const LAST_WALLET = "qv-wallet-last-v1";
-const NATIVE = "0000000000000000000000000000000000000000000000000000000000000000";
 let walletSession: { api: Connected; address: string } | null = null;
 
 function readAddress(value: unknown) {
@@ -77,14 +79,6 @@ function readAddress(value: unknown) {
   if (value && typeof value === "object" && "unshieldedAddress" in value) {
     const inner = (value as { unshieldedAddress?: unknown }).unshieldedAddress;
     if (typeof inner === "string") return inner;
-  }
-  return "";
-}
-
-function txHash(submitted: unknown) {
-  if (typeof submitted === "string") return submitted.replace(/^0x/i, "");
-  if (submitted && typeof submitted === "object" && "txHash" in submitted) {
-    return String((submitted as { txHash?: string }).txHash || "").replace(/^0x/i, "");
   }
   return "";
 }
@@ -324,24 +318,18 @@ export function MarketplacePage() {
     setBusy(true);
     try {
       const issuer = item.issuer || item.owner;
-      if (typeof walletSession.api.makeTransfer !== "function" || typeof walletSession.api.submitTransaction !== "function") {
-        setNote("This wallet cannot send tNIGHT. Nothing was moved.");
+      const paid = await payFromWallet(walletSession.api, {
+        payer: wallet,
+        recipient: issuer,
+        whole: ask,
+        listTxs: readRecentTxs,
+        onStatus: setNote,
+      });
+      if (!paid.ok || !paid.payTx) {
+        setNote(paid.detail || "The wallet did not submit the payment. Possession was not moved.");
         return;
       }
-      const made = await walletSession.api.makeTransfer(
-        [{ kind: "unshielded", type: NATIVE, value: BigInt(ask) * 1_000_000n, recipient: issuer }],
-        { payFees: true },
-      );
-      const txPayload = typeof made === "string" ? made : made?.tx || "";
-      if (!txPayload) {
-        setNote("The wallet returned no payment. The reading was not moved.");
-        return;
-      }
-      const payTx = txHash(await walletSession.api.submitTransaction(txPayload));
-      if (!/^[0-9a-f]{64}$/i.test(payTx)) {
-        setNote("The wallet did not return a Preview transaction hash. Possession was not moved.");
-        return;
-      }
+      const payTx = paid.payTx;
       const sig = signDesk(possessMessage(item.object_id, desk.deskId, desk.kemPk), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
@@ -380,6 +368,15 @@ export function MarketplacePage() {
 
   async function openHeld(item: Item) {
     if (!desk) return;
+    if (item.localOnly && item.localWrap) {
+      try {
+        reveal(item.object_id, item.localWrap);
+        setNote("Opened from this device. The file was not sent to an AI and is not rendered as a document.");
+      } catch (cause) {
+        setNote(cause instanceof Error ? cause.message : "The local seal did not open.");
+      }
+      return;
+    }
     setBusy(true);
     try {
       const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
@@ -390,6 +387,11 @@ export function MarketplacePage() {
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
       if (!body.ok || !body.wrap) {
+        if (item.localWrap && item.possessor !== "escrow") {
+          reveal(item.object_id, item.localWrap);
+          setNote("Opened from this device. The desk index did not return a wrap.");
+          return;
+        }
         setNote(body.detail || "The reading stayed sealed.");
         return;
       }
@@ -404,6 +406,11 @@ export function MarketplacePage() {
 
   async function downloadHeld(item: Item) {
     if (!desk) return;
+    if (item.localOnly && item.localWrap) {
+      downloadSeal(item, item.localWrap, desk);
+      setNote("Downloaded the sealed package from this device. Open it only with this desk’s ML-KEM secret key.");
+      return;
+    }
     setBusy(true);
     try {
       const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
@@ -414,6 +421,11 @@ export function MarketplacePage() {
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
       if (!body.ok || !body.wrap) {
+        if (item.localWrap && item.possessor !== "escrow") {
+          downloadSeal(item, item.localWrap, desk);
+          setNote("Downloaded the sealed package stored on this device.");
+          return;
+        }
         setNote(body.detail || "Could not fetch the sealed package.");
         return;
       }
@@ -483,9 +495,36 @@ export function MarketplacePage() {
     }
   }
 
-  const mineOf = (item: Item) => Boolean(wallet && desk && (item.holder === wallet || item.possessor === desk.deskId));
-  const held = items.filter(mineOf);
-  const listed = items.filter((item) => (item.possessor === "escrow" || item.possession === "escrow") && !mineOf(item));
+  const mineOf = (item: Item) => Boolean(wallet && desk && (item.holder === wallet || item.possessor === desk.deskId || item.localOnly));
+  const localRows = wallet
+    ? (holdsFor(wallet) as Array<Record<string, string>>)
+        .filter((row) => row?.objectId && row.kemCiphertextHex && !items.some((item) => item.object_id === row.objectId))
+        .map((row) => ({
+          object_id: row.objectId,
+          owner: wallet,
+          issuer: wallet,
+          holder: wallet,
+          possessor: row.deskId || desk?.deskId || "",
+          title: row.title || "Dataset NFT",
+          kind: "NFT",
+          supply: 1,
+          bytes: 0,
+          commitment: row.plaintextSha384 || "",
+          manifest_tx: row.payTx || "",
+          manifest_url: row.payTx ? `https://preview.midnightexplorer.com/tx/${row.payTx}` : "",
+          price_tnight: null,
+          localWrap: {
+            kemCiphertextHex: row.kemCiphertextHex,
+            aesNonceHex: row.aesNonceHex,
+            aesCiphertextHex: row.aesCiphertextHex,
+            plaintextSha384: row.plaintextSha384,
+          },
+          localOnly: true,
+        }))
+    : [];
+  const merged = [...localRows, ...items];
+  const held = merged.filter(mineOf);
+  const listed = merged.filter((item) => (item.possessor === "escrow" || item.possession === "escrow") && !mineOf(item));
   const visible = tab === "portfolio" ? held : listed;
 
   return (

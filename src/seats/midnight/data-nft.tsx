@@ -4,9 +4,10 @@ import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { classifyWallets, connectionDecision, explainConnectError } from "@/lib/midnight/connector.mjs";
 import { generateDeskKeys, holdMessage, kemPublicFromHex, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
+import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
+import { findFreshReceipt, payFromWallet, rememberHold } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
-const NATIVE = "0000000000000000000000000000000000000000000000000000000000000000";
 const WALLET_KEYS = "qv-wallet-desk-v1";
 const LAST_WALLET = "qv-wallet-last-v1";
 const SESSION_KEY = "qv-desk-session-v1";
@@ -34,6 +35,21 @@ type Desk = {
   kemSk: string;
 };
 
+type Pending = {
+  objectId: string;
+  title: string;
+  kind: "NFT" | "SFT";
+  supply: number;
+  desk: Desk;
+  sealed: {
+    kemCiphertextHex: string;
+    aesNonceHex: string;
+    aesCiphertextHex: string;
+    plaintextSha384: string;
+  };
+  seen: string[];
+};
+
 let session: { api: Connected; address: string } | null = null;
 
 function bag() {
@@ -53,15 +69,6 @@ function b64(bytes: Uint8Array) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
   return btoa(text);
-}
-
-function txHash(submitted: unknown) {
-  if (typeof submitted === "string") return submitted.replace(/^0x/i, "").toLowerCase();
-  if (submitted && typeof submitted === "object") {
-    const record = submitted as { txHash?: string; hash?: string; tx?: string };
-    return String(record.txHash || record.hash || record.tx || "").replace(/^0x/i, "").toLowerCase();
-  }
-  return "";
 }
 
 function sensitiveHints(bytes: Uint8Array) {
@@ -126,6 +133,7 @@ export function DataNftPage() {
   const [hints, setHints] = useState<string[]>([]);
   const [note, setNote] = useState("Connect Lace or 1AM on Midnight Preview, then add a file.");
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
 
   useEffect(() => {
     const found = classifyWallets(bag());
@@ -172,9 +180,63 @@ export function DataNftPage() {
     }
   }
 
+  async function recordHeld(payTx: string, pendingRow: Pending) {
+    const message = holdMessage(pendingRow.objectId, address, pendingRow.desk.deskId, pendingRow.sealed.plaintextSha384, payTx);
+    rememberHold(address, {
+      objectId: pendingRow.objectId,
+      title: pendingRow.title,
+      deskId: pendingRow.desk.deskId,
+      payTx,
+      ...pendingRow.sealed,
+    });
+    const sent = await fetch("/api/midnight/data-nft", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        op: "hold",
+        owner: address,
+        objectId: pendingRow.objectId,
+        title: pendingRow.title,
+        kind: pendingRow.kind,
+        supply: pendingRow.supply,
+        deskId: pendingRow.desk.deskId,
+        dsaPk: pendingRow.desk.dsaPk,
+        sig: signDesk(message, pendingRow.desk.dsaSk),
+        payTx,
+        ...pendingRow.sealed,
+      }),
+    });
+    const body = (await sent.json()) as Record<string, unknown>;
+    if (!body.ok) {
+      setNote(String(body.detail || "The hold was refused. The payment may still be on Preview. The sealed file is on this device."));
+      setReceipt(body);
+      return;
+    }
+    setPending(null);
+    setReceipt(body);
+    setNote("Held. Open the marketplace Portfolio on this same browser to read it, download the sealed file, or list it. The opening key stays on this device.");
+  }
+
   async function mint() {
     if (!address.startsWith("mn_addr_preview") || !session || session.address !== address) {
       setNote("Connect the wallet first. A mint without an owner address is refused.");
+      return;
+    }
+    if (pending) {
+      setBusy(true);
+      try {
+        setNote("Looking for the Preview hash from the payment already submitted. This does not pay again.");
+        const payTx = await findFreshReceipt(address, pending.seen, readRecentTxs);
+        if (!payTx) {
+          setNote("The indexer still has no new hash for this address. Do not approve another payment. Wait a minute and press Find the receipt.");
+          return;
+        }
+        await recordHeld(payTx, pending);
+      } catch (cause) {
+        setNote(cause instanceof Error ? cause.message : "The receipt was not found.");
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     if (typeof session.api.makeTransfer !== "function" || typeof session.api.submitTransaction !== "function") {
@@ -206,41 +268,37 @@ export function DataNftPage() {
       const doc = documentText(file.name, plain, found);
       const sealed = sealTo(doc, recipient, objectId);
       const supplyN = kind === "SFT" ? supply : 1;
-      setNote("Sealed in this browser. Your wallet is paying 1 tNIGHT. That payment is the chain receipt.");
-      const made = await session.api.makeTransfer(
-        [{ kind: "native", type: NATIVE, value: 1n, recipient: address }],
-        { payFees: true },
-      );
-      const txPayload = typeof made === "string" ? made : made?.tx;
-      if (!txPayload) throw new Error("The wallet did not build a payment. Nothing was recorded.");
-      const payTx = txHash(await session.api.submitTransaction(txPayload));
-      if (!/^[0-9a-f]{64}$/.test(payTx)) throw new Error("The wallet did not return a payment hash. Nothing was recorded.");
-      const message = holdMessage(objectId, address, desk.deskId, sealed.plaintextSha384, payTx);
-      const sent = await fetch("/api/midnight/data-nft", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          op: "hold",
-          owner: address,
-          objectId,
-          title: title || file.name,
-          kind,
-          supply: supplyN,
-          deskId: desk.deskId,
-          dsaPk: desk.dsaPk,
-          sig: signDesk(message, desk.dsaSk),
-          payTx,
-          ...sealed,
-        }),
+      const titleShown = title || file.name;
+      const row: Pending = {
+        objectId,
+        title: titleShown,
+        kind,
+        supply: supplyN,
+        desk,
+        sealed: {
+          kemCiphertextHex: sealed.kemCiphertextHex,
+          aesNonceHex: sealed.aesNonceHex,
+          aesCiphertextHex: sealed.aesCiphertextHex,
+          plaintextSha384: sealed.plaintextSha384,
+        },
+        seen: [],
+      };
+      const paid = await payFromWallet(session.api, {
+        payer: address,
+        recipient: address,
+        whole: 1,
+        listTxs: readRecentTxs,
+        onStatus: setNote,
       });
-      const body = (await sent.json()) as Record<string, unknown>;
-      if (!body.ok) {
-        setNote(String(body.detail || "The hold was refused. The payment may still be on Preview. Nothing was marked held."));
-        setReceipt(body);
+      if (!paid.ok) {
+        if (paid.submitted) {
+          setPending({ ...row, seen: "seen" in paid && Array.isArray(paid.seen) ? paid.seen : [] });
+          rememberHold(address, { objectId, title: titleShown, deskId: desk.deskId, payTx: "", ...row.sealed });
+        }
+        setNote(paid.detail);
         return;
       }
-      setReceipt(body);
-      setNote("Held. Open the marketplace Portfolio on this same browser to read it, download the sealed file, or list it. The opening key stays on this device.");
+      await recordHeld(paid.payTx, row);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The mint stopped.");
     } finally {
@@ -258,7 +316,7 @@ export function DataNftPage() {
       <ol className="list-decimal space-y-1 pl-5 text-sm text-mist">
         <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
         <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
-        <li>Press seal. The wallet pays 1 tNIGHT to itself and submits that transaction. The hash is the receipt.</li>
+        <li>Press seal. The wallet signs an unshielded transfer of 1 tNIGHT (1,000,000 STAR) to your own address and submits it. The new Preview hash is the receipt. The desk fee cursor is not used.</li>
         <li>Open the marketplace Portfolio on this same browser. Read it, download the sealed file, or list it for 1, 2, or 3 tNIGHT.</li>
         <li>A listing voids this device’s opening key. The buyer’s device gets a new key. The issuer address does not change.</li>
       </ol>
@@ -288,7 +346,7 @@ export function DataNftPage() {
           </label>
         ) : null}
         <button type="button" className="mt-4 min-h-11 rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void mint()}>
-          {busy ? "Waiting for the wallet…" : "Seal and pay 1 tNIGHT"}
+          {busy ? "Waiting for the wallet…" : pending ? "Find the receipt" : "Seal and pay 1 tNIGHT"}
         </button>
       </section>
 
