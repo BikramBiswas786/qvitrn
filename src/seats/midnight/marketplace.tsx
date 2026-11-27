@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { payFromWallet, holdsFor, signShieldedDownload } from "@/lib/midnight/wallet-pay.mjs";
+import { payFromWallet, holdsFor } from "@/lib/midnight/wallet-pay.mjs";
 import {
   bindMessage,
   generateDeskKeys,
@@ -16,7 +16,7 @@ import {
   sealTo,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
-import { buildQzip, fileNameFromReading, openingKeyFile, readOpeningKey, readQzip } from "@/lib/midnight/qzip.mjs";
+import { buildQzip, fileNameFromReading, openingKeyCsv, readOpeningCsv, readOpeningKey, readQzip } from "@/lib/midnight/qzip.mjs";
 
 type Item = {
   object_id: string;
@@ -141,6 +141,16 @@ function saveDeskForWallet(address: string, desk: Desk) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(desk));
 }
 
+function saveBlob(bytes: BlobPart, name: string, type: string) {
+  const blob = new Blob([bytes], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2_000);
+}
+
 function downloadSeal(item: Item, wrap: Wrap, desk: Desk) {
   const secret = kemSecretFromHex(desk.kemSk);
   const publicKey = kemPublicFromHex(desk.kemPk);
@@ -149,14 +159,13 @@ function downloadSeal(item: Item, wrap: Wrap, desk: Desk) {
   const fileName = fileNameFromReading(reading) || item.title || "dataset";
   const fresh = sealTo(reading, publicKey, item.object_id);
   const packed = buildQzip({ fileName, objectId: item.object_id, deskId: desk.deskId, wrap: fresh });
-  const blob = new Blob([packed.bytes], { type: "application/zip" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
   const safe = fileName.replace(/[^\w.\-]+/g, "-").replace(/^\.+/, "").slice(0, 80) || "dataset";
-  a.href = url;
-  a.download = `${safe}.qzip`;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveBlob(packed.bytes, `${safe}.qzip`, "application/zip");
+  saveBlob(
+    openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk }),
+    `${safe}-opening-key.csv`,
+    "text/csv",
+  );
   return { hash: packed.hash, fileName };
 }
 
@@ -174,6 +183,7 @@ export function MarketplacePage() {
   const [history, setHistory] = useState<Array<{ hash: string; block: number | null }>>([]);
   const [historyNote, setHistoryNote] = useState("");
   const [importedKey, setImportedKey] = useState("");
+  const [paperKey, setPaperKey] = useState("");
 
   async function load() {
     const sent = await fetch("/api/midnight/data-nft");
@@ -294,26 +304,26 @@ export function MarketplacePage() {
     return reading;
   }
 
-  function saveOpeningKey() {
-    if (!desk) return;
-    const blob = new Blob([JSON.stringify(openingKeyFile(desk), null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${desk.deskId}.qkey`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    setNote("Opening key saved on this device. Keep that .qkey with the .qzip. It opens the zip on a phone or a computer. It is not written into a Preview transaction.");
-  }
-
   async function takeFile(file: File) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const asText = new TextDecoder().decode(bytes);
+    if (file.name.endsWith(".csv") || asText.includes("opening-key,")) {
+      try {
+        const key = readOpeningCsv(asText);
+        setImportedKey(key.kemSk);
+        setPaperKey(key.kemSk);
+        setNote("Key loaded from the CSV. Write it on paper, then delete the CSV. Choose the .qzip. The key was not sent anywhere.");
+      } catch (cause) {
+        setNote(cause instanceof Error ? cause.message : "That CSV was refused.");
+      }
+      return;
+    }
     if (file.name.endsWith(".qkey") || asText.includes("\"qv-qzip-key@1\"")) {
       try {
         const key = readOpeningKey(asText);
         setImportedKey(key.kemSk);
-        setNote("Opening key loaded on this device. Choose the .qzip. The key was not sent to Preview.");
+        setPaperKey(key.kemSk);
+        setNote("Opening key loaded on this device. Write it on paper if you have not already. Choose the .qzip.");
       } catch (cause) {
         setNote(cause instanceof Error ? cause.message : "That key file was refused.");
       }
@@ -323,7 +333,7 @@ export function MarketplacePage() {
   }
 
   async function openPackage(file: File, already?: Uint8Array) {
-    const kemSk = importedKey || desk?.kemSk || "";
+    const kemSk = paperKey.trim() || importedKey || desk?.kemSk || "";
     if (!kemSk) {
       setNote("Load the opening key first. The zip does not contain it.");
       return;
@@ -461,22 +471,14 @@ export function MarketplacePage() {
 
   async function downloadHeld(item: Item) {
     if (!desk) return;
-    const finish = async (wrap: Wrap) => {
+    const finish = (wrap: Wrap) => {
       const saved = downloadSeal(item, wrap, desk);
-      setNote(`Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. Approve the shielded transfer in the wallet. The proof hides the output. The opening key stays on this device.`);
-      if (!walletSession?.api) {
-        setNote(`Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. Reconnect the wallet and download again to sign the shielded transfer.`);
-        return;
-      }
-      const signed = await signShieldedDownload(walletSession.api);
-      setNote(signed.ok
-        ? `Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. Shielded transaction ${signed.txHash || "submitted"}. The proof hides the output. The opening key stays on this device.`
-        : `Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. The shielded signature did not finish. ${signed.detail}`);
+      setNote(`Saved ${saved.fileName}.qzip and ${saved.fileName}-opening-key.csv. Zip hash ${saved.hash}. Write the opening key from the CSV on paper, then delete the CSV. The zip is the black box. It does not contain the key.`);
     };
     setBusy(true);
     try {
       if (item.localOnly && item.localWrap) {
-        await finish(item.localWrap);
+        finish(item.localWrap);
         return;
       }
       const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
@@ -488,13 +490,13 @@ export function MarketplacePage() {
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
       if (!body.ok || !body.wrap) {
         if (item.localWrap && item.possessor !== "escrow") {
-          await finish(item.localWrap);
+          finish(item.localWrap);
           return;
         }
         setNote(body.detail || "Could not fetch the sealed package.");
         return;
       }
-      await finish(body.wrap);
+      finish(body.wrap);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "Download failed.");
     } finally {
@@ -604,7 +606,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Download writes a .qzip. The heading names the file. A new hash is made each download. Open that zip on this phone or computer with the ML-KEM-768 key. The document is not shown and is not written into a Preview transaction.</li>
+          <li>Open Portfolio. Download saves a .qzip and one CSV. The zip is the black box. Write the opening key from the CSV on paper, then delete the CSV. The document is not shown.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
@@ -708,19 +710,20 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">The .qzip stays on this phone or computer. The heading names the file. Each download has a new hash. Download also asks the wallet to sign a shielded transfer. The proof hides that output. Save the opening key if another device must open the zip.</p>
+                      <p className="text-xs text-mist">Download saves two files. The .qzip is the black box. The CSV holds the opening key. Write that key on paper, then delete the CSV. Without the key, the zip does not open.</p>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
                         Open with this device key
                       </button>
                       <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void downloadHeld(item)}>
-                        Download post-quantum zip
-                      </button>
-                      <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={saveOpeningKey}>
-                        Save opening key
+                        Download zip and key CSV
                       </button>
                       <label className="text-xs text-mist">
-                        Open a .qzip, or load a .qkey
-                        <input className="mt-1 block w-full text-xs" type="file" accept=".qzip,.qkey,application/zip,application/json,.json" onChange={(event) => {
+                        Key from paper
+                        <textarea className="mt-1 min-h-16 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the opening key after you have copied it by hand" />
+                      </label>
+                      <label className="text-xs text-mist">
+                        Open a .qzip, or load the key CSV before you delete it
+                        <input className="mt-1 block w-full text-xs" type="file" accept=".qzip,.csv,.qkey,application/zip,text/csv,application/json,.json" onChange={(event) => {
                           const pickedFile = event.target.files?.[0];
                           if (pickedFile) void takeFile(pickedFile);
                         }} />

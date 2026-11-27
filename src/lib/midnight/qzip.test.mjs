@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { openSeal, sealTo } from "./dataset-seal.mjs";
-import { buildQzip, fileNameFromReading, openingKeyFile, readOpeningKey, readQzip } from "./qzip.mjs";
+import { buildQzip, fileNameFromReading, openingKeyCsv, openingKeyFile, readOpeningCsv, readOpeningKey, readQzip } from "./qzip.mjs";
 import { generateDeskKeys } from "./dataset-seal.mjs";
 
 const objectId = "e".repeat(32);
@@ -36,4 +36,15 @@ test("the opening key is not inside the zip", () => {
   assert.equal(readOpeningKey(JSON.stringify(key)).kemSk, desk.kemSk);
   assert.equal(new TextDecoder().decode(built.bytes).includes(desk.kemSk), false);
   assert.throws(() => readOpeningKey("{\"schema\":\"qv-qzip-key@1\",\"kemSk\":\"abcd\"}"));
+});
+
+test("the key CSV is separate from the black-box zip", () => {
+  const desk = generateDeskKeys();
+  const keys = ml_kem768.keygen();
+  const built = packed(keys);
+  const csv = openingKeyCsv({ fileName: built.fileName, zipHash: built.hash, deskId: desk.deskId, kemSk: desk.kemSk });
+  assert.equal(readOpeningCsv(csv).kemSk, desk.kemSk);
+  assert.match(csv, /Write the opening key on paper/);
+  assert.equal(new TextDecoder().decode(built.bytes).includes(desk.kemSk), false);
+  assert.equal(csv.includes("SECRET-SENTENCE-991"), false);
 });

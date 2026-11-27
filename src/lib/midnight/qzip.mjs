@@ -132,8 +132,9 @@ export function buildQzip({ fileName, objectId, deskId, wrap }) {
     `desk: ${deskId}`,
     "pq: ML-KEM-768+AES-256-GCM",
     `seal-sha384: ${sealHash}`,
-    "opens-with: ML-KEM-768 secret on this desktop or phone",
+    "opens-with: the ML-KEM-768 key from the paper copy",
     "document: not in this heading",
+    "black-box: this zip does not contain the opening key",
     "",
   ].join("\n"));
   const bytes = zipStore([
@@ -207,4 +208,37 @@ export function readOpeningKey(raw) {
   }
   if (!kemSecretFromHex(parsed.kemSk)) throw new Error("This opening key is not an ML-KEM-768 secret.");
   return { deskId: String(parsed.deskId || ""), kemSk: parsed.kemSk };
+}
+
+function csvCell(value) {
+  const cell = String(value ?? "");
+  if (/[",\n]/.test(cell)) return `"${cell.replace(/"/g, '""')}"`;
+  return cell;
+}
+
+export function openingKeyCsv({ fileName, zipHash, deskId, kemSk }) {
+  const rows = [
+    ["field", "value"],
+    ["file", fileName],
+    ["zip-sha384", zipHash],
+    ["algorithm", "ML-KEM-768+AES-256-GCM"],
+    ["desk", deskId],
+    ["opening-key", kemSk],
+    ["instruction", "Write the opening key on paper. Then delete this CSV. The .qzip is a black box. Nobody can open it without that key."],
+  ];
+  return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
+}
+
+export function readOpeningCsv(raw) {
+  let key = "";
+  for (const line of String(raw || "").split(/\r?\n/)) {
+    const comma = line.indexOf(",");
+    if (comma < 0) continue;
+    const field = line.slice(0, comma).trim();
+    let value = line.slice(comma + 1).trim();
+    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1).replace(/""/g, '"');
+    if (field === "opening-key") key = value;
+  }
+  if (!kemSecretFromHex(key)) throw new Error("This CSV has no ML-KEM-768 opening key.");
+  return { kemSk: key };
 }
