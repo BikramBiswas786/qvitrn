@@ -181,7 +181,7 @@ function packDownload(item: Item, wrap: Wrap, desk: Desk, secretBytes?: Uint8Arr
     fileName,
     bytes: packed.bytes,
     safe,
-    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk, desktopPassword: password }),
+    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk, desktopPassword: password, fileSha384: packed.fileSha384 }),
   };
   packedDownloads.set(item.object_id, row);
   return row;

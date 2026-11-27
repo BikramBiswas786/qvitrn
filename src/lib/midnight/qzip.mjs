@@ -1,5 +1,6 @@
 import { sha256, sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { kemSecretFromHex, openSeal, openSealBytes, sealTo } from "./dataset-seal.mjs";
 
 const text = new TextEncoder();
@@ -191,6 +192,29 @@ export function originalFile(reading) {
   return { name, bytes: text.encode(body) };
 }
 
+function pqRecord(fileName, plainBytes) {
+  const keys = ml_dsa65.keygen();
+  const signature = ml_dsa65.sign(plainBytes, keys.secretKey, { extraEntropy: false });
+  const record = {
+    schema: "qv-pq-seal@1",
+    file: fileName,
+    sha384: bytesToHex(sha384(plainBytes)),
+    algorithm: "ML-DSA-65",
+    publicKey: bytesToHex(keys.publicKey),
+    signature: bytesToHex(signature),
+  };
+  return { name: `${fileName}.pq.json`, data: text.encode(JSON.stringify(record)), sha384: record.sha384 };
+}
+
+export function verifyPqRecord(record, plainBytes) {
+  if (record?.schema !== "qv-pq-seal@1" || record.algorithm !== "ML-DSA-65") return false;
+  if (record.sha384 !== bytesToHex(sha384(plainBytes))) return false;
+  try {
+    return ml_dsa65.verify(hexToBytes(record.signature), plainBytes, hexToBytes(record.publicKey)) === true;
+  } catch {
+    return false;
+  }
+}
 export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, password }) {
   const inner = zipStore([{ name: fileName, data: plainBytes }]);
   const wrap = sealTo(inner, publicKey, objectId);
@@ -209,10 +233,11 @@ export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, p
     ].join("\n")),
     hexToBytes(wrap.aesCiphertextHex),
   ]);
+  const pq = pqRecord(fileName, plainBytes);
   const bytes = password
-    ? zipStore([{ name: fileName, data: plainBytes }], password)
+    ? zipStore([{ name: fileName, data: plainBytes }, { name: pq.name, data: pq.data }], password)
     : zipStore([{ name: `${fileName}.sealed`, data: sealed }]);
-  return { bytes, hash: bytesToHex(sha384(bytes)), fileName, desktopPassword: password || "" };
+  return { bytes, hash: bytesToHex(sha384(bytes)), fileName, desktopPassword: password || "", fileSha384: pq.sha384 };
 }
 
 export function openQuantumZip(bytes, secret) {
@@ -226,6 +251,7 @@ export function openQuantumZip(bytes, secret) {
       return { name: file.name, bytes: file.bytes, hash: opened.hash, objectId: opened.objectId };
     }
     for (const [name, entry] of entries) {
+      if (name.endsWith(".pq.json")) continue;
       const head = decoder.decode(entry.slice(0, 6));
       if (name.endsWith(".sealed") || head === "QVZIP1") return openQuantumZip(entry, secret);
       return { name, bytes: entry, hash: "", objectId: "" };
@@ -268,7 +294,7 @@ function findEocd(bytes) {
   throw new Error("This is not a post-quantum zip.");
 }
 
-function readStoredZip(view, password) {
+export function readStoredZip(view, password) {
   const eocd = findEocd(view);
   const count = readU16(view, eocd + 10);
   let cursor = readU32(view, eocd + 16);
@@ -341,7 +367,7 @@ function csvCell(value) {
   return cell;
 }
 
-export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPassword: asked }) {
+export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPassword: asked, fileSha384 }) {
   if (typeof kemSk !== "string" || kemSk.length !== 4800) throw new Error("The opening key was not written. Prepare the files again on this browser.");
   const rows = [
     ["field", "value"],
@@ -350,8 +376,10 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPasswor
     ["algorithm", "ML-KEM-768+AES-256-GCM"],
     ["desk", deskId],
     ["desktop-password", asked || desktopPassword(kemSk)],
+    ["pq", "ML-DSA-65"],
+    ["file-sha384", fileSha384 || ""],
     ["opening-key", kemSk],
-    ["instruction", "Enter desktop-password when the computer asks. The zip then opens as the original file."],
+    ["instruction", "Enter desktop-password when the computer asks. The markdown opens as usual. The .pq.json beside it is the ML-DSA-65 signature of that file."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }

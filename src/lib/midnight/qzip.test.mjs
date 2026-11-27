@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { generateDeskKeys } from "./dataset-seal.mjs";
-import { buildQzip, desktopPassword, fileNameFromReading, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, readOpeningCsv, readOpeningKey } from "./qzip.mjs";
+import { buildQzip, desktopPassword, fileNameFromReading, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, readOpeningCsv, readOpeningKey, readStoredZip, verifyPqRecord } from "./qzip.mjs";
 
 const objectId = "e".repeat(32);
 
@@ -80,4 +80,20 @@ test("one NFT produces two different files and view needs the key", () => {
   assert.equal(new TextDecoder().decode(viewed.bytes), "{\"epoch\":1}");
   assert.equal(readOpeningCsv(csv).kemSk, Buffer.from(keys.secretKey).toString("hex"));
 });
+
+test("the desktop zip stays readable and carries an ML-DSA-65 seal", () => {
+  const keys = ml_kem768.keygen();
+  const plain = new TextEncoder().encode("# Report\n\nReadable line.\n");
+  const built = buildQzip({ fileName: "Q-VITRN-Midnight-Progress-2026-11-19.md", objectId, deskId: "desk_test", plainBytes: plain, publicKey: keys.publicKey, password: desktopPassword(keys.secretKey) });
+  const entries = readStoredZip(built.bytes, desktopPassword(keys.secretKey));
+  const markdown = entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md");
+  const seal = JSON.parse(new TextDecoder().decode(entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md.pq.json")));
+  assert.equal(new TextDecoder().decode(markdown), "# Report\n\nReadable line.\n");
+  assert.equal(verifyPqRecord(seal, plain), true);
+  const changed = new Uint8Array(plain);
+  changed[0] = 0x58;
+  assert.equal(verifyPqRecord(seal, changed), false);
+  assert.equal(new TextDecoder().decode(built.bytes).includes("Readable line"), false);
+});
+
 
