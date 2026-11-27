@@ -97,6 +97,20 @@ function visibleReading(reading: string) {
     .join("\n");
 }
 
+function pastedSecret(raw: string) {
+  const hex = raw.replace(/\s+/g, "");
+  if (!hex) return { error: "Paste the opening key. Nothing was opened." };
+  if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length % 2 !== 0) {
+    return { error: "That is not the opening key. Paste the opening-key line from the CSV. Do not paste desktop-password." };
+  }
+  if (hex.length !== 4800) {
+    return { error: `This box has ${hex.length} characters. The opening key is 4800 characters. Paste the whole opening-key line from the CSV.` };
+  }
+  const secret = kemSecretFromHex(hex);
+  if (!secret) return { error: "That is not an ML-KEM-768 opening key." };
+  return { secret };
+}
+
 function loadDesk() {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
@@ -143,10 +157,10 @@ function saveDeskForWallet(address: string, desk: Desk) {
 
 const packedDownloads = new Map<string, { hash: string; fileName: string; bytes: Uint8Array; csv: string; safe: string }>();
 
-function packDownload(item: Item, wrap: Wrap, desk: Desk) {
+function packDownload(item: Item, wrap: Wrap, desk: Desk, secretBytes?: Uint8Array) {
   const existing = packedDownloads.get(item.object_id);
   if (existing) return existing;
-  const secret = kemSecretFromHex(desk.kemSk);
+  const secret = secretBytes || kemSecretFromHex(desk.kemSk);
   const publicKey = kemPublicFromHex(desk.kemPk);
   if (!secret || !publicKey) throw new Error("This device has no post-quantum opening key.");
   const reading = openSeal(wrap, secret, item.object_id);
@@ -173,8 +187,8 @@ function packDownload(item: Item, wrap: Wrap, desk: Desk) {
   return row;
 }
 
-function linkPair(item: Item, wrap: Wrap, desk: Desk) {
-  const packed = packDownload(item, wrap, desk);
+function linkPair(item: Item, wrap: Wrap, desk: Desk, secretBytes?: Uint8Array) {
+  const packed = packDownload(item, wrap, desk, secretBytes);
   return {
     zipUrl: URL.createObjectURL(new Blob([packed.bytes], { type: "application/zip" })),
     csvUrl: URL.createObjectURL(new Blob([packed.csv], { type: "text/csv;charset=utf-8" })),
@@ -200,6 +214,7 @@ export function MarketplacePage() {
   const [historyNote, setHistoryNote] = useState("");
   const [paperKey, setPaperKey] = useState("");
   const [fileLinks, setFileLinks] = useState<Record<string, { zipUrl: string; csvUrl: string; zipName: string; csvName: string; zipSize: number; csvSize: number }>>({});
+  const [cardNote, setCardNote] = useState<Record<string, string>>({});
 
   async function load() {
     const sent = await fetch("/api/midnight/data-nft");
@@ -383,27 +398,34 @@ export function MarketplacePage() {
   }
 
   async function openHeld(item: Item) {
-    if (!desk) return;
-    const secret = kemSecretFromHex(paperKey.trim());
-    if (!secret) {
-      setNote("Enter the ML-KEM-768 opening key to view this desk. Nothing is shown until that key is accepted.");
+    const say = (text: string) => {
+      setCardNote((current) => ({ ...current, [item.object_id]: text }));
+      setNote(text);
+    };
+    if (!desk) {
+      say("This browser has no desk for this address. Connect the wallet on this page, then press View again.");
+      return;
+    }
+    const parsed = pastedSecret(paperKey);
+    if (!parsed.secret) {
+      say(parsed.error || "Paste the opening key.");
       return;
     }
     const show = (wrap: Wrap) => {
-      const reading = openSeal(wrap, secret, item.object_id);
+      const reading = openSeal(wrap, parsed.secret, item.object_id);
       const file = originalFile(reading);
       const text = new TextDecoder().decode(file.bytes);
       const shown = text.includes("\u0000")
         ? `Binary file ${file.name}, ${file.bytes.length} bytes. The key opened it. It is not shown as text.`
         : text;
       setReadings((current) => ({ ...current, [item.object_id]: shown }));
-      setNote(`Key accepted. ${file.name} is shown below.`);
+      say(`Key accepted. ${file.name} is shown on this card. ${file.bytes.length} bytes.`);
     };
     if (item.localOnly && item.localWrap) {
       try {
         show(item.localWrap);
       } catch (cause) {
-        setNote(cause instanceof Error ? cause.message : "The key did not open this desk. Nothing is shown.");
+        say(cause instanceof Error ? cause.message : "The key did not open this NFT. Nothing is shown.");
       }
       return;
     }
@@ -421,23 +443,35 @@ export function MarketplacePage() {
           show(item.localWrap);
           return;
         }
-        setNote(body.detail || "The reading stayed sealed.");
+        say(body.detail || "The reading stayed sealed.");
         return;
       }
       show(body.wrap);
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The key did not open this desk. Nothing is shown.");
+      say(cause instanceof Error ? cause.message : "The key did not open this NFT. Nothing is shown.");
     } finally {
       setBusy(false);
     }
   }
 
   async function prepareDownloads(item: Item) {
-    if (!desk) return;
+    const say = (text: string) => {
+      setCardNote((current) => ({ ...current, [item.object_id]: text }));
+      setNote(text);
+    };
+    if (!desk) {
+      say("This browser has no desk for this address. Connect the wallet on this page, then press Prepare again.");
+      return;
+    }
+    const parsed = pastedSecret(paperKey);
+    if (!parsed.secret) {
+      say(parsed.error || "Paste the opening key before preparing the files.");
+      return;
+    }
     const finish = (wrap: Wrap) => {
-      const links = linkPair(item, wrap, desk);
+      const links = linkPair(item, wrap, desk, parsed.secret);
       setFileLinks((current) => ({ ...current, [item.object_id]: links }));
-      setNote(`Two files are ready. Click both links. ${links.zipName} is ${links.zipSize} bytes. ${links.csvName} is ${links.csvSize} bytes. Neither link saves the other file.`);
+      say(`Two files are ready below. ${links.zipName} is ${links.zipSize} bytes. ${links.csvName} is ${links.csvSize} bytes. Click both links.`);
     };
     setBusy(true);
     try {
@@ -457,12 +491,13 @@ export function MarketplacePage() {
           finish(item.localWrap);
           return;
         }
-        setNote(body.detail || "Could not fetch the sealed package.");
+        say(body.detail || "Could not fetch the sealed package.");
         return;
       }
       finish(body.wrap);
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "Download failed.");
+      const text = cause instanceof Error ? cause.message : "Download failed.";
+      say(text);
     } finally {
       setBusy(false);
     }
@@ -674,10 +709,10 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">Paste the opening key, then press View. This NFT is already here. You do not choose a file. The downloaded zip asks for desktop-password on your computer before it opens.</p>
+                      <p className="text-xs text-mist">Paste the whole opening-key line from the CSV. It is 4800 characters. Then press View. The result shows on this card.</p>
                       <label className="text-xs text-mist">
-                        Opening key
-                        <textarea className="mt-1 min-h-16 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the opening-key from the CSV" />
+                        Opening key · {paperKey.length} / 4800
+                        <textarea className="mt-1 h-28 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the opening-key line from the CSV" />
                       </label>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
                         View this NFT
@@ -685,6 +720,8 @@ export function MarketplacePage() {
                       <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void prepareDownloads(item)}>
                         Prepare both files
                       </button>
+                      {cardNote[item.object_id] ? <p className="border border-[#e85d04] p-2 text-xs text-[#ffb072]">{cardNote[item.object_id]}</p> : null}
+                      {reading ? <pre className="max-h-80 overflow-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                       {fileLinks[item.object_id] ? (
                         <>
                           <a className="min-h-11 rounded-md border border-line px-3 py-2 text-center font-mono text-xs text-[#ffb072] underline" href={fileLinks[item.object_id].zipUrl} download={fileLinks[item.object_id].zipName}>
