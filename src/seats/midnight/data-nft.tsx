@@ -372,7 +372,7 @@ export function DataNftPage() {
       <ol className="list-decimal space-y-1 pl-5 text-sm text-mist">
         <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
         <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
-        <li>Press seal. The wallet signs an unshielded transfer of 1 tNIGHT (1,000,000 STAR) to your own address and submits it. The new Preview hash is the receipt. The desk fee cursor is not used.</li>
+        <li>Press seal. Lace proves the DUST fee itself, then signs an unshielded transfer of 1 tNIGHT (1,000,000 STAR) to your own address. If Lace reports Wallet.Proving, open its Midnight settings and set the proof server to Remote, or run proof server 9.0.2 on this computer. The new Preview hash is the receipt. The desk fee cursor is not used.</li>
         <li>Open the marketplace Portfolio on this same browser. Read it, download the sealed file, or list it for 1, 2, or 3 tNIGHT.</li>
         <li>A listing voids this device’s opening key. The buyer’s device gets a new key. The issuer address does not change.</li>
       </ol>

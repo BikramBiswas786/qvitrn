@@ -162,9 +162,11 @@ export async function payFromWallet(api, options) {
       break;
     } catch (cause) {
       lastCause = cause;
-      if (attempt === 0) {
-        onStatus("The wallet refused the first build. Waiting four seconds for it to finish syncing, then trying once more. Nothing has been submitted.");
+      if (attempt === 0 && !/Wallet\.Proving/.test(describe(cause))) {
+        onStatus("The wallet refused the first build. Waiting four seconds, then trying once more. Nothing has been submitted.");
         await delay(4_000);
+      } else {
+        break;
       }
     }
   }
@@ -173,12 +175,15 @@ export async function payFromWallet(api, options) {
     const capZero = /cap=0+(\b|$)/.test(funds) || /cap=none/.test(funds);
     const nightZero = /night=0+(\b|$)/.test(funds) || /night=none/.test(funds);
     const readable = readableFunds(funds);
+    const said = describe(lastCause);
     let measured;
-    if (nightZero) measured = "This wallet reported no tNIGHT.";
+    if (/Wallet\.Proving/.test(said)) {
+      measured = `The wallet has ${readable}. The balance is not the failure. Lace stopped while proving the DUST fee. That proof is built inside Lace, not by this page. Open Lace settings, then Midnight, then Proof server. Choose Remote and save. Or, on this computer, run proof server 9.0.2: docker run -d --name proof-server -p 127.0.0.1:6300:6300 midnightntwrk/proof-server:9.0.2. Then press again.`;
+    } else if (nightZero) measured = "This wallet reported no tNIGHT.";
     else if (dustZero && capZero) measured = "This wallet holds tNIGHT but cap is 0. NIGHT is not registered for DUST generation. Open Lace or 1AM, press Generate DUST on the Midnight account, confirm, then wait a few minutes.";
     else if (dustZero) measured = "This wallet holds tNIGHT and a dust cap, but the spendable dust balance is still 0. Generation has not produced a fee yet. Wait a few minutes, then press again.";
     else measured = `The wallet has ${readable}. It still refused to build the transfer. This is not a zero-dust reading. A previous build, or the payment already on the chain, can lock that coin until Lace finishes syncing. In Lace, stay on PREV, wait until DUST stops refilling, or reset the Midnight account sync, then press again.`;
-    return fail(`${measured} Wallet said: ${describe(lastCause)} Nothing was submitted.`);
+    return fail(`${measured} Wallet said: ${said} Nothing was submitted.`);
   }
   const tx = typeof made === "string" ? made : made?.tx;
   if (typeof tx !== "string" || tx.length < 2) return fail("The wallet did not build a transfer. Nothing was submitted.");

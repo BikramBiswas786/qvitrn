@@ -91,3 +91,31 @@ test("the receipt is the newest block, not the oldest hash the indexer sends fir
   assert.equal(freshestHash(txs, [old, registered]), paid);
   assert.equal(freshestHash(txs, [old, registered, paid]), "");
 });
+
+test("a Wallet.Proving refusal is not described as a dust or sync problem", async () => {
+  const cause = Object.assign(new Error(""), {
+    _id: "FiberFailure",
+    cause: { _id: "Cause", _tag: "Fail", error: { _tag: "Wallet.Proving" } },
+  });
+  const result = await payFromWallet(
+    {
+      makeTransfer: async () => {
+        throw cause;
+      },
+      submitTransaction: async () => undefined,
+      getDustBalance: async () => ({ balance: 25006631470592000000n, cap: 25035000000000000000n }),
+      getUnshieldedBalances: async () => ({ ["0000000000000000000000000000000000000000000000000000000000000000"]: 5007000000n }),
+    },
+    {
+      payer: PAYER,
+      recipient: PAYER,
+      whole: 1,
+      listTxs: async () => ({ txs: [] }),
+    },
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.submitted, false);
+  assert.match(result.detail, /proving the DUST fee/);
+  assert.match(result.detail, /Proof server/);
+  assert.doesNotMatch(result.detail, /zero-dust|refilling|reset the Midnight account sync/);
+});
