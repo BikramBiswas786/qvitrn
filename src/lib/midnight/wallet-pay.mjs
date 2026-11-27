@@ -36,7 +36,13 @@ function withTimeout(work, ms, detail) {
 }
 
 function textOf(cause, fallback) {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
+  if (cause instanceof Error && cause.message) return cause.message;
+  if (typeof cause === "string" && cause) return cause;
+  if (cause && typeof cause === "object") {
+    const msg = cause.message || cause.detail || cause.reason || cause.code;
+    if (typeof msg === "string" && msg) return msg;
+  }
+  return fallback;
 }
 
 export async function payFromWallet(api, options) {
@@ -63,7 +69,8 @@ export async function payFromWallet(api, options) {
       "Lace or 1AM did not return a transfer in 90 seconds. Open the wallet and approve it. If no window opened, reload and press the button again. Nothing was submitted.",
     );
   } catch (cause) {
-    return fail(textOf(cause, "The wallet did not build the transfer. Nothing was submitted."));
+    const why = textOf(cause, "The wallet did not build the transfer.");
+    return fail(`${why} Common causes: the wallet has no tNIGHT, DUST is zero, or 1AM cannot reach Preview (NETWORK UNAVAILABLE). Fund tNIGHT at the faucet, generate DUST in the wallet, stay on PREV, then press again. Nothing was submitted.`);
   }
   const tx = typeof made === "string" ? made : made?.tx;
   if (typeof tx !== "string" || tx.length < 2) return fail("The wallet did not build a transfer. Nothing was submitted.");
