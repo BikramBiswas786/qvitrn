@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { generateDeskKeys } from "./dataset-seal.mjs";
-import { buildQzip, desktopPassword, fileNameFromReading, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, readOpeningCsv, readOpeningKey, readStoredZip, verifyPqRecord } from "./qzip.mjs";
+import { buildQzip, desktopPassword, fileNameFromReading, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, readOpeningCsv, readOpeningKey, readStoredZip, verifyAttachedPq } from "./qzip.mjs";
 
 const objectId = "e".repeat(32);
 
@@ -28,7 +28,8 @@ test("a quantum zip is a real zip and opens only with its key", () => {
   assert.equal(new TextDecoder().decode(first.bytes).includes("SECRET-SENTENCE-991"), false);
   const opened = openQuantumZip(first.bytes, keys.secretKey);
   assert.equal(opened.name, "stamp-epoch.json");
-  assert.equal(new TextDecoder().decode(opened.bytes), "SECRET-SENTENCE-991");
+  assert.equal(new TextDecoder().decode(opened.bytes).startsWith("SECRET-SENTENCE-991"), true);
+  assert.equal(verifyAttachedPq(opened.bytes), true);
   assert.throws(() => openQuantumZip(first.bytes, ml_kem768.keygen().secretKey));
   assert.notEqual(first.hash, second.hash);
   assert.equal(first.hash.length, 96);
@@ -60,7 +61,8 @@ test("the key restores the original file bytes", () => {
   const built = buildQzip({ fileName: file.name, objectId, deskId: "desk_test", plainBytes: file.bytes, publicKey: keys.publicKey, password: desktopPassword(keys.secretKey) });
   const opened = openQuantumZip(built.bytes, keys.secretKey);
   assert.equal(opened.name, "stamp-epoch.json");
-  assert.equal(new TextDecoder().decode(opened.bytes), "hello-file");
+  assert.equal(new TextDecoder().decode(opened.bytes).startsWith("hello-file"), true);
+  assert.equal(verifyAttachedPq(opened.bytes), true);
   assert.equal(new TextDecoder().decode(built.bytes).includes("hello-file"), false);
 });
 
@@ -77,22 +79,26 @@ test("one NFT produces two different files and view needs the key", () => {
   assert.throws(() => openQuantumZip(built.bytes, ml_kem768.keygen().secretKey));
   const viewed = openQuantumZip(built.bytes, keys.secretKey);
   assert.equal(viewed.name, "stamp-epoch.json");
-  assert.equal(new TextDecoder().decode(viewed.bytes), "{\"epoch\":1}");
+  assert.equal(new TextDecoder().decode(viewed.bytes).startsWith("{\"epoch\":1}"), true);
+  assert.equal(verifyAttachedPq(viewed.bytes), true);
   assert.equal(readOpeningCsv(csv).kemSk, Buffer.from(keys.secretKey).toString("hex"));
 });
 
-test("the desktop zip stays readable and carries an ML-DSA-65 seal", () => {
+test("the desktop zip is one readable file with the seal at the bottom", () => {
   const keys = ml_kem768.keygen();
   const plain = new TextEncoder().encode("# Report\n\nReadable line.\n");
   const built = buildQzip({ fileName: "Q-VITRN-Midnight-Progress-2026-11-19.md", objectId, deskId: "desk_test", plainBytes: plain, publicKey: keys.publicKey, password: desktopPassword(keys.secretKey) });
   const entries = readStoredZip(built.bytes, desktopPassword(keys.secretKey));
-  const markdown = entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md");
-  const seal = JSON.parse(new TextDecoder().decode(entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md.pq.json")));
-  assert.equal(new TextDecoder().decode(markdown), "# Report\n\nReadable line.\n");
-  assert.equal(verifyPqRecord(seal, plain), true);
-  const changed = new Uint8Array(plain);
+  assert.deepEqual([...entries.keys()], ["Q-VITRN-Midnight-Progress-2026-11-19.md"]);
+  const file = entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md");
+  const text = new TextDecoder().decode(file);
+  assert.equal(text.startsWith("# Report\n\nReadable line.\n"), true);
+  assert.equal(text.includes("qv-pq-seal@1"), true);
+  assert.equal(text.includes("ML-DSA-65"), true);
+  assert.equal(verifyAttachedPq(file), true);
+  const changed = new Uint8Array(file);
   changed[0] = 0x58;
-  assert.equal(verifyPqRecord(seal, changed), false);
+  assert.equal(verifyAttachedPq(changed), false);
   assert.equal(new TextDecoder().decode(built.bytes).includes("Readable line"), false);
 });
 

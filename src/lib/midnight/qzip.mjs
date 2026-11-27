@@ -192,18 +192,54 @@ export function originalFile(reading) {
   return { name, bytes: text.encode(body) };
 }
 
-function pqRecord(fileName, plainBytes) {
+const PQ_MARK = text.encode("\n<!-- qv-pq-seal@1\n");
+
+function findLast(haystack, needle) {
+  outer: for (let start = haystack.length - needle.length; start >= 0; start -= 1) {
+    for (let index = 0; index < needle.length; index += 1) {
+      if (haystack[start + index] !== needle[index]) continue outer;
+    }
+    return start;
+  }
+  return -1;
+}
+
+function attachPq(fileName, plainBytes) {
   const keys = ml_dsa65.keygen();
   const signature = ml_dsa65.sign(plainBytes, keys.secretKey, { extraEntropy: false });
-  const record = {
+  const sha = bytesToHex(sha384(plainBytes));
+  const trailer = text.encode([
+    "",
+    "<!-- qv-pq-seal@1",
+    "algorithm: ML-DSA-65",
+    `file: ${fileName}`,
+    `sha384: ${sha}`,
+    `publicKey: ${bytesToHex(keys.publicKey)}`,
+    `signature: ${bytesToHex(signature)}`,
+    "-->",
+    "",
+  ].join("\n"));
+  return { data: concat([plainBytes, trailer]), sha384: sha };
+}
+
+export function verifyAttachedPq(fileBytes) {
+  const view = fileBytes instanceof Uint8Array ? fileBytes : new Uint8Array(fileBytes);
+  const at = findLast(view, PQ_MARK);
+  if (at < 0) return false;
+  const body = view.slice(0, at);
+  const fields = new Map();
+  for (const line of decoder.decode(view.slice(at)).split("\n")) {
+    if (line === "-->") break;
+    const cut = line.indexOf(": ");
+    if (cut > 0) fields.set(line.slice(0, cut), line.slice(cut + 2));
+  }
+  return verifyPqRecord({
     schema: "qv-pq-seal@1",
-    file: fileName,
-    sha384: bytesToHex(sha384(plainBytes)),
-    algorithm: "ML-DSA-65",
-    publicKey: bytesToHex(keys.publicKey),
-    signature: bytesToHex(signature),
-  };
-  return { name: `${fileName}.pq.json`, data: text.encode(JSON.stringify(record)), sha384: record.sha384 };
+    algorithm: fields.get("algorithm"),
+    sha384: fields.get("sha384"),
+    publicKey: fields.get("publicKey"),
+    signature: fields.get("signature"),
+  }, body);
 }
 
 export function verifyPqRecord(record, plainBytes) {
@@ -215,6 +251,10 @@ export function verifyPqRecord(record, plainBytes) {
     return false;
   }
 }
+function pqRecord(fileName, plainBytes) {
+  return attachPq(fileName, plainBytes);
+}
+
 export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, password }) {
   const inner = zipStore([{ name: fileName, data: plainBytes }]);
   const wrap = sealTo(inner, publicKey, objectId);
@@ -233,9 +273,9 @@ export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, p
     ].join("\n")),
     hexToBytes(wrap.aesCiphertextHex),
   ]);
-  const pq = pqRecord(fileName, plainBytes);
+  const pq = attachPq(fileName, plainBytes);
   const bytes = password
-    ? zipStore([{ name: fileName, data: plainBytes }, { name: pq.name, data: pq.data }], password)
+    ? zipStore([{ name: fileName, data: pq.data }], password)
     : zipStore([{ name: `${fileName}.sealed`, data: sealed }]);
   return { bytes, hash: bytesToHex(sha384(bytes)), fileName, desktopPassword: password || "", fileSha384: pq.sha384 };
 }
@@ -379,7 +419,7 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPasswor
     ["pq", "ML-DSA-65"],
     ["file-sha384", fileSha384 || ""],
     ["opening-key", kemSk],
-    ["instruction", "Enter desktop-password when the computer asks. The markdown opens as usual. The .pq.json beside it is the ML-DSA-65 signature of that file."],
+    ["instruction", "Enter desktop-password when the computer asks. The zip has one file. The top is the document. The bottom is the ML-DSA-65 seal."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
