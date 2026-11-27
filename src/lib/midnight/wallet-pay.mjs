@@ -291,3 +291,78 @@ export function clearPending() {
     /* already gone */
   }
 }
+
+export async function signShieldedDownload(api) {
+  if (typeof api?.getShieldedAddresses !== "function" || typeof api?.makeTransfer !== "function" || typeof api?.submitTransaction !== "function") {
+    return { ok: false, txHash: "", detail: "This wallet cannot sign a shielded transfer. Reconnect Lace or 1AM." };
+  }
+  let recipient = "";
+  try {
+    const addresses = await withTimeout(api.getShieldedAddresses(), 12_000, "The wallet did not return a shielded address.");
+    recipient = String(addresses?.shieldedAddress || "");
+  } catch (cause) {
+    return { ok: false, txHash: "", detail: describe(cause) };
+  }
+  if (!recipient.startsWith("mn_shield-addr")) {
+    return { ok: false, txHash: "", detail: "The wallet did not return a shielded address. Stay on Midnight Preview and sign again." };
+  }
+  let type = NATIVE;
+  if (typeof api.getShieldedBalances === "function") {
+    try {
+      const balances = await withTimeout(api.getShieldedBalances(), 8_000, "shielded balance unread");
+      const found = Object.entries(balances || {}).find(([, amount]) => {
+        try {
+          return BigInt(amount) > 0n;
+        } catch {
+          return false;
+        }
+      });
+      if (found) type = found[0];
+    } catch {
+      /* a shielded balance is optional; the transfer still asks for a shielded output */
+    }
+  }
+  const seen = new Set();
+  if (typeof api.getTxHistory === "function") {
+    try {
+      const prior = await api.getTxHistory(0, 8);
+      for (const row of prior || []) seen.add(hashOf(row?.txHash || row?.hash));
+    } catch {
+      /* history is only used to spot the new hash */
+    }
+  }
+  let made;
+  try {
+    made = await withTimeout(
+      api.makeTransfer([{ kind: "shielded", type, value: 1n, recipient }], { payFees: true }),
+      90_000,
+      "The wallet did not sign the shielded transfer in 90 seconds. Approve it in Lace or 1AM. If proving fails, set Proof generator to Run in this app (WASM).",
+    );
+  } catch (cause) {
+    const said = describe(cause);
+    const proving = /Wallet\.Proving/.test(said)
+      ? " Lace could not prove it. In Midnight settings select Run in this app (WASM), save, and download again."
+      : "";
+    return { ok: false, txHash: "", detail: `${said}${proving}` };
+  }
+  const tx = typeof made === "string" ? made : made?.tx;
+  if (typeof tx !== "string" || tx.length < 2) return { ok: false, txHash: "", detail: "The wallet did not build the shielded transfer." };
+  try {
+    await withTimeout(api.submitTransaction(tx), 90_000, "The wallet built the shielded transfer but did not submit it.");
+  } catch (cause) {
+    return { ok: false, txHash: "", detail: describe(cause) };
+  }
+  if (typeof api.getTxHistory === "function") {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        const rows = await api.getTxHistory(0, 8);
+        const fresh = (rows || []).map((row) => hashOf(row?.txHash || row?.hash)).find((hash) => /^[0-9a-f]{64}$/.test(hash) && !seen.has(hash));
+        if (fresh) return { ok: true, txHash: fresh, detail: `Shielded transaction ${fresh}.` };
+      } catch {
+        /* the wallet may list the hash on a later read */
+      }
+      await delay(1_500);
+    }
+  }
+  return { ok: true, txHash: "", detail: "The wallet submitted the shielded transfer. The public unshielded list does not show that output." };
+}

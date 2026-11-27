@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { payFromWallet, holdsFor } from "@/lib/midnight/wallet-pay.mjs";
+import { payFromWallet, holdsFor, signShieldedDownload } from "@/lib/midnight/wallet-pay.mjs";
 import {
   bindMessage,
   generateDeskKeys,
@@ -461,20 +461,24 @@ export function MarketplacePage() {
 
   async function downloadHeld(item: Item) {
     if (!desk) return;
-    const finish = (wrap: Wrap) => {
+    const finish = async (wrap: Wrap) => {
       const saved = downloadSeal(item, wrap, desk);
-      setNote(`Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. The heading names the file. The zip stays on this phone or computer. Open it with the ML-KEM-768 key from this device, or with the opening-key file on another one. A Preview transaction cannot hold that key or this hash.`);
-    };
-    if (item.localOnly && item.localWrap) {
-      try {
-        finish(item.localWrap);
-      } catch (cause) {
-        setNote(cause instanceof Error ? cause.message : "Download failed.");
+      setNote(`Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. Approve the shielded transfer in the wallet. The proof hides the output. The opening key stays on this device.`);
+      if (!walletSession?.api) {
+        setNote(`Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. Reconnect the wallet and download again to sign the shielded transfer.`);
+        return;
       }
-      return;
-    }
+      const signed = await signShieldedDownload(walletSession.api);
+      setNote(signed.ok
+        ? `Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. Shielded transaction ${signed.txHash || "submitted"}. The proof hides the output. The opening key stays on this device.`
+        : `Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. The shielded signature did not finish. ${signed.detail}`);
+    };
     setBusy(true);
     try {
+      if (item.localOnly && item.localWrap) {
+        await finish(item.localWrap);
+        return;
+      }
       const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
@@ -484,13 +488,13 @@ export function MarketplacePage() {
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
       if (!body.ok || !body.wrap) {
         if (item.localWrap && item.possessor !== "escrow") {
-          finish(item.localWrap);
+          await finish(item.localWrap);
           return;
         }
         setNote(body.detail || "Could not fetch the sealed package.");
         return;
       }
-      finish(body.wrap);
+      await finish(body.wrap);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "Download failed.");
     } finally {
@@ -704,7 +708,7 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">The .qzip stays on this phone or computer. The heading names the file. Each download has a new hash. The opening key is a separate .qkey. A Preview transaction has no field for that key or that hash.</p>
+                      <p className="text-xs text-mist">The .qzip stays on this phone or computer. The heading names the file. Each download has a new hash. Download also asks the wallet to sign a shielded transfer. The proof hides that output. Save the opening key if another device must open the zip.</p>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
                         Open with this device key
                       </button>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { freshestHash, payFromWallet } from "./wallet-pay.mjs";
+import { freshestHash, payFromWallet, signShieldedDownload } from "./wallet-pay.mjs";
 
 const PAYER = "mn_addr_preview1payer";
 const OTHER = "mn_addr_preview1other";
@@ -117,4 +117,31 @@ test("a Wallet.Proving refusal is not described as a dust or sync problem", asyn
   assert.equal(result.submitted, false);
   assert.match(result.detail, /Run in this app \(WASM\)/);
   assert.doesNotMatch(result.detail, /zero-dust|refilling|reset the Midnight account sync/);
+});
+
+test("a download signature is a shielded transfer to the wallet's own shielded address", async () => {
+  const calls = [];
+  let history = 0;
+  const result = await signShieldedDownload({
+    getShieldedAddresses: async () => ({ shieldedAddress: "mn_shield-addr_preview1abc" }),
+    getShieldedBalances: async () => ({ ["aa".repeat(32)]: 5n }),
+    getTxHistory: async () => {
+      history += 1;
+      return history === 1 ? [] : [{ txHash: "bb".repeat(32) }];
+    },
+    makeTransfer: async (outputs, options) => {
+      calls.push({ outputs, options });
+      return { tx: "shielded-tx" };
+    },
+    submitTransaction: async (tx) => {
+      calls.push({ submit: tx });
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.txHash, "bb".repeat(32));
+  assert.equal(calls[0].outputs[0].kind, "shielded");
+  assert.equal(calls[0].outputs[0].recipient, "mn_shield-addr_preview1abc");
+  assert.equal(calls[0].outputs[0].value, 1n);
+  assert.equal(calls[0].options.payFees, true);
+  assert.equal(calls[1].submit, "shielded-tx");
 });
