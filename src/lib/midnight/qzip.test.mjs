@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { openSeal, sealTo } from "./dataset-seal.mjs";
-import { buildQzip, fileNameFromReading, openingKeyCsv, openingKeyFile, readOpeningCsv, readOpeningKey, readQzip } from "./qzip.mjs";
+import { buildQzip, fileNameFromReading, openingKeyCsv, openingKeyFile, originalFile, readOpeningCsv, readOpeningKey, readQzip } from "./qzip.mjs";
 import { generateDeskKeys } from "./dataset-seal.mjs";
 
 const objectId = "e".repeat(32);
@@ -47,4 +47,18 @@ test("the key CSV is separate from the black-box zip", () => {
   assert.match(csv, /Write the opening key on paper/);
   assert.equal(new TextDecoder().decode(built.bytes).includes(desk.kemSk), false);
   assert.equal(csv.includes("SECRET-SENTENCE-991"), false);
+});
+
+test("the key restores the original file bytes", () => {
+  const keys = ml_kem768.keygen();
+  const payload = btoa("hello-file");
+  const reading = `qv-owner-doc@1\nname: stamp-epoch.json\nbytes: 10\nsha384: ab\nsensitive: none\n\nbinary: yes\npayload-b64: ${payload}`;
+  const wrap = sealTo(reading, keys.publicKey, objectId);
+  const built = buildQzip({ fileName: "stamp-epoch.json", objectId, deskId: "desk_test", wrap });
+  const opened = readQzip(built.bytes);
+  const plain = openSeal(opened.wrap, keys.secretKey, objectId);
+  const file = originalFile(plain);
+  assert.equal(file.name, "stamp-epoch.json");
+  assert.equal(new TextDecoder().decode(file.bytes), "hello-file");
+  assert.equal(originalFile("name: ../secret\n\npayload-b64: aGk=").name, "opened-file");
 });

@@ -64,7 +64,7 @@ function zipStore(files) {
       u16(0),
       u16(0),
       u16(0),
-      u16(0),
+      u16((46 << 9) | (11 << 5) | 28),
       u32(crc),
       u32(file.data.length),
       u32(file.data.length),
@@ -81,7 +81,7 @@ function zipStore(files) {
       u16(0),
       u16(0),
       u16(0),
-      u16(0),
+      u16((46 << 9) | (11 << 5) | 28),
       u32(crc),
       u32(file.data.length),
       u32(file.data.length),
@@ -117,6 +117,24 @@ export function fileNameFromReading(reading) {
   return name.slice(0, 120);
 }
 
+export function originalFile(reading) {
+  const source = String(reading || "");
+  const named = fileNameFromReading(source) || "opened-file";
+  const marker = "\npayload-b64: ";
+  const at = source.indexOf(marker);
+  if (at >= 0) {
+    const encoded = source.slice(at + marker.length).split("\n")[0].trim();
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return { name: named, bytes };
+  }
+  const blank = source.indexOf("\n\n");
+  const body = blank >= 0 ? source.slice(blank + 2) : source;
+  const name = named.includes(".") ? named : `${named}.txt`;
+  return { name, bytes: text.encode(body) };
+}
+
 export function buildQzip({ fileName, objectId, deskId, wrap }) {
   const sealBytes = text.encode(JSON.stringify({
     schema: "qv-qzip-seal@1",
@@ -132,6 +150,7 @@ export function buildQzip({ fileName, objectId, deskId, wrap }) {
     `desk: ${deskId}`,
     "pq: ML-KEM-768+AES-256-GCM",
     `seal-sha384: ${sealHash}`,
+    "This is a standard zip. The original file is not one of these entries.",
     "opens-with: the ML-KEM-768 key from the paper copy",
     "document: not in this heading",
     "black-box: this zip does not contain the opening key",

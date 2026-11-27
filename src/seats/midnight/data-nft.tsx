@@ -373,7 +373,7 @@ export function DataNftPage() {
         <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
         <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
         <li>Press seal. Lace proves the DUST fee itself. In Lace Midnight settings, Proof generator must be Run in this app (WASM), then Save configuration. Custom http://localhost:6300 fails unless you run a proof server. The wallet then signs 1 tNIGHT (1,000,000 STAR) back to your address. The new Preview hash is the receipt.</li>
-        <li>Open the marketplace Portfolio on this same browser. Download saves a .qzip and one CSV. The zip is the black box. Write the opening key from the CSV on paper, then delete the CSV. The zip does not open without that key.</li>
+        <li>Open the marketplace Portfolio on this same browser. Download saves a normal .zip and one CSV. The zip opens on a phone or computer. The original file is not inside it. Write the opening key on paper, delete the CSV, then load the zip here with that key.</li>
         <li>A listing voids this device’s opening key. The buyer’s device gets a new key. The issuer address does not change.</li>
       </ol>
 
