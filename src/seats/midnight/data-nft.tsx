@@ -5,7 +5,7 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { generateDeskKeys, holdMessage, kemPublicFromHex, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { findFreshReceipt, payFromWallet, rememberHold, rememberPending, pendingFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
+import { findFreshReceipt, payFromWallet, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -184,7 +184,24 @@ export function DataNftPage() {
       setWalletName(first.name || first.rdns || "Preview wallet");
       session = { api, address: owner };
       localStorage.setItem(LAST_WALLET, owner);
-      const saved = pendingFor(owner);
+      const savedPending = pendingFor(owner);
+      const held = (holdsFor(owner) as Array<Record<string, string>>).find((row) => !row.payTx && row.objectId && row.plaintextSha384 && row.kemCiphertextHex);
+      const saved = savedPending || (held
+        ? {
+            objectId: held.objectId,
+            title: held.title,
+            kind: held.kind === "SFT" ? "SFT" : "NFT",
+            supply: Number(held.supply) || 1,
+            deskId: held.deskId,
+            seen: [],
+            sealed: {
+              kemCiphertextHex: held.kemCiphertextHex,
+              aesNonceHex: held.aesNonceHex,
+              aesCiphertextHex: held.aesCiphertextHex,
+              plaintextSha384: held.plaintextSha384,
+            },
+          }
+        : null);
       const desk = loadDesk(owner);
       if (saved && desk && desk.deskId === saved.deskId) {
         setPending({
