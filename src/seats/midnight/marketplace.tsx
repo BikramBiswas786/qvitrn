@@ -605,7 +605,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Press Prepare both files first. No key is needed. Download both links. The CSV holds the opening key. Paste that key only to view the NFT.</li>
+          <li>Open Portfolio. Press Prepare both files first. No key is needed. Download both links. The zip password only opens the container. The report inside stays under ML-KEM-768 until the opening key from the CSV is used. ML-DSA-65 signs that sealed report.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">

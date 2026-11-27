@@ -192,54 +192,95 @@ export function originalFile(reading) {
   return { name, bytes: text.encode(body) };
 }
 
-const PQ_MARK = text.encode("\n<!-- qv-pq-seal@1\n");
-
-function findLast(haystack, needle) {
-  outer: for (let start = haystack.length - needle.length; start >= 0; start -= 1) {
-    for (let index = 0; index < needle.length; index += 1) {
-      if (haystack[start + index] !== needle[index]) continue outer;
-    }
-    return start;
-  }
-  return -1;
-}
-
-function attachPq(fileName, plainBytes) {
-  const keys = ml_dsa65.keygen();
-  const signature = ml_dsa65.sign(plainBytes, keys.secretKey, { extraEntropy: false });
-  const sha = bytesToHex(sha384(plainBytes));
-  const trailer = text.encode([
-    "",
-    "<!-- qv-pq-seal@1",
-    "algorithm: ML-DSA-65",
-    `file: ${fileName}`,
-    `sha384: ${sha}`,
-    `publicKey: ${bytesToHex(keys.publicKey)}`,
-    `signature: ${bytesToHex(signature)}`,
-    "-->",
-    "",
+function signedPayload(fields) {
+  return text.encode([
+    "qv-pq-seal@2",
+    `file: ${fields.file}`,
+    `object: ${fields.object}`,
+    `sha384: ${fields.sha384}`,
+    `kem: ${fields.kem}`,
+    `nonce: ${fields.nonce}`,
+    `aes: ${fields.aes}`,
   ].join("\n"));
-  return { data: concat([plainBytes, trailer]), sha384: sha };
 }
 
-export function verifyAttachedPq(fileBytes) {
-  const view = fileBytes instanceof Uint8Array ? fileBytes : new Uint8Array(fileBytes);
-  const at = findLast(view, PQ_MARK);
-  if (at < 0) return false;
-  const body = view.slice(0, at);
+function readPq2(fileBytes) {
+  const source = decoder.decode(fileBytes);
+  const at = source.indexOf("\n<!-- qv-pq-seal@2\n");
+  if (at < 0) return null;
   const fields = new Map();
-  for (const line of decoder.decode(view.slice(at)).split("\n")) {
+  for (const line of source.slice(at).split("\n")) {
     if (line === "-->") break;
     const cut = line.indexOf(": ");
     if (cut > 0) fields.set(line.slice(0, cut), line.slice(cut + 2));
   }
-  return verifyPqRecord({
-    schema: "qv-pq-seal@1",
-    algorithm: fields.get("algorithm"),
-    sha384: fields.get("sha384"),
-    publicKey: fields.get("publicKey"),
-    signature: fields.get("signature"),
-  }, body);
+  return fields;
+}
+
+function attachPq(fileName, plainBytes, publicKey, objectId) {
+  const wrap = sealTo(plainBytes, publicKey, objectId);
+  const fields = {
+    file: fileName,
+    object: objectId,
+    sha384: wrap.plaintextSha384,
+    kem: wrap.kemCiphertextHex,
+    nonce: wrap.aesNonceHex,
+    aes: wrap.aesCiphertextHex,
+  };
+  const keys = ml_dsa65.keygen();
+  const signature = ml_dsa65.sign(signedPayload(fields), keys.secretKey, { extraEntropy: false });
+  const file = [
+    `# ${fileName}`,
+    "",
+    "sealed: ML-KEM-768+AES-256-GCM",
+    "signed: ML-DSA-65",
+    "The report is not in this heading. The opening key is required to read it.",
+    "",
+    "<!-- qv-pq-seal@2",
+    "algorithm: ML-KEM-768+AES-256-GCM",
+    "integrity: ML-DSA-65",
+    `file: ${fileName}`,
+    `object: ${objectId}`,
+    `sha384: ${wrap.plaintextSha384}`,
+    `kem: ${fields.kem}`,
+    `nonce: ${fields.nonce}`,
+    `aes: ${fields.aes}`,
+    `publicKey: ${bytesToHex(keys.publicKey)}`,
+    `signature: ${bytesToHex(signature)}`,
+    "-->",
+    "",
+  ].join("\n");
+  return { data: text.encode(file), sha384: wrap.plaintextSha384 };
+}
+
+export function verifyAttachedPq(fileBytes) {
+  const fields = readPq2(fileBytes);
+  if (!fields) return false;
+  if (fields.get("algorithm") !== "ML-KEM-768+AES-256-GCM") return false;
+  if (fields.get("integrity") !== "ML-DSA-65") return false;
+  try {
+    return ml_dsa65.verify(hexToBytes(fields.get("signature")), signedPayload({
+      file: fields.get("file"),
+      object: fields.get("object"),
+      sha384: fields.get("sha384"),
+      kem: fields.get("kem"),
+      nonce: fields.get("nonce"),
+      aes: fields.get("aes"),
+    }), hexToBytes(fields.get("publicKey"))) === true;
+  } catch {
+    return false;
+  }
+}
+
+function openAttached(fileBytes, secret) {
+  if (!verifyAttachedPq(fileBytes)) throw new Error("The post-quantum seal was refused.");
+  const fields = readPq2(fileBytes);
+  return openSealBytes({
+    kemCiphertextHex: fields.get("kem"),
+    aesNonceHex: fields.get("nonce"),
+    aesCiphertextHex: fields.get("aes"),
+    plaintextSha384: fields.get("sha384"),
+  }, secret, fields.get("object"));
 }
 
 export function verifyPqRecord(record, plainBytes) {
@@ -251,8 +292,8 @@ export function verifyPqRecord(record, plainBytes) {
     return false;
   }
 }
-function pqRecord(fileName, plainBytes) {
-  return attachPq(fileName, plainBytes);
+function pqRecord(fileName, plainBytes, publicKey, objectId) {
+  return attachPq(fileName, plainBytes, publicKey, objectId);
 }
 
 export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, password }) {
@@ -273,7 +314,7 @@ export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, p
     ].join("\n")),
     hexToBytes(wrap.aesCiphertextHex),
   ]);
-  const pq = attachPq(fileName, plainBytes);
+  const pq = attachPq(fileName, plainBytes, publicKey, objectId);
   const bytes = password
     ? zipStore([{ name: fileName, data: pq.data }], password)
     : zipStore([{ name: `${fileName}.sealed`, data: sealed }]);
@@ -292,6 +333,9 @@ export function openQuantumZip(bytes, secret) {
     }
     for (const [name, entry] of entries) {
       if (name.endsWith(".pq.json")) continue;
+      if (decoder.decode(entry).includes("qv-pq-seal@2")) {
+        return { name: name.replace(/\.sealed$/, ""), bytes: openAttached(entry, secret), hash: "", objectId: "" };
+      }
       const head = decoder.decode(entry.slice(0, 6));
       if (name.endsWith(".sealed") || head === "QVZIP1") return openQuantumZip(entry, secret);
       return { name, bytes: entry, hash: "", objectId: "" };
@@ -419,7 +463,7 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPasswor
     ["pq", "ML-DSA-65"],
     ["file-sha384", fileSha384 || ""],
     ["opening-key", kemSk],
-    ["instruction", "Enter desktop-password when the computer asks. The zip has one file. The top is the document. The bottom is the ML-DSA-65 seal."],
+    ["instruction", "The desktop password only opens the zip. The heading is readable. The report stays sealed under ML-KEM-768 until the opening key is used. ML-DSA-65 signs that sealed report."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
