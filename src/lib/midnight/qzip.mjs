@@ -209,7 +209,9 @@ export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, p
     ].join("\n")),
     hexToBytes(wrap.aesCiphertextHex),
   ]);
-  const bytes = zipStore([{ name: `${fileName}.sealed`, data: sealed }], password);
+  const bytes = password
+    ? zipStore([{ name: fileName, data: plainBytes }], password)
+    : zipStore([{ name: `${fileName}.sealed`, data: sealed }]);
   return { bytes, hash: bytesToHex(sha384(bytes)), fileName, desktopPassword: password || "" };
 }
 
@@ -223,8 +225,10 @@ export function openQuantumZip(bytes, secret) {
       const file = originalFile(reading);
       return { name: file.name, bytes: file.bytes, hash: opened.hash, objectId: opened.objectId };
     }
-    for (const entry of entries.values()) {
-      if (entry[0] === 0x51) return openQuantumZip(entry, secret);
+    for (const [name, entry] of entries) {
+      const head = decoder.decode(entry.slice(0, 6));
+      if (name.endsWith(".sealed") || head === "QVZIP1") return openQuantumZip(entry, secret);
+      return { name, bytes: entry, hash: "", objectId: "" };
     }
     throw new Error("This zip has no sealed file.");
   }
@@ -338,6 +342,7 @@ function csvCell(value) {
 }
 
 export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPassword: asked }) {
+  if (typeof kemSk !== "string" || kemSk.length !== 4800) throw new Error("The opening key was not written. Prepare the files again on this browser.");
   const rows = [
     ["field", "value"],
     ["file", fileName],
@@ -346,7 +351,7 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPasswor
     ["desk", deskId],
     ["desktop-password", asked || desktopPassword(kemSk)],
     ["opening-key", kemSk],
-    ["instruction", "The computer asks for desktop-password before the zip opens. Paste the opening-key on the NFT page to view the dataset. You do not choose the zip there."],
+    ["instruction", "Enter desktop-password when the computer asks. The zip then opens as the original file."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }

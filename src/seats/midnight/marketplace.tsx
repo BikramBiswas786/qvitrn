@@ -605,7 +605,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Press Prepare both files, then click Download 1 of 2 and Download 2 of 2. View stays sealed until the ML-KEM-768 key is entered.</li>
+          <li>Open Portfolio. Press Prepare both files, then click both links. The computer asks for desktop-password. After that, the zip is the original file.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
