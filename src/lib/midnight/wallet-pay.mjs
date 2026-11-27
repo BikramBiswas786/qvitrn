@@ -66,23 +66,42 @@ function withTimeout(work, ms, detail) {
   });
 }
 
-function describe(cause) {
+function describe(cause, depth = 0) {
   if (cause == null) return `empty (${String(cause)})`;
   if (typeof cause === "string") return cause || "empty string";
   if (typeof cause !== "object") return String(cause);
+  if (depth > 2) return "nested";
   const parts = [];
   const name = cause.name || cause.constructor?.name;
   if (name && name !== "Object") parts.push(name);
-  for (const key of ["message", "detail", "reason", "code", "errorCode", "description"]) {
+  for (const key of ["message", "detail", "reason", "code", "errorCode", "description", "_tag", "_id"]) {
     if (cause[key] != null && cause[key] !== "") parts.push(`${key}=${String(cause[key])}`);
+  }
+  if (cause.cause) parts.push(`cause(${describe(cause.cause, depth + 1)})`);
+  try {
+    for (const key of Object.getOwnPropertySymbols(cause)) {
+      const value = cause[key];
+      if (value && typeof value === "object") parts.push(`sym(${describe(value, depth + 1)})`);
+    }
+  } catch {
+    /* symbols were not readable */
   }
   try {
     const raw = JSON.stringify(cause, Object.getOwnPropertyNames(cause).filter((key) => key !== "stack"));
-    if (raw && raw !== "{}") parts.push(raw.slice(0, 500));
+    if (raw && raw !== "{}") parts.push(raw.slice(0, 400));
   } catch {
     /* the wallet error was not serializable */
   }
   return parts.join(" | ") || "empty object";
+}
+
+function readableFunds(funds) {
+  const dust = /dust=(\d+)/.exec(funds);
+  const night = /night=(\d+)/.exec(funds);
+  const bits = [];
+  if (night) bits.push(`${Number(night[1]) / 1_000_000} tNIGHT`);
+  if (dust) bits.push(`${(Number(dust[1]) / 1e15).toFixed(1)} DUST`);
+  return bits.join(" and ") || funds;
 }
 
 async function walletFunds(api) {
@@ -129,25 +148,37 @@ export async function payFromWallet(api, options) {
   const seen = new Set(prior.map((row) => hashOf(row.hash)).filter((hash) => /^[0-9a-f]{64}$/.test(hash)));
   const funds = await walletFunds(api);
   onStatus(`Approve ${whole} tNIGHT in the wallet window. Measured ${funds}.`);
+  const output = { kind: "unshielded", type: NATIVE, value: BigInt(whole) * STAR, recipient };
   let made;
-  try {
-    made = await withTimeout(
-      api.makeTransfer([{ kind: "unshielded", type: NATIVE, value: BigInt(whole) * STAR, recipient }], { payFees: true }),
-      90_000,
-      "Lace or 1AM did not return a transfer in 90 seconds. Open the wallet and approve it. If no window opened, reload and press the button again. Nothing was submitted.",
-    );
-  } catch (cause) {
+  let lastCause;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      made = await withTimeout(
+        api.makeTransfer([output], { payFees: true }),
+        90_000,
+        "Lace or 1AM did not return a transfer in 90 seconds. Open the wallet and approve it. If no window opened, reload and press the button again. Nothing was submitted.",
+      );
+      lastCause = undefined;
+      break;
+    } catch (cause) {
+      lastCause = cause;
+      if (attempt === 0) {
+        onStatus("The wallet refused the first build. Waiting four seconds for it to finish syncing, then trying once more. Nothing has been submitted.");
+        await delay(4_000);
+      }
+    }
+  }
+  if (!made) {
     const dustZero = /dust=0+(\b|$)/.test(funds) || /dust=none/.test(funds);
     const capZero = /cap=0+(\b|$)/.test(funds) || /cap=none/.test(funds);
     const nightZero = /night=0+(\b|$)/.test(funds) || /night=none/.test(funds);
-    const fiber = /FiberFailure/.test(describe(cause));
+    const readable = readableFunds(funds);
     let measured;
     if (nightZero) measured = "This wallet reported no tNIGHT.";
-    else if (dustZero && capZero) measured = "This wallet holds tNIGHT but cap is 0. NIGHT is not registered for DUST generation. Open Lace or 1AM, press Generate DUST (or Generate tDUST) on the Midnight account, confirm, then wait a few minutes.";
+    else if (dustZero && capZero) measured = "This wallet holds tNIGHT but cap is 0. NIGHT is not registered for DUST generation. Open Lace or 1AM, press Generate DUST on the Midnight account, confirm, then wait a few minutes.";
     else if (dustZero) measured = "This wallet holds tNIGHT and a dust cap, but the spendable dust balance is still 0. Generation has not produced a fee yet. Wait a few minutes, then press again.";
-    else measured = "The wallet reported funds and still refused the transfer.";
-    const fiberNote = fiber ? " FiberFailure with an empty message is the wallet's Effect wrapper for an InsufficientFunds dust error." : "";
-    return fail(`${measured}${fiberNote} ${funds} Wallet said: ${describe(cause)} Nothing was submitted.`);
+    else measured = `The wallet has ${readable}. It still refused to build the transfer. This is not a zero-dust reading. A previous build, or the payment already on the chain, can lock that coin until Lace finishes syncing. In Lace, stay on PREV, wait until DUST stops refilling, or reset the Midnight account sync, then press again.`;
+    return fail(`${measured} Wallet said: ${describe(lastCause)} Nothing was submitted.`);
   }
   const tx = typeof made === "string" ? made : made?.tx;
   if (typeof tx !== "string" || tx.length < 2) return fail("The wallet did not build a transfer. Nothing was submitted.");
