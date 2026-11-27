@@ -463,15 +463,15 @@ export function MarketplacePage() {
       say("This browser has no desk for this address. Connect the wallet on this page, then press Prepare again.");
       return;
     }
-    const parsed = pastedSecret(paperKey);
-    if (!parsed.secret) {
-      say(parsed.error || "Paste the opening key before preparing the files.");
+    const stored = kemSecretFromHex(desk.kemSk);
+    if (!stored) {
+      say("This browser has no opening key for this address. Connect the same wallet that sealed the NFT, then press Prepare again.");
       return;
     }
     const finish = (wrap: Wrap) => {
-      const links = linkPair(item, wrap, desk, parsed.secret);
+      const links = linkPair(item, wrap, desk, stored);
       setFileLinks((current) => ({ ...current, [item.object_id]: links }));
-      say(`Two files are ready below. ${links.zipName} is ${links.zipSize} bytes. ${links.csvName} is ${links.csvSize} bytes. Click both links.`);
+      say(`Two files are ready below. ${links.zipName} is ${links.zipSize} bytes. ${links.csvName} is ${links.csvSize} bytes. Click both links. The CSV holds the opening key.`);
     };
     setBusy(true);
     try {
@@ -605,7 +605,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Press Prepare both files, then click both links. The computer asks for desktop-password. After that, the zip is the original file.</li>
+          <li>Open Portfolio. Press Prepare both files first. No key is needed. Download both links. The CSV holds the opening key. Paste that key only to view the NFT.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
@@ -709,7 +709,7 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">Paste the whole opening-key line from the CSV. It is 4800 characters. Then press View. The result shows on this card.</p>
+                      <p className="text-xs text-mist">Press Prepare both files first. No key is needed. The CSV from that step holds the opening key. Paste that key only when you press View.</p>
                       <label className="text-xs text-mist">
                         Opening key · {paperKey.length} / 4800
                         <textarea className="mt-1 h-28 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the opening-key line from the CSV" />
