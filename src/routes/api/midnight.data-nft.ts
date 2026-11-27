@@ -77,11 +77,11 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
       POST: async ({ request }) => {
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) return json({ ok: false, detail: "The mint body could not be read. Nothing was submitted." }, 400);
-        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : body.op === "possess" ? "possess" : body.op === "open" ? "open" : body.op === "relist" ? "relist" : body.op === "bind" ? "bind" : body.op === "hold" ? "hold" : "mint";
-        if (op === "hold" || op === "possess" || op === "open" || op === "relist" || op === "bind") {
-          const { possessDataset, openDataset, relistDataset, bindHolder, registerHeld } = await import("@/lib/midnight/dataset-possession.server");
+        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : body.op === "possess" ? "possess" : body.op === "open" ? "open" : body.op === "relist" ? "relist" : body.op === "bind" ? "bind" : body.op === "hold" ? "hold" : body.op === "release" ? "release" : "mint";
+        if (op === "hold" || op === "possess" || op === "open" || op === "relist" || op === "bind" || op === "release") {
+          const { possessDataset, openDataset, relistDataset, bindHolder, registerHeld, releaseDataset } = await import("@/lib/midnight/dataset-possession.server");
           const shipped = catalog as Item[];
-          const result = op === "hold" ? await registerHeld(shipped, body) : op === "possess" ? await possessDataset(shipped, body) : op === "open" ? await openDataset(shipped, body) : op === "bind" ? await bindHolder(shipped, body) : await relistDataset(shipped, body);
+          const result = op === "hold" ? await registerHeld(shipped, body) : op === "possess" ? await possessDataset(shipped, body) : op === "open" ? await openDataset(shipped, body) : op === "bind" ? await bindHolder(shipped, body) : op === "release" ? await releaseDataset(shipped, body) : await relistDataset(shipped, body);
           return json(result, result.status);
         }
         if (op === "transfer") return transfer(body);

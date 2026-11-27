@@ -5,7 +5,7 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { generateDeskKeys, holdMessage, kemPublicFromHex, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { findFreshReceipt, payFromWallet, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
+import { findFreshReceipt, signShieldedDownload, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -343,33 +343,12 @@ export function DataNftPage() {
         },
         seen: [],
       };
-      const paid = await payFromWallet(session.api, {
-        payer: address,
-        recipient: address,
-        whole: 1,
-        listTxs: readRecentTxs,
-        onStatus: setNote,
-      });
-      if (!paid.ok) {
-        if (paid.submitted) {
-          const seen = "seen" in paid && Array.isArray(paid.seen) ? paid.seen : [];
-          const next = { ...row, seen };
-          setPending(next);
-          rememberPending(address, {
-            objectId: row.objectId,
-            title: titleShown,
-            kind,
-            supply: supplyN,
-            deskId: desk.deskId,
-            seen,
-            sealed: row.sealed,
-          });
-          rememberHold(address, { objectId, title: titleShown, deskId: desk.deskId, payTx: "", ...row.sealed });
-        }
-        setNote(paid.detail);
+      const paid = await signShieldedDownload(session.api);
+      if (!paid.ok || !paid.txHash) {
+        setNote(paid.detail || "The wallet did not submit a shielded transfer. Nothing was stored.");
         return;
       }
-      await recordHeld(paid.payTx, row);
+      await recordHeld(paid.txHash, row);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The mint stopped.");
     } finally {
@@ -380,16 +359,16 @@ export function DataNftPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 text-foam sm:px-8">
       <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Person 1 · Midnight Preview · not mainnet</p>
-      <h1 className="font-serif text-4xl leading-tight">Post-quantum encrypted Dataset NFTs</h1>
+      <h1 className="font-serif text-4xl leading-tight">Sealed dataset desk</h1>
       <p className="text-base leading-relaxed text-foam">
-        Connect a Preview wallet and add a file. This browser seals it to a key that stays on this device. Your wallet pays 1 tNIGHT. That payment is the chain receipt. The desk fee wallet is not used.
+        This browser seals the file with ML-KEM-768 and AES-256-GCM. The wallet signs a shielded transfer back to your own shielded address. That hash is the receipt. It does not contain the file. Vercel stores the ciphertext. The server has no opening key.
       </p>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-mist">
         <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
         <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
-        <li>Press seal. Lace proves the DUST fee itself. In Lace Midnight settings, Proof generator must be Run in this app (WASM), then Save configuration. Custom http://localhost:6300 fails unless you run a proof server. The wallet then signs 1 tNIGHT (1,000,000 STAR) back to your address. The new Preview hash is the receipt.</li>
-        <li>The receipt box has Download on-chain record. That file is the Preview hash, owner, object id, and explorer link. It does not contain the opening key or the document.</li>
-        <li>A listing voids this device’s opening key. The buyer’s device gets a new key. The issuer address does not change.</li>
+        <li>Press seal. Approve the shielded transfer in Lace or 1AM. Proof generator must be Run in this app (WASM). The output is hidden from the public unshielded list. The hash is the receipt.</li>
+        <li>The receipt box has Download on-chain record. That file is the hash, owner, and object id. It does not contain the opening key or the document.</li>
+        <li>A listing does not give the server a key. When a buyer pays, this browser seals a new copy to the buyer. Your old key then stops being the one they use.</li>
       </ol>
 
       <section className="border border-line p-4">
@@ -417,7 +396,7 @@ export function DataNftPage() {
           </label>
         ) : null}
         <button type="button" className="mt-4 min-h-11 rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void mint()}>
-          {busy ? "Waiting for the wallet…" : pending ? "Find the receipt" : "Seal and pay 1 tNIGHT"}
+          {busy ? "Waiting for the wallet…" : pending ? "Find the receipt" : "Seal and sign a shielded receipt"}
         </button>
       </section>
 

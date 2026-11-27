@@ -2,17 +2,18 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { payFromWallet, holdsFor } from "@/lib/midnight/wallet-pay.mjs";
+import { signShieldedDownload, holdsFor } from "@/lib/midnight/wallet-pay.mjs";
 import {
   bindMessage,
   generateDeskKeys,
   kemPublicFromHex,
   kemSecretFromHex,
+  listMessage,
   openMessage,
   openSeal,
   ownerReport,
   possessMessage,
-  relistMessage,
+  releaseMessage,
   sealTo,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
@@ -38,6 +39,8 @@ type Item = {
   note?: string;
   holder?: string | null;
   pay_tx?: string | null;
+  buyer_desk?: string | null;
+  buyer_kem?: string | null;
   localWrap?: Wrap;
   localOnly?: boolean;
 };
@@ -203,7 +206,6 @@ export function MarketplacePage() {
   const [items, setItems] = useState<Item[]>([]);
   const [desk, setDesk] = useState<Desk | null>(null);
   const [wallet, setWallet] = useState("");
-  const [escrowPk, setEscrowPk] = useState("");
   const [note, setNote] = useState("Log in once. Attach a Preview wallet. Buy, open, download, or list from your portfolio.");
   const [busy, setBusy] = useState(false);
   const [readings, setReadings] = useState<Record<string, string>>({});
@@ -220,7 +222,6 @@ export function MarketplacePage() {
     const sent = await fetch("/api/midnight/data-nft");
     const body = (await sent.json()) as { items?: Item[]; detail?: string; escrow_pk?: string };
     setItems(body.items ?? []);
-    if (body.escrow_pk) setEscrowPk(body.escrow_pk);
     if (body.detail && !body.items?.length && !rememberedWallet()) setNote(body.detail);
   }
 
@@ -348,19 +349,12 @@ export function MarketplacePage() {
     }
     setBusy(true);
     try {
-      const issuer = item.issuer || item.owner;
-      const paid = await payFromWallet(walletSession.api, {
-        payer: wallet,
-        recipient: issuer,
-        whole: ask,
-        listTxs: readRecentTxs,
-        onStatus: setNote,
-      });
-      if (!paid.ok || !paid.payTx) {
-        setNote(paid.detail || "The wallet did not submit the payment. Possession was not moved.");
+      const paid = await signShieldedDownload(walletSession.api);
+      if (!paid.ok || !paid.txHash) {
+        setNote(paid.detail || "The wallet did not submit a shielded transfer. Possession was not moved.");
         return;
       }
-      const payTx = paid.payTx;
+      const payTx = paid.txHash;
       const sig = signDesk(possessMessage(item.object_id, desk.deskId, desk.kemPk), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
@@ -376,16 +370,13 @@ export function MarketplacePage() {
           wallet,
         }),
       });
-      const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
-      if (!body.ok || !body.wrap) {
-        setNote(body.detail || "Possession was not moved.");
+      const body = (await sent.json()) as { ok?: boolean; detail?: string };
+      if (!body.ok) {
+        setNote(body.detail || "The payment was signed, but the sale was not recorded.");
         return;
       }
-      reveal(item.object_id, body.wrap);
       setLastPay((current) => ({ ...current, [item.object_id]: payTx }));
-      setPicked(item.object_id);
-      setNote(`Bought by ${short(wallet)}. Payment ${payTx}. Open or download it from Portfolio.`);
-      setTab("portfolio");
+      setNote(body.detail || `Shielded receipt ${payTx}. The seller's browser must release the seal. The server cannot open it.`);
       await load();
       const recent = await readRecentTxs(wallet);
       setHistory(recent.txs || []);
@@ -507,30 +498,7 @@ export function MarketplacePage() {
     if (!desk) return;
     setBusy(true);
     try {
-      let plain = "";
-      if (item.localOnly && item.localWrap) {
-        plain = decrypt(item.localWrap, item.object_id);
-      } else {
-        const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
-        const sent = await fetch("/api/midnight/data-nft", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ op: "open", objectId: item.object_id, deskId: desk.deskId, sig }),
-        });
-        const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
-        if (!body.ok || !body.wrap) {
-          setNote(body.detail || "The reading could not be returned to escrow.");
-          return;
-        }
-        plain = decrypt(body.wrap, item.object_id);
-      }
-      const pk = kemPublicFromHex(escrowPk);
-      if (!pk || !plain) {
-        setNote("Escrow has no public key yet. Refresh the page.");
-        return;
-      }
-      const sealed = sealTo(plain, pk, item.object_id);
-      const sig = signDesk(relistMessage(item.object_id, desk.deskId, price, sealed), desk.dsaSk);
+      const sig = signDesk(listMessage(item.object_id, desk.deskId, price), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -540,7 +508,6 @@ export function MarketplacePage() {
           deskId: desk.deskId,
           price,
           sig,
-          ...sealed,
         }),
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string };
@@ -548,15 +515,55 @@ export function MarketplacePage() {
         setNote(body.detail || "The listing did not send.");
         return;
       }
-      setReadings((current) => {
-        const next = { ...current };
-        delete next[item.object_id];
-        return next;
-      });
-      setNote(body.detail || "Listed. Your opening key no longer works.");
+      setNote(body.detail || "Listed. The server does not hold a key.");
       await load();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The listing did not send.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function release(item: Item) {
+    if (!desk || !item.buyer_kem) {
+      setNote("There is no buyer key to seal to.");
+      return;
+    }
+    const buyerPk = kemPublicFromHex(item.buyer_kem);
+    if (!buyerPk) {
+      setNote("The buyer key is not a valid ML-KEM public key.");
+      return;
+    }
+    setBusy(true);
+    try {
+      let plain = "";
+      if (item.localWrap) plain = decrypt(item.localWrap, item.object_id);
+      else {
+        const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
+        const sent = await fetch("/api/midnight/data-nft", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ op: "open", objectId: item.object_id, deskId: desk.deskId, sig }),
+        });
+        const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
+        if (!body.ok || !body.wrap) {
+          setNote(body.detail || "This browser cannot open the seal, so it cannot release it.");
+          return;
+        }
+        plain = decrypt(body.wrap, item.object_id);
+      }
+      const sealed = sealTo(plain, buyerPk, item.object_id);
+      const sig = signDesk(releaseMessage(item.object_id, desk.deskId, item.buyer_desk || "", sealed), desk.dsaSk);
+      const sent = await fetch("/api/midnight/data-nft", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ op: "release", objectId: item.object_id, deskId: desk.deskId, sig, ...sealed }),
+      });
+      const body = (await sent.json()) as { ok?: boolean; detail?: string };
+      setNote(body.detail || (body.ok ? "Released." : "The release did not send."));
+      if (body.ok) await load();
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "The release did not send.");
     } finally {
       setBusy(false);
     }
@@ -591,7 +598,7 @@ export function MarketplacePage() {
     : [];
   const merged = [...localRows, ...items];
   const held = merged.filter(mineOf);
-  const listed = merged.filter((item) => (item.possessor === "escrow" || item.possession === "escrow") && !mineOf(item));
+  const listed = merged.filter((item) => item.possession === "listed" && !mineOf(item));
   const visible = tab === "portfolio" ? held : listed;
 
   return (
@@ -602,14 +609,14 @@ export function MarketplacePage() {
       <section className="border border-line p-4 text-sm leading-relaxed">
         <h2 className="font-serif text-xl">How to use this page</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
-          <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
-          <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Press Prepare both files first. No key is needed. Download both links. The zip password only opens the container. The report inside stays under ML-KEM-768 until the opening key from the CSV is used. ML-DSA-65 signs that sealed report.</li>
-          <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
+          <li>Mint from the dataset page. The wallet signs a shielded transfer. The ciphertext is stored here. The file is not on the chain.</li>
+          <li>Connect a Midnight Preview wallet. That address is the profile. The opening key stays on this device.</li>
+          <li>Buy a listing. The wallet signs a shielded receipt. The seller's browser then seals a new copy to you. The server never opens the file.</li>
+          <li>Open Portfolio. Press Prepare both files. The zip asks for the desktop password. The report inside stays under ML-KEM-768 until the opening key from the CSV is used.</li>
+          <li>List a price from the card. Your key still opens it. When a buyer has paid, press Release. That seals a new copy to the buyer.</li>
         </ol>
         <p className="mt-3 text-mist">
-          Midnight wallets do not show these sealed datasets inside the wallet app. Portfolio on this page is the holding view. The payment hash is a Preview transaction. The reading opens only for the key on the holder’s device. Listing moves that key to escrow, and the buyer receives a new one.{" "}
+          Midnight wallets do not show these sealed datasets inside the wallet app. The shielded receipt is not the file. Vercel stores ciphertext only. The server has no opening key.{" "}
           <Link className="text-[#ffb072] underline" to="/midnight/guide">Full guide</Link>
         </p>
       </section>
@@ -732,7 +739,12 @@ export function MarketplacePage() {
                           </a>
                         </>
                       ) : null}
-                      <p className="text-xs text-mist">List for sale. Your key stops opening it.</p>
+                      <p className="text-xs text-mist">List a price. The seal stays on this browser. The server does not get a key.</p>
+                      {item.buyer_kem ? (
+                        <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void release(item)}>
+                          Release the seal to the buyer
+                        </button>
+                      ) : null}
                       {([1, 2, 3] as const).map((price) => (
                         <button key={price} type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void trade(item, price)}>
                           List for {price} tNIGHT
@@ -742,7 +754,7 @@ export function MarketplacePage() {
                   ) : listedItem && ask ? (
                     wallet ? (
                       <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void buy(item)}>
-                        Pay {ask} tNIGHT and take possession
+                        Sign a shielded receipt for {ask} tNIGHT
                       </button>
                     ) : (
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]" disabled={busy} onClick={() => void connectWallet()}>

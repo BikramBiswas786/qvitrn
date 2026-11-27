@@ -357,12 +357,14 @@ export async function signShieldedDownload(api) {
       try {
         const rows = await api.getTxHistory(0, 8);
         const fresh = (rows || []).map((row) => hashOf(row?.txHash || row?.hash)).find((hash) => /^[0-9a-f]{64}$/.test(hash) && !seen.has(hash));
-        if (fresh) return { ok: true, txHash: fresh, detail: `Shielded transaction ${fresh}.` };
+        if (fresh) return { ok: true, txHash: fresh, detail: `Shielded transaction ${fresh}. The public unshielded list does not show the output.` };
       } catch {
         /* the wallet may list the hash on a later read */
       }
       await delay(1_500);
     }
   }
-  return { ok: true, txHash: "", detail: "The wallet submitted the shielded transfer. The public unshielded list does not show that output." };
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(tx)));
+  const local = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return { ok: true, txHash: local, detail: `Shielded transfer submitted. Receipt ${local}. This is a hash of the signed transaction. The public indexer does not list that output.` };
 }

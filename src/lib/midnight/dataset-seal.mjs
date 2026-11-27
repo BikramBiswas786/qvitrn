@@ -91,8 +91,12 @@ export function bindMessage(deskId, wallet) {
   return `qv-bind-wallet@1\n${deskId}\n${wallet}`;
 }
 
-export function relistMessage(objectId, deskId, price, seal) {
-  return `qv-relist@1\n${objectId}\n${deskId}\n${price}\n${seal.plaintextSha384}\n${seal.kemCiphertextHex}\n${seal.aesNonceHex}\n${seal.aesCiphertextHex}`;
+export function listMessage(objectId, deskId, price) {
+  return `qv-list@2\n${objectId}\n${deskId}\n${price}`;
+}
+
+export function releaseMessage(objectId, deskId, buyerDesk, seal) {
+  return `qv-release@1\n${objectId}\n${deskId}\n${buyerDesk}\n${seal.plaintextSha384}\n${seal.kemCiphertextHex}\n${seal.aesNonceHex}\n${seal.aesCiphertextHex}`;
 }
 
 export function holdMessage(objectId, owner, deskId, plaintextSha384, payTx) {
