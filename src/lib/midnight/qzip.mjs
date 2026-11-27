@@ -1,6 +1,6 @@
 import { sha384 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
-import { kemSecretFromHex } from "./dataset-seal.mjs";
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { kemSecretFromHex, openSeal, openSealBytes, sealTo } from "./dataset-seal.mjs";
 
 const text = new TextEncoder();
 const decoder = new TextDecoder();
@@ -135,32 +135,59 @@ export function originalFile(reading) {
   return { name, bytes: text.encode(body) };
 }
 
-export function buildQzip({ fileName, objectId, deskId, wrap }) {
-  const sealBytes = text.encode(JSON.stringify({
-    schema: "qv-qzip-seal@1",
-    objectId,
-    document: null,
-    wrap,
-  }));
-  const sealHash = bytesToHex(sha384(sealBytes));
-  const heading = text.encode([
-    "Q-VITRN post-quantum zip",
+export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey }) {
+  const inner = zipStore([{ name: fileName, data: plainBytes }]);
+  const wrap = sealTo(inner, publicKey, objectId);
+  const header = text.encode([
+    "QVZIP1",
     `file: ${fileName}`,
     `object: ${objectId}`,
     `desk: ${deskId}`,
     "pq: ML-KEM-768+AES-256-GCM",
-    `seal-sha384: ${sealHash}`,
-    "This is a standard zip. The original file is not one of these entries.",
-    "opens-with: the ML-KEM-768 key from the paper copy",
-    "document: not in this heading",
-    "black-box: this zip does not contain the opening key",
+    `kem-hex: ${wrap.kemCiphertextHex}`,
+    `nonce-hex: ${wrap.aesNonceHex}`,
+    `sha384: ${wrap.plaintextSha384}`,
+    "",
     "",
   ].join("\n"));
-  const bytes = zipStore([
-    { name: "HEADING.txt", data: heading },
-    { name: "seal.json", data: sealBytes },
-  ]);
-  return { bytes, hash: bytesToHex(sha384(bytes)), sealHash, fileName };
+  const bytes = concat([header, hexToBytes(wrap.aesCiphertextHex)]);
+  return { bytes, hash: bytesToHex(sha384(bytes)), fileName };
+}
+
+export function openQuantumZip(bytes, secret) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (view[0] === 0x50 && view[1] === 0x4b) {
+    const opened = readQzip(view);
+    const reading = openSeal(opened.wrap, secret, opened.objectId);
+    const file = originalFile(reading);
+    return { name: file.name, bytes: file.bytes, hash: opened.hash, objectId: opened.objectId };
+  }
+  let split = -1;
+  for (let index = 0; index < view.length - 1; index += 1) {
+    if (view[index] === 10 && view[index + 1] === 10) {
+      split = index;
+      break;
+    }
+  }
+  if (split < 0) throw new Error("This is not a quantum zip.");
+  const header = decoder.decode(view.slice(0, split));
+  if (!header.startsWith("QVZIP1")) throw new Error("This is not a quantum zip.");
+  const fields = new Map();
+  for (const line of header.split("\n").slice(1)) {
+    const cut = line.indexOf(": ");
+    if (cut > 0) fields.set(line.slice(0, cut), line.slice(cut + 2));
+  }
+  const inner = openSealBytes({
+    kemCiphertextHex: fields.get("kem-hex"),
+    aesNonceHex: fields.get("nonce-hex"),
+    aesCiphertextHex: bytesToHex(view.slice(split + 2)),
+    plaintextSha384: fields.get("sha384"),
+  }, secret, fields.get("object"));
+  const entries = readStoredZip(inner);
+  const name = fields.get("file") || "opened-file";
+  const data = entries.get(name) || entries.values().next().value;
+  if (!data) throw new Error("The quantum zip opened, but the file inside was missing.");
+  return { name, bytes: data, hash: bytesToHex(sha384(view)), objectId: fields.get("object") };
 }
 
 function findEocd(bytes) {
@@ -171,8 +198,7 @@ function findEocd(bytes) {
   throw new Error("This is not a post-quantum zip.");
 }
 
-export function readQzip(bytes) {
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+function readStoredZip(view) {
   const eocd = findEocd(view);
   const count = readU16(view, eocd + 10);
   let cursor = readU32(view, eocd + 16);
@@ -194,7 +220,14 @@ export function readQzip(bytes) {
     files.set(name, view.slice(dataStart, dataStart + size));
     cursor += 46 + nameLength + extraLength + commentLength;
   }
-  if (files.size !== 2 || !files.has("HEADING.txt") || !files.has("seal.json")) {
+  if (files.size === 0) throw new Error("The zip has no files.");
+  return files;
+}
+
+export function readQzip(bytes) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const files = readStoredZip(view);
+  if (!files.has("HEADING.txt") || !files.has("seal.json")) {
     throw new Error("This zip is not a Q-VITRN seal. It was refused.");
   }
   const heading = decoder.decode(files.get("HEADING.txt"));
@@ -243,7 +276,7 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk }) {
     ["algorithm", "ML-KEM-768+AES-256-GCM"],
     ["desk", deskId],
     ["opening-key", kemSk],
-    ["instruction", "Write the opening key on paper. Then delete this CSV. The .qzip is a black box. Nobody can open it without that key."],
+    ["instruction", "Write the opening key on paper. Then delete this CSV. The .qzip does not open as a normal zip. This key is the only way to open it."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }

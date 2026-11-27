@@ -47,11 +47,15 @@ export function sealTo(plaintext, recipientPublicKey, objectId) {
   };
 }
 
-export function openSeal(seal, recipientSecretKey, objectId) {
+export function openSealBytes(seal, recipientSecretKey, objectId) {
   const shared = ml_kem768.decapsulate(hexToBytes(seal.kemCiphertextHex), recipientSecretKey);
   const plain = gcm(shared, hexToBytes(seal.aesNonceHex), aadFor(objectId)).decrypt(hexToBytes(seal.aesCiphertextHex));
   if (bytesToHex(sha384(plain)) !== seal.plaintextSha384) throw new Error("The reading hash does not match the seal.");
-  return new TextDecoder().decode(plain);
+  return plain;
+}
+
+export function openSeal(seal, recipientSecretKey, objectId) {
+  return new TextDecoder().decode(openSealBytes(seal, recipientSecretKey, objectId));
 }
 
 export function ownerReport(reading) {

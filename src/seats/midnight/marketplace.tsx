@@ -16,7 +16,7 @@ import {
   sealTo,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
-import { buildQzip, fileNameFromReading, openingKeyCsv, originalFile, readOpeningCsv, readOpeningKey, readQzip } from "@/lib/midnight/qzip.mjs";
+import { buildQzip, fileNameFromReading, openingKeyCsv, openQuantumZip, originalFile, readOpeningCsv, readOpeningKey } from "@/lib/midnight/qzip.mjs";
 
 type Item = {
   object_id: string;
@@ -156,16 +156,24 @@ function downloadSeal(item: Item, wrap: Wrap, desk: Desk) {
   const publicKey = kemPublicFromHex(desk.kemPk);
   if (!secret || !publicKey) throw new Error("This device has no post-quantum opening key.");
   const reading = openSeal(wrap, secret, item.object_id);
-  const fileName = fileNameFromReading(reading) || item.title || "dataset";
-  const fresh = sealTo(reading, publicKey, item.object_id);
-  const packed = buildQzip({ fileName, objectId: item.object_id, deskId: desk.deskId, wrap: fresh });
+  const file = originalFile(reading);
+  const fileName = file.name || fileNameFromReading(reading) || item.title || "dataset";
+  const packed = buildQzip({
+    fileName,
+    objectId: item.object_id,
+    deskId: desk.deskId,
+    plainBytes: file.bytes,
+    publicKey,
+  });
   const safe = fileName.replace(/[^\w.\-]+/g, "-").replace(/^\.+/, "").slice(0, 80) || "dataset";
-  saveBlob(packed.bytes, `${safe}.zip`, "application/zip");
-  saveBlob(
-    openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk }),
-    `${safe}-opening-key.csv`,
-    "text/csv",
-  );
+  saveBlob(packed.bytes, `${safe}.qzip`, "application/octet-stream");
+  setTimeout(() => {
+    saveBlob(
+      openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk }),
+      `${safe}-opening-key.csv`,
+      "text/csv",
+    );
+  }, 400);
   return { hash: packed.hash, fileName };
 }
 
@@ -341,19 +349,13 @@ export function MarketplacePage() {
     setBusy(true);
     try {
       const bytes = already || new Uint8Array(await file.arrayBuffer());
-      if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-        const opened = readQzip(bytes);
-        const secret = kemSecretFromHex(kemSk);
-        if (!secret) throw new Error("This device has no ML-KEM-768 opening key.");
-        const reading = openSeal(opened.wrap, secret, opened.objectId);
-        const restored = originalFile(reading);
-        saveBlob(restored.bytes, restored.name, "application/octet-stream");
-        setReadings((current) => ({
-          ...current,
-          [opened.objectId]: `file: ${opened.fileName}\nzip-sha384: ${opened.hash}\n${ownerReport(reading)}`,
-        }));
-        setPicked(opened.objectId);
-        setNote(`Opened the zip. Saved ${restored.name} on this device. The page does not show the document.`);
+      const secret = kemSecretFromHex(kemSk);
+      if (!secret) throw new Error("This device has no ML-KEM-768 opening key.");
+      if (bytes[0] === 0x51 || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
+        const opened = openQuantumZip(bytes, secret);
+        saveBlob(opened.bytes, opened.name, "application/octet-stream");
+        setPicked(opened.objectId || "");
+        setNote(`Opened the quantum zip. Saved ${opened.name}. This NFT has two files: the .qzip and the key CSV. The page does not show the document.`);
         return;
       }
       if (!desk) throw new Error("Connect the holding wallet before opening an older JSON package.");
@@ -475,7 +477,7 @@ export function MarketplacePage() {
     if (!desk) return;
     const finish = (wrap: Wrap) => {
       const saved = downloadSeal(item, wrap, desk);
-      setNote(`Saved ${saved.fileName}.zip and ${saved.fileName}-opening-key.csv. Zip hash ${saved.hash}. The .zip opens on a phone or computer. Write the key from the CSV on paper, then delete the CSV. The original file comes out only when that key is used on this page.`);
+      setNote(`Two files for this NFT: ${saved.fileName}.qzip and ${saved.fileName}-opening-key.csv. Hash ${saved.hash}. The .qzip is not a normal zip. Write the key on paper, then delete the CSV. Load both here to save the original file.`);
     };
     setBusy(true);
     try {
@@ -608,7 +610,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Download saves a .zip and one CSV. The zip opens as a normal archive. The original file is not inside it. Write the opening key from the CSV on paper, then delete the CSV. Load the zip here with that key to save the original file.</li>
+          <li>Open Portfolio. One NFT downloads two files: a .qzip and a key CSV. The .qzip is not a normal zip. Write the key on paper, then delete the CSV. Load the .qzip here with that key to save the original file.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
@@ -712,7 +714,7 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">Download saves a normal .zip plus one CSV. A phone can open the zip. The original file is not in it. Paste the key, choose the zip, and this page saves the original file. Then delete the CSV.</p>
+                      <p className="text-xs text-mist">One NFT downloads two files. The .qzip is the quantum zip. It does not open in a normal unzip tool. The CSV is the key. Write the key on paper, delete the CSV, then load the .qzip here.</p>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
                         Open with this device key
                       </button>
@@ -724,8 +726,8 @@ export function MarketplacePage() {
                         <textarea className="mt-1 min-h-16 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the opening key after you have copied it by hand" />
                       </label>
                       <label className="text-xs text-mist">
-                        Open the .zip with the key
-                        <input className="mt-1 block w-full text-xs" type="file" accept=".zip,.qzip,.csv,.qkey,application/zip,text/csv,application/json,.json" onChange={(event) => {
+                        Open the .qzip with the key
+                        <input className="mt-1 block w-full text-xs" type="file" accept=".qzip,.zip,.csv,.qkey,application/octet-stream,text/csv,application/json,.json" onChange={(event) => {
                           const pickedFile = event.target.files?.[0];
                           if (pickedFile) void takeFile(pickedFile);
                         }} />
