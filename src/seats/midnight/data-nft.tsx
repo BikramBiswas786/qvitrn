@@ -251,14 +251,29 @@ export function DataNftPage() {
       }),
     });
     const body = (await sent.json()) as Record<string, unknown>;
+    const pay = String(body.payTx || payTx);
+    const chain = {
+      network: "Midnight Preview",
+      objectId: String(body.objectId || pendingRow.objectId),
+      owner: String(body.owner || address),
+      title: pendingRow.title,
+      file: file?.name || pendingRow.title,
+      kind: pendingRow.kind,
+      supply: pendingRow.supply,
+      deskId: pendingRow.desk.deskId,
+      plaintextSha384: pendingRow.sealed.plaintextSha384,
+      payTx: pay,
+      manifestUrl: String(body.manifestUrl || (pay ? `https://www.midnightexplorer.com/preview/tx/${pay}` : "")),
+      detail: String(body.detail || ""),
+    };
     if (!body.ok) {
       setNote(String(body.detail || "The hold was refused. The payment may still be on Preview. The sealed file is on this device."));
-      setReceipt(body);
+      setReceipt(chain);
       return;
     }
     setPending(null);
     clearPending();
-    setReceipt(body);
+    setReceipt(chain);
     setNote("Held. Open the marketplace Portfolio on this same browser to read it, download the sealed file, or list it. The opening key stays on this device.");
   }
 
@@ -373,7 +388,7 @@ export function DataNftPage() {
         <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
         <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
         <li>Press seal. Lace proves the DUST fee itself. In Lace Midnight settings, Proof generator must be Run in this app (WASM), then Save configuration. Custom http://localhost:6300 fails unless you run a proof server. The wallet then signs 1 tNIGHT (1,000,000 STAR) back to your address. The new Preview hash is the receipt.</li>
-        <li>Open the marketplace Portfolio. Paste the opening key and press View this NFT. You do not choose a file. The downloaded zip asks for desktop-password on your computer before it opens.</li>
+        <li>The receipt box has Download on-chain record. That file is the Preview hash, owner, object id, and explorer link. It does not contain the opening key or the document.</li>
         <li>A listing voids this device’s opening key. The buyer’s device gets a new key. The issuer address does not change.</li>
       </ol>
 
@@ -408,7 +423,25 @@ export function DataNftPage() {
 
       <p className="text-sm leading-relaxed text-foam" data-testid="data-nft-note">{note}</p>
       {receipt ? (
-        <pre className="overflow-x-auto border border-line p-3 font-mono text-xs text-mist">{JSON.stringify(receipt, null, 2)}</pre>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            className="min-h-11 w-fit rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]"
+            onClick={() => {
+              const id = String(receipt.objectId || "nft");
+              const blob = new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const anchor = document.createElement("a");
+              anchor.href = url;
+              anchor.download = `${id}-onchain.json`;
+              anchor.click();
+              setTimeout(() => URL.revokeObjectURL(url), 2_000);
+            }}
+          >
+            Download on-chain record
+          </button>
+          <pre className="overflow-x-auto border border-line p-3 font-mono text-xs text-mist">{JSON.stringify(receipt, null, 2)}</pre>
+        </div>
       ) : null}
       <p className="text-sm text-mist">
         After the wallet returns a hash, open the <Link className="text-[#ffb072] underline" to="/midnight/marketplace">marketplace</Link> Portfolio on this browser. Read, download, or list from that card. Another wallet cannot open it.
