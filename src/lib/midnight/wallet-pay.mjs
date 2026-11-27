@@ -35,14 +35,48 @@ function withTimeout(work, ms, detail) {
   });
 }
 
-function textOf(cause, fallback) {
-  if (cause instanceof Error && cause.message) return cause.message;
-  if (typeof cause === "string" && cause) return cause;
-  if (cause && typeof cause === "object") {
-    const msg = cause.message || cause.detail || cause.reason || cause.code;
-    if (typeof msg === "string" && msg) return msg;
+function describe(cause) {
+  if (cause == null) return `empty (${String(cause)})`;
+  if (typeof cause === "string") return cause || "empty string";
+  if (typeof cause !== "object") return String(cause);
+  const parts = [];
+  const name = cause.name || cause.constructor?.name;
+  if (name && name !== "Object") parts.push(name);
+  for (const key of ["message", "detail", "reason", "code", "errorCode", "description"]) {
+    if (cause[key] != null && cause[key] !== "") parts.push(`${key}=${String(cause[key])}`);
   }
-  return fallback;
+  try {
+    const raw = JSON.stringify(cause, Object.getOwnPropertyNames(cause).filter((key) => key !== "stack"));
+    if (raw && raw !== "{}") parts.push(raw.slice(0, 500));
+  } catch {
+    /* the wallet error was not serializable */
+  }
+  return parts.join(" | ") || "empty object";
+}
+
+async function walletFunds(api) {
+  const lines = [];
+  try {
+    if (typeof api.getDustBalance !== "function") lines.push("dust=no-method");
+    else {
+      const dust = await withTimeout(api.getDustBalance(), 8_000, "dust unread");
+      const balance = dust && typeof dust === "object" ? dust.balance : undefined;
+      lines.push(`dust=${balance == null ? "none" : String(balance)}`);
+    }
+  } catch (cause) {
+    lines.push(`dust-error=${describe(cause)}`);
+  }
+  try {
+    if (typeof api.getUnshieldedBalances !== "function") lines.push("night=no-method");
+    else {
+      const balances = await withTimeout(api.getUnshieldedBalances(), 8_000, "night unread");
+      const night = balances && typeof balances === "object" ? balances[NATIVE] : undefined;
+      lines.push(`night=${night == null ? "none" : String(night)}`);
+    }
+  } catch (cause) {
+    lines.push(`night-error=${describe(cause)}`);
+  }
+  return lines.join(" ");
 }
 
 export async function payFromWallet(api, options) {
@@ -60,7 +94,8 @@ export async function payFromWallet(api, options) {
   }
   const prior = await listTxs(payer);
   const seen = new Set((prior?.txs || []).map((row) => hashOf(row.hash)).filter((hash) => /^[0-9a-f]{64}$/.test(hash)));
-  onStatus(`Approve ${whole} tNIGHT in the wallet window. That is ${whole},000,000 STAR. The desk fee cursor is not used.`);
+  const funds = await walletFunds(api);
+  onStatus(`Approve ${whole} tNIGHT in the wallet window. Measured ${funds}.`);
   let made;
   try {
     made = await withTimeout(
@@ -69,8 +104,14 @@ export async function payFromWallet(api, options) {
       "Lace or 1AM did not return a transfer in 90 seconds. Open the wallet and approve it. If no window opened, reload and press the button again. Nothing was submitted.",
     );
   } catch (cause) {
-    const why = textOf(cause, "The wallet did not build the transfer.");
-    return fail(`${why} Common causes: the wallet has no tNIGHT, DUST is zero, or 1AM cannot reach Preview (NETWORK UNAVAILABLE). Fund tNIGHT at the faucet, generate DUST in the wallet, stay on PREV, then press again. Nothing was submitted.`);
+    const dust = /dust=0+(\b|$)/.test(funds);
+    const night = /night=0+(\b|$)/.test(funds) || /night=none/.test(funds);
+    const measured = dust
+      ? "This wallet reported dust 0, so it cannot pay the fee yet."
+      : night
+        ? "This wallet reported no tNIGHT, so it cannot pay 1 tNIGHT."
+        : "The wallet reported funds and still refused the transfer.";
+    return fail(`${measured} ${funds} Wallet said: ${describe(cause)} Nothing was submitted.`);
   }
   const tx = typeof made === "string" ? made : made?.tx;
   if (typeof tx !== "string" || tx.length < 2) return fail("The wallet did not build a transfer. Nothing was submitted.");
@@ -82,7 +123,7 @@ export async function payFromWallet(api, options) {
       "The wallet built the transfer but did not submit it within 90 seconds. Approve it in the wallet. Nothing was recorded.",
     );
   } catch (cause) {
-    return fail(`${textOf(cause, "The wallet refused the transfer.")} Nothing was recorded.`);
+    return fail(`The wallet refused the submit. ${describe(cause)} Nothing was recorded.`);
   }
   onStatus("The wallet submitted the transfer. Waiting for the Preview indexer to publish the new hash.");
   for (let attempt = 0; attempt < 8; attempt += 1) {
