@@ -17,10 +17,9 @@ import {
   possessMessage,
   releaseMessage,
   sealTo,
-  sharedSecretHex,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
-import { buildQzip, desktopPassword, fileNameFromReading, openingKeyCsv, originalFile } from "@/lib/midnight/qzip.mjs";
+import { buildQzip, desktopPassword, fileKeyFor, fileNameFromReading, openingKeyCsv, originalFile } from "@/lib/midnight/qzip.mjs";
 
 type Item = {
   object_id: string;
@@ -328,9 +327,9 @@ export function MarketplacePage() {
   }
 
   function decrypt(wrap: Wrap, objectId: string) {
-    if (!desk) throw new Error("This session has no opening key.");
-    const secret = kemSecretFromHex(desk.kemSk);
-    if (!secret) throw new Error("This session has no opening key.");
+    const owned = fileKeyFor(objectId);
+    const secret = owned?.kemSk ? kemSecretFromHex(owned.kemSk) : desk ? kemSecretFromHex(desk.kemSk) : null;
+    if (!secret) throw new Error("This browser has no opening key for this file. Restore its key CSV.");
     return openSeal(wrap, secret, objectId);
   }
 
@@ -458,7 +457,8 @@ export function MarketplacePage() {
       say("This browser has no desk for this address. Connect the wallet on this page, then press Prepare again.");
       return;
     }
-    const stored = kemSecretFromHex(desk.kemSk);
+    const owned = fileKeyFor(item.object_id);
+    const stored = owned?.kemSk ? kemSecretFromHex(owned.kemSk) : kemSecretFromHex(desk.kemSk);
     if (!stored) {
       say("This browser has no opening key for this address. Connect the same wallet that sealed the NFT, then press Prepare again.");
       return;
@@ -604,12 +604,11 @@ export function MarketplacePage() {
         const result = (await done.json()) as { ok?: boolean; detail?: string };
         setNote(result.detail || "The check finished.");
       } catch {
-        const shared = sharedSecretHex(body.wrap, secret);
-        const disputeSig = signDesk(disputeMessage(item.object_id, desk.deskId, shared), desk.dsaSk);
+        const disputeSig = signDesk(disputeMessage(item.object_id, desk.deskId), desk.dsaSk);
         const done = await fetch("/api/midnight/data-nft", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ op: "dispute", objectId: item.object_id, deskId: desk.deskId, sig: disputeSig, shared }),
+          body: JSON.stringify({ op: "dispute", objectId: item.object_id, deskId: desk.deskId, sig: disputeSig }),
         });
         const result = (await done.json()) as { ok?: boolean; detail?: string };
         setNote(result.detail || "The delivery did not match.");

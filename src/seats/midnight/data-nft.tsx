@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
+import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
-import { generateDeskKeys, holdMessage, kemPublicFromHex, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
+import { generateDeskKeys, holdMessage, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
+import { fileKeyCsv, restoreFileKeyCsv, saveFileKey, walletPassphrase } from "@/lib/midnight/qzip.mjs";
 import { findFreshReceipt, signShieldedDownload, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
@@ -133,6 +135,7 @@ export function DataNftPage() {
   const [hints, setHints] = useState<string[]>([]);
   const [note, setNote] = useState("Connect Lace or 1AM on Midnight Preview, then add a file.");
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
+  const [backup, setBackup] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
 
   useEffect(() => {
@@ -274,7 +277,7 @@ export function DataNftPage() {
     setPending(null);
     clearPending();
     setReceipt(chain);
-    setNote("Held. Open the marketplace Portfolio on this same browser to read it, download the sealed file, or list it. The opening key stays on this device.");
+    setNote("Held. Download the key CSV now. It was made in this browser. The server did not receive the passphrase or the opening key.");
   }
 
   async function mint() {
@@ -322,11 +325,14 @@ export function DataNftPage() {
       const existing = loadDesk(address);
       const desk = existing || { name: walletName || "Preview", ...generateDeskKeys() };
       saveDesk(address, desk);
-      const recipient = kemPublicFromHex(desk.kemPk);
-      if (!recipient) throw new Error("The opening key on this device is not valid. Nothing was sent.");
+      const fileKeys = ml_kem768.keygen();
+      const openingKey = bytesToHex(fileKeys.secretKey);
+      const passphrase = walletPassphrase();
       const objectId = bytesToHex(randomBytes(16));
       const doc = documentText(file.name, plain, found);
-      const sealed = sealTo(doc, recipient, objectId);
+      const sealed = sealTo(doc, fileKeys.publicKey, objectId);
+      saveFileKey(objectId, { kemSk: openingKey, passphrase, fileName: file.name });
+      setBackup(fileKeyCsv({ fileName: file.name, objectId, passphrase, kemSk: openingKey }));
       const supplyN = kind === "SFT" ? supply : 1;
       const titleShown = title || file.name;
       const row: Pending = {
@@ -420,8 +426,29 @@ export function DataNftPage() {
             Download on-chain record
           </button>
           <pre className="overflow-x-auto border border-line p-3 font-mono text-xs text-mist">{JSON.stringify(receipt, null, 2)}</pre>
+          {backup ? (
+            <a className="min-h-11 rounded-md border border-[#e85d04] px-3 py-2 text-center font-mono text-xs text-[#ffb072] underline" href={URL.createObjectURL(new Blob([backup], { type: "text/csv;charset=utf-8" }))} download={`${String(receipt.objectId || "file")}-key.csv`}>
+              Download key CSV. The server never receives this.
+            </a>
+          ) : null}
         </div>
       ) : null}
+      <section className="border border-line p-4">
+        <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Restore a key CSV</p>
+        <p className="mt-2 text-sm text-mist">If this browser was cleared, choose the CSV. The passphrase and the opening key stay on this device. They are not uploaded.</p>
+        <input className="mt-3 block text-sm text-foam" type="file" accept=".csv,text/csv" onChange={(event) => {
+          const picked = event.target.files?.[0];
+          if (!picked) return;
+          void picked.text().then((raw) => {
+            try {
+              const row = restoreFileKeyCsv(raw);
+              setNote(`Restored the opening key for ${row.fileName || "this file"}. It is stored only in this browser.`);
+            } catch (cause) {
+              setNote(cause instanceof Error ? cause.message : "That CSV could not be restored.");
+            }
+          });
+        }} />
+      </section>
       <p className="text-sm text-mist">
         After the wallet returns a hash, open the <Link className="text-[#ffb072] underline" to="/midnight/marketplace">marketplace</Link> Portfolio on this browser. Read, download, or list from that card. Another wallet cannot open it.
       </p>

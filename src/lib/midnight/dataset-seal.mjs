@@ -112,8 +112,8 @@ export function acceptMessage(objectId, buyerDesk, plaintextSha384) {
   return `qv-accept@1\n${objectId}\n${buyerDesk}\n${plaintextSha384}`;
 }
 
-export function disputeMessage(objectId, buyerDesk, sharedHex) {
-  return `qv-dispute@1\n${objectId}\n${buyerDesk}\n${sharedHex}`;
+export function disputeMessage(objectId, buyerDesk) {
+  return `qv-dispute@2\n${objectId}\n${buyerDesk}`;
 }
 
 export function holdMessage(objectId, owner, deskId, plaintextSha384, payTx) {

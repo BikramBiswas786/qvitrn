@@ -1,5 +1,4 @@
-import { sha384 } from "@noble/hashes/sha2.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import {
   acceptMessage,
   bindMessage,
@@ -9,7 +8,6 @@ import {
   kemPublicFromHex,
   listMessage,
   openMessage,
-  openWithShared,
   possessMessage,
   releaseMessage,
   verifyDesk,
@@ -263,6 +261,9 @@ function wrapPayload(row: SealRow) {
 }
 
 export async function registerHeld(catalog: CatalogRow[], body: Record<string, unknown>) {
+  if ("kemSk" in body || "dsaSk" in body || "opening-key" in body || "passphrase" in body || "shared" in body) {
+    return { ok: false as const, status: 400, detail: "An opening key was included. The server does not accept it. Nothing was recorded." };
+  }
   const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
   const owner = typeof body.owner === "string" ? body.owner.trim() : "";
   const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
@@ -552,31 +553,19 @@ export async function acceptDataset(catalog: CatalogRow[], body: Record<string, 
 }
 
 export async function disputeDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  if ("kemSk" in body || "dsaSk" in body || "shared" in body || "passphrase" in body) {
+    return { ok: false as const, status: 400, detail: "An opening key was included. The server does not accept it. The file was not read." };
+  }
   const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
   const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
   const sig = typeof body.sig === "string" ? body.sig.trim() : "";
-  const shared = typeof body.shared === "string" ? body.shared.trim() : "";
   const store = await loadStore(catalog);
   const current = store.seals.get(objectId);
   if (!current?.offerWrap || current.buyerDesk !== deskId || !current.buyerDsa) {
     return { ok: false as const, status: 409, detail: "There is no delivery to check." };
   }
-  if (!verifyDesk(disputeMessage(objectId, deskId, shared), sig, current.buyerDsa)) {
+  if (!verifyDesk(disputeMessage(objectId, deskId), sig, current.buyerDsa)) {
     return { ok: false as const, status: 400, detail: "The buyer signature did not verify." };
-  }
-  const offer = JSON.parse(current.offerWrap) as { kemCiphertextHex: string; aesNonceHex: string; aesCiphertextHex: string; plaintextSha384: string };
-  let plain: Uint8Array;
-  try {
-    plain = openWithShared(offer, shared, objectId);
-  } catch {
-    return { ok: false as const, status: 400, detail: "That key did not open the delivery. The receipt stays locked." };
-  }
-  if (bytesToHex(sha384(plain)) === current.plaintextSha384) {
-    const row = settledRow(current, offer);
-    if (!(await commit(current.possessor, row))) {
-      return { ok: false as const, status: 409, detail: "The file matches the listing, but the settle did not stick." };
-    }
-    return { ok: true as const, status: 200, detail: "The opened file matches the listing hash, so the sale settles. A mismatch claim cannot keep the file and cancel the receipt." };
   }
   const row: SealRow = {
     ...current,
@@ -588,9 +577,9 @@ export async function disputeDataset(catalog: CatalogRow[], body: Record<string,
     offerWrap: null,
   };
   if (!(await commit(current.possessor, row))) {
-    return { ok: false as const, status: 409, detail: "The mismatch was real, but the lock could not be cleared." };
+    return { ok: false as const, status: 409, detail: "The rejection did not stick. The receipt stays locked." };
   }
-  return { ok: true as const, status: 200, detail: "The delivery does not match the listing hash. The lock is cancelled. The seller's copy is unchanged. The server read only this failed delivery." };
+  return { ok: true as const, status: 200, detail: "The buyer rejected the delivery. No opening key was sent. The server did not read the file. The seller's copy is unchanged." };
 }
 
 export async function bindHolder(catalog: CatalogRow[], body: Record<string, unknown>) {
