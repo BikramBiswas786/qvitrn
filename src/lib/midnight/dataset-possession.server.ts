@@ -1,14 +1,18 @@
-import { hexToBytes } from "@noble/hashes/utils.js";
+import { sha384 } from "@noble/hashes/sha2.js";
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import {
+  acceptMessage,
+  bindMessage,
   deskIdFromPublicKey,
+  disputeMessage,
   holdMessage,
   kemPublicFromHex,
   listMessage,
   openMessage,
+  openWithShared,
   possessMessage,
   releaseMessage,
   verifyDesk,
-  bindMessage,
 } from "./dataset-seal.mjs";
 
 type CatalogRow = {
@@ -35,6 +39,7 @@ type SealRow = {
   buyerKem: string | null;
   buyerWallet: string | null;
   buyerDsa: string | null;
+  offerWrap: string | null;
 };
 
 type Store = {
@@ -86,7 +91,7 @@ async function ensureTables(sql: Awaited<ReturnType<typeof db>>) {
   `;
   await sql`alter table midnight_dataset_seal add column if not exists buyer_desk text`;
   await sql`alter table midnight_dataset_seal add column if not exists buyer_kem text`;
-  await sql`alter table midnight_dataset_seal add column if not exists buyer_dsa text`;
+  await sql`alter table midnight_dataset_seal add column if not exists offer_wrap text`;
 }
 
 async function loadStore(catalog: CatalogRow[]): Promise<Store> {
@@ -117,7 +122,8 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
       buyer_kem: string | null;
       buyer_wallet: string | null;
       buyer_dsa: string | null;
-    }>`select object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx, buyer_desk, buyer_kem, buyer_wallet, buyer_dsa from midnight_dataset_seal`;
+      offer_wrap: string | null;
+    }>`select object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx, buyer_desk, buyer_kem, buyer_wallet, buyer_dsa, offer_wrap from midnight_dataset_seal`;
     const seals = new Map<string, SealRow>();
     for (const row of existing) {
       seals.set(row.object_id, {
@@ -137,6 +143,7 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
         buyerKem: row.buyer_kem,
         buyerWallet: row.buyer_wallet,
         buyerDsa: row.buyer_dsa,
+        offerWrap: row.offer_wrap,
       });
     }
     const store = { escrowPk, escrowSk, seals };
@@ -174,6 +181,7 @@ async function commit(previousPossessor: string, row: SealRow) {
         buyer_kem = ${row.buyerKem},
         buyer_wallet = ${row.buyerWallet},
         buyer_dsa = ${row.buyerDsa},
+        offer_wrap = ${row.offerWrap},
         updated_at = now()
       where object_id = ${row.objectId}
         and possessor = ${previousPossessor}
@@ -197,7 +205,7 @@ export function publicSeal(row: SealRow, fallbackPrice: number | null) {
   return {
     issuer: row.issuer,
     possessor: row.possessor,
-    possession: row.buyerDesk ? "release" : listed ? "listed" : "held",
+    possession: row.offerWrap ? "delivered" : row.buyerDesk ? "locked" : listed ? "listed" : "held",
     sealed: true,
     pq_seal: "ML-KEM-768+AES-256-GCM",
     plaintext_sha384: row.plaintextSha384,
@@ -207,6 +215,7 @@ export function publicSeal(row: SealRow, fallbackPrice: number | null) {
     pay_tx: row.payTx,
     buyer_desk: row.buyerDesk,
     buyer_kem: row.buyerKem,
+    buyer_wallet: row.buyerWallet,
   };
 }
 
@@ -306,6 +315,7 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
     buyerKem: null,
     buyerWallet: null,
     buyerDsa: null,
+    offerWrap: null,
   };
   store.seals.set(objectId, row);
   heldTitles().set(objectId, title || "Dataset NFT");
@@ -392,7 +402,7 @@ export async function possessDataset(catalog: CatalogRow[], body: Record<string,
     generation: row.generation,
     holder: current.holder,
     pay_tx: payTx,
-    detail: `Shielded receipt ${payTx} recorded. The server cannot open the file. The seller's browser must release a new seal to this desk.`,
+    detail: `Receipt ${payTx} is locked. The seller is not paid until your browser checks the seal against the listing hash. The server cannot read the file.`,
   };
 }
 
@@ -435,6 +445,7 @@ export async function relistDataset(catalog: CatalogRow[], body: Record<string, 
     buyerKem: null,
     buyerWallet: null,
     buyerDsa: null,
+    offerWrap: null,
   };
   if (!(await commit(deskId, row))) {
     return { ok: false as const, status: 409, detail: "The listing did not stick. The seal was not changed." };
@@ -464,37 +475,122 @@ export async function releaseDataset(catalog: CatalogRow[], body: Record<string,
   if (!current || current.possessor !== deskId || !current.possessorDsaPk || !current.buyerDesk || !current.buyerKem || !current.buyerDsa) {
     return { ok: false as const, status: 409, detail: "There is no paid buyer for this seal." };
   }
+  if (current.offerWrap) return { ok: false as const, status: 409, detail: "A delivery is already waiting for the buyer to check." };
   if (incoming.plaintextSha384 !== current.plaintextSha384 || incoming.kemCiphertextHex.length < 2 || incoming.aesCiphertextHex.length < 2) {
-    return { ok: false as const, status: 400, detail: "The new seal does not match this document. Nothing was released." };
+    return { ok: false as const, status: 400, detail: "The new seal does not match this document. Nothing was delivered." };
   }
   if (!verifyDesk(releaseMessage(objectId, deskId, current.buyerDesk, incoming), sig, current.possessorDsaPk)) {
-    return { ok: false as const, status: 400, detail: "The seller signature did not verify. Nothing was released." };
+    return { ok: false as const, status: 400, detail: "The seller signature did not verify. Nothing was delivered." };
   }
   const row: SealRow = {
     ...current,
-    possessor: current.buyerDesk,
+    generation: current.generation + 1,
+    offerWrap: JSON.stringify(incoming),
+  };
+  if (!(await commit(deskId, row))) {
+    return { ok: false as const, status: 409, detail: "The delivery did not stick. The seal was not changed." };
+  }
+  return {
+    ok: true as const,
+    status: 200,
+    detail: "Delivered. The receipt stays locked until the buyer's browser checks the hash. The server did not open the file.",
+  };
+}
+
+function settledRow(current: SealRow, offer: { kemCiphertextHex: string; aesNonceHex: string; aesCiphertextHex: string }): SealRow {
+  return {
+    ...current,
+    possessor: current.buyerDesk || current.possessor,
     price: null,
     generation: current.generation + 1,
-    kemCiphertextHex: incoming.kemCiphertextHex,
-    aesNonceHex: incoming.aesNonceHex,
-    aesCiphertextHex: incoming.aesCiphertextHex,
+    kemCiphertextHex: offer.kemCiphertextHex,
+    aesNonceHex: offer.aesNonceHex,
+    aesCiphertextHex: offer.aesCiphertextHex,
     possessorDsaPk: current.buyerDsa,
     holder: current.buyerWallet,
     buyerDesk: null,
     buyerKem: null,
     buyerWallet: null,
     buyerDsa: null,
+    offerWrap: null,
   };
-  if (!(await commit(deskId, row))) {
-    return { ok: false as const, status: 409, detail: "The release did not stick. The old seal is still in place." };
+}
+
+export async function offerDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const store = await loadStore(catalog);
+  const row = store.seals.get(objectId);
+  if (!row?.offerWrap || row.buyerDesk !== deskId || !row.buyerDsa) {
+    return { ok: false as const, status: 404, detail: "There is no delivery for this desk." };
   }
-  return {
-    ok: true as const,
-    status: 200,
-    possessor: row.possessor,
-    holder: row.holder,
-    detail: "Released. The new ciphertext is sealed to the buyer. The server did not open it.",
+  if (!verifyDesk(openMessage(objectId, deskId), sig, row.buyerDsa)) {
+    return { ok: false as const, status: 403, detail: "The buyer signature did not verify." };
+  }
+  return { ok: true as const, status: 200, wrap: JSON.parse(row.offerWrap) as ReturnType<typeof wrapPayload> };
+}
+
+export async function acceptDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const store = await loadStore(catalog);
+  const current = store.seals.get(objectId);
+  if (!current?.offerWrap || current.buyerDesk !== deskId || !current.buyerDsa) {
+    return { ok: false as const, status: 409, detail: "There is no delivery to accept." };
+  }
+  if (!verifyDesk(acceptMessage(objectId, deskId, current.plaintextSha384), sig, current.buyerDsa)) {
+    return { ok: false as const, status: 400, detail: "The buyer signature did not verify. The receipt stays locked." };
+  }
+  const offer = JSON.parse(current.offerWrap) as { kemCiphertextHex: string; aesNonceHex: string; aesCiphertextHex: string };
+  const row = settledRow(current, offer);
+  if (!(await commit(current.possessor, row))) {
+    return { ok: false as const, status: 409, detail: "The accept did not stick. The receipt stays locked." };
+  }
+  return { ok: true as const, status: 200, detail: "Check passed. The seal now belongs to the buyer. The locked receipt is released to the seller. The server did not open the file." };
+}
+
+export async function disputeDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
+  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
+  const shared = typeof body.shared === "string" ? body.shared.trim() : "";
+  const store = await loadStore(catalog);
+  const current = store.seals.get(objectId);
+  if (!current?.offerWrap || current.buyerDesk !== deskId || !current.buyerDsa) {
+    return { ok: false as const, status: 409, detail: "There is no delivery to check." };
+  }
+  if (!verifyDesk(disputeMessage(objectId, deskId, shared), sig, current.buyerDsa)) {
+    return { ok: false as const, status: 400, detail: "The buyer signature did not verify." };
+  }
+  const offer = JSON.parse(current.offerWrap) as { kemCiphertextHex: string; aesNonceHex: string; aesCiphertextHex: string; plaintextSha384: string };
+  let plain: Uint8Array;
+  try {
+    plain = openWithShared(offer, shared, objectId);
+  } catch {
+    return { ok: false as const, status: 400, detail: "That key did not open the delivery. The receipt stays locked." };
+  }
+  if (bytesToHex(sha384(plain)) === current.plaintextSha384) {
+    const row = settledRow(current, offer);
+    if (!(await commit(current.possessor, row))) {
+      return { ok: false as const, status: 409, detail: "The file matches the listing, but the settle did not stick." };
+    }
+    return { ok: true as const, status: 200, detail: "The opened file matches the listing hash, so the sale settles. A mismatch claim cannot keep the file and cancel the receipt." };
+  }
+  const row: SealRow = {
+    ...current,
+    generation: current.generation + 1,
+    buyerDesk: null,
+    buyerKem: null,
+    buyerWallet: null,
+    buyerDsa: null,
+    offerWrap: null,
   };
+  if (!(await commit(current.possessor, row))) {
+    return { ok: false as const, status: 409, detail: "The mismatch was real, but the lock could not be cleared." };
+  }
+  return { ok: true as const, status: 200, detail: "The delivery does not match the listing hash. The lock is cancelled. The seller's copy is unchanged. The server read only this failed delivery." };
 }
 
 export async function bindHolder(catalog: CatalogRow[], body: Record<string, unknown>) {

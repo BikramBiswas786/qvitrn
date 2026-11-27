@@ -8,6 +8,8 @@ import {
   generateDeskKeys,
   kemPublicFromHex,
   kemSecretFromHex,
+  acceptMessage,
+  disputeMessage,
   listMessage,
   openMessage,
   openSeal,
@@ -15,6 +17,7 @@ import {
   possessMessage,
   releaseMessage,
   sealTo,
+  sharedSecretHex,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
 import { buildQzip, desktopPassword, fileNameFromReading, openingKeyCsv, originalFile } from "@/lib/midnight/qzip.mjs";
@@ -41,6 +44,7 @@ type Item = {
   pay_tx?: string | null;
   buyer_desk?: string | null;
   buyer_kem?: string | null;
+  buyer_wallet?: string | null;
   localWrap?: Wrap;
   localOnly?: boolean;
 };
@@ -560,7 +564,7 @@ export function MarketplacePage() {
         body: JSON.stringify({ op: "release", objectId: item.object_id, deskId: desk.deskId, sig, ...sealed }),
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string };
-      setNote(body.detail || (body.ok ? "Released." : "The release did not send."));
+      setNote(body.detail || (body.ok ? "Delivered. The receipt stays locked until the buyer checks it." : "The delivery did not send."));
       if (body.ok) await load();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The release did not send.");
@@ -569,7 +573,56 @@ export function MarketplacePage() {
     }
   }
 
-  const mineOf = (item: Item) => Boolean(wallet && desk && (item.holder === wallet || item.possessor === desk.deskId || item.localOnly));
+  async function checkTrade(item: Item) {
+    if (!desk) return;
+    const secret = kemSecretFromHex(desk.kemSk);
+    if (!secret) {
+      setNote("This browser has no opening key for this desk.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
+      const sent = await fetch("/api/midnight/data-nft", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ op: "offer", objectId: item.object_id, deskId: desk.deskId, sig }),
+      });
+      const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
+      if (!body.ok || !body.wrap) {
+        setNote(body.detail || "The delivery could not be fetched.");
+        return;
+      }
+      try {
+        openSeal(body.wrap, secret, item.object_id);
+        const acceptSig = signDesk(acceptMessage(item.object_id, desk.deskId, body.wrap.plaintextSha384), desk.dsaSk);
+        const done = await fetch("/api/midnight/data-nft", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ op: "accept", objectId: item.object_id, deskId: desk.deskId, sig: acceptSig }),
+        });
+        const result = (await done.json()) as { ok?: boolean; detail?: string };
+        setNote(result.detail || "The check finished.");
+      } catch {
+        const shared = sharedSecretHex(body.wrap, secret);
+        const disputeSig = signDesk(disputeMessage(item.object_id, desk.deskId, shared), desk.dsaSk);
+        const done = await fetch("/api/midnight/data-nft", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ op: "dispute", objectId: item.object_id, deskId: desk.deskId, sig: disputeSig, shared }),
+        });
+        const result = (await done.json()) as { ok?: boolean; detail?: string };
+        setNote(result.detail || "The delivery did not match.");
+      }
+      await load();
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "The check did not finish.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const mineOf = (item: Item) => Boolean(wallet && desk && (item.holder === wallet || item.possessor === desk.deskId || item.buyer_wallet === wallet || item.buyer_desk === desk.deskId || item.localOnly));
   const localRows = wallet
     ? (holdsFor(wallet) as Array<Record<string, string>>)
         .filter((row) => row?.objectId && row.kemCiphertextHex && !items.some((item) => item.object_id === row.objectId))
@@ -611,9 +664,9 @@ export function MarketplacePage() {
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Mint from the dataset page. The wallet signs a shielded transfer. The ciphertext is stored here. The file is not on the chain.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key stays on this device.</li>
-          <li>Buy a listing. The wallet signs a shielded receipt. The seller's browser then seals a new copy to you. The server never opens the file.</li>
+          <li>Buy a listing. The wallet signs a shielded receipt and it stays locked. The seller delivers a seal. Your browser checks the hash. A match settles the sale. A mismatch cancels the lock.</li>
           <li>Open Portfolio. Press Prepare both files. The zip asks for the desktop password. The report inside stays under ML-KEM-768 until the opening key from the CSV is used.</li>
-          <li>List a price from the card. Your key still opens it. When a buyer has paid, press Release. That seals a new copy to the buyer.</li>
+          <li>List a price from the card. When a buyer has locked a receipt, press Deliver. You are not paid before their check.</li>
         </ol>
         <p className="mt-3 text-mist">
           Midnight wallets do not show these sealed datasets inside the wallet app. The shielded receipt is not the file. Vercel stores ciphertext only. The server has no opening key.{" "}
@@ -740,9 +793,14 @@ export function MarketplacePage() {
                         </>
                       ) : null}
                       <p className="text-xs text-mist">List a price. The seal stays on this browser. The server does not get a key.</p>
-                      {item.buyer_kem ? (
+                      {item.buyer_kem && item.possession === "locked" && item.possessor === desk?.deskId ? (
                         <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void release(item)}>
-                          Release the seal to the buyer
+                          Deliver the seal. The receipt stays locked.
+                        </button>
+                      ) : null}
+                      {item.possession === "delivered" && item.buyer_desk === desk?.deskId ? (
+                        <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void checkTrade(item)}>
+                          Check the delivery
                         </button>
                       ) : null}
                       {([1, 2, 3] as const).map((price) => (
@@ -754,7 +812,7 @@ export function MarketplacePage() {
                   ) : listedItem && ask ? (
                     wallet ? (
                       <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void buy(item)}>
-                        Sign a shielded receipt for {ask} tNIGHT
+                        Lock a shielded receipt for {ask} tNIGHT
                       </button>
                     ) : (
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]" disabled={busy} onClick={() => void connectWallet()}>

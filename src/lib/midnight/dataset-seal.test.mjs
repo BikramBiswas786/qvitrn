@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
-import { openSeal, ownerReport, rewrapSeal, sealTo, holdMessage, signDesk, verifyDesk, generateDeskKeys } from "./dataset-seal.mjs";
+import { openSeal, openWithShared, ownerReport, rewrapSeal, sealTo, sharedSecretHex, holdMessage, signDesk, verifyDesk, generateDeskKeys } from "./dataset-seal.mjs";
 
 test("a new wrap opens for the buyer and the previous key fails", () => {
   const objectId = "a".repeat(32);
@@ -25,6 +25,16 @@ test("the owner report hides the document and the package has no plaintext", () 
   assert.equal(report.includes("SECRET-SENTENCE-991"), false);
   assert.match(report, /not shown/);
   assert.equal(JSON.stringify(seal).includes("SECRET-SENTENCE-991"), false);
+});
+
+test("a dispute key opens the delivery, and the wrong key does not", () => {
+  const objectId = "b".repeat(32);
+  const buyer = ml_kem768.keygen();
+  const reading = "listed-bytes";
+  const seal = sealTo(reading, buyer.publicKey, objectId);
+  const shared = sharedSecretHex(seal, buyer.secretKey);
+  assert.equal(new TextDecoder().decode(openWithShared(seal, shared, objectId)), reading);
+  assert.throws(() => openWithShared(seal, "00".repeat(32), objectId));
 });
 
 test("a hold signature names the owner and the payment", () => {

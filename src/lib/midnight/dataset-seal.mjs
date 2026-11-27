@@ -99,6 +99,23 @@ export function releaseMessage(objectId, deskId, buyerDesk, seal) {
   return `qv-release@1\n${objectId}\n${deskId}\n${buyerDesk}\n${seal.plaintextSha384}\n${seal.kemCiphertextHex}\n${seal.aesNonceHex}\n${seal.aesCiphertextHex}`;
 }
 
+export function openWithShared(seal, sharedSecretHex, objectId) {
+  const plain = gcm(hexToBytes(sharedSecretHex), hexToBytes(seal.aesNonceHex), aadFor(objectId)).decrypt(hexToBytes(seal.aesCiphertextHex));
+  return plain;
+}
+
+export function sharedSecretHex(seal, recipientSecretKey) {
+  return bytesToHex(ml_kem768.decapsulate(hexToBytes(seal.kemCiphertextHex), recipientSecretKey));
+}
+
+export function acceptMessage(objectId, buyerDesk, plaintextSha384) {
+  return `qv-accept@1\n${objectId}\n${buyerDesk}\n${plaintextSha384}`;
+}
+
+export function disputeMessage(objectId, buyerDesk, sharedHex) {
+  return `qv-dispute@1\n${objectId}\n${buyerDesk}\n${sharedHex}`;
+}
+
 export function holdMessage(objectId, owner, deskId, plaintextSha384, payTx) {
   return `qv-hold@1\n${objectId}\n${owner}\n${deskId}\n${plaintextSha384}\n${payTx}`;
 }
