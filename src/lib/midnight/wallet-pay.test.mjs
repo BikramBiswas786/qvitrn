@@ -115,7 +115,6 @@ test("a Wallet.Proving refusal is not described as a dust or sync problem", asyn
   );
   assert.equal(result.ok, false);
   assert.equal(result.submitted, false);
-  assert.match(result.detail, /proving the DUST fee/);
-  assert.match(result.detail, /Proof server/);
+  assert.match(result.detail, /Run in this app \(WASM\)/);
   assert.doesNotMatch(result.detail, /zero-dust|refilling|reset the Midnight account sync/);
 });

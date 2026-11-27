@@ -178,7 +178,7 @@ export async function payFromWallet(api, options) {
     const said = describe(lastCause);
     let measured;
     if (/Wallet\.Proving/.test(said)) {
-      measured = `The wallet has ${readable}. The balance is not the failure. Lace stopped while proving the DUST fee. That proof is built inside Lace, not by this page. Open Lace settings, then Midnight, then Proof server. Choose Remote and save. Or, on this computer, run proof server 9.0.2: docker run -d --name proof-server -p 127.0.0.1:6300:6300 midnightntwrk/proof-server:9.0.2. Then press again.`;
+      measured = `The wallet has ${readable}. The balance is not the failure. Lace is set to a custom proof server at http://localhost:6300, and nothing is running there. This page cannot change that Lace setting. In the Midnight settings you just opened, select Run in this app (WASM), press Save configuration, then press Seal again. Do not leave Custom selected. Nothing was submitted.`;
     } else if (nightZero) measured = "This wallet reported no tNIGHT.";
     else if (dustZero && capZero) measured = "This wallet holds tNIGHT but cap is 0. NIGHT is not registered for DUST generation. Open Lace or 1AM, press Generate DUST on the Midnight account, confirm, then wait a few minutes.";
     else if (dustZero) measured = "This wallet holds tNIGHT and a dust cap, but the spendable dust balance is still 0. Generation has not produced a fee yet. Wait a few minutes, then press again.";
