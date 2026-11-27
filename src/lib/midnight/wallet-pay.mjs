@@ -61,7 +61,9 @@ async function walletFunds(api) {
     else {
       const dust = await withTimeout(api.getDustBalance(), 8_000, "dust unread");
       const balance = dust && typeof dust === "object" ? dust.balance : undefined;
+      const cap = dust && typeof dust === "object" ? dust.cap : undefined;
       lines.push(`dust=${balance == null ? "none" : String(balance)}`);
+      lines.push(`cap=${cap == null ? "none" : String(cap)}`);
     }
   } catch (cause) {
     lines.push(`dust-error=${describe(cause)}`);
@@ -104,14 +106,17 @@ export async function payFromWallet(api, options) {
       "Lace or 1AM did not return a transfer in 90 seconds. Open the wallet and approve it. If no window opened, reload and press the button again. Nothing was submitted.",
     );
   } catch (cause) {
-    const dust = /dust=0+(\b|$)/.test(funds);
-    const night = /night=0+(\b|$)/.test(funds) || /night=none/.test(funds);
-    const measured = dust
-      ? "This wallet reported dust 0, so it cannot pay the fee yet."
-      : night
-        ? "This wallet reported no tNIGHT, so it cannot pay 1 tNIGHT."
-        : "The wallet reported funds and still refused the transfer.";
-    return fail(`${measured} ${funds} Wallet said: ${describe(cause)} Nothing was submitted.`);
+    const dustZero = /dust=0+(\b|$)/.test(funds) || /dust=none/.test(funds);
+    const capZero = /cap=0+(\b|$)/.test(funds) || /cap=none/.test(funds);
+    const nightZero = /night=0+(\b|$)/.test(funds) || /night=none/.test(funds);
+    const fiber = /FiberFailure/.test(describe(cause));
+    let measured;
+    if (nightZero) measured = "This wallet reported no tNIGHT.";
+    else if (dustZero && capZero) measured = "This wallet holds tNIGHT but cap is 0. NIGHT is not registered for DUST generation. Open Lace or 1AM, press Generate DUST (or Generate tDUST) on the Midnight account, confirm, then wait a few minutes.";
+    else if (dustZero) measured = "This wallet holds tNIGHT and a dust cap, but the spendable dust balance is still 0. Generation has not produced a fee yet. Wait a few minutes, then press again.";
+    else measured = "The wallet reported funds and still refused the transfer.";
+    const fiberNote = fiber ? " FiberFailure with an empty message is the wallet's Effect wrapper for an InsufficientFunds dust error." : "";
+    return fail(`${measured}${fiberNote} ${funds} Wallet said: ${describe(cause)} Nothing was submitted.`);
   }
   const tx = typeof made === "string" ? made : made?.tx;
   if (typeof tx !== "string" || tx.length < 2) return fail("The wallet did not build a transfer. Nothing was submitted.");
