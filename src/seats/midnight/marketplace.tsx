@@ -16,6 +16,7 @@ import {
   sealTo,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
+import { buildQzip, fileNameFromReading, openingKeyFile, readOpeningKey, readQzip } from "@/lib/midnight/qzip.mjs";
 
 type Item = {
   object_id: string;
@@ -141,35 +142,22 @@ function saveDeskForWallet(address: string, desk: Desk) {
 }
 
 function downloadSeal(item: Item, wrap: Wrap, desk: Desk) {
-  const blob = new Blob(
-    [
-      JSON.stringify(
-        {
-          schema: "qv-dataset-seal-package@1",
-          objectId: item.object_id,
-          title: item.title,
-          issuer: item.issuer || item.owner,
-          generation: item.generation || 1,
-          pq: "ML-KEM-768+AES-256-GCM",
-          document: null,
-          plaintextSha384: wrap.plaintextSha384,
-          wrap,
-          opensWith: `ML-KEM-768 secret for ${desk.deskId}. That secret is not in this file.`,
-          note: "This file is ciphertext. It has no document text. Open it on this device with the desk secret. A model that receives only this file cannot read the document.",
-          deskId: desk.deskId,
-        },
-        null,
-        2,
-      ),
-    ],
-    { type: "application/json" },
-  );
+  const secret = kemSecretFromHex(desk.kemSk);
+  const publicKey = kemPublicFromHex(desk.kemPk);
+  if (!secret || !publicKey) throw new Error("This device has no post-quantum opening key.");
+  const reading = openSeal(wrap, secret, item.object_id);
+  const fileName = fileNameFromReading(reading) || item.title || "dataset";
+  const fresh = sealTo(reading, publicKey, item.object_id);
+  const packed = buildQzip({ fileName, objectId: item.object_id, deskId: desk.deskId, wrap: fresh });
+  const blob = new Blob([packed.bytes], { type: "application/zip" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
+  const safe = fileName.replace(/[^\w.\-]+/g, "-").replace(/^\.+/, "").slice(0, 80) || "dataset";
   a.href = url;
-  a.download = `${item.title.replace(/\s+/g, "-").toLowerCase()}-${item.object_id.slice(0, 8)}.json`;
+  a.download = `${safe}.qzip`;
   a.click();
   URL.revokeObjectURL(url);
+  return { hash: packed.hash, fileName };
 }
 
 export function MarketplacePage() {
@@ -185,6 +173,7 @@ export function MarketplacePage() {
   const [picked, setPicked] = useState("");
   const [history, setHistory] = useState<Array<{ hash: string; block: number | null }>>([]);
   const [historyNote, setHistoryNote] = useState("");
+  const [importedKey, setImportedKey] = useState("");
 
   async function load() {
     const sent = await fetch("/api/midnight/data-nft");
@@ -305,20 +294,64 @@ export function MarketplacePage() {
     return reading;
   }
 
-  async function openPackage(file: File) {
-    if (!desk) {
-      setNote("Connect the holding wallet first. The sealed download does not contain the key.");
+  function saveOpeningKey() {
+    if (!desk) return;
+    const blob = new Blob([JSON.stringify(openingKeyFile(desk), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${desk.deskId}.qkey`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNote("Opening key saved on this device. Keep that .qkey with the .qzip. It opens the zip on a phone or a computer. It is not written into a Preview transaction.");
+  }
+
+  async function takeFile(file: File) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const asText = new TextDecoder().decode(bytes);
+    if (file.name.endsWith(".qkey") || asText.includes("\"qv-qzip-key@1\"")) {
+      try {
+        const key = readOpeningKey(asText);
+        setImportedKey(key.kemSk);
+        setNote("Opening key loaded on this device. Choose the .qzip. The key was not sent to Preview.");
+      } catch (cause) {
+        setNote(cause instanceof Error ? cause.message : "That key file was refused.");
+      }
+      return;
+    }
+    await openPackage(file, bytes);
+  }
+
+  async function openPackage(file: File, already?: Uint8Array) {
+    const kemSk = importedKey || desk?.kemSk || "";
+    if (!kemSk) {
+      setNote("Load the opening key first. The zip does not contain it.");
       return;
     }
     setBusy(true);
     try {
-      const parsed = JSON.parse(await file.text()) as { objectId?: string; wrap?: Wrap; document?: unknown };
+      const bytes = already || new Uint8Array(await file.arrayBuffer());
+      if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+        const opened = readQzip(bytes);
+        const secret = kemSecretFromHex(kemSk);
+        if (!secret) throw new Error("This device has no ML-KEM-768 opening key.");
+        const reading = openSeal(opened.wrap, secret, opened.objectId);
+        setReadings((current) => ({
+          ...current,
+          [opened.objectId]: `file: ${opened.fileName}\nzip-sha384: ${opened.hash}\n${ownerReport(reading)}`,
+        }));
+        setPicked(opened.objectId);
+        setNote(`Opened ${opened.fileName} with the ML-KEM-768 key. Zip hash ${opened.hash}. The document body is not shown.`);
+        return;
+      }
+      if (!desk) throw new Error("Connect the holding wallet before opening an older JSON package.");
+      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { objectId?: string; wrap?: Wrap; document?: unknown };
       if (!parsed.wrap || !parsed.objectId) throw new Error("This is not a sealed dataset package.");
       if (parsed.document) throw new Error("This package includes a document field. It was refused.");
       const reading = decrypt(parsed.wrap, parsed.objectId);
       setReadings((current) => ({ ...current, [parsed.objectId as string]: ownerReport(reading) }));
       setPicked(parsed.objectId);
-      setNote("The ML-KEM-768 secret on this device opened the download. The document body is not shown and was not saved as a file.");
+      setNote("The ML-KEM-768 secret on this device opened the older download. The document body is not shown and was not saved as a file.");
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The key on this device did not open that file.");
     } finally {
@@ -428,9 +461,16 @@ export function MarketplacePage() {
 
   async function downloadHeld(item: Item) {
     if (!desk) return;
+    const finish = (wrap: Wrap) => {
+      const saved = downloadSeal(item, wrap, desk);
+      setNote(`Downloaded ${saved.fileName}.qzip. Hash ${saved.hash}. The heading names the file. The zip stays on this phone or computer. Open it with the ML-KEM-768 key from this device, or with the opening-key file on another one. A Preview transaction cannot hold that key or this hash.`);
+    };
     if (item.localOnly && item.localWrap) {
-      downloadSeal(item, item.localWrap, desk);
-      setNote("Downloaded the sealed package from this device. Open it only with this desk’s ML-KEM secret key.");
+      try {
+        finish(item.localWrap);
+      } catch (cause) {
+        setNote(cause instanceof Error ? cause.message : "Download failed.");
+      }
       return;
     }
     setBusy(true);
@@ -444,15 +484,13 @@ export function MarketplacePage() {
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
       if (!body.ok || !body.wrap) {
         if (item.localWrap && item.possessor !== "escrow") {
-          downloadSeal(item, item.localWrap, desk);
-          setNote("Downloaded the sealed package stored on this device.");
+          finish(item.localWrap);
           return;
         }
         setNote(body.detail || "Could not fetch the sealed package.");
         return;
       }
-      downloadSeal(item, body.wrap, desk);
-      setNote("Downloaded the sealed package. Open it only with this desk’s ML-KEM secret key. The previous owner’s key cannot.");
+      finish(body.wrap);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "Download failed.");
     } finally {
@@ -562,7 +600,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Read shows that your key opened the seal. It does not print the document. Download saves ciphertext only. Open that download with the key on this device.</li>
+          <li>Open Portfolio. Download writes a .qzip. The heading names the file. A new hash is made each download. Open that zip on this phone or computer with the ML-KEM-768 key. The document is not shown and is not written into a Preview transaction.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
@@ -666,18 +704,21 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">Read checks the ML-KEM-768 secret on this device and does not print the document. Download writes ciphertext only. There is no plaintext file.</p>
+                      <p className="text-xs text-mist">The .qzip stays on this phone or computer. The heading names the file. Each download has a new hash. The opening key is a separate .qkey. A Preview transaction has no field for that key or that hash.</p>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
                         Open with this device key
                       </button>
                       <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void downloadHeld(item)}>
-                        Download sealed file
+                        Download post-quantum zip
+                      </button>
+                      <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={saveOpeningKey}>
+                        Save opening key
                       </button>
                       <label className="text-xs text-mist">
-                        Open a sealed download
-                        <input className="mt-1 block w-full text-xs" type="file" accept="application/json,.json" onChange={(event) => {
+                        Open a .qzip, or load a .qkey
+                        <input className="mt-1 block w-full text-xs" type="file" accept=".qzip,.qkey,application/zip,application/json,.json" onChange={(event) => {
                           const pickedFile = event.target.files?.[0];
-                          if (pickedFile) void openPackage(pickedFile);
+                          if (pickedFile) void takeFile(pickedFile);
                         }} />
                       </label>
                       <p className="text-xs text-mist">List for sale. Your key stops opening it.</p>

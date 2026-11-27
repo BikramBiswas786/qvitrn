@@ -1,0 +1,210 @@
+import { sha384 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { kemSecretFromHex } from "./dataset-seal.mjs";
+
+const text = new TextEncoder();
+const decoder = new TextDecoder();
+
+function concat(parts) {
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+function u16(value) {
+  const out = new Uint8Array(2);
+  new DataView(out.buffer).setUint16(0, value, true);
+  return out;
+}
+
+function u32(value) {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setUint32(0, value, true);
+  return out;
+}
+
+function readU16(bytes, offset) {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(offset, true);
+}
+
+function readU32(bytes, offset) {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(offset, true);
+}
+
+let crcTable;
+function crc32(data) {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n += 1) {
+      let crc = n;
+      for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+      crcTable[n] = crc >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (const byte of data) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function zipStore(files) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = text.encode(file.name);
+    const crc = crc32(file.data);
+    const local = concat([
+      u32(0x04034b50),
+      u16(20),
+      u16(0),
+      u16(0),
+      u16(0),
+      u16(0),
+      u32(crc),
+      u32(file.data.length),
+      u32(file.data.length),
+      u16(name.length),
+      u16(0),
+      name,
+      file.data,
+    ]);
+    locals.push(local);
+    central.push(concat([
+      u32(0x02014b50),
+      u16(20),
+      u16(20),
+      u16(0),
+      u16(0),
+      u16(0),
+      u16(0),
+      u32(crc),
+      u32(file.data.length),
+      u32(file.data.length),
+      u16(name.length),
+      u16(0),
+      u16(0),
+      u16(0),
+      u16(0),
+      u32(0),
+      u32(offset),
+      name,
+    ]));
+    offset += local.length;
+  }
+  const directory = concat(central);
+  const end = concat([
+    u32(0x06054b50),
+    u16(0),
+    u16(0),
+    u16(files.length),
+    u16(files.length),
+    u32(directory.length),
+    u32(offset),
+    u16(0),
+  ]);
+  return concat([...locals, directory, end]);
+}
+
+export function fileNameFromReading(reading) {
+  const line = String(reading || "").split("\n").find((item) => item.startsWith("name: "));
+  const name = line ? line.slice(6).trim() : "";
+  if (!name || name.includes("/") || name.includes("\\") || name.includes("..")) return "";
+  return name.slice(0, 120);
+}
+
+export function buildQzip({ fileName, objectId, deskId, wrap }) {
+  const sealBytes = text.encode(JSON.stringify({
+    schema: "qv-qzip-seal@1",
+    objectId,
+    document: null,
+    wrap,
+  }));
+  const sealHash = bytesToHex(sha384(sealBytes));
+  const heading = text.encode([
+    "Q-VITRN post-quantum zip",
+    `file: ${fileName}`,
+    `object: ${objectId}`,
+    `desk: ${deskId}`,
+    "pq: ML-KEM-768+AES-256-GCM",
+    `seal-sha384: ${sealHash}`,
+    "opens-with: ML-KEM-768 secret on this desktop or phone",
+    "document: not in this heading",
+    "",
+  ].join("\n"));
+  const bytes = zipStore([
+    { name: "HEADING.txt", data: heading },
+    { name: "seal.json", data: sealBytes },
+  ]);
+  return { bytes, hash: bytesToHex(sha384(bytes)), sealHash, fileName };
+}
+
+function findEocd(bytes) {
+  const start = Math.max(0, bytes.length - 22 - 65535);
+  for (let index = bytes.length - 22; index >= start; index -= 1) {
+    if (readU32(bytes, index) === 0x06054b50) return index;
+  }
+  throw new Error("This is not a post-quantum zip.");
+}
+
+export function readQzip(bytes) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const eocd = findEocd(view);
+  const count = readU16(view, eocd + 10);
+  let cursor = readU32(view, eocd + 16);
+  const files = new Map();
+  for (let index = 0; index < count; index += 1) {
+    if (readU32(view, cursor) !== 0x02014b50) throw new Error("The zip directory is not valid.");
+    const method = readU16(view, cursor + 10);
+    const nameLength = readU16(view, cursor + 28);
+    const extraLength = readU16(view, cursor + 30);
+    const commentLength = readU16(view, cursor + 32);
+    const localOffset = readU32(view, cursor + 42);
+    const name = decoder.decode(view.slice(cursor + 46, cursor + 46 + nameLength));
+    if (method !== 0) throw new Error("This zip is compressed. It was refused.");
+    if (readU32(view, localOffset) !== 0x04034b50) throw new Error("The zip entry is not valid.");
+    const localName = readU16(view, localOffset + 26);
+    const localExtra = readU16(view, localOffset + 28);
+    const size = readU32(view, localOffset + 22);
+    const dataStart = localOffset + 30 + localName + localExtra;
+    files.set(name, view.slice(dataStart, dataStart + size));
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  if (files.size !== 2 || !files.has("HEADING.txt") || !files.has("seal.json")) {
+    throw new Error("This zip is not a Q-VITRN seal. It was refused.");
+  }
+  const heading = decoder.decode(files.get("HEADING.txt"));
+  const seal = JSON.parse(decoder.decode(files.get("seal.json")));
+  if (seal?.document) throw new Error("This package includes a document field. It was refused.");
+  if (!seal?.wrap || !seal?.objectId) throw new Error("This zip has no sealed payload.");
+  const fileLine = heading.split("\n").find((line) => line.startsWith("file: "));
+  return {
+    heading,
+    fileName: fileLine ? fileLine.slice(6).trim() : "",
+    objectId: seal.objectId,
+    wrap: seal.wrap,
+    hash: bytesToHex(sha384(view)),
+  };
+}
+
+export function openingKeyFile(desk) {
+  return {
+    schema: "qv-qzip-key@1",
+    deskId: desk.deskId,
+    kemSk: desk.kemSk,
+    note: "This ML-KEM-768 secret opens a .qzip on a phone or a computer. It is not a Preview transaction and it is not inside the zip.",
+  };
+}
+
+export function readOpeningKey(raw) {
+  const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+  if (parsed?.schema !== "qv-qzip-key@1" || typeof parsed.kemSk !== "string") {
+    throw new Error("This is not an opening key.");
+  }
+  if (!kemSecretFromHex(parsed.kemSk)) throw new Error("This opening key is not an ML-KEM-768 secret.");
+  return { deskId: String(parsed.deskId || ""), kemSk: parsed.kemSk };
+}
