@@ -16,7 +16,7 @@ import {
   sealTo,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
-import { buildQzip, fileNameFromReading, openingKeyCsv, openQuantumZip, originalFile, readOpeningCsv, readOpeningKey } from "@/lib/midnight/qzip.mjs";
+import { buildQzip, desktopPassword, fileNameFromReading, openingKeyCsv, originalFile } from "@/lib/midnight/qzip.mjs";
 
 type Item = {
   object_id: string;
@@ -141,16 +141,6 @@ function saveDeskForWallet(address: string, desk: Desk) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(desk));
 }
 
-function saveBlob(bytes: BlobPart, name: string, type: string) {
-  const blob = new Blob([bytes], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2_000);
-}
-
 const packedDownloads = new Map<string, { hash: string; fileName: string; bytes: Uint8Array; csv: string; safe: string }>();
 
 function packDownload(item: Item, wrap: Wrap, desk: Desk) {
@@ -162,12 +152,14 @@ function packDownload(item: Item, wrap: Wrap, desk: Desk) {
   const reading = openSeal(wrap, secret, item.object_id);
   const file = originalFile(reading);
   const fileName = file.name || fileNameFromReading(reading) || item.title || "dataset";
+  const password = desktopPassword(desk.kemSk);
   const packed = buildQzip({
     fileName,
     objectId: item.object_id,
     deskId: desk.deskId,
     plainBytes: file.bytes,
     publicKey,
+    password,
   });
   const safe = fileName.replace(/[^\w.\-]+/g, "-").replace(/^\.+/, "").slice(0, 80) || "dataset";
   const row = {
@@ -175,22 +167,22 @@ function packDownload(item: Item, wrap: Wrap, desk: Desk) {
     fileName,
     bytes: packed.bytes,
     safe,
-    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk }),
+    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk, desktopPassword: password }),
   };
   packedDownloads.set(item.object_id, row);
   return row;
 }
 
-function downloadZip(item: Item, wrap: Wrap, desk: Desk) {
+function linkPair(item: Item, wrap: Wrap, desk: Desk) {
   const packed = packDownload(item, wrap, desk);
-  saveBlob(packed.bytes, `${packed.safe}.zip`, "application/zip");
-  return packed;
-}
-
-function downloadKey(item: Item, wrap: Wrap, desk: Desk) {
-  const packed = packDownload(item, wrap, desk);
-  saveBlob(packed.csv, `${packed.safe}-opening-key.csv`, "text/csv");
-  return packed;
+  return {
+    zipUrl: URL.createObjectURL(new Blob([packed.bytes], { type: "application/zip" })),
+    csvUrl: URL.createObjectURL(new Blob([packed.csv], { type: "text/csv;charset=utf-8" })),
+    zipName: `${packed.safe}.zip`,
+    csvName: `${packed.safe}-opening-key.csv`,
+    zipSize: packed.bytes.length,
+    csvSize: new TextEncoder().encode(packed.csv).length,
+  };
 }
 
 export function MarketplacePage() {
@@ -207,7 +199,7 @@ export function MarketplacePage() {
   const [history, setHistory] = useState<Array<{ hash: string; block: number | null }>>([]);
   const [historyNote, setHistoryNote] = useState("");
   const [paperKey, setPaperKey] = useState("");
-  const [sealedFile, setSealedFile] = useState<{ name: string; bytes: Uint8Array } | null>(null);
+  const [fileLinks, setFileLinks] = useState<Record<string, { zipUrl: string; csvUrl: string; zipName: string; csvName: string; zipSize: number; csvSize: number }>>({});
 
   async function load() {
     const sent = await fetch("/api/midnight/data-nft");
@@ -328,62 +320,6 @@ export function MarketplacePage() {
     return reading;
   }
 
-  async function takeFile(file: File) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (file.name.endsWith(".zip") || file.name.endsWith(".qzip") || (bytes[0] === 0x50 && bytes[1] === 0x4b) || bytes[0] === 0x51) {
-      setSealedFile({ name: file.name, bytes });
-      setNote("Sealed file selected. Enter the ML-KEM-768 opening key, then press Open. The document stays sealed until that key is accepted.");
-      return;
-    }
-    const asText = new TextDecoder().decode(bytes);
-    if (file.name.endsWith(".csv") || asText.includes("opening-key,")) {
-      try {
-        const key = readOpeningCsv(asText);
-        setPaperKey(key.kemSk);
-        setNote(sealedFile ? "Key entered. Press Open. The zip stays sealed until you do." : "Key entered from the CSV. Choose the zip, then press Open.");
-      } catch (cause) {
-        setNote(cause instanceof Error ? cause.message : "That CSV was refused.");
-      }
-      return;
-    }
-    if (file.name.endsWith(".qkey") || asText.includes("\"qv-qzip-key@1\"")) {
-      try {
-        const key = readOpeningKey(asText);
-        setPaperKey(key.kemSk);
-        setNote("Key entered. Choose the zip, then press Open.");
-      } catch (cause) {
-        setNote(cause instanceof Error ? cause.message : "That key file was refused.");
-      }
-      return;
-    }
-    setNote("Choose the downloaded zip. The page will ask for the opening key before it opens.");
-  }
-
-  function unlockSealed() {
-    if (!sealedFile) {
-      setNote("Choose the zip first. It stays sealed until you enter the opening key and press Open.");
-      return;
-    }
-    const kemSk = paperKey.trim();
-    if (!kemSk) {
-      setNote("Enter the ML-KEM-768 opening key. The zip stays sealed.");
-      return;
-    }
-    const secret = kemSecretFromHex(kemSk);
-    if (!secret) {
-      setNote("That is not an ML-KEM-768 opening key. The zip stays sealed.");
-      return;
-    }
-    try {
-      const opened = openQuantumZip(sealedFile.bytes, secret);
-      saveBlob(opened.bytes, opened.name, "application/octet-stream");
-      setPicked(opened.objectId || "");
-      setNote(`Key accepted. Saved ${opened.name}. The page does not show the document.`);
-    } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The key did not open that zip. Nothing was saved.");
-    }
-  }
-
   async function buy(item: Item) {
     if (!desk || !wallet || !walletSession) {
       setNote("Connect a Preview wallet first. A buy pays tNIGHT from that address, then the NFT shows in that wallet’s portfolio.");
@@ -448,12 +384,26 @@ export function MarketplacePage() {
 
   async function openHeld(item: Item) {
     if (!desk) return;
+    const secret = kemSecretFromHex(paperKey.trim());
+    if (!secret) {
+      setNote("Enter the ML-KEM-768 opening key to view this desk. Nothing is shown until that key is accepted.");
+      return;
+    }
+    const show = (wrap: Wrap) => {
+      const reading = openSeal(wrap, secret, item.object_id);
+      const file = originalFile(reading);
+      const text = new TextDecoder().decode(file.bytes);
+      const shown = text.includes("\u0000")
+        ? `Binary file ${file.name}, ${file.bytes.length} bytes. The key opened it. It is not shown as text.`
+        : text;
+      setReadings((current) => ({ ...current, [item.object_id]: shown }));
+      setNote(`Key accepted. ${file.name} is shown below.`);
+    };
     if (item.localOnly && item.localWrap) {
       try {
-        reveal(item.object_id, item.localWrap);
-        setNote("Opened from this device. The file was not sent to an AI and is not rendered as a document.");
+        show(item.localWrap);
       } catch (cause) {
-        setNote(cause instanceof Error ? cause.message : "The local seal did not open.");
+        setNote(cause instanceof Error ? cause.message : "The key did not open this desk. Nothing is shown.");
       }
       return;
     }
@@ -468,29 +418,26 @@ export function MarketplacePage() {
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
       if (!body.ok || !body.wrap) {
         if (item.localWrap && item.possessor !== "escrow") {
-          reveal(item.object_id, item.localWrap);
-          setNote("Opened from this device. The desk index did not return a wrap.");
+          show(item.localWrap);
           return;
         }
         setNote(body.detail || "The reading stayed sealed.");
         return;
       }
-      reveal(item.object_id, body.wrap);
-      setNote("The key on this device opened the seal. The document body is not shown and was not saved as a file.");
+      show(body.wrap);
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The reading stayed sealed.");
+      setNote(cause instanceof Error ? cause.message : "The key did not open this desk. Nothing is shown.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function downloadHeld(item: Item, kind: "zip" | "csv") {
+  async function prepareDownloads(item: Item) {
     if (!desk) return;
     const finish = (wrap: Wrap) => {
-      const saved = kind === "zip" ? downloadZip(item, wrap, desk) : downloadKey(item, wrap, desk);
-      setNote(kind === "zip"
-        ? `Saved ${saved.fileName}.zip. Hash ${saved.hash}. This is the sealed zip. Use the other link for the key CSV.`
-        : `Saved ${saved.fileName}-opening-key.csv. Write that key on paper, then delete the CSV. The other link is the zip.`);
+      const links = linkPair(item, wrap, desk);
+      setFileLinks((current) => ({ ...current, [item.object_id]: links }));
+      setNote(`Two files are ready. Click both links. ${links.zipName} is ${links.zipSize} bytes. ${links.csvName} is ${links.csvSize} bytes. Neither link saves the other file.`);
     };
     setBusy(true);
     try {
@@ -623,7 +570,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Download zip and Download key CSV are two links. Choose the zip, enter the ML-KEM-768 key, then press Open. The file stays sealed until the key is accepted.</li>
+          <li>Open Portfolio. Press Prepare both files, then click Download 1 of 2 and Download 2 of 2. View stays sealed until the ML-KEM-768 key is entered.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
@@ -727,31 +674,27 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">Two links. Download zip is the sealed file. Download key CSV is the ML-KEM-768 key. To open, choose the zip, enter that key, then press Open. The file stays sealed until the key is accepted.</p>
+                      <p className="text-xs text-mist">Paste the opening key, then press View. This NFT is already here. You do not choose a file. The downloaded zip asks for desktop-password on your computer before it opens.</p>
+                      <label className="text-xs text-mist">
+                        Opening key
+                        <textarea className="mt-1 min-h-16 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the opening-key from the CSV" />
+                      </label>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
-                        Open with this device key
+                        View this NFT
                       </button>
-                      <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void downloadHeld(item, "zip")}>
-                        Download zip
+                      <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void prepareDownloads(item)}>
+                        Prepare both files
                       </button>
-                      <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void downloadHeld(item, "csv")}>
-                        Download key CSV
-                      </button>
-                      <label className="text-xs text-mist">
-                        1. Choose the zip
-                        <input className="mt-1 block w-full text-xs" type="file" accept=".zip,.qzip,application/zip,application/octet-stream" onChange={(event) => {
-                          const pickedFile = event.target.files?.[0];
-                          if (pickedFile) void takeFile(pickedFile);
-                        }} />
-                      </label>
-                      {sealedFile ? <p className="break-all font-mono text-xs">Sealed: {sealedFile.name}</p> : null}
-                      <label className="text-xs text-mist">
-                        2. Opening key
-                        <textarea className="mt-1 min-h-16 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the ML-KEM-768 key from the CSV or from paper" />
-                      </label>
-                      <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy || !sealedFile || paperKey.length === 0} onClick={unlockSealed}>
-                        Open
-                      </button>
+                      {fileLinks[item.object_id] ? (
+                        <>
+                          <a className="min-h-11 rounded-md border border-line px-3 py-2 text-center font-mono text-xs text-[#ffb072] underline" href={fileLinks[item.object_id].zipUrl} download={fileLinks[item.object_id].zipName}>
+                            Download 1 of 2 · {fileLinks[item.object_id].zipName} · {fileLinks[item.object_id].zipSize} bytes
+                          </a>
+                          <a className="min-h-11 rounded-md border border-line px-3 py-2 text-center font-mono text-xs text-[#ffb072] underline" href={fileLinks[item.object_id].csvUrl} download={fileLinks[item.object_id].csvName}>
+                            Download 2 of 2 · {fileLinks[item.object_id].csvName} · {fileLinks[item.object_id].csvSize} bytes
+                          </a>
+                        </>
+                      ) : null}
                       <p className="text-xs text-mist">List for sale. Your key stops opening it.</p>
                       {([1, 2, 3] as const).map((price) => (
                         <button key={price} type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void trade(item, price)}>

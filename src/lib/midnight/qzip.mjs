@@ -1,4 +1,4 @@
-import { sha384 } from "@noble/hashes/sha2.js";
+import { sha256, sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { kemSecretFromHex, openSeal, openSealBytes, sealTo } from "./dataset-seal.mjs";
 
@@ -51,39 +51,95 @@ function crc32(data) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function zipStore(files) {
+function stepCrc(crc, byte) {
+  if (!crcTable) crc32(new Uint8Array());
+  return (crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8)) >>> 0;
+}
+
+function cryptoKeys(password) {
+  const keys = { k0: 305419896, k1: 591751049, k2: 878082192 };
+  for (const byte of password) {
+    keys.k0 = stepCrc(keys.k0, byte);
+    keys.k1 = (keys.k1 + (keys.k0 & 0xff)) >>> 0;
+    keys.k1 = (Math.imul(keys.k1, 134775813) + 1) >>> 0;
+    keys.k2 = stepCrc(keys.k2, keys.k1 >>> 24);
+  }
+  return keys;
+}
+
+function streamByte(keys) {
+  const k = BigInt(keys.k2 | 2);
+  return Number((k * (k ^ 1n) >> 8n) & 0xffn);
+}
+
+function cryptZip(bytes, password, encrypt) {
+  const keys = cryptoKeys(password);
+  const out = new Uint8Array(bytes.length);
+  for (let index = 0; index < bytes.length; index += 1) {
+    const mask = streamByte(keys);
+    const plain = encrypt ? bytes[index] : bytes[index] ^ mask;
+    out[index] = encrypt ? plain ^ mask : plain;
+    keys.k0 = stepCrc(keys.k0, plain);
+    keys.k1 = (keys.k1 + (keys.k0 & 0xff)) >>> 0;
+    keys.k1 = (Math.imul(keys.k1, 134775813) + 1) >>> 0;
+    keys.k2 = stepCrc(keys.k2, keys.k1 >>> 24);
+  }
+  return out;
+}
+
+export function desktopPassword(secret) {
+  const bytes = secret instanceof Uint8Array ? secret : hexToBytes(secret);
+  return bytesToHex(sha256(bytes)).slice(0, 32);
+}
+
+function zipEncrypt(plain, password, crc) {
+  const header = new Uint8Array(12);
+  crypto.getRandomValues(header);
+  header[11] = (crc >>> 24) & 0xff;
+  return cryptZip(concat([header, plain]), text.encode(password), true);
+}
+
+function zipDecrypt(cipher, password, crc) {
+  const plain = cryptZip(cipher, text.encode(password), false);
+  if (plain[11] !== ((crc >>> 24) & 0xff)) throw new Error("The password was refused. The zip stays sealed.");
+  return plain.slice(12);
+}
+
+function zipStore(files, password) {
   const locals = [];
   const central = [];
   let offset = 0;
   for (const file of files) {
     const name = text.encode(file.name);
     const crc = crc32(file.data);
+    const payload = password ? zipEncrypt(file.data, password, crc) : file.data;
+    const flag = password ? 1 : 0;
     const local = concat([
       u32(0x04034b50),
       u16(20),
-      u16(0),
+      u16(flag),
       u16(0),
       u16(0),
       u16((46 << 9) | (11 << 5) | 28),
       u32(crc),
-      u32(file.data.length),
+      u32(payload.length),
       u32(file.data.length),
       u16(name.length),
       u16(0),
       name,
-      file.data,
+      payload,
     ]);
     locals.push(local);
     central.push(concat([
       u32(0x02014b50),
       u16(20),
       u16(20),
-      u16(0),
+      u16(flag),
       u16(0),
       u16(0),
       u16((46 << 9) | (11 << 5) | 28),
       u32(crc),
-      u32(file.data.length),
+      u32(payload.length),
       u32(file.data.length),
       u16(name.length),
       u16(0),
@@ -135,7 +191,7 @@ export function originalFile(reading) {
   return { name, bytes: text.encode(body) };
 }
 
-export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey }) {
+export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, password }) {
   const inner = zipStore([{ name: fileName, data: plainBytes }]);
   const wrap = sealTo(inner, publicKey, objectId);
   const sealed = concat([
@@ -153,14 +209,14 @@ export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey })
     ].join("\n")),
     hexToBytes(wrap.aesCiphertextHex),
   ]);
-  const bytes = zipStore([{ name: `${fileName}.sealed`, data: sealed }]);
-  return { bytes, hash: bytesToHex(sha384(bytes)), fileName };
+  const bytes = zipStore([{ name: `${fileName}.sealed`, data: sealed }], password);
+  return { bytes, hash: bytesToHex(sha384(bytes)), fileName, desktopPassword: password || "" };
 }
 
 export function openQuantumZip(bytes, secret) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (view[0] === 0x50 && view[1] === 0x4b) {
-    const entries = readStoredZip(view);
+    const entries = readStoredZip(view, desktopPassword(secret));
     if (entries.has("HEADING.txt") && entries.has("seal.json")) {
       const opened = readQzip(view);
       const reading = openSeal(opened.wrap, secret, opened.objectId);
@@ -208,14 +264,17 @@ function findEocd(bytes) {
   throw new Error("This is not a post-quantum zip.");
 }
 
-function readStoredZip(view) {
+function readStoredZip(view, password) {
   const eocd = findEocd(view);
   const count = readU16(view, eocd + 10);
   let cursor = readU32(view, eocd + 16);
   const files = new Map();
   for (let index = 0; index < count; index += 1) {
     if (readU32(view, cursor) !== 0x02014b50) throw new Error("The zip directory is not valid.");
+    const flags = readU16(view, cursor + 8);
     const method = readU16(view, cursor + 10);
+    const crc = readU32(view, cursor + 16);
+    const compressed = readU32(view, cursor + 20);
     const nameLength = readU16(view, cursor + 28);
     const extraLength = readU16(view, cursor + 30);
     const commentLength = readU16(view, cursor + 32);
@@ -225,9 +284,9 @@ function readStoredZip(view) {
     if (readU32(view, localOffset) !== 0x04034b50) throw new Error("The zip entry is not valid.");
     const localName = readU16(view, localOffset + 26);
     const localExtra = readU16(view, localOffset + 28);
-    const size = readU32(view, localOffset + 22);
     const dataStart = localOffset + 30 + localName + localExtra;
-    files.set(name, view.slice(dataStart, dataStart + size));
+    const payload = view.slice(dataStart, dataStart + compressed);
+    files.set(name, flags & 1 ? zipDecrypt(payload, password || "", crc) : payload);
     cursor += 46 + nameLength + extraLength + commentLength;
   }
   if (files.size === 0) throw new Error("The zip has no files.");
@@ -278,15 +337,16 @@ function csvCell(value) {
   return cell;
 }
 
-export function openingKeyCsv({ fileName, zipHash, deskId, kemSk }) {
+export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPassword: asked }) {
   const rows = [
     ["field", "value"],
     ["file", fileName],
     ["zip-sha384", zipHash],
     ["algorithm", "ML-KEM-768+AES-256-GCM"],
     ["desk", deskId],
+    ["desktop-password", asked || desktopPassword(kemSk)],
     ["opening-key", kemSk],
-    ["instruction", "Write the opening key on paper. Then delete this CSV. The other download is the zip. This key is the only way to open it."],
+    ["instruction", "The computer asks for desktop-password before the zip opens. Paste the opening-key on the NFT page to view the dataset. You do not choose the zip there."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
