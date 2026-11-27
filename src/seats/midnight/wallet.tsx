@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { classifyWallets, connectionDecision, explainConnectError } from "@/lib/midnight/connector.mjs";
+import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { BIND_HASH_CELL, COMMITMENT, EPOCH_STATEMENT_CELL } from "@/lib/midnight/commitment.mjs";
 import { provingDecision } from "@/lib/midnight/proving.mjs";
 import { readProofServerUrl } from "@/lib/midnight/proof-server.mjs";
@@ -132,10 +132,13 @@ function injectedBag() {
 }
 
 async function readView(api: Connected, wallet: Found, networkId: string): Promise<View> {
-  const unshielded = readField(await api.getUnshieldedAddress?.(), "unshieldedAddress");
-  const dustAddress = readField(await api.getDustAddress?.(), "dustAddress");
-  const dust = (await api.getDustBalance?.()) ?? {};
-  const balances = (await api.getUnshieldedBalances?.()) ?? {};
+  const unshielded = readField(
+    await within(api.getUnshieldedAddress?.(), 12_000, "The wallet did not return an address within 12 seconds. Switch to Midnight Preview and press Connect again."),
+    "unshieldedAddress",
+  );
+  const dustAddress = readField(await within(api.getDustAddress?.() ?? "", 6_000, "dust address unread").catch(() => ""), "dustAddress");
+  const dust = (await within(api.getDustBalance?.() ?? {}, 6_000, "dust unread").catch(() => ({}))) as { balance?: bigint; cap?: bigint };
+  const balances = (await within(api.getUnshieldedBalances?.() ?? {}, 6_000, "balance unread").catch(() => ({}))) as Record<string, bigint>;
   const night = Object.entries(balances)
     .map(([token, amount]) => `${token.slice(0, 18)} ${amount.toString()}`)
     .join(" · ");
@@ -277,11 +280,15 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     setNote("");
     setSigned("");
     try {
-      const api = await wallet.connect("preview");
+      const api = await within(
+        wallet.connect("preview"),
+        20_000,
+        "Lace or 1AM did not answer connect within 20 seconds. Approve the wallet prompt, or open this page inside the 1AM browser on PREV. Nothing was stored.",
+      );
       let status: { status?: string; networkId?: string } | undefined;
       if (typeof api.getConnectionStatus === "function") {
         try {
-          status = await api.getConnectionStatus();
+          status = await within(api.getConnectionStatus(), 4_000, "status unread");
         } catch {
           status = undefined;
         }
@@ -320,7 +327,7 @@ export function MidnightWallet({ statement }: { statement?: string }) {
     try {
       let status: { status?: string; networkId?: string } | undefined;
       try {
-        status = await kept.api.getConnectionStatus?.();
+        status = await within(kept.api.getConnectionStatus?.() ?? undefined, 4_000, "status unread");
       } catch {
         status = undefined;
       }

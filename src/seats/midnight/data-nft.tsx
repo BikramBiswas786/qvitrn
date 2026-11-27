@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
-import { classifyWallets, connectionDecision, explainConnectError } from "@/lib/midnight/connector.mjs";
+import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { generateDeskKeys, holdMessage, kemPublicFromHex, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { findFreshReceipt, payFromWallet, rememberHold } from "@/lib/midnight/wallet-pay.mjs";
@@ -150,12 +150,24 @@ export function DataNftPage() {
       return;
     }
     setBusy(true);
+    setNote("Waiting for Lace or 1AM. Approve the prompt in the wallet. This page stops after 20 seconds if the wallet does not answer.");
     try {
-      const api = await first.connect("preview");
-      const owner = readAddress(await api.getUnshieldedAddress?.());
+      const api = await within(
+        first.connect("preview"),
+        20_000,
+        "Lace or 1AM did not answer. On a phone, open this page inside the 1AM browser and stay on PREV. On a computer, approve the extension popup. Nothing was stored.",
+      );
+      setNote("The wallet answered. Reading the Preview address.");
+      const owner = readAddress(
+        await within(
+          api.getUnshieldedAddress?.() ?? Promise.resolve(undefined),
+          12_000,
+          "The wallet opened but did not return an address. Switch it to Midnight Preview and press Connect again.",
+        ),
+      );
       let status: { status?: string; networkId?: string } | undefined;
       try {
-        status = await api.getConnectionStatus?.();
+        status = await within(api.getConnectionStatus?.() ?? Promise.resolve(undefined), 4_000, "status unread");
       } catch {
         status = undefined;
       }
@@ -324,7 +336,7 @@ export function DataNftPage() {
       <section className="border border-line p-4">
         <p className="font-mono text-[11px] tracking-widest text-copper uppercase">1. Wallet</p>
         <button type="button" className="mt-3 min-h-11 rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void connect()}>
-          {busy ? "Working…" : "Connect Lace or 1AM"}
+          {busy ? "Waiting for the wallet…" : "Connect Lace or 1AM"}
         </button>
         <p className="mt-2 break-all font-mono text-xs text-foam">{address ? `${walletName} · ${address}` : "No Preview address yet."}</p>
       </section>

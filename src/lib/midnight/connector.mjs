@@ -34,6 +34,26 @@ export function classifyWallets(bag) {
 }
 
 /**
+ * Rejects if the wallet call does not settle. A hung Lace or 1AM promise
+ * otherwise leaves the button disabled for minutes.
+ * @template T
+ * @param {Promise<T> | T | undefined} work
+ * @param {number} ms
+ * @param {string} detail
+ * @returns {Promise<T>}
+ */
+export function within(work, ms, detail) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(detail)), ms);
+  });
+  return Promise.race([Promise.resolve(work), timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
+/**
  * @param {{ status?: string, networkId?: string } | null | undefined} status
  * @param {string | null | undefined} [address]
  * @returns {{ ok: boolean, reason: string }}

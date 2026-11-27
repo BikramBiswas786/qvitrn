@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apiMajor, classifyWallets, connectionDecision } from "./connector.mjs";
+import { apiMajor, classifyWallets, connectionDecision, within } from "./connector.mjs";
 
 test("api major accepts the connector version string", () => {
   assert.equal(apiMajor("4.0.1"), 4);
@@ -30,6 +30,11 @@ test("a Preview address still signs in when the wallet cannot confirm the indexe
   assert.match(loose.reason, /indexer/);
   assert.equal(connectionDecision(undefined, "mn_addr_preview1abc").ok, true);
   assert.equal(connectionDecision({ status: "connected", networkId: "preprod" }, "mn_addr_preview1abc").ok, false);
+});
+
+test("a hung wallet call is rejected instead of leaving the button busy", async () => {
+  await assert.rejects(within(new Promise(() => {}), 30, "wallet silent"), /wallet silent/);
+  assert.equal(await within(Promise.resolve("mn_addr_preview"), 50, "late"), "mn_addr_preview");
 });
 
 test("a session is kept only when status is connected on Preview", () => {
