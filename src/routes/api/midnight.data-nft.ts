@@ -25,7 +25,13 @@ function json(body: unknown, status = 200) {
 export const Route = createFileRoute("/api/midnight/data-nft")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
+        const url = new URL(request.url);
+        if (url.searchParams.get("op") === "txs") {
+          const { readRecentTxsServer } = await import("@/lib/midnight/recent-txs.server.mjs");
+          const listed = await readRecentTxsServer(url.searchParams.get("address") || "");
+          return json(listed);
+        }
         const shipped = catalog as Item[];
         let items: Item[] = shipped;
         try {

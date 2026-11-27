@@ -5,7 +5,7 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { generateDeskKeys, holdMessage, kemPublicFromHex, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { findFreshReceipt, payFromWallet, rememberHold } from "@/lib/midnight/wallet-pay.mjs";
+import { findFreshReceipt, payFromWallet, rememberHold, rememberPending, pendingFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -184,7 +184,22 @@ export function DataNftPage() {
       setWalletName(first.name || first.rdns || "Preview wallet");
       session = { api, address: owner };
       localStorage.setItem(LAST_WALLET, owner);
-      setNote(decision.reason || `${first.name || "Wallet"} connected. This address pays 1 tNIGHT and holds the NFT.`);
+      const saved = pendingFor(owner);
+      const desk = loadDesk(owner);
+      if (saved && desk && desk.deskId === saved.deskId) {
+        setPending({
+          objectId: saved.objectId,
+          title: saved.title || "Dataset",
+          kind: saved.kind === "SFT" ? "SFT" : "NFT",
+          supply: Number(saved.supply) || 1,
+          desk,
+          sealed: saved.sealed,
+          seen: Array.isArray(saved.seen) ? saved.seen : [],
+        });
+        setNote("A payment was already submitted from this browser. Press Find the receipt. This does not pay again.");
+      } else {
+        setNote(decision.reason || `${first.name || "Wallet"} connected. This address pays 1 tNIGHT and holds the NFT.`);
+      }
     } catch (cause) {
       setNote(explainConnectError(cause));
     } finally {
@@ -225,6 +240,7 @@ export function DataNftPage() {
       return;
     }
     setPending(null);
+    clearPending();
     setReceipt(body);
     setNote("Held. Open the marketplace Portfolio on this same browser to read it, download the sealed file, or list it. The opening key stays on this device.");
   }
@@ -238,12 +254,12 @@ export function DataNftPage() {
       setBusy(true);
       try {
         setNote("Looking for the Preview hash from the payment already submitted. This does not pay again.");
-        const payTx = await findFreshReceipt(address, pending.seen, readRecentTxs);
-        if (!payTx) {
-          setNote("The indexer still has no new hash for this address. Do not approve another payment. Wait a minute and press Find the receipt.");
+        const found = await findFreshReceipt(address, pending.seen, readRecentTxs);
+        if (!found.payTx) {
+          setNote(found.detail);
           return;
         }
-        await recordHeld(payTx, pending);
+        await recordHeld(found.payTx, pending);
       } catch (cause) {
         setNote(cause instanceof Error ? cause.message : "The receipt was not found.");
       } finally {
@@ -304,7 +320,18 @@ export function DataNftPage() {
       });
       if (!paid.ok) {
         if (paid.submitted) {
-          setPending({ ...row, seen: "seen" in paid && Array.isArray(paid.seen) ? paid.seen : [] });
+          const seen = "seen" in paid && Array.isArray(paid.seen) ? paid.seen : [];
+          const next = { ...row, seen };
+          setPending(next);
+          rememberPending(address, {
+            objectId: row.objectId,
+            title: titleShown,
+            kind,
+            supply: supplyN,
+            deskId: desk.deskId,
+            seen,
+            sealed: row.sealed,
+          });
           rememberHold(address, { objectId, title: titleShown, deskId: desk.deskId, payTx: "", ...row.sealed });
         }
         setNote(paid.detail);

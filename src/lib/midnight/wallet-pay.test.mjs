@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { payFromWallet } from "./wallet-pay.mjs";
+import { freshestHash, payFromWallet } from "./wallet-pay.mjs";
 
 const PAYER = "mn_addr_preview1payer";
 const OTHER = "mn_addr_preview1other";
@@ -76,4 +76,18 @@ test("kind native is not sent", async () => {
     },
   );
   assert.equal(kind, "unshielded");
+});
+
+test("the receipt is the newest block, not the oldest hash the indexer sends first", () => {
+  const old = "9d4687cd30515734a75626829d53232ff54c1d6152cc5de227fa44a3e991d3fd";
+  const registered = "ef2814db7778eb67740fb70df6b06bb25ba2d7fb9dbf5903e816f49fb30c79da";
+  const paid = "542b874c00d72cdacdacbc010605af15dd85fb8ddc5296cb3a87a5635fa98b55";
+  const txs = [
+    { hash: old, block: 161666 },
+    { hash: registered, block: 294521 },
+    { hash: paid, block: 294555 },
+  ];
+  assert.equal(freshestHash(txs, []), paid);
+  assert.equal(freshestHash(txs, [old, registered]), paid);
+  assert.equal(freshestHash(txs, [old, registered, paid]), "");
 });

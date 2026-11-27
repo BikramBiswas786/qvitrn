@@ -15,6 +15,37 @@ function hashOf(value) {
   return String(value || "").replace(/^0x/i, "").trim().toLowerCase();
 }
 
+export function freshestHash(txs, seenList) {
+  const seen = seenList instanceof Set ? seenList : new Set((seenList || []).map(hashOf));
+  const rows = [];
+  (txs || []).forEach((row, index) => {
+    const hash = hashOf(row?.hash);
+    if (!/^[0-9a-f]{64}$/.test(hash) || seen.has(hash)) return;
+    rows.push({ hash, block: Number(row?.block) || 0, index });
+  });
+  rows.sort((a, b) => (b.block - a.block) || (b.index - a.index));
+  return rows[0]?.hash || "";
+}
+
+async function listedTxs(payer, listTxs) {
+  const local = typeof listTxs === "function" ? await listTxs(payer) : { txs: [] };
+  let remote = [];
+  if (typeof fetch === "function") {
+    try {
+      const sent = await fetch(`/api/midnight/data-nft?op=txs&address=${encodeURIComponent(payer)}`, {
+        headers: { accept: "application/json" },
+      });
+      if (sent.ok) {
+        const body = await sent.json();
+        if (Array.isArray(body?.txs)) remote = body.txs;
+      }
+    } catch {
+      /* same-origin lookup is optional when this runs outside the page */
+    }
+  }
+  return [...(local?.txs || []), ...remote];
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -94,8 +125,8 @@ export async function payFromWallet(api, options) {
   if (typeof api?.makeTransfer !== "function" || typeof api?.submitTransaction !== "function" || typeof listTxs !== "function") {
     return fail("This wallet cannot pay. Update Lace or 1AM, then connect again. Nothing was submitted.");
   }
-  const prior = await listTxs(payer);
-  const seen = new Set((prior?.txs || []).map((row) => hashOf(row.hash)).filter((hash) => /^[0-9a-f]{64}$/.test(hash)));
+  const prior = await listedTxs(payer, listTxs);
+  const seen = new Set(prior.map((row) => hashOf(row.hash)).filter((hash) => /^[0-9a-f]{64}$/.test(hash)));
   const funds = await walletFunds(api);
   onStatus(`Approve ${whole} tNIGHT in the wallet window. Measured ${funds}.`);
   let made;
@@ -132,8 +163,8 @@ export async function payFromWallet(api, options) {
   }
   onStatus("The wallet submitted the transfer. Waiting for the Preview indexer to publish the new hash.");
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const recent = await listTxs(payer);
-    const fresh = (recent?.txs || []).map((row) => hashOf(row.hash)).find((hash) => /^[0-9a-f]{64}$/.test(hash) && !seen.has(hash));
+    const recent = await listedTxs(payer, listTxs);
+    const fresh = freshestHash(recent, seen);
     if (fresh) return { ok: true, submitted: true, payTx: fresh, detail: `Preview transaction ${fresh}.` };
     await delay(2_500);
   }
@@ -148,13 +179,20 @@ export async function payFromWallet(api, options) {
 
 export async function findFreshReceipt(payer, seenList, listTxs) {
   const seen = new Set((seenList || []).map(hashOf));
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const recent = await listTxs(payer);
-    const fresh = (recent?.txs || []).map((row) => hashOf(row.hash)).find((hash) => /^[0-9a-f]{64}$/.test(hash) && !seen.has(hash));
-    if (fresh) return fresh;
+  let answered = false;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const recent = await listedTxs(payer, listTxs);
+    if (recent.length > 0) answered = true;
+    const fresh = freshestHash(recent, seen);
+    if (fresh) return { payTx: fresh, detail: `Preview transaction ${fresh}.` };
     await delay(2_500);
   }
-  return "";
+  return {
+    payTx: "",
+    detail: answered
+      ? "The indexer answered. None of those hashes are newer than the payment already counted. Do not approve another payment."
+      : "The Preview indexer did not answer this read. The payment is not cancelled. Press Find the receipt again. Do not approve another payment.",
+  };
 }
 
 const LOCAL_HOLDS = "qv-local-holds-v1";
@@ -182,5 +220,38 @@ export function holdsFor(address) {
     return Array.isArray(map[address]) ? map[address] : [];
   } catch {
     return [];
+  }
+}
+
+const PENDING_MINT = "qv-pending-mint-v1";
+
+export function rememberPending(address, row) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(PENDING_MINT, JSON.stringify({ address, ...row, payTx: "" }));
+  } catch {
+    /* the tab still holds the pending mint */
+  }
+}
+
+export function pendingFor(address) {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(PENDING_MINT);
+    const row = raw ? JSON.parse(raw) : null;
+    if (!row || row.address !== address || row.payTx) return null;
+    if (!row.objectId || !row.sealed?.plaintextSha384 || !row.deskId) return null;
+    return row;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPending() {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(PENDING_MINT);
+  } catch {
+    /* already gone */
   }
 }
