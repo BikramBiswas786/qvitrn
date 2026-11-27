@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
-import { openSeal, rewrapSeal, sealTo, holdMessage, signDesk, verifyDesk, generateDeskKeys } from "./dataset-seal.mjs";
+import { openSeal, ownerReport, rewrapSeal, sealTo, holdMessage, signDesk, verifyDesk, generateDeskKeys } from "./dataset-seal.mjs";
 
 test("a new wrap opens for the buyer and the previous key fails", () => {
   const objectId = "a".repeat(32);
@@ -16,12 +16,15 @@ test("a new wrap opens for the buyer and the previous key fails", () => {
   assert.throws(() => openSeal(handed, issuer.secretKey, objectId));
 });
 
-test("the public seal has no reading", () => {
+test("the owner report hides the document and the package has no plaintext", () => {
   const keys = ml_kem768.keygen();
-  const seal = sealTo("secret reading", keys.publicKey, "b".repeat(32));
-  const packed = JSON.stringify(seal);
-  assert.equal(packed.includes("secret reading"), false);
-  assert.ok(seal.plaintextSha384.length === 96);
+  const objectId = "d".repeat(32);
+  const body = "qv-owner-doc@1\nname: stamp-epoch.json\nbytes: 4\nsha384: ab\nsensitive: none\n\nSECRET-SENTENCE-991";
+  const seal = sealTo(body, keys.publicKey, objectId);
+  const report = ownerReport(openSeal(seal, keys.secretKey, objectId));
+  assert.equal(report.includes("SECRET-SENTENCE-991"), false);
+  assert.match(report, /not shown/);
+  assert.equal(JSON.stringify(seal).includes("SECRET-SENTENCE-991"), false);
 });
 
 test("a hold signature names the owner and the payment", () => {

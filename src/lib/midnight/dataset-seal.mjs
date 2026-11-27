@@ -54,6 +54,21 @@ export function openSeal(seal, recipientSecretKey, objectId) {
   return new TextDecoder().decode(plain);
 }
 
+export function ownerReport(reading) {
+  const lines = String(reading || "").split("\n");
+  const kept = [];
+  for (const line of lines) {
+    if (line === "") break;
+    if (line.startsWith("payload-b64:")) {
+      kept.push("payload: sealed binary, not shown");
+      continue;
+    }
+    kept.push(line);
+  }
+  kept.push("body: not shown. The ML-KEM-768 secret opened this seal. The document was not written to a file.");
+  return kept.join("\n");
+}
+
 export function rewrapSeal(seal, currentSecretKey, nextPublicKey, objectId) {
   const plain = openSeal(seal, currentSecretKey, objectId);
   const next = sealTo(plain, nextPublicKey, objectId);

@@ -10,6 +10,7 @@ import {
   kemSecretFromHex,
   openMessage,
   openSeal,
+  ownerReport,
   possessMessage,
   relistMessage,
   sealTo,
@@ -91,25 +92,8 @@ function short(addr: string) {
 function visibleReading(reading: string) {
   return reading
     .split("\n")
-    .filter((line) => !line.startsWith("payload-b64:"))
+    .filter((line) => !line.startsWith("payload-b64:") && !line.startsWith("payload:"))
     .join("\n");
-}
-
-function downloadOriginal(reading: string) {
-  const line = reading.split("\n").find((item) => item.startsWith("payload-b64:"));
-  if (!line) return false;
-  const nameLine = reading.split("\n").find((item) => item.startsWith("name: "));
-  const raw = atob(line.slice("payload-b64:".length).trim());
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
-  const blob = new Blob([bytes]);
-  const href = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = href;
-  anchor.download = nameLine?.slice(6).trim() || "document.bin";
-  anchor.click();
-  URL.revokeObjectURL(href);
-  return true;
 }
 
 function loadDesk() {
@@ -167,9 +151,11 @@ function downloadSeal(item: Item, wrap: Wrap, desk: Desk) {
           issuer: item.issuer || item.owner,
           generation: item.generation || 1,
           pq: "ML-KEM-768+AES-256-GCM",
+          document: null,
           plaintextSha384: wrap.plaintextSha384,
           wrap,
-          note: "Open only with the desk secret key that received this wrap. The previous key cannot open it.",
+          opensWith: `ML-KEM-768 secret for ${desk.deskId}. That secret is not in this file.`,
+          note: "This file is ciphertext. It has no document text. Open it on this device with the desk secret. A model that receives only this file cannot read the document.",
           deskId: desk.deskId,
         },
         null,
@@ -306,13 +292,38 @@ export function MarketplacePage() {
     }
   }
 
-  function reveal(objectId: string, wrap: Wrap) {
-    if (!desk) return "";
+  function decrypt(wrap: Wrap, objectId: string) {
+    if (!desk) throw new Error("This session has no opening key.");
     const secret = kemSecretFromHex(desk.kemSk);
     if (!secret) throw new Error("This session has no opening key.");
-    const reading = openSeal(wrap, secret, objectId);
-    setReadings((current) => ({ ...current, [objectId]: reading }));
+    return openSeal(wrap, secret, objectId);
+  }
+
+  function reveal(objectId: string, wrap: Wrap) {
+    const reading = decrypt(wrap, objectId);
+    setReadings((current) => ({ ...current, [objectId]: ownerReport(reading) }));
     return reading;
+  }
+
+  async function openPackage(file: File) {
+    if (!desk) {
+      setNote("Connect the holding wallet first. The sealed download does not contain the key.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const parsed = JSON.parse(await file.text()) as { objectId?: string; wrap?: Wrap; document?: unknown };
+      if (!parsed.wrap || !parsed.objectId) throw new Error("This is not a sealed dataset package.");
+      if (parsed.document) throw new Error("This package includes a document field. It was refused.");
+      const reading = decrypt(parsed.wrap, parsed.objectId);
+      setReadings((current) => ({ ...current, [parsed.objectId as string]: ownerReport(reading) }));
+      setPicked(parsed.objectId);
+      setNote("The ML-KEM-768 secret on this device opened the download. The document body is not shown and was not saved as a file.");
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : "The key on this device did not open that file.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function buy(item: Item) {
@@ -407,7 +418,7 @@ export function MarketplacePage() {
         return;
       }
       reveal(item.object_id, body.wrap);
-      setNote("Opened in this browser. You can also download the sealed package and open it offline with this desk key.");
+      setNote("The key on this device opened the seal. The document body is not shown and was not saved as a file.");
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The reading stayed sealed.");
     } finally {
@@ -453,8 +464,10 @@ export function MarketplacePage() {
     if (!desk) return;
     setBusy(true);
     try {
-      let plain = readings[item.object_id];
-      if (!plain) {
+      let plain = "";
+      if (item.localOnly && item.localWrap) {
+        plain = decrypt(item.localWrap, item.object_id);
+      } else {
         const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
         const sent = await fetch("/api/midnight/data-nft", {
           method: "POST",
@@ -466,7 +479,7 @@ export function MarketplacePage() {
           setNote(body.detail || "The reading could not be returned to escrow.");
           return;
         }
-        plain = reveal(item.object_id, body.wrap);
+        plain = decrypt(body.wrap, item.object_id);
       }
       const pk = kemPublicFromHex(escrowPk);
       if (!pk || !plain) {
@@ -549,7 +562,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. Your wallet pays 1 tNIGHT. The NFT then appears in Portfolio on this browser.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key is saved on this device for that address only.</li>
           <li>Buy a listing. The wallet pays the listed tNIGHT on-chain. The payment hash is stored with the NFT. The previous key cannot open it.</li>
-          <li>Open Portfolio. Tap the NFT. Read it here, or download the sealed file.</li>
+          <li>Open Portfolio. Read shows that your key opened the seal. It does not print the document. Download saves ciphertext only. Open that download with the key on this device.</li>
           <li>List it from that same card for 1, 2, or 3 tNIGHT. Your key stops working until you buy it back on this device.</li>
         </ol>
         <p className="mt-3 text-mist">
@@ -651,20 +664,22 @@ export function MarketplacePage() {
                     </a>
                   ) : null}
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
-                  {mine && reading && reading.includes("payload-b64:") ? (
-                    <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs" onClick={() => downloadOriginal(reading)}>
-                      Download original bytes
-                    </button>
-                  ) : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">You hold this. Read shows the plaintext in this browser. Download saves the sealed file. Only the key saved for this wallet on this device can open it.</p>
+                      <p className="text-xs text-mist">Read checks the ML-KEM-768 secret on this device and does not print the document. Download writes ciphertext only. There is no plaintext file.</p>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
-                        Read this NFT
+                        Open with this device key
                       </button>
                       <button type="button" className="min-h-11 w-full rounded-md border border-line px-3 py-2 font-mono text-xs disabled:opacity-40" disabled={busy} onClick={() => void downloadHeld(item)}>
                         Download sealed file
                       </button>
+                      <label className="text-xs text-mist">
+                        Open a sealed download
+                        <input className="mt-1 block w-full text-xs" type="file" accept="application/json,.json" onChange={(event) => {
+                          const pickedFile = event.target.files?.[0];
+                          if (pickedFile) void openPackage(pickedFile);
+                        }} />
+                      </label>
                       <p className="text-xs text-mist">List for sale. Your key stops opening it.</p>
                       {([1, 2, 3] as const).map((price) => (
                         <button key={price} type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void trade(item, price)}>
