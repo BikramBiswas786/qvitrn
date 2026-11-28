@@ -15,8 +15,12 @@ let connect: HashConnect | null = null;
 
 /** Pair with HashPack so the next write opens an approval. */
 export async function pairHashPack(): Promise<string> {
+  const projectId = import.meta.env.VITE_WALLETCONNECT_ID;
+  if (!projectId) {
+    throw new Error("HashPack pairing needs a WalletConnect project id. Use Connect MetaMask, or enter your account id and press Use this account.");
+  }
   if (!connect) {
-    connect = new HashConnect(LedgerId.TESTNET, import.meta.env.VITE_WALLETCONNECT_ID || "qvitrn", METADATA, false);
+    connect = new HashConnect(LedgerId.TESTNET, projectId, METADATA, false);
   }
   await connect.init();
   const existing = connect.connectedAccountIds[0];
