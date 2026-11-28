@@ -10,7 +10,7 @@
  * at Neon; otherwise counted per server instance, and the refusal text says so.
  */
 
-export { HUB_CAPS, capText, checkEnvelope, FILE_TOO_LARGE, fileTooLarge } from "./caps.mjs";
+export { HUB_CAPS, capText, capCount, checkEnvelope, FILE_TOO_LARGE, fileTooLarge } from "./caps.mjs";
 
 export const HUB_WRITE_PREFIX = "hedera:hub-write:";
 

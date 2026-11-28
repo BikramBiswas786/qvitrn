@@ -6,6 +6,7 @@ import {
   HUB_CAPS,
   HUB_LIMITS,
   capText,
+  capCount,
   checkEnvelope,
   hubClientIp,
   isHubJob,
@@ -109,6 +110,8 @@ test("text and size caps", () => {
   assert.equal(capText("  hi  ", 10), "hi");
   assert.equal(capText(undefined, 10), "");
   assert.ok(HUB_CAPS.fileBytes > 0 && HUB_CAPS.holders >= 2);
+  assert.equal(capCount(120, 160), "120 of 160");
+  assert.equal(capCount(0, 60), "0 of 60");
 });
 
 test("the server refuses oversized envelopes before doing any work", () => {

@@ -5,7 +5,7 @@ import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
-import { FILE_TOO_LARGE, HUB_CAPS } from "@/lib/hub/caps.mjs";
+import { FILE_TOO_LARGE, HUB_CAPS, capCount } from "@/lib/hub/caps.mjs";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubLog, type HubReceipt, type HubSigner } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/room")({
@@ -30,7 +30,7 @@ function RoomDesk() {
     const who = name.trim();
     if (!who || releasers.includes(who)) return;
     if (releasers.length >= HUB_CAPS.holders) {
-      setNote(`Up to ${HUB_CAPS.holders} releasers.`);
+      setNote(`You can add up to ${HUB_CAPS.holders} names.`);
       return;
     }
     setReleasers((prev) => [...prev, who]);
@@ -98,13 +98,21 @@ function RoomDesk() {
     >
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Room
-        <input className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} maxLength={HUB_CAPS.nameChars} onChange={(event) => setRoom(event.target.value)} />
+        <input id="room-name" aria-describedby="room-name-count" className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} maxLength={HUB_CAPS.nameChars} onChange={(event) => setRoom(event.target.value)} />
       </label>
-      <div className="flex flex-wrap gap-2">
-        <input className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" placeholder="Releaser" maxLength={HUB_CAPS.nameChars} value={name} onChange={(event) => setName(event.target.value)} />
-        <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={addReleaser}>
-          Add releaser
-        </button>
+      <p id="room-name-count" className="font-mono text-xs text-mist">
+        {capCount(room.length, HUB_CAPS.nameChars)}
+      </p>
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap gap-2">
+          <input id="room-holder-name" aria-describedby="room-holder-count" className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" placeholder="Releaser" maxLength={HUB_CAPS.nameChars} value={name} onChange={(event) => setName(event.target.value)} />
+          <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={addReleaser}>
+            Add releaser
+          </button>
+        </div>
+        <p id="room-holder-count" className="font-mono text-xs text-mist">
+          {capCount(name.length, HUB_CAPS.nameChars)}
+        </p>
       </div>
       <ul className="font-mono text-xs text-mist">
         {releasers.map((item) => (
@@ -135,7 +143,7 @@ function RoomDesk() {
           {busy ? "Writing both hashes" : "Write both hashes"}
         </button>
       ) : null}
-      <p className="text-sm">{note}</p>
+      <p className="text-sm" role="status">{note}</p>
       {logs.length > 0 ? (
         <ReceiptCard
           sentence={note}

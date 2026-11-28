@@ -5,7 +5,7 @@ import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
-import { FILE_TOO_LARGE, HUB_CAPS } from "@/lib/hub/caps.mjs";
+import { FILE_TOO_LARGE, HUB_CAPS, capCount } from "@/lib/hub/caps.mjs";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/counsel")({
@@ -68,6 +68,8 @@ function CounselDesk() {
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         What are you proving?
         <input
+          id="counsel-claim"
+          aria-describedby="counsel-claim-count"
           className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam"
           value={claim}
           maxLength={HUB_CAPS.claimChars}
@@ -75,6 +77,9 @@ function CounselDesk() {
           placeholder="Lab note filed before the grant application"
         />
       </label>
+      <p id="counsel-claim-count" className="font-mono text-xs text-mist">
+        {capCount(claim.length, HUB_CAPS.claimChars)}
+      </p>
       {claim.trim() ? (
         <input type="file" aria-label="File to stamp" onChange={(event) => {
           const picked = event.target.files?.[0] ?? null;
@@ -95,7 +100,7 @@ function CounselDesk() {
       >
         {busy ? "Writing the hash" : "Sign and write the hash"}
       </button>
-      <p className="text-sm">{note}</p>
+      <p className="text-sm" role="status">{note}</p>
       {card ? <ReceiptCard sentence={note} lattice={card.lattice} hashLabel={card.hashLabel} logLabel={card.logLabel} /> : null}
       <p className="text-sm text-mist">
         This is not a post-quantum Hedera account, not an RFC 3161 timestamp, and not a court order. The topic is testnet. The same hash can be sealed on the Starknet seat or recorded on Midnight. Those are separate writes. Neither verifies ML-DSA inside the chain.
