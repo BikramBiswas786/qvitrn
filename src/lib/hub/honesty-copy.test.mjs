@@ -108,6 +108,15 @@ test("desk 3 keeps the claim on the computer and does not put it in the job sent
   assert.match(pki, /schema: HUB_SCHEMA_V2|seal\(/);
 });
 
+test("the hub index names what funding buys and does not call the preview a purchase", () => {
+  const index = read("src/routes/hub.index.tsx");
+  assert.match(index, /data-testid="raise-scope"/);
+  assert.match(index, /Funding pays for that list\. It does not change what the four desks do today\./);
+  assert.match(index, /This page is not an HSM/);
+  assert.match(index, /This preview is not one/);
+  assert.doesNotMatch(index, /ready for investment|Series [A-C]|customers pay/i);
+});
+
 test("/hub has an index route, a Verify link, four tiles, and a not-found splat", () => {
   assert.ok(existsSync(new URL("src/routes/hub.index.tsx", root)), "src/routes/hub.index.tsx is missing");
   const index = read("src/routes/hub.index.tsx");
