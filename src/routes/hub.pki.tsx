@@ -6,6 +6,7 @@ import { ReceiptCard } from "@/components/hub/receipt";
 import { classifyInventoryChecked, inventoryCanonical, rowKey, type Row } from "@/lib/hub/desk.mjs";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Text } from "@/lib/qvitrn/hash";
+import { useWriteState } from "@/components/hub/paused";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/pki")({
@@ -29,6 +30,7 @@ function PkiDesk() {
   const [note, setNote] = useState("");
   const [signed, setSigned] = useState(false);
   const [logLabel, setLogLabel] = useState("Not written");
+  const writeState = useWriteState();
   const [cnsa, setCnsa] = useState(false);
 
   function mark() {
@@ -164,11 +166,16 @@ function PkiDesk() {
       {rows.length > 0 ? (
         <button
           type="button"
-          className="min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm disabled:opacity-60"
+          className="min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm disabled:opacity-60 aria-disabled:opacity-60"
           disabled={busy}
-          onClick={() => void write()}
+          aria-disabled={writeState === "paused" ? true : undefined}
+          aria-describedby={writeState === "paused" ? "write-paused-reason" : undefined}
+          onClick={() => {
+            if (writeState === "paused") return;
+            void write();
+          }}
         >
-          {busy ? "Writing the hash" : "Sign and write the hash"}
+          {busy ? "Writing the hash" : writeState === "paused" ? "Writing is paused" : "Sign and write the hash"}
         </button>
       ) : null}
       <div role="status" aria-live="polite">{note ? <p className="text-sm">{note}</p> : null}</div>

@@ -9,6 +9,8 @@ import { sha384Hex, sha384Text } from "./hash";
 import { toHex, utf8 } from "./bytes";
 import { judgeReceipt, receiptCanonical } from "./fault";
 import { isTrustedTopicWriter, messagePayer } from "./topic-trust.mjs";
+import { sharedPayeeCapDetail } from "../hub/limits.mjs";
+import { hubAnchorFromRow } from "../hub/evidence.mjs";
 
 type SdkClient = { close(): void };
 type SdkReceipt = {
@@ -373,6 +375,10 @@ async function guardPublish(input: { payee: string; intentHash?: string; pk?: st
       url = topicBody.links?.next ? `${mirror}${topicBody.links.next}` : null;
       pages += 1;
     }
+    if (same >= PAYEE_CAP && input.payee === OPERATOR_ID) {
+      // Every free hub desk writes under the operator, so this allowance is shared, not "your account".
+      return sharedPayeeCapDetail(PAYEE_CAP, minutesUntil(oldestSame));
+    }
     if (same >= PAYEE_CAP) {
       return `Your account ${input.payee} already has ${same} seals in the last hour (limit ${PAYEE_CAP} per account). Other accounts are not affected. Try again in about ${minutesUntil(oldestSame)} min.`;
     }
@@ -732,6 +738,28 @@ export type DeskStatus = {
   messages: { sequence: number; consensus: string; message: string }[];
 };
 
+let writeStateCache: { at: number; value: { operatorReady: boolean; balanceHbar: string | null } } | null = null;
+
+/** Just what the hub banner needs: is the operator set, and what is its balance. Cached for 60 s per instance. */
+export async function readWriteState(): Promise<{ operatorReady: boolean; balanceHbar: string | null }> {
+  const now = Date.now();
+  if (writeStateCache && now - writeStateCache.at < 60_000) return writeStateCache.value;
+  let balanceHbar: string | null = null;
+  try {
+    const account = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${process.env.HEDERA_OPERATOR_ID || OPERATOR_ID}?transactions=false`);
+    if (account.ok) {
+      const body = (await account.json()) as { balance?: { balance?: number } };
+      const tiny = body.balance?.balance;
+      if (typeof tiny === "number") balanceHbar = (tiny / 1e8).toFixed(4);
+    }
+  } catch {
+    balanceHbar = null;
+  }
+  const value = { operatorReady: operatorReady(), balanceHbar };
+  writeStateCache = { at: now, value };
+  return value;
+}
+
 export async function readDeskStatus(): Promise<DeskStatus> {
   let balanceHbar: string | null = null;
   let treasuryMicroUsd: string | null = null;
@@ -870,6 +898,27 @@ export async function listSeals(payee: string): Promise<{ ok: true; rows: Timeli
       });
     }
     return { ok: true, rows };
+  } catch {
+    return { ok: false, detail: "The mirror node did not answer." };
+  }
+}
+
+/**
+ * Evidence desk read (P0 item 1): the anchor at one sequence, as the fields the desk compares
+ * (payload, intent, pk, writer, desk-writer trust). Read-only mirror GET; no digest filter, so the
+ * desk can tell "different hash at this sequence" apart from "not shown yet".
+ */
+export async function readHubAnchor(
+  sequenceRaw: string,
+): Promise<{ ok: true; hits: NonNullable<ReturnType<typeof hubAnchorFromRow>>[] } | { ok: false; detail: string }> {
+  const sequence = sequenceRaw.trim();
+  if (!/^[1-9][0-9]{0,9}$/.test(sequence)) return { ok: false, detail: "Sequence must be a positive whole number." };
+  try {
+    const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${TOPIC_ID}/messages/${sequence}`);
+    if (response.status === 404) return { ok: true, hits: [] };
+    if (!response.ok) return { ok: false, detail: "The mirror node did not answer." };
+    const hit = hubAnchorFromRow(await response.json());
+    return { ok: true, hits: hit ? [hit] : [] };
   } catch {
     return { ok: false, detail: "The mirror node did not answer." };
   }

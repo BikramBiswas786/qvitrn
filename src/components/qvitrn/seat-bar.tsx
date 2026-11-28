@@ -29,8 +29,8 @@ export function SeatBar() {
               aria-current={on ? "page" : undefined}
               className={`min-h-11 rounded-md border px-3 py-1 text-left no-underline ${on ? "border-[#e85d04] bg-[#e85d04] text-[#1a0d09]" : "border-line-dark text-foam"}`}
             >
-              <span className="block font-serif text-sm leading-tight">{item.name}</span>
-              <span className="block font-mono text-[10px]">{item.network}</span>
+              <span className="block font-serif text-sm leading-tight">{item.network}</span>
+              <span className="block font-mono text-[10px]">{item.home === "/" ? "Public desk" : "Separate desk"}</span>
             </Link>
           );
         })}

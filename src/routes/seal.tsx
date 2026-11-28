@@ -130,7 +130,7 @@ function SealPage() {
         </p>
         <p className="mt-2 text-sm text-muted">
           Price: {SEAL_PRICE_QVUSD} QVUSD of test credit per batch of up to {SEAL_MAX_FILES} files,
-          checked before any charge and refunded once if the seal still refuses. Live on Hedera testnet. The seal is ML-DSA-65; the Hedera account that pays for the
+          checked before any charge and refunded once if the seal still refuses. Preview on the Hedera test network. The seal is ML-DSA-65; the Hedera account that pays for the
           messages still signs with ECDSA, because Hedera has no post-quantum account key type yet.
         </p>
       </header>

@@ -25,7 +25,7 @@ const checks = [
   {
     name: "Operator reserve holds",
     pass: "The desk stops before the last 5 ℏ. An open endpoint cannot empty the account.",
-    fail: "Anyone could drain the operator by submitting.",
+    fail: "The desk will not spend the last 5 ℏ, so writing is paused.",
   },
 ];
 

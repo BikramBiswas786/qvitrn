@@ -18,7 +18,7 @@
     "preview:stop": "node scripts/preview.mjs stop",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --test 'src/lib/continuity/*.test.mjs' 'src/lib/hub/*.test.mjs' 'src/lib/actionguard/*.test.mjs' 'src/lib/actionguard/seats/*.test.mjs' 'src/lib/models/*.test.mjs' 'src/lib/trust/*.test.mjs' 'src/lib/midnight/*.test.mjs' src/lib/readiness/snapshot.test.mjs src/lib/receipt-protocol/receipt.test.mjs src/lib/seats/boundary.test.mjs 'src/seats/starknet/*.test.mjs' && node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/qvitrn/pq-bridge.test.ts src/seats/starknet/starknet.test.ts src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/lib/seats/route.test.mjs",
+    "test": "node --test 'src/lib/continuity/*.test.mjs' 'src/lib/hub/*.test.mjs' 'src/lib/actionguard/*.test.mjs' 'src/lib/actionguard/seats/*.test.mjs' 'src/lib/models/*.test.mjs' 'src/lib/trust/*.test.mjs' 'src/lib/midnight/*.test.mjs' src/lib/readiness/snapshot.test.mjs src/lib/receipt-protocol/receipt.test.mjs src/lib/seats/boundary.test.mjs 'src/seats/starknet/*.test.mjs' && node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/qvitrn/pq-bridge.test.ts src/lib/hub/room-release.test.ts src/lib/hub/focus-trap.test.ts src/seats/starknet/starknet.test.ts src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts src/lib/seats/route.test.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

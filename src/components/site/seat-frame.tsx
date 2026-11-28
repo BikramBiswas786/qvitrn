@@ -6,7 +6,7 @@ import type { SeatInfo } from "@/lib/seats/route";
 export type SeatNavItem = { to: string; label: string; note?: string; featured?: boolean };
 
 /**
- * Layout for a seat desk (Person 1 or Person 2). Pure UI: it does not import a chain client.
+ * Layout for a seat desk (Midnight or Starknet). Pure UI: it does not import a chain client.
  * Every link it shows comes from the seat that renders it.
  */
 export function SeatFrame({ seat, nav, banner, footer, children }: { seat: SeatInfo; nav: SeatNavItem[]; banner: ReactNode; footer: string; children: ReactNode }) {
@@ -19,11 +19,11 @@ export function SeatFrame({ seat, nav, banner, footer, children }: { seat: SeatI
   }, [path, seat.chain]);
 
   const mark = (
-    <Link to={seat.home} className="flex items-center gap-2 no-underline" aria-label={`Q-VITRN ${seat.name} home`}>
+    <Link to={seat.home} className="flex items-center gap-2 no-underline" aria-label={`Q-VITRN ${seat.network} home`}>
       <span className="grid h-8 w-8 place-items-center rounded-md bg-[#e85d04] font-mono text-sm font-medium text-[#1a0d09]">Q</span>
       <span className="leading-none">
         <span className="block font-serif text-xl text-[#ffb072]">Q-VITRN</span>
-        <span className="block font-mono text-[10px] tracking-[0.18em] text-mist uppercase">{seat.name} · {seat.network}</span>
+        <span className="block font-mono text-[10px] tracking-[0.18em] text-mist uppercase">{seat.network}</span>
       </span>
     </Link>
   );
@@ -70,7 +70,7 @@ export function SeatFrame({ seat, nav, banner, footer, children }: { seat: SeatI
         </nav>
         <div className="shrink-0 border-t border-line-dark px-4 py-3">
           <p className="text-center font-mono text-[10px] text-faint" data-testid="seat-note">
-            {seat.name} · {seat.network} · not mainnet
+            {seat.network} · not mainnet
           </p>
         </div>
       </aside>
