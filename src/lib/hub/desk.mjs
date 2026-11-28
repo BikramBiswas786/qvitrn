@@ -52,9 +52,10 @@ function belowMinimumOr(cnsa, size) {
 
 const B = "(?<![a-z0-9])";
 const E = "(?![a-z0-9])";
-const CLASSICAL_KEX = "x ?25519|x ?448|curve ?25519|secp ?256 ?r ?1|secp ?384 ?r ?1|nist ?p ?256|nist ?p ?384|p ?256|p ?384|ec ?dhe?";
+const CURVE = "curve ?25519|secp ?(?:256|384) ?r ?1|nist ?p ?(?:256|384)|p ?(?:256|384)";
+const CLASSICAL_KEX = `x ?25519|x ?448|(?:ec ?dhe? ?)?(?:${CURVE})|ec ?dhe?`;
 const KEM_NAME = "ml ?kem(?: ?(?:512|768|1024))?|kyber(?: ?(?:512|768|1024))?(?: ?draft ?\\d+)?";
-const HYBRID_GLUE = "(?: ?(?:plus|and|with|hybrid))*";
+const HYBRID_GLUE = "(?: ?(?:plus|and|with|hybrid|combined))*";
 const HASH_NOTE = "Hash. Keep it.";
 const SHA_NEXT = "SHA-384 or SHA-512";
 

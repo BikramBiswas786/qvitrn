@@ -117,6 +117,37 @@ test("default mode: a classical certificate next to a hybrid key exchange is sti
   assert.equal(one("X25519MLKEM768 with an RSA-2048 certificate").kind, "replace");
 });
 
+test("a fallback or alternative is not a hybrid: worst token wins (IR 8547 §3.2)", () => {
+  const fallbacks = [
+    "ECDH P-256 as fallback for ML-KEM-768",
+    "ECDH P-256 or ML-KEM-768",
+    "ECDH P-256 as an alternative to ML-KEM-768",
+    "ML-KEM-768 instead of ECDH P-256",
+  ];
+  for (const line of fallbacks) {
+    const row = one(line);
+    assert.equal(row.kind, "replace", line);
+    assert.notEqual(verdict(row), "keep (hybrid)", line);
+    assert.equal(one(line, CNSA).kind, "replace", `${line} in CNSA mode`);
+  }
+});
+
+test("real hybrids stay keep (hybrid) in default mode", () => {
+  const hybrids = [
+    "X25519MLKEM768",
+    "ECDH+ML-KEM",
+    "hybrid ECDH P-256 + ML-KEM-768",
+    "ECDH P-256 combined with ML-KEM-768",
+  ];
+  for (const line of hybrids) {
+    const row = one(line);
+    assert.equal(row.kind, "keep", line);
+    assert.equal(verdict(row), "keep (hybrid)", line);
+  }
+  assert.equal(one("hybrid ECDH P-256 + ML-KEM-768", CNSA).kind, "review");
+  assert.equal(one("ECDH P-256 combined with ML-KEM-768", CNSA).kind, "review");
+});
+
 test("worst token wins in TLS suites with any classical-only key exchange or signature", () => {
   const suites = [
     "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
