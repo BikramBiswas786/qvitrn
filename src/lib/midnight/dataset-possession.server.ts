@@ -11,6 +11,7 @@ import {
   possessMessage,
   releaseMessage,
   verifyDesk,
+  verifyPqWrap,
 } from "./dataset-seal.mjs";
 
 type CatalogRow = {
@@ -38,6 +39,7 @@ type SealRow = {
   buyerWallet: string | null;
   buyerDsa: string | null;
   offerWrap: string | null;
+  pqWrap: string | null;
 };
 
 type Store = {
@@ -89,7 +91,7 @@ async function ensureTables(sql: Awaited<ReturnType<typeof db>>) {
   `;
   await sql`alter table midnight_dataset_seal add column if not exists buyer_desk text`;
   await sql`alter table midnight_dataset_seal add column if not exists buyer_kem text`;
-  await sql`alter table midnight_dataset_seal add column if not exists offer_wrap text`;
+  await sql`alter table midnight_dataset_seal add column if not exists pq_wrap text`;
 }
 
 async function loadStore(catalog: CatalogRow[]): Promise<Store> {
@@ -121,7 +123,8 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
       buyer_wallet: string | null;
       buyer_dsa: string | null;
       offer_wrap: string | null;
-    }>`select object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx, buyer_desk, buyer_kem, buyer_wallet, buyer_dsa, offer_wrap from midnight_dataset_seal`;
+      pq_wrap: string | null;
+    }>`select object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx, buyer_desk, buyer_kem, buyer_wallet, buyer_dsa, offer_wrap, pq_wrap from midnight_dataset_seal`;
     const seals = new Map<string, SealRow>();
     for (const row of existing) {
       seals.set(row.object_id, {
@@ -142,6 +145,7 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
         buyerWallet: row.buyer_wallet,
         buyerDsa: row.buyer_dsa,
         offerWrap: row.offer_wrap,
+        pqWrap: row.pq_wrap,
       });
     }
     const store = { escrowPk, escrowSk, seals };
@@ -180,6 +184,7 @@ async function commit(previousPossessor: string, row: SealRow) {
         buyer_wallet = ${row.buyerWallet},
         buyer_dsa = ${row.buyerDsa},
         offer_wrap = ${row.offerWrap},
+        pq_wrap = ${row.pqWrap},
         updated_at = now()
       where object_id = ${row.objectId}
         and possessor = ${previousPossessor}
@@ -214,6 +219,7 @@ export function publicSeal(row: SealRow, fallbackPrice: number | null) {
     buyer_desk: row.buyerDesk,
     buyer_kem: row.buyerKem,
     buyer_wallet: row.buyerWallet,
+    pq_wrap: publicPq(row.pqWrap, row.possessorDsaPk),
   };
 }
 
@@ -247,6 +253,26 @@ export async function annotateCatalog<T extends CatalogRow>(items: T[]) {
     escrow_pk: store.escrowPk,
     items: [...extras, ...annotated],
   };
+}
+
+function publicPq(raw: string | null, dsaPk: string | null) {
+  if (!raw) return null;
+  try {
+    const wrap = JSON.parse(raw) as { schema?: string; algorithm?: string; signatures?: string; ciphertextSha384?: string; kemPkSha384?: string; payTx?: string; mldsa?: string; slh?: string };
+    return {
+      schema: wrap.schema || "",
+      algorithm: wrap.algorithm || "",
+      signatures: wrap.signatures || "",
+      ciphertextSha384: wrap.ciphertextSha384 || "",
+      kemPkSha384: wrap.kemPkSha384 || "",
+      payTx: wrap.payTx || "",
+      mldsa: (wrap.mldsa || "").slice(0, 32),
+      slh: (wrap.slh || "").slice(0, 32),
+      verified: Boolean(dsaPk && verifyPqWrap(wrap, dsaPk)),
+    };
+  } catch {
+    return null;
+  }
 }
 
 function wrapPayload(row: SealRow) {
@@ -295,6 +321,16 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
   if (claimed !== deskId || !verifyDesk(holdMessage(objectId, owner, deskId, wrap.plaintextSha384, payRaw), sig, dsaPkHex)) {
     return { ok: false as const, status: 400, detail: "The desk signature did not verify. Nothing was recorded." };
   }
+  const pqRaw = typeof body.pqWrap === "string" ? body.pqWrap : "";
+  let pq: { statement?: string; ciphertextSha384?: string; kemPkSha384?: string; payTx?: string } | null = null;
+  try {
+    pq = pqRaw ? JSON.parse(pqRaw) : null;
+  } catch {
+    pq = null;
+  }
+  if (!pq || !verifyPqWrap(pq, dsaPkHex) || !pq.statement?.includes(objectId) || !pq.statement.includes(wrap.plaintextSha384) || !pq.statement.includes(payRaw)) {
+    return { ok: false as const, status: 400, detail: "The PQ wrap did not verify. Nothing was recorded." };
+  }
   const store = await loadStore(catalog);
   if (store.seals.has(objectId)) {
     return { ok: false as const, status: 409, detail: "That object id is already held." };
@@ -317,6 +353,7 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
     buyerWallet: null,
     buyerDsa: null,
     offerWrap: null,
+    pqWrap: pqRaw,
   };
   store.seals.set(objectId, row);
   heldTitles().set(objectId, title || "Dataset NFT");
@@ -324,16 +361,16 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
     const sql = await db();
     await sql`
       insert into midnight_dataset_seal
-        (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx)
+        (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx, pq_wrap)
       values
-        (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk}, ${row.holder}, ${row.payTx})
+        (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk}, ${row.holder}, ${row.payTx}, ${row.pqWrap})
       on conflict (object_id) do nothing
     `;
     await sql`
       insert into midnight_data_nft
         (object_id, owner, title, kind, supply, bytes, commitment, pq_alg, manifest_tx, manifest_url, manifest_address, cells)
       values
-        (${objectId}, ${owner}, ${title || "Dataset NFT"}, ${"NFT"}, ${1}, ${0}, ${wrap.plaintextSha384}, ${"ML-KEM-768+AES-256-GCM"}, ${payRaw}, ${`https://www.midnightexplorer.com/preview/tx/${payRaw}`}, ${""}, ${"[]"})
+        (${objectId}, ${owner}, ${title || "Dataset NFT"}, ${"NFT"}, ${1}, ${0}, ${wrap.plaintextSha384}, ${"ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f"}, ${payRaw}, ${`https://www.midnightexplorer.com/preview/tx/${payRaw}`}, ${""}, ${pqRaw})
       on conflict (object_id) do nothing
     `;
   } catch {
@@ -345,6 +382,7 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
     objectId,
     owner,
     payTx: payRaw,
+    pqWrap: publicPq(pqRaw, dsaPkHex),
     manifestUrl: `https://www.midnightexplorer.com/preview/tx/${payRaw}`,
     detail: `Held by ${owner}. The payment is the chain receipt. Read, download, or list it from Portfolio on this device. The opening key does not leave this browser.`,
   };

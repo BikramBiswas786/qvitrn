@@ -4,7 +4,7 @@ import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
-import { generateDeskKeys, holdMessage, sealTo, signDesk } from "@/lib/midnight/dataset-seal.mjs";
+import { ciphertextSha384, generateDeskKeys, holdMessage, sealTo, signDesk, signPqWrap } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { fileKeyCsv, restoreFileKeyCsv, saveFileKey, walletPassphrase } from "@/lib/midnight/qzip.mjs";
 import { findFreshReceipt, signShieldedDownload, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
@@ -49,6 +49,8 @@ type Pending = {
     aesCiphertextHex: string;
     plaintextSha384: string;
   };
+  ciphertextSha384: string;
+  kemPkSha384: string;
   seen: string[];
 };
 
@@ -207,13 +209,16 @@ export function DataNftPage() {
         : null);
       const desk = loadDesk(owner);
       if (saved && desk && desk.deskId === saved.deskId) {
+        const sealed = saved.sealed;
         setPending({
           objectId: saved.objectId,
           title: saved.title || "Dataset",
           kind: saved.kind === "SFT" ? "SFT" : "NFT",
           supply: Number(saved.supply) || 1,
           desk,
-          sealed: saved.sealed,
+          sealed,
+          ciphertextSha384: saved.ciphertextSha384 || ciphertextSha384(sealed),
+          kemPkSha384: saved.kemPkSha384 || bytesToHex(sha384(new TextEncoder().encode(sealed.kemCiphertextHex))),
           seen: Array.isArray(saved.seen) ? saved.seen : [],
         });
         setNote("A payment was already submitted from this browser. Press Find the receipt. This does not pay again.");
@@ -229,6 +234,14 @@ export function DataNftPage() {
 
   async function recordHeld(payTx: string, pendingRow: Pending) {
     const message = holdMessage(pendingRow.objectId, address, pendingRow.desk.deskId, pendingRow.sealed.plaintextSha384, payTx);
+    const pq = signPqWrap({
+      objectId: pendingRow.objectId,
+      owner: address,
+      plaintextSha384: pendingRow.sealed.plaintextSha384,
+      ciphertextSha384: pendingRow.ciphertextSha384,
+      kemPkSha384: pendingRow.kemPkSha384,
+      payTx,
+    }, pendingRow.desk.dsaSk);
     rememberHold(address, {
       objectId: pendingRow.objectId,
       title: pendingRow.title,
@@ -249,6 +262,7 @@ export function DataNftPage() {
         deskId: pendingRow.desk.deskId,
         dsaPk: pendingRow.desk.dsaPk,
         sig: signDesk(message, pendingRow.desk.dsaSk),
+        pqWrap: JSON.stringify(pq),
         payTx,
         ...pendingRow.sealed,
       }),
@@ -265,6 +279,15 @@ export function DataNftPage() {
       supply: pendingRow.supply,
       deskId: pendingRow.desk.deskId,
       plaintextSha384: pendingRow.sealed.plaintextSha384,
+      pq: {
+        algorithm: pq.algorithm,
+        signatures: pq.signatures,
+        ciphertextSha384: pq.ciphertextSha384,
+        kemPkSha384: pq.kemPkSha384,
+        payTx: pq.payTx,
+        verified: true,
+        note: "The Midnight transfer is not a PQ transaction. These two signatures cover the document hash, the ciphertext hash, and this tx hash. The opening key is not in this record.",
+      },
       payTx: pay,
       manifestUrl: String(body.manifestUrl || (pay ? `https://www.midnightexplorer.com/preview/tx/${pay}` : "")),
       detail: String(body.detail || ""),
@@ -347,8 +370,21 @@ export function DataNftPage() {
           aesCiphertextHex: sealed.aesCiphertextHex,
           plaintextSha384: sealed.plaintextSha384,
         },
+        ciphertextSha384: ciphertextSha384(sealed),
+        kemPkSha384: bytesToHex(sha384(fileKeys.publicKey)),
         seen: [],
       };
+      rememberPending(address, {
+        objectId,
+        title: titleShown,
+        kind,
+        supply: supplyN,
+        deskId: desk.deskId,
+        sealed: row.sealed,
+        ciphertextSha384: row.ciphertextSha384,
+        kemPkSha384: row.kemPkSha384,
+        seen: [],
+      });
       const paid = await signShieldedDownload(session.api);
       if (!paid.ok || !paid.txHash) {
         setNote(paid.detail || "The wallet did not submit a shielded transfer. Nothing was stored.");

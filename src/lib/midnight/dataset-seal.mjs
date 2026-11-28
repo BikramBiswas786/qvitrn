@@ -3,6 +3,7 @@ import { sha256, sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
+import { slh_dsa_sha2_128f } from "@noble/post-quantum/slh-dsa.js";
 
 const text = new TextEncoder();
 
@@ -116,6 +117,51 @@ export function disputeMessage(objectId, buyerDesk) {
   return `qv-dispute@2\n${objectId}\n${buyerDesk}`;
 }
 
+export function ciphertextSha384(seal) {
+  return bytesToHex(sha384(text.encode(`${seal.kemCiphertextHex}\n${seal.aesNonceHex}\n${seal.aesCiphertextHex}`)));
+}
+
+export function pqStatement(fields) {
+  return [
+    "qv-pq-wrap@1",
+    fields.objectId,
+    fields.owner,
+    fields.plaintextSha384,
+    fields.ciphertextSha384,
+    fields.kemPkSha384,
+    fields.payTx || "",
+  ].join("\n");
+}
+
+export function signPqWrap(fields, dsaSkHex) {
+  const statement = pqStatement(fields);
+  const bytes = text.encode(statement);
+  const slh = slh_dsa_sha2_128f.keygen();
+  return {
+    schema: "qv-pq-wrap@1",
+    statement,
+    algorithm: "ML-KEM-768+AES-256-GCM",
+    signatures: "ML-DSA-65+SLH-DSA-SHA2-128f",
+    mldsa: bytesToHex(ml_dsa65.sign(bytes, hexToBytes(dsaSkHex))),
+    slh: bytesToHex(slh_dsa_sha2_128f.sign(bytes, slh.secretKey)),
+    slhPk: bytesToHex(slh.publicKey),
+    ciphertextSha384: fields.ciphertextSha384,
+    kemPkSha384: fields.kemPkSha384,
+    payTx: fields.payTx || "",
+  };
+}
+
+export function verifyPqWrap(wrap, dsaPkHex) {
+  try {
+    if (wrap?.schema !== "qv-pq-wrap@1" || typeof wrap.statement !== "string") return false;
+    const bytes = text.encode(wrap.statement);
+    const dsaOk = ml_dsa65.verify(hexToBytes(wrap.mldsa), bytes, hexToBytes(dsaPkHex)) === true;
+    const slhOk = slh_dsa_sha2_128f.verify(hexToBytes(wrap.slh), bytes, hexToBytes(wrap.slhPk)) === true;
+    return dsaOk && slhOk;
+  } catch {
+    return false;
+  }
+}
 export function holdMessage(objectId, owner, deskId, plaintextSha384, payTx) {
   return `qv-hold@1\n${objectId}\n${owner}\n${deskId}\n${plaintextSha384}\n${payTx}`;
 }

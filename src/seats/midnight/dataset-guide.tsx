@@ -14,7 +14,7 @@ const STEPS = [
   {
     n: "3",
     title: "Add a file and seal it",
-    body: "Give it a title if you want one. Choose a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI. If a shape is found, tick the box before sealing. Press Seal and sign a shielded receipt. Approve the transfer in the wallet. It is a shielded transfer back to your own shielded address. The public unshielded list does not show that output. The hash is the receipt. The file is not inside the transaction.",
+    body: "Press Seal and sign a shielded receipt. Approve it in the wallet. The hash is the receipt. The file is not inside the transaction. The mint also signs a public PQ wrap with ML-DSA-65 and SLH-DSA-SHA2-128f over the document hash, the ciphertext hash, and that tx hash. The opening key is not in the wrap.",
   },
   {
     n: "4",

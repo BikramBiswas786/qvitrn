@@ -44,6 +44,16 @@ type Item = {
   buyer_desk?: string | null;
   buyer_kem?: string | null;
   buyer_wallet?: string | null;
+  pq_wrap?: {
+    algorithm?: string;
+    signatures?: string;
+    ciphertextSha384?: string;
+    kemPkSha384?: string;
+    payTx?: string;
+    mldsa?: string;
+    slh?: string;
+    verified?: boolean;
+  } | null;
   localWrap?: Wrap;
   localOnly?: boolean;
 };
@@ -747,7 +757,7 @@ export function MarketplacePage() {
             <article key={item.object_id} className="border border-line p-4 text-sm">
               <button type="button" className="w-full text-left" onClick={() => setPicked(openCard ? "" : item.object_id)}>
                 <h2 className="font-serif text-2xl">{item.title || "Dataset NFT"}</h2>
-                <p className="mt-1 text-mist">{item.kind} · supply {item.supply} · {ask ? `${ask} tNIGHT` : "held"} · {item.pq_seal || "ML-KEM-768+AES-256-GCM"}</p>
+                <p className="mt-1 text-mist">{item.kind} · supply {item.supply} · {ask ? `${ask} tNIGHT` : "held"} · {item.pq_wrap?.signatures || item.pq_seal || "ML-KEM-768+AES-256-GCM"}</p>
                 <p className="mt-2 break-all font-mono text-xs">{mine ? `Held by ${short(wallet)}` : listedItem ? "Listed · escrow" : `Held by ${short(item.holder || item.possessor || "other")}`}</p>
                 <p className="mt-1 text-xs text-[#ffb072]">{mine ? (openCard ? "Close" : "Tap to read, download, or list") : listedItem ? (openCard ? "Close" : "Tap to buy") : ""}</p>
               </button>
@@ -759,6 +769,18 @@ export function MarketplacePage() {
                     <a className="text-[#ffb072] underline" href={item.manifest_url} target="_blank" rel="noreferrer">
                       Owner record {item.manifest_tx ? short(item.manifest_tx) : ""}
                     </a>
+                  ) : null}
+                  {item.pq_wrap ? (
+                    <div className="border border-line p-3 text-xs">
+                      <p className="font-mono text-[11px] tracking-widest text-copper uppercase">PQ wrap on this receipt</p>
+                      <p className="mt-2">Confidentiality: {item.pq_wrap.algorithm}. The document is sealed. The opening key is not on the chain.</p>
+                      <p>Signatures: {item.pq_wrap.signatures}. They cover the document hash, the ciphertext hash, and this tx hash.</p>
+                      <p>Verified: {item.pq_wrap.verified ? "yes" : "no"}.</p>
+                      <p className="break-all font-mono">ML-DSA {item.pq_wrap.mldsa}</p>
+                      <p className="break-all font-mono">SLH-DSA {item.pq_wrap.slh}</p>
+                      <p className="break-all font-mono">Ciphertext SHA-384 {item.pq_wrap.ciphertextSha384}</p>
+                      <p className="mt-2 text-mist">Midnight's own transfer is not a PQ transaction. The PQ is this wrap, bound to the receipt. Paste the opening key to read the document.</p>
+                    </div>
                   ) : null}
                   {pay ? (
                     <a className="break-all text-[#ffb072] underline" href={`https://www.midnightexplorer.com/preview/tx/${pay}`} target="_blank" rel="noreferrer">
