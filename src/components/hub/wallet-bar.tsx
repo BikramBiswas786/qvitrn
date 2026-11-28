@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveAccount } from "@/lib/qvitrn/fns";
-import { pairHashPack } from "@/lib/hub/wallet-sign";
+import { ensureHederaSnap } from "@/lib/hub/metamask-snap";
 
 const ACCOUNT = /^0\.0\.[1-9][0-9]{0,9}$/;
 const HEDERA_TESTNET = {
@@ -64,10 +64,16 @@ export function HubWalletBar({ onAccount }: { onAccount: (id: string, source: st
       setNote("MetaMask did not return an address.");
       return;
     }
+    try {
+      await ensureHederaSnap();
+    } catch {
+      setNote("MetaMask connected, but the Hedera Wallet Snap was not installed. A topic write needs that Snap.");
+      return;
+    }
     writeLastEvm(evm);
     const resolved = await lookup({ data: { id: evm } });
     if (resolved.ok) useAccount(resolved.id, "MetaMask");
-    else setNote("MetaMask connected, but that address is not a Hedera testnet account. MetaMask signs EVM calls. A topic write needs HashPack.");
+    else setNote("MetaMask connected and the Snap is installed. Enter your testnet account id above, then press Use this account.");
   }
 
   function useDesk() {

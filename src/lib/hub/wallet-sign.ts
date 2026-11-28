@@ -1,5 +1,6 @@
 import { LedgerId } from "@hiero-ledger/sdk";
 import { HashConnect } from "hashconnect";
+import { approveViaSnap } from "@/lib/hub/metamask-snap";
 
 const METADATA = {
   name: "Q-VITRN",
@@ -42,6 +43,10 @@ export async function approveTopicWrite(accountId: string, message: string): Pro
   if (pack?.sendTransaction) {
     const result = await pack.sendTransaction(accountId, tx);
     return { transactionId: result.transactionId || "approved" };
+  }
+  const eth = (window as unknown as { ethereum?: { request?: unknown } }).ethereum;
+  if (eth?.request) {
+    return approveViaSnap(message);
   }
   if (!connect) throw new Error("Connect HashPack first. MetaMask on Hedera signs EVM calls, not a topic write.");
   const receipt = await connect.sendTransaction(sdk.AccountId.fromString(accountId), tx);
