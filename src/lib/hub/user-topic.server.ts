@@ -69,13 +69,3 @@ export async function submitAsShared(accountId: string, message: string): Promis
   if (!result.ok) return result;
   return { ...result, payer: accountId };
 }
-  try {
-    return sdk.PrivateKey.fromStringECDSA(hex);
-  } catch {
-    try {
-      return sdk.PrivateKey.fromStringED25519(hex);
-    } catch {
-      return null;
-    }
-  }
-}
