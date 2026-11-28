@@ -18,7 +18,7 @@ type HashPackWindow = Window & {
 };
 
 /** A visitor picks who pays: HashPack, MetaMask on Hedera testnet, the desk wallet, or an account id. */
-export function HubWalletBar({ onAccount }: { onAccount: (id: string) => void }) {
+export function HubWalletBar({ onAccount }: { onAccount: (id: string, source: string) => void }) {
   const lookup = useServerFn(resolveAccount);
   const [id, setId] = useState("");
   const [note, setNote] = useState("Choose who pays the test-log write.");
@@ -29,8 +29,8 @@ export function HubWalletBar({ onAccount }: { onAccount: (id: string) => void })
       return;
     }
     writeAccount(next);
-    onAccount(next);
-    setNote(`${how}: ${next}.`);
+    onAccount(next, how);
+    setNote(`${how}: ${next}. This account will pay the write.`);
   }
 
   async function connectHashPack() {
@@ -76,7 +76,7 @@ export function HubWalletBar({ onAccount }: { onAccount: (id: string) => void })
   }
 
   function useDesk() {
-    onAccount("desk");
+    onAccount("desk", "desk");
     setNote("Desk wallet selected. The desk account pays this write. Your wallet is not asked to sign.");
   }
 
