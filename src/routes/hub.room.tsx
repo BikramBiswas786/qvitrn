@@ -120,7 +120,17 @@ function RoomDesk() {
           ))
         : null}
       {ready ? (
-        <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60" disabled={busy || writeState === "paused"} onClick={() => void writeBoth()}>
+        <button
+          type="button"
+          className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60 aria-disabled:opacity-60"
+          disabled={busy}
+          aria-disabled={writeState === "paused" ? true : undefined}
+          aria-describedby={writeState === "paused" ? "write-paused-reason" : undefined}
+          onClick={() => {
+            if (writeState === "paused") return;
+            void writeBoth();
+          }}
+        >
           {busy ? "Writing both hashes" : writeState === "paused" ? "Writing is paused" : "Write both hashes"}
         </button>
       ) : null}

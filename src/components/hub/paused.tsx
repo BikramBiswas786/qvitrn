@@ -34,7 +34,7 @@ export function WritePausedBanner() {
   return (
     <div role="status" aria-live="polite" data-testid="write-paused">
       {state === "paused" ? (
-        <p className="border-b border-[#9a3412] bg-[#1a0d09] px-4 py-1.5 text-center font-mono text-[11px] text-[#ffd7b8]">
+        <p id="write-paused-reason" className="border-b border-[#9a3412] bg-[#1a0d09] px-4 py-1.5 text-center font-mono text-[11px] text-[#ffd7b8]">
           {PAUSED_BANNER}
         </p>
       ) : null}

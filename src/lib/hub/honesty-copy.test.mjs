@@ -211,3 +211,18 @@ test("only the extension button in the wallet bar says browser wallet", () => {
   assert.match(src, /data-testid="wallet-browser"/);
   assert.match(src, /data-testid="wallet-browser-new"/);
 });
+
+test("paused write buttons stay reachable by keyboard and say why", () => {
+  const banner = read("src/components/hub/paused.tsx");
+  assert.match(banner, /id="write-paused-reason"/);
+  for (const page of ["hub.counsel.tsx", "hub.pki.tsx", "hub.room.tsx"]) {
+    const src = read(`src/routes/${page}`);
+    const buttons = (src.match(/<button\b[\s\S]*?<\/button>/g) ?? []).filter((b) => /Writing is paused/.test(b));
+    assert.equal(buttons.length, 1, `${page}: one write button`);
+    const b = buttons[0];
+    assert.doesNotMatch(b, /(?<![-\w])disabled=\{[^}]*writeState === "paused"/, `${page}: paused must not use native disabled`);
+    assert.match(b, /aria-disabled=\{writeState === "paused"/, `${page}: aria-disabled when paused`);
+    assert.match(b, /aria-describedby=\{writeState === "paused" \? "write-paused-reason" : undefined\}/, `${page}: describedby the banner`);
+    assert.match(b, /if \(writeState === "paused"\) return;/, `${page}: click blocked while paused`);
+  }
+});

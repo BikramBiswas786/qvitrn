@@ -114,9 +114,14 @@ function PkiDesk() {
       {rows.length > 0 ? (
         <button
           type="button"
-          className="min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm disabled:opacity-60"
-          disabled={busy || writeState === "paused"}
-          onClick={() => void write()}
+          className="min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm disabled:opacity-60 aria-disabled:opacity-60"
+          disabled={busy}
+          aria-disabled={writeState === "paused" ? true : undefined}
+          aria-describedby={writeState === "paused" ? "write-paused-reason" : undefined}
+          onClick={() => {
+            if (writeState === "paused") return;
+            void write();
+          }}
         >
           {busy ? "Writing the hash" : writeState === "paused" ? "Writing is paused" : "Sign and write the hash"}
         </button>
