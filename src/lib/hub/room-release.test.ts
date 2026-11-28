@@ -132,3 +132,13 @@ test("the approval panel traps Tab and Shift+Tab, and returns focus on close", (
   assert.match(page, /panelRef\.current\?\.focus\(\)/);
   assert.match(page, /signButtons\.current\[who\]\?\.focus\(\)/);
 });
+
+test("the approval panel is a labelled dialog, and the file input has a visible label", () => {
+  const page = readFileSync(new URL("../../routes/hub.room.tsx", import.meta.url), "utf8");
+  assert.match(page, /role="dialog"/);
+  assert.match(page, /aria-modal="true"/);
+  assert.match(page, /aria-labelledby="room-approval-title"/);
+  assert.match(page, /<h2 id="room-approval-title"/);
+  assert.match(page, /<label htmlFor="room-file"/);
+  assert.match(page, /<input id="room-file"/);
+});
