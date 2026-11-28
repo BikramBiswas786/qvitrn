@@ -49,6 +49,29 @@ function tryKey(sdk: Sdk, hex: string) {
   try {
     return sdk.PrivateKey.fromStringECDSA(hex);
   } catch {
+    return null;
+  }
+}
+
+/** A shared test account pays. The key comes from HEDERA_SHARED_KEYS, not from the browser. */
+export async function submitAsShared(accountId: string, message: string): Promise<{ ok: true; sequence: string; transactionId: string; payer: string } | { ok: false; detail: string }> {
+  let map: Record<string, string> = {};
+  try {
+    map = JSON.parse(process.env.HEDERA_SHARED_KEYS || "{}") as Record<string, string>;
+  } catch {
+    map = {};
+  }
+  const keyHex = (map[accountId] || "").replace(/^0x/, "");
+  if (!keyHex) {
+    return { ok: false, detail: `No key is held for ${accountId}. Connect HashPack so that wallet signs, or use the desk wallet.` };
+  }
+  const result = await submitTopicWithKey({ accountId, keyHex, message });
+  if (!result.ok) return result;
+  return { ...result, payer: accountId };
+}
+  try {
+    return sdk.PrivateKey.fromStringECDSA(hex);
+  } catch {
     try {
       return sdk.PrivateKey.fromStringED25519(hex);
     } catch {

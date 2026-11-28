@@ -10,6 +10,7 @@ import { sha384Hex } from "@/lib/qvitrn/hash";
 import { FILE_TOO_LARGE, HUB_CAPS, capCount } from "@/lib/hub/caps.mjs";
 import { useWriteState } from "@/components/hub/paused";
 import { buildJob, FILE_FINGERPRINT_PURPOSE, V2_FOOTER, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
+import { submitSharedTopic } from "@/lib/hub/user-pay";
 
 export const Route = createFileRoute("/hub/counsel")({
   component: CounselDesk,
@@ -17,8 +18,10 @@ export const Route = createFileRoute("/hub/counsel")({
 
 function CounselDesk() {
   const submit = useServerFn(anchorJob);
+  const payAs = useServerFn(submitSharedTopic);
   const [claim, setClaim] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [payer, setPayer] = useState("desk");
   const [busy, setBusy] = useState(false);
   const writeState = useWriteState();
   const [note, setNote] = useState("Write the claim, then choose the file. No wallet.");
@@ -36,8 +39,16 @@ function CounselDesk() {
       const sha384 = sha384Hex(bytes);
       const job = buildJob("file_proof", FILE_FINGERPRINT_PURPOSE, sha384);
       const { signer, seal } = signJobForReceipt(job, "claimant");
-      const result = await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
-      const log = logFromAnchor(result);
+      const result = payer !== "desk"
+        ? await payAs({ data: { accountId: payer, message: JSON.stringify({ v: "qv-hub-receipt@2", desk: "counsel", sha384 }) } })
+        : await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
+      if (payer !== "desk" && result && "ok" in result && result.ok === false) {
+        setNote(result.detail);
+        return;
+      }
+      const log = payer !== "desk" && result && "sequence" in result
+        ? { network: "hedera-testnet", topicId: "0.0.11345042", status: "anchored" as const, sequence: result.sequence, transactionId: result.transactionId }
+        : logFromAnchor(result);
       const packed = seal({
         desk: "counsel",
         fileName: file.name,
@@ -51,7 +62,7 @@ function CounselDesk() {
       setCard({
         lattice: "Matches",
         hashLabel: sha384.slice(0, 16) + "…",
-        logLabel: log.sequence ? `Sequence ${log.sequence}` : "Not written",
+        logLabel: log.sequence ? `Sequence ${log.sequence} · paid by ${payer === "desk" ? "desk" : payer}` : "Not written",
       });
       setNote(sentence);
     } catch (err) {
@@ -74,7 +85,7 @@ function CounselDesk() {
         "Press Sign and write the fingerprint. Keep the downloaded receipt.",
         "Drop the receipt and the same file on the Evidence desk.",
       ]} />
-      <HubWalletBar onAccount={() => undefined} />
+      <HubWalletBar onAccount={(id) => setPayer(id)} />
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         What are you proving?
         <input
