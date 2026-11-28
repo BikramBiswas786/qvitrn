@@ -140,6 +140,8 @@ test("a download signature is a shielded transfer to the wallet's own shielded a
   assert.equal(result.ok, true);
   assert.equal(result.txHash, "bb".repeat(32));
   assert.equal(calls[0].outputs[0].kind, "shielded");
+  assert.equal(calls[0].outputs[0].type, "aa".repeat(32));
+  assert.equal(calls[0].outputs[0].tokenType, "aa".repeat(32));
   assert.equal(calls[0].outputs[0].recipient, "mn_shield-addr_preview1abc");
   assert.equal(calls[0].outputs[0].value, 1n);
   assert.equal(calls[0].options.payFees, true);

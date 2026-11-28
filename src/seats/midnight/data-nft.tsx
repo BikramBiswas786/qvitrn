@@ -6,7 +6,7 @@ import { classifyWallets, connectionDecision, explainConnectError, within } from
 import { ciphertextSha384, generateDeskKeys, holdMessage, sealTo, signDesk, signPqWrap } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { fileKeyCsv, keyFromPaper, paperWords, restoreFileKeyCsv, saveFileKey } from "@/lib/midnight/qzip.mjs";
-import { findFreshReceipt, signShieldedDownload, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
+import { findFreshReceipt, startShieldedTransfer, finishShieldedTransfer, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -16,7 +16,9 @@ const SESSION_KEY = "qv-desk-session-v1";
 type Connected = {
   getConnectionStatus?: () => Promise<{ status?: string; networkId?: string }>;
   getUnshieldedAddress?: () => Promise<unknown>;
-  makeTransfer?: (outputs: Array<{ kind: string; type: string; value: bigint; recipient: string }>, options?: { payFees?: boolean }) => Promise<{ tx?: string } | string>;
+  getShieldedAddresses?: () => Promise<{ shieldedAddress?: string }>;
+  getShieldedBalances?: () => Promise<Record<string, bigint | string | number>>;
+  makeTransfer?: (outputs: Array<{ kind: string; type: string; tokenType: string; value: bigint; recipient: string }>, options?: { payFees?: boolean }) => Promise<{ tx?: string } | string>;
   submitTransaction?: (tx: string | { tx?: string }) => Promise<unknown>;
 };
 
@@ -53,7 +55,7 @@ type Pending = {
   seen: string[];
 };
 
-let session: { api: Connected; address: string } | null = null;
+let session: { api: Connected; address: string; shielded: string; shieldedType: string } | null = null;
 
 function bag() {
   return (window as unknown as { midnight?: Record<string, Found> }).midnight;
@@ -188,7 +190,28 @@ export function DataNftPage() {
       }
       setAddress(owner);
       setWalletName(first.name || first.rdns || "Preview wallet");
-      session = { api, address: owner };
+      let shielded = "";
+      let shieldedType = "0000000000000000000000000000000000000000000000000000000000000000";
+      try {
+        const addresses = await api.getShieldedAddresses?.();
+        shielded = String(addresses?.shieldedAddress || "");
+      } catch {
+        shielded = "";
+      }
+      try {
+        const balances = await api.getShieldedBalances?.();
+        const found = Object.entries(balances || {}).find(([, amount]) => {
+          try {
+            return BigInt(amount) > 0n;
+          } catch {
+            return false;
+          }
+        });
+        if (found) shieldedType = found[0];
+      } catch {
+        /* native token remains the type */
+      }
+      session = { api, address: owner, shielded, shieldedType };
       localStorage.setItem(LAST_WALLET, owner);
       const savedPending = pendingFor(owner);
       const held = (holdsFor(owner) as Array<Record<string, string>>).find((row) => !row.payTx && row.objectId && row.plaintextSha384 && row.kemCiphertextHex);
@@ -223,6 +246,8 @@ export function DataNftPage() {
           seen: Array.isArray(saved.seen) ? saved.seen : [],
         });
         setNote("A payment was already submitted from this browser. Press Find the receipt. This does not pay again.");
+      } else if (!shielded.startsWith("mn_shield-addr")) {
+        setNote(`${first.name || "Wallet"} connected, but it did not return a shielded address. Stay on Midnight Preview and press Connect again. A mint cannot open the approval without it.`);
       } else {
         setNote(decision.reason || `${first.name || "Wallet"} connected. This address pays 1 tNIGHT and holds the NFT.`);
       }
@@ -317,7 +342,7 @@ export function DataNftPage() {
       setNote("Connect the wallet first. A mint without an owner address is refused.");
       return;
     }
-    if (pending) {
+    if (pending && !file) {
       setBusy(true);
       try {
         setNote("Looking for the Preview hash from the payment already submitted. This does not pay again.");
@@ -342,21 +367,37 @@ export function DataNftPage() {
       setNote("Add a file first.");
       return;
     }
+    if (/opening-key|-key\.csv$/i.test(file.name)) {
+      setNote("That file is a key CSV, not the document. Choose the original file. The key CSV only opens an NFT that already exists.");
+      return;
+    }
+    if (!session.shielded.startsWith("mn_shield-addr")) {
+      setNote("Connect the wallet again. Lace did not give a shielded address, so this page cannot open the approval. Nothing was submitted.");
+      return;
+    }
+    if (pending) {
+      clearPending();
+      setPending(null);
+    }
     setBusy(true);
     setReceipt(null);
+    setNote("Approve the shielded transfer in Lace or 1AM. The window opens with this click.");
+    const payment = startShieldedTransfer(session.api, session.shielded, session.shieldedType);
+    payment.catch(() => {});
+    const seenBefore = readRecentTxs(address).then((recent) => (recent?.txs || []).map((row) => String(row.hash || "")).filter(Boolean)).catch(() => [] as string[]);
     try {
       const plain = new Uint8Array(await file.arrayBuffer());
       if (plain.length < 1) throw new Error("The file is empty.");
       if (plain.length > MAX_BYTES) throw new Error(`This mint seals up to ${MAX_BYTES} bytes. This file is ${plain.length} bytes. It was not sent.`);
       const head = new TextDecoder().decode(plain.slice(0, 800));
       if (head.includes("opening-key,") || head.startsWith("field,value")) {
-        setNote("That file is a key CSV, not the document. Choose the original file. The key CSV only opens an NFT that already exists.");
+        setNote("That file is a key CSV, not the document. If a wallet window is open, reject it.");
         return;
       }
       const found = sensitiveHints(plain);
       setHints(found);
       if (found.length > 0 && !ack) {
-        setNote(`This file looks like it contains ${found.join(" and ")}. Nothing was uploaded and nothing was sent to an AI. Tick the box to seal it anyway.`);
+        setNote(`This file looks like it contains ${found.join(" and ")}. Nothing was uploaded. Tick the box to seal it anyway. If a wallet window is open, reject it.`);
         return;
       }
       const existing = loadDesk(address);
@@ -373,6 +414,50 @@ export function DataNftPage() {
       setBackup(fileKeyCsv({ fileName: file.name, objectId, passphrase, kemSk: openingKey }));
       const supplyN = kind === "SFT" ? supply : 1;
       const titleShown = title || file.name;
+      const made = await payment;
+      const paid = await finishShieldedTransfer(session.api, made);
+      if (!paid.ok) {
+        setNote(paid.detail || "The wallet did not submit a shielded transfer. Nothing was stored.");
+        return;
+      }
+      let payTx = paid.txHash;
+      const seen = new Set(await seenBefore);
+      if (!payTx) {
+        const foundReceipt = await findFreshReceipt(address, [...seen], readRecentTxs);
+        payTx = foundReceipt.payTx || "";
+        if (!payTx) {
+          const row: Pending = {
+            objectId,
+            title: titleShown,
+            kind,
+            supply: supplyN,
+            desk,
+            sealed: {
+              kemCiphertextHex: sealed.kemCiphertextHex,
+              aesNonceHex: sealed.aesNonceHex,
+              aesCiphertextHex: sealed.aesCiphertextHex,
+              plaintextSha384: sealed.plaintextSha384,
+            },
+            ciphertextSha384: ciphertextSha384(sealed),
+            kemPkSha384: bytesToHex(sha384(derived.publicKey)),
+            seen: [...seen],
+          };
+          setPending(row);
+          rememberPending(address, {
+            objectId,
+            title: titleShown,
+            kind,
+            supply: supplyN,
+            deskId: desk.deskId,
+            sealed: row.sealed,
+            ciphertextSha384: row.ciphertextSha384,
+            kemPkSha384: row.kemPkSha384,
+            seen: [...seen],
+          });
+          setNote("The wallet accepted the transfer. The hash is not listed yet. Press Find the receipt. Do not approve another payment.");
+          return;
+        }
+      }
       const row: Pending = {
         objectId,
         title: titleShown,
@@ -387,25 +472,9 @@ export function DataNftPage() {
         },
         ciphertextSha384: ciphertextSha384(sealed),
         kemPkSha384: bytesToHex(sha384(derived.publicKey)),
-        seen: [],
+        seen: [...seen],
       };
-      rememberPending(address, {
-        objectId,
-        title: titleShown,
-        kind,
-        supply: supplyN,
-        deskId: desk.deskId,
-        sealed: row.sealed,
-        ciphertextSha384: row.ciphertextSha384,
-        kemPkSha384: row.kemPkSha384,
-        seen: [],
-      });
-      const paid = await signShieldedDownload(session.api);
-      if (!paid.ok || !paid.txHash) {
-        setNote(paid.detail || "The wallet did not submit a shielded transfer. Nothing was stored.");
-        return;
-      }
-      await recordHeld(paid.txHash, row);
+      await recordHeld(payTx, row);
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The mint stopped.");
     } finally {
@@ -457,7 +526,7 @@ export function DataNftPage() {
           </label>
         ) : null}
         <button type="button" className="mt-4 min-h-11 rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void mint()}>
-          {busy ? "Waiting for the wallet…" : pending ? "Find the receipt" : "Seal and sign a shielded receipt"}
+          {busy ? "Waiting for the wallet…" : pending && !file ? "Find the receipt" : "Seal and sign a shielded receipt"}
         </button>
         {pending ? (
           <button type="button" className="mt-2 min-h-11 rounded-md border border-line px-3 py-2 font-mono text-xs text-mist" onClick={() => { clearPending(); setPending(null); setNote("The unfinished seal was cleared. Choose the document, not a key CSV, then seal again."); }}>
