@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
+import { HubWalletBar } from "@/components/hub/wallet-bar";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
@@ -63,8 +64,9 @@ function CounselDesk() {
     <DeskFrame
       kicker="Record a file fingerprint"
       title="Record a file fingerprint"
-      lede="Write what you are proving, then choose the file. This browser signs with ML-DSA-65. The claim stays in the receipt on this computer. It is not sent to the server. Only the file fingerprint goes on the public test log. The file stays on this computer. No wallet."
+      lede="Write what you are proving, then choose the file. This browser signs with ML-DSA-65. The claim stays in the receipt on this computer. It is not sent to the server. Only the file fingerprint goes on the public test log. Connect your Hedera wallet to pay the write. The operator account is not used."
     >
+      <HubWalletBar onAccount={() => undefined} />
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         What are you proving?
         <input

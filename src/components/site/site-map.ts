@@ -20,9 +20,9 @@ export type Entry = {
 export type Section = { title: string; blurb: string; items: Entry[] };
 
 export const HUB: Entry[] = [
-  { to: "/hub/pki", name: "Check our readiness", line: "Paste the algorithms you use today. The list can be signed and recorded on the test log. It is advisory, not an HSM or a certificate.", price: "No account. No wallet. No test credit.", guide: "hub-pki", badge: "Preview" },
-  { to: "/hub/room", name: "Two-key release", line: "Two-key release record. Two distinct keys sign one file. This page can't confirm they belong to two different people.", price: "No account. No wallet. No test credit.", guide: "hub-room", badge: "Preview" },
-  { to: "/hub/counsel", name: "Record a file fingerprint", line: "Write what you are recording, then choose the file. The claim stays on this computer. Only the file fingerprint goes on the public test log.", price: "No account. No wallet. No test credit.", guide: "hub-counsel", badge: "Preview" },
+  { to: "/hub/pki", name: "Check our readiness", line: "Paste the algorithms you use today. The list can be signed and recorded on the test log. It is advisory, not an HSM or a certificate.", price: "Your Hedera wallet pays the write.", guide: "hub-pki", badge: "Preview" },
+  { to: "/hub/room", name: "Two-key release", line: "Two-key release record. Two distinct keys sign one file. This page can't confirm they belong to two different people.", price: "Your Hedera wallet pays the write.", guide: "hub-room", badge: "Preview" },
+  { to: "/hub/counsel", name: "Record a file fingerprint", line: "Write what you are recording, then choose the file. The claim stays on this computer. Only the file fingerprint goes on the public test log.", price: "Your Hedera wallet pays the write.", guide: "hub-counsel", badge: "Preview" },
   { to: "/hub/evidence", name: "Verify a receipt", line: "Drop the receipt, then the file. You'll get Pass, Check needed, or Did not pass, with the reason.", price: "No account. No wallet. No test credit.", guide: "hub-evidence", badge: "Preview" },
 ];
 
