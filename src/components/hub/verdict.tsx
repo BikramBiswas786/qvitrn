@@ -28,13 +28,14 @@ function Icon({ tone }: { tone: Verdict["tone"] }) {
 
 /**
  * One verdict region for the Evidence desk: label + icon (never colour alone), headline, cause,
- * next step, signer fingerprint and the testnet label, all inside role="status" aria-live="polite".
- * The Technical proof disclosure sits outside the live region so it is not re-announced.
+ * signer fingerprint and the testnet label, all inside role="status" aria-live="polite".
+ * The next-step button sits just below the live region so it is not re-announced, and the
+ * Technical proof disclosure stays outside it too.
  */
 export const EvidenceVerdict = forwardRef<HTMLDivElement, { verdict: Verdict; onNext: (kind: NonNullable<Verdict["next"]>["kind"]) => void }>(
   function EvidenceVerdict({ verdict, onNext }, ref) {
     const rows = [
-      ["Lattice signature", "ML-DSA-65", verdict.rows.signature],
+      ["Signature", "ML-DSA-65", verdict.rows.signature],
       ["File hash", "SHA-384", verdict.rows.file],
       ["Public log", "Hedera testnet", verdict.rows.log],
     ] as const;
@@ -57,12 +58,12 @@ export const EvidenceVerdict = forwardRef<HTMLDivElement, { verdict: Verdict; on
           {verdict.tone !== "idle" || verdict.fingerprints.length > 0 ? (
             <p className="w-fit border border-line-dark px-2 py-0.5 font-mono text-xs uppercase">Testnet record, not evidence</p>
           ) : null}
-          {verdict.next ? (
-            <button type="button" className="min-h-11 w-fit rounded-md border border-line-dark px-4 font-mono text-sm" onClick={() => onNext(verdict.next!.kind)}>
-              {verdict.next.text}
-            </button>
-          ) : null}
         </div>
+        {verdict.next ? (
+          <button type="button" className="mt-2 min-h-11 w-fit rounded-md border border-line-dark px-4 font-mono text-sm" onClick={() => onNext(verdict.next!.kind)}>
+            {verdict.next.text}
+          </button>
+        ) : null}
         <table className="mt-4 w-full text-left text-sm">
           <tbody>
             {rows.map(([name, kind, state]) => (
