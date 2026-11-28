@@ -29,9 +29,17 @@ test("the CSP header allows no grok.com origin", () => {
   assert.doesNotMatch(value, /grok\.com/i);
 });
 
-test("the CSP header allows no localhost or loopback origin", () => {
-  const { value } = readCsp();
-  assert.doesNotMatch(value, /localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0/i);
+test("loopback is allowed only for the local IPFS API the Midnight file cabinet calls", () => {
+  const { value, directives } = readCsp();
+  const ipfs = new Set(["http://127.0.0.1:5001", "http://localhost:5001"]);
+  for (const [name, sources] of Object.entries(directives)) {
+    for (const source of sources) {
+      if (!/localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0/i.test(source)) continue;
+      assert.equal(name, "connect-src", `loopback source ${source} outside connect-src`);
+      assert.ok(ipfs.has(source), `unexpected loopback source ${source}`);
+    }
+  }
+  assert.doesNotMatch(value, /\[::1\]|0\.0\.0\.0/);
 });
 
 test("script-src has only self, inline and the narrow wasm allowance", () => {
