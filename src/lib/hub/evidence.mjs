@@ -7,7 +7,10 @@
  *   The desk requires job.payloadSha384 === receipt.sha384 === hash of the dropped file, then
  *   reads the anchor at the cited sequence: written by a desk account, same payload, same job
  *   intent, and `pk` equal to commitmentOf(rosterDocument(receipt key)).
- * - qv-hub-receipt@1: the signature covers only the job. Never green.
+ * - qv-hub-receipt@1: the signature covers only the job. Never green. The named
+ *   log row is read: amber (locked 1.2 line) only when its payload equals the
+ *   file hash in the signed job and the writer is a desk account. Otherwise
+ *   red, with the "not on the log" headline.
  * - qv-existed@1 / qv-pki-inventory@1: binding kept; the key comes from the receipt itself.
  */
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
@@ -380,8 +383,41 @@ async function evaluateHub(receipt, input, deps) {
     return verdict("wrongFile", { ...base, cause: "file-mismatch", needFile: true, rows: { signature: "Matches", file: "Different file", log: "Not checked" } });
   }
   const matched = { ...base, needFile: true };
+  const v1Rows = { signature: "Valid (older format)", file: "Not confirmed", log: "Not checked" };
   if (!v2) {
-    return verdict("v1", { ...matched, cause: "v1-unbound", rows: { signature: "Valid (older format)", file: "Not confirmed", log: "Not checked" } });
+    const jobHash = String(signers[0]?.job?.payloadSha384 ?? receipt.sha384);
+    const sequences = receipt.logs.map((log) => (log && log.status === "anchored" && log.sequence ? String(log.sequence) : ""));
+    if (sequences.some((seq) => !seq)) {
+      return verdict("notOnLog", { ...matched, cause: "not-written", detail: "This receipt has no anchored sequence. It was signed, but nothing was written to the topic.", rows: { ...v1Rows, log: "Not written" } });
+    }
+    for (const seq of sequences) {
+      /** @type {{ ok: boolean, hits?: AnchorHit[], detail?: string }} */
+      let found;
+      try {
+        found = input.lookup ? await input.lookup({ digest: jobHash, sequence: seq }) : { ok: false };
+      } catch {
+        found = { ok: false };
+      }
+      if (!found || !found.ok) {
+        return verdict("pending", { ...matched, cause: "mirror-error", sentence: COPY.pending(seq), detail: "The mirror did not answer. Nothing about the file has failed. Try the check again in a minute.", rows: { ...v1Rows, log: "Not shown yet" } });
+      }
+      const hit = (found.hits ?? []).find((row) => row.sequence === Number(seq));
+      if (!hit) {
+        return verdict("notOnLog", { ...matched, cause: "not-shown", detail: `The public test log has no sequence ${seq}.`, rows: { ...v1Rows, log: "Not written" } });
+      }
+      proof.ledgerPk = hit.pk || "not present on this record";
+      proof.consensus = hit.consensus ? istDate(hit.consensus) : "";
+      proof.writer = hit.trusted ? `desk account (${hit.writer})` : `not a desk account (${hit.writer || "unknown"})`;
+      if (!hit.trusted || hit.payload !== jobHash) {
+        return verdict("notOnLog", {
+          ...matched,
+          cause: hit.trusted ? "log-mismatch" : "untrusted-writer",
+          detail: hit.trusted ? `Sequence ${seq} records a different file fingerprint.` : `Sequence ${seq} was written by ${hit.writer || "an unknown account"}, not a Q-VITRN desk account.`,
+          rows: { ...v1Rows, log: "Log row doesn't match this receipt" },
+        });
+      }
+    }
+    return verdict("v1", { ...matched, cause: "v1-unbound", rows: v1Rows });
   }
   if (receipt.logs.length !== signers.length) {
     return verdict("notReceipt", { ...matched, cause: "malformed", detail: "The receipt's signers and log lines don't line up.", rows: { signature: "Matches", file: "Matches", log: "Not checked" } });

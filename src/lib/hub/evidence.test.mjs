@@ -133,6 +133,8 @@ test("a verdict never says No match while the signature and file rows both say M
 test("a valid @1 hub receipt is amber, never green", async () => {
   const alice = keypair(4);
   const receipt = hubV1({ keys: alice, fileName: "a.pdf", bytes: fileA, claim: "Filed", signedAt: "2026-11-01T10:00:00.000Z", sequence: "1200" });
+  // Fixture: a mocked desk-written row whose payload equals the signed job's file hash.
+  // No genuine qv-hub-receipt@1 with a live sequence was found in fixtures or run folders.
   const lookup = mirror({ 1200: { payload: sha384Bytes(fileA), publicKey: alice.publicKey } });
   const result = await evaluateEvidence({ raw: JSON.stringify(receipt), file: { sha384: sha384Bytes(fileA), text: "" }, lookup });
   assert.equal(result.tone, "amber", `desk said "${result.sentence}" with rows ${JSON.stringify(result.rows)}`);
@@ -140,6 +142,43 @@ test("a valid @1 hub receipt is amber, never green", async () => {
     result.sentence,
     "Older receipt format. The signature covers the file fingerprint inside the job, but not the receipt's own fingerprint, file name, date or log line, so this check can't tie the file to the log. Re-issue it on the current desk.",
   );
+});
+
+test("a self-signed @1 over file B pointing at sequence 1320 is red", async () => {
+  const attacker = keypair(5);
+  const receipt = hubV1({
+    keys: attacker,
+    fileName: "b.pdf",
+    bytes: fileB,
+    claim: "B existed on 1 Jan 2026",
+    signedAt: "2026-01-01T00:00:00.000Z",
+    sequence: "1320",
+  });
+  const lookup = mirror({ 1320: { payload: "0".repeat(96), publicKey: keypair(6).publicKey, writer: "0.0.11396212" } });
+  const result = await evaluateEvidence({ raw: JSON.stringify(receipt), file: { sha384: sha384Bytes(fileB), text: "" }, lookup });
+  assert.equal(result.tone, "fail", result.sentence);
+  assert.equal(result.sentence, STATES.notOnLog.headline);
+  assert.equal(result.rows.log, "Log row doesn't match this receipt");
+});
+
+test("an @1 row with a matching payload and an untrusted writer is red", async () => {
+  const alice = keypair(7);
+  const receipt = hubV1({ keys: alice, fileName: "a.pdf", bytes: fileA, claim: "Filed", signedAt: "2026-11-01T10:00:00.000Z", sequence: "1200" });
+  const lookup = mirror({ 1200: { payload: sha384Bytes(fileA), publicKey: alice.publicKey, writer: "0.0.11396212" } });
+  const result = await evaluateEvidence({ raw: JSON.stringify(receipt), file: { sha384: sha384Bytes(fileA), text: "" }, lookup });
+  assert.equal(result.tone, "fail", result.sentence);
+  assert.equal(result.sentence, STATES.notOnLog.headline);
+  assert.equal(result.rows.log, "Log row doesn't match this receipt");
+});
+
+test("an @1 row with a trusted writer and a different payload is red", async () => {
+  const alice = keypair(8);
+  const receipt = hubV1({ keys: alice, fileName: "a.pdf", bytes: fileA, claim: "Filed", signedAt: "2026-11-01T10:00:00.000Z", sequence: "1200" });
+  const lookup = mirror({ 1200: { payload: sha384Bytes(fileB), publicKey: alice.publicKey } });
+  const result = await evaluateEvidence({ raw: JSON.stringify(receipt), file: { sha384: sha384Bytes(fileA), text: "" }, lookup });
+  assert.equal(result.tone, "fail", result.sentence);
+  assert.equal(result.sentence, STATES.notOnLog.headline);
+  assert.equal(result.rows.log, "Log row doesn't match this receipt");
 });
 
 // ---- qv-hub-receipt@2 ----
