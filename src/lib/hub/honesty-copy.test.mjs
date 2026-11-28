@@ -200,3 +200,14 @@ test("the shared wallet bar on /start names no wallet vendor", () => {
   assert.deepEqual([...literals, ...jsxText], [], "visible wallet copy must not name a vendor");
   assert.match(code, /"Connect a browser wallet"/);
 });
+
+test("only the extension button in the wallet bar says browser wallet", () => {
+  const src = read("src/components/qvitrn/quick-run.tsx");
+  const buttons = src.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
+  const saying = buttons.filter((b) => /browser wallet/i.test(b.replace(/^<button\b[^>]*>/, "")));
+  assert.equal(saying.length, 1, `buttons saying "browser wallet": ${saying.length}`);
+  assert.match(src, />\s*Use the built-in wallet\s*</);
+  assert.match(src, />\s*Create a built-in wallet\s*</);
+  assert.match(src, /data-testid="wallet-browser"/);
+  assert.match(src, /data-testid="wallet-browser-new"/);
+});
