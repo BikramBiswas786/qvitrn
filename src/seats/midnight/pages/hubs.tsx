@@ -28,7 +28,7 @@ export function MidnightProductsPage() {
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Products · Person 1 · Midnight Preview</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Four objects. This page names each one.</h1>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Midnight Preview technical demo — testnet, unaudited, not production enforcement. Seal proves a fingerprint and does not encrypt the file. Vault encrypts up to 8 MiB in this browser; you keep the .qvault and the key file. A Midnight record, if you ask for one, is the package hash, paid by the desk in test tokens. The file does not leave for the desk.</p>
+        <p className="mt-3 max-w-2xl text-lg leading-relaxed">Midnight Preview technical demo — testnet, unaudited, not production enforcement. Seal proves a fingerprint and does not encrypt the file. Vault encrypts up to 8 MiB in this browser; you keep the .qvault and the key file. A Midnight record, if you ask for one, is the package hash, paid by the desk in test tokens. The file does not leave for the desk. A hub receipt hash is not stored here unless a separate Preview record is made. The Compact contract does not verify ML-DSA.</p>
       </header>
       <BindingRecord />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

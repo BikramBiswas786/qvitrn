@@ -47,6 +47,11 @@ export function StarknetProduct({ kind }: { kind: string }) {
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Person 2 · Starknet Sepolia · ML-DSA-65 in this browser</p>
         <h1 className="mt-1 font-serif text-4xl">{copy.title}</h1>
         <p className="mt-3 text-lg leading-relaxed">{copy.body}</p>
+        {kind === "seal" || kind === "vault" ? (
+          <p className="mt-2 text-sm text-muted">
+            A hub receipt uses the same SHA-384. Drop the same file here to seal it on this seat. The Sepolia write is a separate Approval event on the desk token. It does not verify ML-DSA inside the chain.
+          </p>
+        ) : null}
       </header>
       {kind === "verify" ? (
         <>

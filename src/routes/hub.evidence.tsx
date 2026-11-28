@@ -1,16 +1,21 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame } from "@/components/hub/frame";
+import { ReceiptCard } from "@/components/hub/receipt";
 import { existedCanonical, inventoryCanonical } from "@/lib/hub/desk.mjs";
-import { utf8 } from "@/lib/qvitrn/bytes";
-import { sha384Hex } from "@/lib/qvitrn/hash";
+import { checkSeal } from "@/lib/qvitrn/fns";
+import { fromHex, utf8 } from "@/lib/qvitrn/bytes";
+import { sha384Hex, sha384Text } from "@/lib/qvitrn/hash";
+import { canonicalJobBytes } from "@/lib/qvitrn/job";
 import { verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
+import { HUB_SCHEMA, type HubReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/evidence")({
   component: EvidenceDesk,
 });
 
-type Receipt = {
+type OldReceipt = {
   schema?: string;
   file?: string;
   sha384?: string;
@@ -19,16 +24,10 @@ type Receipt = {
   publicKey?: string;
   signature?: string;
   rows?: Array<{ kind: string; item: string; next: string }>;
+  log?: { status?: string };
 };
 
-function hexToBytes(hex: string) {
-  const clean = hex.replace(/^0x/, "");
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i += 1) out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-  return out;
-}
-
-function messageFor(receipt: Receipt) {
+function messageFor(receipt: OldReceipt) {
   if (receipt.schema === "qv-existed@1" && receipt.file && receipt.sha384 && receipt.claim && receipt.at) {
     return existedCanonical({ fileName: receipt.file, sha384: receipt.sha384, claim: receipt.claim, at: receipt.at });
   }
@@ -36,29 +35,61 @@ function messageFor(receipt: Receipt) {
   return "";
 }
 
+function isHub(value: unknown): value is HubReceipt {
+  if (!value || typeof value !== "object") return false;
+  const row = value as HubReceipt;
+  return row.schema === HUB_SCHEMA && Array.isArray(row.signers) && Array.isArray(row.logs) && typeof row.sha384 === "string";
+}
+
 function EvidenceDesk() {
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [verdict, setVerdict] = useState("Paste a receipt from Inventor, journalist, lawyer or from Bank, defense, hospital.");
-  const [fileNote, setFileNote] = useState("");
+  const lookup = useServerFn(checkSeal);
+  const [receipt, setReceipt] = useState<HubReceipt | OldReceipt | null>(null);
+  const [verdict, setVerdict] = useState("Drop the receipt, then the file.");
+  const [lattice, setLattice] = useState("Not checked");
+  const [hashLabel, setHashLabel] = useState("Not checked");
+  const [logLabel, setLogLabel] = useState("Not checked");
+  const [needFile, setNeedFile] = useState(false);
 
   function readReceipt(raw: string) {
     try {
-      const parsed = JSON.parse(raw) as Receipt;
-      if (!parsed.publicKey || !parsed.signature) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (isHub(parsed)) {
+        const good = parsed.signers.every((signer) => {
+          try {
+            return verifyMlDsa65(fromHex(signer.signature), canonicalJobBytes(signer.job), fromHex(signer.publicKey));
+          } catch {
+            return false;
+          }
+        });
+        const distinct = new Set(parsed.signers.map((item) => item.publicKey)).size;
+        const enough = parsed.desk === "room" ? distinct >= 2 && parsed.signers.length >= 2 : parsed.signers.length >= 1;
+        setReceipt(parsed);
+        setLattice(good && enough ? "Matches" : "Refused");
+        setHashLabel("Not checked");
+        setLogLabel(parsed.logs.some((row) => row.sequence) ? "Waiting on the file" : "Not written");
+        setNeedFile(true);
+        setVerdict(good && enough ? "Signature matches. Drop the same file." : "No match. The signature is wrong, or this hash is not on the log.");
+        return;
+      }
+      const old = parsed as OldReceipt;
+      if (!old.publicKey || !old.signature) {
         setVerdict("This file has no public key or signature.");
         setReceipt(null);
         return;
       }
-      const message = messageFor(parsed);
+      const message = messageFor(old);
       if (!message) {
-        setVerdict("This receipt is not an existence proof or a PKI inventory.");
+        setVerdict("This receipt is not a hub receipt, an existence proof, or a PKI inventory.");
         setReceipt(null);
         return;
       }
-      const ok = verifyMlDsa65(hexToBytes(parsed.signature), utf8(message), hexToBytes(parsed.publicKey));
-      setReceipt(parsed);
-      setVerdict(ok ? "Signature matches. The statement was not altered." : "Signature refused. The statement does not match the key.");
-      setFileNote("");
+      const ok = verifyMlDsa65(fromHex(old.signature), utf8(message), fromHex(old.publicKey));
+      setReceipt(old);
+      setLattice(ok ? "Matches" : "Refused");
+      setHashLabel(old.sha384 ? "Not checked" : "No file hash");
+      setLogLabel("Not written");
+      setNeedFile(Boolean(old.sha384));
+      setVerdict(ok ? "Signature matches. The public log has no line on this older receipt." : "No match. The signature is wrong, or this hash is not on the log.");
     } catch {
       setVerdict("That text is not a receipt.");
       setReceipt(null);
@@ -67,19 +98,58 @@ function EvidenceDesk() {
 
   async function checkFile(list: FileList | null) {
     const file = list?.[0];
-    if (!file || !receipt?.sha384) {
-      setFileNote("Load an existence receipt first.");
+    if (!file || !receipt) {
+      setVerdict("Drop the receipt, then the file.");
       return;
     }
     const sha384 = sha384Hex(new Uint8Array(await file.arrayBuffer()));
-    setFileNote(sha384 === receipt.sha384 ? "Same file. The hash matches the receipt." : "Different file. The hash does not match.");
+    if (isHub(receipt)) {
+      const same = sha384 === receipt.sha384;
+      setHashLabel(same ? "Matches" : "Different file");
+      if (!same || lattice !== "Matches") {
+        setLogLabel("Not checked");
+        setVerdict("No match. The signature is wrong, or this hash is not on the log.");
+        return;
+      }
+      const sequences = receipt.logs.map((row) => row.sequence).filter((item): item is string => Boolean(item));
+      if (sequences.length < (receipt.desk === "room" ? 2 : 1)) {
+        setLogLabel("Not written");
+        setVerdict("No match. The signature is wrong, or this hash is not on the log.");
+        return;
+      }
+      const hits = [];
+      for (const sequence of sequences) {
+        const found = await lookup({ data: { digest: sha384, sequence } });
+        if (found.ok && found.hits.some((hit) => hit.sequence === Number(sequence))) hits.push(sequence);
+      }
+      if (hits.length === sequences.length) {
+        setLogLabel(hits.map((item) => `Sequence ${item}`).join(", "));
+        setVerdict("Signature matches and this hash is on the log.");
+        return;
+      }
+      setLogLabel("Not shown yet");
+      setVerdict(`The signature matches. The mirror has not shown sequence ${sequences.join(", ")} yet.`);
+      return;
+    }
+    const old = receipt as OldReceipt;
+    if (old.schema === "qv-pki-inventory@1" && Array.isArray(old.rows)) {
+      const same = sha384Text(await file.text()) === sha384Text(inventoryCanonical(old.rows));
+      setHashLabel(same ? "Matches" : "Different file");
+      setLogLabel("Not written");
+      setVerdict(same && lattice === "Matches" ? "Signature matches. The public log has no line on this older receipt." : "No match. The signature is wrong, or this hash is not on the log.");
+      return;
+    }
+    const same = sha384 === old.sha384;
+    setHashLabel(same ? "Matches" : "Different file");
+    setLogLabel("Not written");
+    setVerdict(same && lattice === "Matches" ? "Signature matches. The public log has no line on this older receipt." : "No match. The signature is wrong, or this hash is not on the log.");
   }
 
   return (
     <DeskFrame
       kicker="Evidence desk"
       title="Evidence desk"
-      lede="Check a receipt. The signature is ML-DSA-65. If the receipt names a file, drop that file here to see whether the hash still matches. The file is not stored."
+      lede="Drop the receipt, then the file. One verdict: the signature matches and the hash is on the log, or it does not."
     >
       <textarea
         className="min-h-36 w-full rounded-md border border-line-dark bg-panel p-3 font-mono text-sm"
@@ -87,28 +157,8 @@ function EvidenceDesk() {
         aria-label="Receipt"
         onChange={(event) => readReceipt(event.target.value)}
       />
-      <p className="font-mono text-sm">{verdict}</p>
-      {receipt?.schema === "qv-existed@1" ? (
-        <div className="border border-line-dark p-3 text-sm">
-          <p>{receipt.file}</p>
-          <p className="mt-1 text-mist">{receipt.claim}</p>
-          <p className="mt-1 font-mono text-xs text-mist">{receipt.at}</p>
-          <input className="mt-3 block" type="file" aria-label="File to check" onChange={(event) => void checkFile(event.target.files)} />
-          {fileNote ? <p className="mt-2">{fileNote}</p> : null}
-        </div>
-      ) : null}
-      {receipt?.schema === "qv-pki-inventory@1" && receipt.rows ? (
-        <ul className="font-mono text-xs">
-          {receipt.rows.map((row) => (
-            <li key={row.item}>
-              {row.kind} · {row.item}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <p className="text-sm text-mist">
-        The readiness matrix stays on <Link to="/evidence" className="underline">Evidence</Link>. This desk only checks receipts.
-      </p>
+      {needFile ? <input className="block" type="file" aria-label="File to check" onChange={(event) => void checkFile(event.target.files)} /> : null}
+      <ReceiptCard sentence={verdict} lattice={lattice} hashLabel={hashLabel} logLabel={logLabel} />
     </DeskFrame>
   );
 }

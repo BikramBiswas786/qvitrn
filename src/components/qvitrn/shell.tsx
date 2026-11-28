@@ -158,7 +158,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {group(
             "hub",
             "Services",
-            "Four desks",
+            "Hybrid receipts. The file stays local.",
             null,
             HUB.map((item) => sub(item)),
           )}

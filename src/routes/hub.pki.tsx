@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
+import { ReceiptCard } from "@/components/hub/receipt";
 import { classifyInventory, inventoryCanonical } from "@/lib/hub/desk.mjs";
-import { toHex, utf8 } from "@/lib/qvitrn/bytes";
-import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
+import { anchorJob } from "@/lib/qvitrn/fns";
+import { sha384Text } from "@/lib/qvitrn/hash";
+import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/pki")({
   component: PkiDesk,
@@ -12,47 +15,76 @@ export const Route = createFileRoute("/hub/pki")({
 type Row = { item: string; kind: string; next: string; note: string };
 
 function PkiDesk() {
-  const [blob, setBlob] = useState("TLS ECDHE-RSA on the VPN\nIssuer ECDSA P-256\nML-KEM-768 on the new gateway\nAES-256-GCM disk");
+  const submit = useServerFn(anchorJob);
+  const [blob, setBlob] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
-  const [receipt, setReceipt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [signed, setSigned] = useState(false);
+  const [logLabel, setLogLabel] = useState("Not written");
 
-  function scan() {
+  function mark() {
     setRows(classifyInventory(blob) as Row[]);
-    setReceipt("");
+    setSigned(false);
+    setNote("");
   }
 
-  function signInventory() {
-    const message = utf8(inventoryCanonical(rows));
-    const keys = generateMlDsa65();
-    const signature = signMlDsa65(message, keys.secretKey);
-    const ok = verifyMlDsa65(signature, message, keys.publicKey);
-    const packed = {
-      schema: "qv-pki-inventory@1",
-      signedAt: new Date().toISOString(),
-      rows,
-      publicKey: toHex(keys.publicKey),
-      signature: toHex(signature),
-      verified: ok,
-    };
-    const text = JSON.stringify(packed, null, 2);
-    setReceipt(ok ? "Inventory signed with ML-DSA-65. The list is in the file. No certificate was issued." : "The signature did not verify.");
-    if (ok) downloadText(`pki-inventory-${packed.signedAt.slice(0, 10)}.json`, text);
+  async function write() {
+    if (rows.length === 0) {
+      setNote("Paste the algorithms, then mark the list.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const body = inventoryCanonical(rows);
+      const sha384 = sha384Text(body);
+      const job = buildJob("algorithm_inventory", "Algorithm inventory", sha384);
+      const signer = signJob(job, "claimant");
+      const result = await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
+      const log = logFromAnchor(result);
+      const packed: HubReceipt = {
+        schema: HUB_SCHEMA,
+        desk: "pki",
+        fileName: "algorithm-inventory.txt",
+        statement: "Algorithm inventory",
+        sha384,
+        signedAt: new Date().toISOString(),
+        signers: [signer],
+        logs: [log],
+      };
+      const sentence = log.status === "anchored"
+        ? "This inventory is the receipt. Signed with ML-DSA-65. The hash is on the log. No charge."
+        : sentenceFor([log], 1);
+      downloadText("algorithm-inventory.txt", body);
+      downloadText("algorithm-inventory.receipt.json", JSON.stringify(packed, null, 2));
+      setSigned(true);
+      setLogLabel(log.sequence ? `Sequence ${log.sequence}` : "Not written");
+      setNote(sentence);
+    } catch (err) {
+      setSigned(false);
+      setNote(err instanceof Error ? err.message : "Nothing was saved. Paste the algorithms, or the signature did not verify.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <DeskFrame
       kicker="Bank, defense, hospital"
       title="Bank, defense, hospital"
-      lede="Paste the algorithms you already run. The desk marks RSA, ECDH and ECDSA for replacement before 2030 and 2035, and leaves ML-KEM, ML-DSA and AES-256 alone. This is the inventory. It is not an HSM and it does not issue certificates."
+      lede="Paste the algorithms you use today. The desk marks RSA, ECDH and ECDSA for replacement before 2030 and 2035. The list is the same receipt, free. This is not an HSM and it does not issue a certificate."
     >
-      <textarea
-        className="min-h-36 w-full rounded-md border border-line-dark bg-panel p-3 font-mono text-sm"
-        value={blob}
-        onChange={(event) => setBlob(event.target.value)}
-        aria-label="Algorithm inventory"
-      />
-      <button type="button" className="min-h-11 rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09]" onClick={scan}>
-        Classify
+      <label className="flex flex-col gap-1 font-mono text-xs text-mist">
+        Paste the algorithms you use today
+        <textarea
+          className="min-h-36 w-full rounded-md border border-line-dark bg-panel p-3 font-mono text-sm text-foam"
+          value={blob}
+          onChange={(event) => setBlob(event.target.value)}
+          aria-label="Paste the algorithms you use today"
+        />
+      </label>
+      <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09]" onClick={mark}>
+        Mark the list
       </button>
       {rows.length > 0 ? (
         <table className="w-full text-left text-sm">
@@ -78,14 +110,18 @@ function PkiDesk() {
         </table>
       ) : null}
       {rows.length > 0 ? (
-        <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-4 font-mono text-sm" onClick={signInventory}>
-          Sign this inventory
+        <button
+          type="button"
+          className="min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm disabled:opacity-60"
+          disabled={busy}
+          onClick={() => void write()}
+        >
+          {busy ? "Writing the hash" : "Sign and write the hash"}
         </button>
       ) : null}
-      {receipt ? <p className="font-mono text-sm">{receipt}</p> : null}
-      <p className="text-sm text-mist">
-        Check a signed file by pasting it on the Evidence desk. The public key and the signature travel with the list. The secret key is not saved.
-      </p>
+      {note ? <p className="text-sm">{note}</p> : null}
+      {signed ? <ReceiptCard sentence={note} lattice="Matches" hashLabel="Inventory" logLabel={logLabel} /> : null}
+      <p className="text-sm text-mist">No charge. Drop the inventory text and the receipt on the Evidence desk. The secret key is not saved.</p>
     </DeskFrame>
   );
 }
