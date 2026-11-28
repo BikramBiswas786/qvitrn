@@ -10,6 +10,15 @@ const CLASSICAL_NEXT_CNSA = "ML-KEM-1024 for keys, ML-DSA-87 for signatures";
 const FN_DSA_LABEL = "post-quantum, not yet standardized (FIPS 206 draft)";
 const CLASSICAL_LABEL = "replace (deprecated after 2030; disallowed after 2035)";
 const CNSA_SHA_LABEL = "review (CNSA requires SHA-384/512; LMS SHA-256/192 exception)";
+const DSA_NOTE = "Not approved for signing since FIPS 186-5 (2023). Verify-only for old signatures.";
+const DSA_LABEL = "replace (no longer approved for signing since FIPS 186-5 on 3 Feb 2023; verify-only for old signatures)";
+const MD5_NOTE = "Broken or too short. Not a quantum issue. Replace it now. (RFC 6151 §2).";
+const MD5_LABEL = "replace (hash; not acceptable where collision resistance is required; next step SHA-384)";
+const MD5_LABEL_CNSA = "replace (next step SHA-384)";
+const FALLBACK_KEX_LABEL = "replace (fallback is not hybrid; ECDH alone is used in some sessions)";
+const FALLBACK_SIG_LABEL = "replace (not hybrid: one algorithm per session)";
+const DUAL_SIG_LABEL = "keep (hybrid; dual signature; RSA part deprecated after 2030)";
+const DUAL_SIG_LABEL_CNSA = "review (no novel multi-algorithm certificates in NSS PKI)";
 
 /** Most lines one list may hold. Larger lists are refused, never cut short. */
 export const MAX_INVENTORY_LINES = 2000;
@@ -56,6 +65,9 @@ const CURVE = "curve ?25519|secp ?(?:256|384) ?r ?1|nist ?p ?(?:256|384)|p ?(?:2
 const CLASSICAL_KEX = `x ?25519|x ?448|(?:ec ?dhe? ?)?(?:${CURVE})|ec ?dhe?`;
 const KEM_NAME = "ml ?kem(?: ?(?:512|768|1024))?|kyber(?: ?(?:512|768|1024))?(?: ?draft ?\\d+)?";
 const HYBRID_GLUE = "(?: ?(?:plus|and|with|hybrid|combined))*";
+const DUAL_GLUE = "(?: ?(?:plus|and|with|hybrid|combined|dual|composite))+";
+const ML_DSA_TOKEN = "ml ?dsa(?: ?(44|65|87))?";
+const RSA_TOKEN = "rsa[a-z]*(?: ?\\d{3,5})?";
 const HASH_NOTE = "Hash. Keep it.";
 const SHA_NEXT = "SHA-384 or SHA-512";
 
@@ -76,6 +88,28 @@ const DETECTORS = [
         verdict: cnsa
           ? verdict("review", "ML-KEM-1024", "Not broken. CNSA 2.0 asks for ML-KEM-1024 on its own, not a hybrid.", `review (${small}non-standard hybrids not for NSS mission systems)`)
           : verdict("keep", "Keep the hybrid", "Hybrid of a classical and a post-quantum key exchange. Keep it.", "keep (hybrid)"),
+      };
+    },
+  },
+  // Classical + PQ signature joined with +, combined with, dual, or composite (IR 8547 §3.2.2).
+  {
+    re: new RegExp(`${B}(?:(?:${RSA_TOKEN})${DUAL_GLUE} ?(?:${ML_DSA_TOKEN})|(?:${ML_DSA_TOKEN})${DUAL_GLUE} ?(?:${RSA_TOKEN}))${E}`, "g"),
+    make: (m, cnsa) => {
+      const size = /dsa ?(44|65|87)/.exec(m[0])?.[1] ?? "";
+      const name = size ? `dual signature (ML-DSA-${size})` : "dual signature";
+      if (size === "87") {
+        return {
+          name,
+          verdict: cnsa
+            ? verdict("review", "ML-DSA-87", "Not broken. CNSA 2.0 does not allow novel multi-algorithm certificates in NSS PKI.", DUAL_SIG_LABEL_CNSA)
+            : verdict("keep", "Keep the dual signature; plan to retire RSA", "Dual signature. The RSA part is deprecated after 2030.", DUAL_SIG_LABEL),
+        };
+      }
+      return {
+        name,
+        verdict: cnsa
+          ? verdict("review", "ML-DSA-87", "Not broken. CNSA 2.0 requires ML-DSA-87, and NSS PKI should not use multi-algorithm certificates.", "review (ML-DSA-87 required; no novel multi-algorithm certificates in NSS PKI)")
+          : verdict("keep", "Keep the dual signature; drop RSA", "Dual signature. The RSA part is deprecated after 2030 and should be dropped.", "keep (hybrid; dual signature; RSA part deprecated after 2030 - plan to drop it)"),
       };
     },
   },
@@ -188,17 +222,31 @@ const DETECTORS = [
     make: (m, cnsa) => ({ name: m[1] ? `DH-${m[1]}` : "DH", verdict: belowMinimumOr(cnsa, m[1]) }),
   },
   {
-    re: new RegExp(`${B}(?:dsa|elgamal)(?: ?(\\d{3,5}))?${E}`, "g"),
-    make: (m, cnsa) => ({ name: m[1] ? `DSA-${m[1]}` : "DSA", verdict: belowMinimumOr(cnsa, m[1]) }),
+    re: new RegExp(`${B}dsa(?: ?(\\d{3,5}))?${E}`, "g"),
+    make: (m, cnsa) => {
+      const name = m[1] ? `DSA-${m[1]}` : "DSA";
+      return { name, verdict: verdict("replace", cnsa ? CLASSICAL_NEXT_CNSA : CLASSICAL_NEXT, DSA_NOTE, cnsa ? "replace" : DSA_LABEL) };
+    },
   },
   {
-    re: new RegExp(`${B}(?:3 ?des(?: ?ede3?)?|tdea|tdes|triple ?des|des ?ede3?|des|rc4|arc4|arcfour|rc2|md ?[245])${E}`, "g"),
+    re: new RegExp(`${B}elgamal(?: ?(\\d{3,5}))?${E}`, "g"),
+    make: (m, cnsa) => ({ name: m[1] ? `ElGamal-${m[1]}` : "ElGamal", verdict: belowMinimumOr(cnsa, m[1]) }),
+  },
+  {
+    re: new RegExp(`${B}(?:3 ?des(?: ?ede3?)?|tdea|tdes|triple ?des|des ?ede3?|des|rc4|arc4|arcfour|rc2)${E}`, "g"),
     make: (m, cnsa) => {
       const raw = m[0].trim();
-      const name = /rc|md/.test(raw) ? raw.toUpperCase().replace(/ /g, "") : raw === "des" ? "DES" : "3DES";
+      const name = /rc/.test(raw) ? raw.toUpperCase().replace(/ /g, "") : raw === "des" ? "DES" : "3DES";
       /** @type {Record<string, string>} */
       const labels = { "3DES": "replace (112-bit symmetric disallowed in 2030)", RC4: "replace (prohibited in TLS)" };
       return { name, verdict: verdict("replace", "AES-256-GCM", BROKEN_NOTE, cnsa ? "replace" : (labels[name] ?? "replace")) };
+    },
+  },
+  {
+    re: new RegExp(`${B}md ?[245]${E}`, "g"),
+    make: (m, cnsa) => {
+      const name = m[0].trim().toUpperCase().replace(/ /g, "");
+      return { name, verdict: verdict("replace", "SHA-384", MD5_NOTE, cnsa ? MD5_LABEL_CNSA : MD5_LABEL) };
     },
   },
   {
@@ -266,23 +314,69 @@ function normalise(text) {
 }
 
 /**
- * Every algorithm token on the line, in the order it appears.
+ * A token is negated when it is immediately preceded by no, without, not, or excluding.
+ * Parentheses become spaces during normalisation, so "(no RSA)" is treated the same way.
+ * @param {string} normalised
+ * @param {number} pos
+ */
+function isNegated(normalised, pos) {
+  return /(?:^| )(?:no|without|not|excluding) $/.test(normalised.slice(0, pos));
+}
+
+/**
+ * Algorithm names mentioned in a next-step string, used to drop repeats.
+ * @param {string} text
+ */
+function nextAlgorithmNames(text) {
+  return [...(text.match(/\b(?:[A-Z](?:[A-Z0-9]*-)+[A-Z0-9]+|3DES|AES|DES|DSA|FN-DSA|HQC|HSS|LMS|MD5|RC4|RSA|SHA|SLH-DSA|XMSS)\b/gi) ?? [])].map((name) => name.toUpperCase());
+}
+
+/**
+ * Join next-step suggestions, dropping a later clause that only repeats an algorithm already named.
+ * @param {string[]} parts
+ */
+function dedupeNext(parts) {
+  const unique = [...new Set(parts.filter(Boolean))];
+  const joined = unique.join("; ");
+  const names = nextAlgorithmNames(joined);
+  if (new Set(names).size === names.length) return joined;
+  const seen = new Set();
+  /** @type {string[]} */
+  const kept = [];
+  for (const clause of unique.flatMap((part) => part.split(/\s*(?:,|\bor\b|;)\s*/).map((s) => s.trim()).filter(Boolean))) {
+    const fresh = nextAlgorithmNames(clause).filter((name) => !seen.has(name));
+    if (fresh.length === 0) continue;
+    kept.push(clause);
+    for (const name of fresh) seen.add(name);
+  }
+  return kept.join("; ");
+}
+
+/**
+ * @typedef {{ pos: number, name: string, verdict: Verdict }} Hit
  * @param {string} text
  * @param {boolean} cnsa
+ * @returns {{ hits: Hit[], excluded: Hit[] }}
  */
 function findAlgorithms(text, cnsa) {
-  let work = normalise(text);
-  /** @type {{ pos: number, name: string, verdict: Verdict }[]} */
+  const normalised = normalise(text);
+  let work = normalised;
+  /** @type {Hit[]} */
   const hits = [];
+  /** @type {Hit[]} */
+  const excluded = [];
   for (const detector of DETECTORS) {
     work = work.replace(detector.re, (...args) => {
       const offset = /** @type {number} */ (args.find((arg) => typeof arg === "number"));
       const groups = args.slice(0, args.indexOf(offset)).map((arg) => (arg === undefined ? undefined : String(arg)));
-      hits.push({ pos: offset, ...detector.make(/** @type {string[]} */ (groups), cnsa) });
+      const hit = { pos: offset, ...detector.make(/** @type {string[]} */ (groups), cnsa) };
+      (isNegated(normalised, offset) ? excluded : hits).push(hit);
       return " ".repeat(String(args[0]).length);
     });
   }
-  return hits.sort((a, b) => a.pos - b.pos);
+  hits.sort((a, b) => a.pos - b.pos);
+  excluded.sort((a, b) => a.pos - b.pos);
+  return { hits, excluded };
 }
 
 /**
@@ -304,8 +398,14 @@ export function classifyLine(raw, opts = {}) {
     return unread("Split the line", `This line is longer than ${MAX_LINE_CHARS.toLocaleString("en-US")} characters, so it was not read. Split it and mark it again.`);
   }
   if (/^[A-Za-z0-9+/=]{40,}$/.test(text)) return unread("Name the algorithm", "Encoded key material. A person has to classify it.");
-  const hits = findAlgorithms(text, cnsa);
-  if (hits.length === 0) return unread("Name the algorithm", "Not recognised. A person has to classify it.");
+  const { hits, excluded } = findAlgorithms(text, cnsa);
+  const excludedNote = excluded.map((hit) => `${hit.name} was read as excluded.`).join(" ");
+  if (hits.length === 0) {
+    const reason = excluded.length > 0
+      ? `The only named algorithms were excluded. ${excludedNote}`
+      : "Not recognised. A person has to classify it.";
+    return unread("Name the algorithm", reason);
+  }
   const ranked = [...hits].sort(
     (a, b) =>
       SEVERITY[b.verdict.kind] - SEVERITY[a.verdict.kind] ||
@@ -314,13 +414,26 @@ export function classifyLine(raw, opts = {}) {
   );
   const worst = ranked[0].verdict;
   const pool = worst.kind === "keep" ? hits : hits.filter((hit) => hit.verdict.kind !== "keep");
+  let label = worst.label;
+  let note = worst.note;
+  const normalised = normalise(text);
+  const alternative = / fallback | alternative | instead of |(?:^| )or | negotiated /.test(normalised);
+  if (alternative && worst.kind === "replace" && !cnsa && !hits.some((hit) => hit.name === "hybrid key exchange" || hit.name === "dual signature")) {
+    const names = hits.map((hit) => hit.name.toUpperCase()).join(" ");
+    const kex = /ECDH|X25519|X448|ML-KEM|KYBER/.test(names);
+    const sig = /RSA|ECDSA|EDDSA|ED25519|ED448|ML-DSA|SLH-DSA|FN-DSA|DSA/.test(names);
+    if (sig) label = FALLBACK_SIG_LABEL;
+    else if (kex) label = FALLBACK_KEX_LABEL;
+  }
+  if (worst.kind === "keep" && excluded.length > 0) label = "keep (negated token ignored)";
+  if (excludedNote) note = note ? `${note} ${excludedNote}` : excludedNote;
   /** @type {Row} */
   const row = {
     item,
     kind: worst.kind,
-    label: worst.label,
-    next: [...new Set(pool.map((hit) => hit.verdict.next))].join("; "),
-    note: worst.note,
+    label,
+    next: dedupeNext(pool.map((hit) => hit.verdict.next)),
+    note,
     found: hits.map((hit) => ({ name: hit.name, kind: hit.verdict.kind, label: hit.verdict.label })),
     ...modeField,
   };

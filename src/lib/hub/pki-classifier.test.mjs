@@ -21,9 +21,15 @@ const verdict = (row) => row.label ?? row.kind;
 
 // ---- audit cases (default mode) ------------------------------------------------------------
 
-test("audit 1: a hybrid that still uses RSA is replace, not keep", () => {
+test("audit 1: RSA-2048 + ML-DSA-65 is a dual signature (IR 8547 §3.2.2)", () => {
   const row = one("RSA-2048 + ML-DSA-65");
-  assert.equal(row.kind, "replace");
+  assert.equal(row.kind, "keep");
+  assert.equal(verdict(row), "keep (hybrid; dual signature; RSA part deprecated after 2030 - plan to drop it)");
+  assert.match(row.note, /deprecated after 2030/);
+  assert.match(row.note, /should be dropped/);
+  const cnsa = one("RSA-2048 + ML-DSA-65", CNSA);
+  assert.equal(cnsa.kind, "review");
+  assert.equal(verdict(cnsa), "review (ML-DSA-87 required; no novel multi-algorithm certificates in NSS PKI)");
 });
 
 test("audit 2: ECDSA with AES-256 is replace, not keep", () => {
@@ -146,6 +152,88 @@ test("real hybrids stay keep (hybrid) in default mode", () => {
   }
   assert.equal(one("hybrid ECDH P-256 + ML-KEM-768", CNSA).kind, "review");
   assert.equal(one("ECDH P-256 combined with ML-KEM-768", CNSA).kind, "review");
+});
+
+test("MD5 is replace and the next step is SHA-384, not AES-256-GCM", () => {
+  for (const opts of [DEFAULT, CNSA]) {
+    const row = one("MD5", opts);
+    assert.equal(row.kind, "replace");
+    assert.equal(row.next, "SHA-384");
+    assert.doesNotMatch(row.next, /AES/);
+    assert.match(row.note, /RFC 6151 §2/);
+  }
+  assert.equal(verdict(one("MD5")), "replace (hash; not acceptable where collision resistance is required; next step SHA-384)");
+  assert.equal(verdict(one("MD5", CNSA)), "replace (next step SHA-384)");
+});
+
+test("DSA of any size is replace under FIPS 186-5, not the 2030 deprecation", () => {
+  for (const name of ["DSA", "DSA-1024", "DSA-2048", "DSA-3072"]) {
+    for (const opts of [DEFAULT, CNSA]) {
+      const row = one(name, opts);
+      assert.equal(row.kind, "replace", name);
+      assert.match(row.note, /FIPS 186-5/, name);
+      assert.match(row.note, /[Vv]erify-only/, name);
+      assert.doesNotMatch(row.note, /deprecated after 2030/, name);
+      assert.doesNotMatch(row.label, /deprecated after 2030/, name);
+    }
+    assert.equal(verdict(one(name)), "replace (no longer approved for signing since FIPS 186-5 on 3 Feb 2023; verify-only for old signatures)", name);
+  }
+});
+
+test("negated tokens are not counted for the verdict", () => {
+  const a = one("ML-KEM-1024 (no RSA)");
+  assert.equal(a.kind, "keep");
+  assert.equal(verdict(a), "keep (negated token ignored)");
+  assert.match(a.note, /RSA was read as excluded/);
+  assert.equal(verdict(one("ML-KEM-1024 (no RSA)", CNSA)), "keep (negated token ignored)");
+  const b = one("ML-KEM-768 without RSA");
+  assert.equal(b.kind, "keep");
+  assert.equal(verdict(b), "keep (negated token ignored)");
+  assert.match(b.note, /RSA was read as excluded/);
+  const c = one("ML-KEM-768 without RSA", CNSA);
+  assert.equal(c.kind, "review");
+  assert.equal(verdict(c), "review (CNSA requires ML-KEM-1024)");
+  assert.match(c.note, /RSA was read as excluded/);
+  assert.equal(c.next, "ML-KEM-1024");
+  for (const line of ["ML-KEM-1024 not RSA", "ML-KEM-1024 excluding RSA"]) {
+    assert.equal(one(line).kind, "keep", line);
+    assert.match(one(line).note, /RSA was read as excluded/, line);
+  }
+});
+
+test("RSA-2048 + ML-DSA-87 is a dual signature; a negotiated or is not", () => {
+  const row = one("RSA-2048 + ML-DSA-87");
+  assert.equal(row.kind, "keep");
+  assert.equal(verdict(row), "keep (hybrid; dual signature; RSA part deprecated after 2030)");
+  assert.equal(verdict(one("RSA-2048 + ML-DSA-87", CNSA)), "review (no novel multi-algorithm certificates in NSS PKI)");
+  const negotiated = one("RSA-2048 or ML-DSA-65 (negotiated)");
+  assert.equal(negotiated.kind, "replace");
+  assert.equal(verdict(negotiated), "replace (not hybrid: one algorithm per session)");
+  assert.equal(one("ECDSA-P256 with AES-256").kind, "replace");
+  const fallback = one("ECDH P-256 as fallback for ML-KEM-768");
+  assert.equal(fallback.kind, "replace");
+  assert.equal(verdict(fallback), "replace (fallback is not hybrid; ECDH alone is used in some sessions)");
+});
+
+test("a next step never lists the same algorithm twice", async () => {
+  const { readFileSync } = await import("node:fs");
+  const alg = /\b(?:[A-Z](?:[A-Z0-9]*-)+[A-Z0-9]+|3DES|AES|DES|DSA|FN-DSA|HQC|HSS|LMS|MD5|RC4|RSA|SHA|SLH-DSA|XMSS)\b/gi;
+  const names = (/** @type {string} */ next) => (next.match(alg) ?? []).map((n) => n.toUpperCase());
+  const lines = readFileSync(new URL("./pki-cases.csv", import.meta.url), "utf8")
+    .split("\n")
+    .slice(1)
+    .map((line) => line.split(",")[0])
+    .filter(Boolean)
+    .concat(["SHA-1 and MD5", "RSA-2048 + ML-DSA-65"]);
+  for (const line of lines) {
+    for (const opts of [DEFAULT, CNSA]) {
+      const row = one(line, opts);
+      const seen = names(row.next);
+      assert.equal(seen.length, new Set(seen).size, `${line} ${opts === CNSA ? "CNSA" : "default"}: ${row.next}`);
+    }
+  }
+  assert.equal(one("SHA-1 and MD5").next, "SHA-384");
+  assert.doesNotMatch(one("RSA-2048 + ML-DSA-65", CNSA).next, /ML-DSA-87.*ML-DSA-87/);
 });
 
 test("worst token wins in TLS suites with any classical-only key exchange or signature", () => {

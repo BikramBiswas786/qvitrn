@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { classifyInventory } from "./desk.mjs";
 
-// Data-driven regression set: pki-cases.csv (36 cases) comes from the research room
+// Data-driven regression set: pki-cases.csv (43 cases) comes from the research room
 // (/workspace/qvitrn-editor/research/pki-cases.csv). Each row gives the expected verdict in
 // default mode and in CNSA 2.0 mode. A row passes when the classifier's verdict text equals the
 // CSV text exactly (or, for the one "post-quantum" row, is not replace and starts with it).
@@ -49,8 +49,8 @@ function check(input, expected, cnsa) {
   assert.equal(row.label, expected, `${input} label`);
 }
 
-test("the CSV holds 36 cases", () => {
-  assert.equal(cases.length, 36);
+test("the CSV holds 43 cases", () => {
+  assert.equal(cases.length, 43);
 });
 
 for (const [input, defaultVerdict, cnsaVerdict] of cases) {
