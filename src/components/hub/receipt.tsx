@@ -4,12 +4,14 @@ export function ReceiptCard({
   hashKind = "SHA-384",
   hashLabel,
   logLabel,
+  footer = "The ML-DSA-65 signature covers the signed job only: the tool, the purpose text and the file's SHA-384, not the rest of this receipt. It does not show who holds the key. A sequence is shown only when the topic accepted the write.",
 }: {
   sentence: string;
   lattice: string;
   hashKind?: string;
   hashLabel: string;
   logLabel: string;
+  footer?: string;
 }) {
   const rows = [
     ["Lattice signature", "ML-DSA-65", lattice],
@@ -30,7 +32,7 @@ export function ReceiptCard({
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-xs text-mist">The signature covers the claim and the file hash. It does not claim the hash is already on the log. A sequence is shown only when the topic accepted the write.</p>
+      <p className="mt-3 text-xs text-mist">{footer}</p>
     </section>
   );
 }
