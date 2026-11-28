@@ -62,7 +62,7 @@ function PkiDesk() {
         logs: [log],
       };
       const sentence = log.status === "anchored"
-        ? "This inventory is the receipt. Signed with ML-DSA-65. The hash is on the log. It is an advisory list. It does not attest or certify compliance."
+        ? "This inventory is the receipt. Signed with ML-DSA-65. The hash is on the log. It is an advisory list. It does not prove compliance."
         : sentenceFor([log], 1);
       downloadText("algorithm-inventory.txt", body);
       downloadText("algorithm-inventory.receipt.json", JSON.stringify(packed, null, 2));
@@ -81,7 +81,7 @@ function PkiDesk() {
     <DeskFrame
       kicker="Check our readiness"
       title="Check our readiness"
-      lede="Paste the algorithms you use today. The desk marks each line Keep, Replace, or Review. You can sign the list and write its fingerprint to the test log. This is not an HSM, it does not issue a certificate, and it does not certify compliance."
+      lede="Paste the algorithms you use today. The desk marks each line Keep, Replace, or Review. You can sign the list and write its fingerprint to the test log. This is not an HSM, it does not issue a certificate, and it does not prove compliance."
     >
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Paste the algorithms you use today

@@ -266,6 +266,13 @@ test("pasted key material is not matched on random base64", () => {
 
 // ---- copy rules for desk 1 -----------------------------------------------------------------
 
+// Banned phrases from copy-deck.md (whole words, so "certificate" in a negation is fine).
+const BANNED = [
+  /\bpost-quantum timestamp\b/i, /\btrusted timestamp\b/i, /\bqualified timestamp\b/i,
+  /\blegal proof\b/i, /\bproves when it was created\b/i, /\bgap in the market\b/i,
+  /\bnotarised\b/i, /\bnotarized\b/i, /\bcertified\b/i, /\bcertify\b/i,
+];
+
 test("desk 1 copy never says audit or CERT-In", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (/** @type {string} */ path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -280,11 +287,13 @@ test("desk 1 copy never says audit or CERT-In", async () => {
   for (const [name, text] of sources) {
     assert.doesNotMatch(text, /audit/i, `${name} must not say audit`);
     assert.doesNotMatch(text, /cert-?in/i, `${name} must not mention CERT-In`);
+    for (const phrase of BANNED) assert.doesNotMatch(text, phrase, `${name} must not say ${phrase}`);
   }
   // Every verdict string the classifier prints for the CSV inputs, in both modes.
   const inputs = read("./pki-cases.csv").split("\n").slice(1).map((line) => line.split(",")[0]).join("\n");
   for (const cnsa of [false, true]) {
     assert.doesNotMatch(JSON.stringify(desk.classifyInventory(inputs, { cnsa })), /audit|cert-?in/i);
+    for (const phrase of BANNED) assert.doesNotMatch(JSON.stringify(desk.classifyInventory(inputs, { cnsa })), phrase);
   }
 });
 
@@ -292,7 +301,7 @@ test("desk 1 uses the agreed advisory wording", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (/** @type {string} */ path) => readFileSync(new URL(path, import.meta.url), "utf8");
   const route = read("../../routes/hub.pki.tsx");
-  assert.match(route, /it does not certify compliance\./);
-  assert.match(route, /It is an advisory list\. It does not attest or certify compliance\./);
+  assert.match(route, /it does not prove compliance\./);
+  assert.match(route, /It is an advisory list\. It does not prove compliance\./);
   assert.match(read("../../components/site/site-map.ts"), /It is advisory, not an HSM or a certificate\./);
 });
