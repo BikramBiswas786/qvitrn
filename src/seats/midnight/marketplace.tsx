@@ -19,7 +19,7 @@ import {
   sealTo,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
-import { buildQzip, desktopPassword, fileKeyFor, fileNameFromReading, openingKeyCsv, originalFile } from "@/lib/midnight/qzip.mjs";
+import { buildQzip, desktopPassword, fileKeyFor, fileNameFromReading, keyFromPaper, openingKeyCsv, originalFile, readOpeningCsv } from "@/lib/midnight/qzip.mjs";
 
 type Item = {
   object_id: string;
@@ -114,13 +114,36 @@ function visibleReading(reading: string) {
 }
 
 function pastedSecret(raw: string) {
-  const hex = raw.replace(/\s+/g, "");
-  if (!hex) return { error: "Paste the opening key. Nothing was opened." };
+  const text = raw.trim();
+  if (!text) return { error: "Choose the key CSV, or leave the box empty on the browser that sealed this file." };
+  if (text.includes("opening-key")) {
+    try {
+      const secret = kemSecretFromHex(readOpeningCsv(text).kemSk);
+      if (!secret) return { error: "The CSV opening-key line is not a full ML-KEM-768 key." };
+      return { secret };
+    } catch (cause) {
+      return { error: cause instanceof Error ? cause.message : "That CSV could not be read." };
+    }
+  }
+  const words = text.split(/\s+/);
+  if (words.length === 32 && words.every((word) => /^[a-z]+$/i.test(word))) {
+    try {
+      const secret = kemSecretFromHex(keyFromPaper(text).kemSk);
+      if (!secret) return { error: "Those 32 words did not make an opening key." };
+      return { secret };
+    } catch (cause) {
+      return { error: cause instanceof Error ? cause.message : "Those words are not the paper phrase." };
+    }
+  }
+  const hex = text.replace(/\s+/g, "");
+  if (/^[0-9a-fA-F]{64}$/.test(hex)) {
+    return { error: "That is desktop-password. It does not open this page. Choose the key CSV. The opening-key line is 4800 characters." };
+  }
   if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length % 2 !== 0) {
-    return { error: "That is not the opening key. Paste the opening-key line from the CSV. Do not paste desktop-password." };
+    return { error: "That is not the opening key. Choose the key CSV. Do not paste desktop-password or a piece of the key." };
   }
   if (hex.length !== 4800) {
-    return { error: `This box has ${hex.length} characters. The opening key is 4800 characters. Paste the whole opening-key line from the CSV.` };
+    return { error: `This box has ${hex.length} hex characters. A spreadsheet cuts the key. Choose the key CSV. The opening-key line is 4800 characters.` };
   }
   const secret = kemSecretFromHex(hex);
   if (!secret) return { error: "That is not an ML-KEM-768 opening key." };
@@ -229,6 +252,7 @@ export function MarketplacePage() {
   const [paperKey, setPaperKey] = useState("");
   const [fileLinks, setFileLinks] = useState<Record<string, { zipUrl: string; csvUrl: string; zipName: string; csvName: string; zipSize: number; csvSize: number }>>({});
   const [cardNote, setCardNote] = useState<Record<string, string>>({});
+  const [openedFile, setOpenedFile] = useState<Record<string, { name: string; url: string }>>({});
 
   async function load() {
     const sent = await fetch("/api/midnight/data-nft");
@@ -400,7 +424,7 @@ export function MarketplacePage() {
     }
   }
 
-  async function openHeld(item: Item) {
+  async function openHeld(item: Item, raw?: string) {
     const say = (text: string) => {
       setCardNote((current) => ({ ...current, [item.object_id]: text }));
       setNote(text);
@@ -409,20 +433,32 @@ export function MarketplacePage() {
       say("This browser has no desk for this address. Connect the wallet on this page, then press View again.");
       return;
     }
-    const parsed = pastedSecret(paperKey);
-    if (!parsed.secret) {
-      say(parsed.error || "Paste the opening key.");
+    const typed = String(raw ?? paperKey).trim();
+    let secret = typed ? pastedSecret(typed).secret : undefined;
+    if (typed && !secret) {
+      say(pastedSecret(typed).error || "Choose the key CSV.");
       return;
     }
+    if (!secret) {
+      const owned = fileKeyFor(item.object_id);
+      secret = owned?.kemSk ? kemSecretFromHex(owned.kemSk) || undefined : undefined;
+    }
+    if (!secret) {
+      say("This browser has no key for this NFT. Choose the key CSV. Do not paste part of the opening-key line.");
+      return;
+    }
+    const key = secret;
     const show = (wrap: Wrap) => {
-      const reading = openSeal(wrap, parsed.secret, item.object_id);
+      const reading = openSeal(wrap, key, item.object_id);
       const file = originalFile(reading);
       const text = new TextDecoder().decode(file.bytes);
       const shown = text.includes("\u0000")
         ? `Binary file ${file.name}, ${file.bytes.length} bytes. The key opened it. It is not shown as text.`
         : text;
       setReadings((current) => ({ ...current, [item.object_id]: shown }));
-      say(`Key accepted. ${file.name} is shown on this card. ${file.bytes.length} bytes.`);
+      const url = URL.createObjectURL(new Blob([file.bytes.slice()]));
+      setOpenedFile((current) => ({ ...current, [item.object_id]: { name: file.name, url } }));
+      say(`Opened. ${file.name} is on this card. Save it below if you want the file on this computer. ${file.bytes.length} bytes.`);
     };
     if (item.localOnly && item.localWrap) {
       try {
@@ -751,10 +787,18 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">Press Prepare both files first. No key is needed. The CSV from that step holds the opening key. Paste that key only when you press View.</p>
+                      <p className="text-xs text-mist">On this browser, press View. No paste. On another computer, choose the key CSV. Do not copy the key from a spreadsheet. A spreadsheet cuts it, and the box then looks short.</p>
                       <label className="text-xs text-mist">
-                        Opening key · {paperKey.length} / 4800
-                        <textarea className="mt-1 h-28 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value.replace(/\s+/g, ""))} placeholder="Paste the opening-key line from the CSV" />
+                        Key CSV, the whole CSV text, the 32 passphrase words, or the opening-key line
+                        <textarea className="mt-1 h-28 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value)} placeholder="Leave empty on this browser" />
+                      </label>
+                      <label className="text-xs text-mist">
+                        Choose the key CSV
+                        <input className="mt-1 block text-xs" type="file" accept=".csv,text/csv" onChange={(event) => {
+                          const picked = event.target.files?.[0];
+                          if (!picked) return;
+                          void picked.text().then((raw) => { setPaperKey(""); void openHeld(item, raw); });
+                        }} />
                       </label>
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] disabled:opacity-40" disabled={busy} onClick={() => void openHeld(item)}>
                         View this NFT
@@ -763,7 +807,11 @@ export function MarketplacePage() {
                         Prepare both files
                       </button>
                       {cardNote[item.object_id] ? <p className="border border-[#e85d04] p-2 text-xs text-[#ffb072]">{cardNote[item.object_id]}</p> : null}
-                      {reading ? <pre className="max-h-80 overflow-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
+                      {openedFile[item.object_id] ? (
+                        <a className="min-h-11 rounded-md border border-[#e85d04] px-3 py-2 text-center font-mono text-xs text-[#ffb072] underline" href={openedFile[item.object_id].url} download={openedFile[item.object_id].name}>
+                          Save {openedFile[item.object_id].name} to this computer
+                        </a>
+                      ) : null}
                       {fileLinks[item.object_id] ? (
                         <>
                           <a className="min-h-11 rounded-md border border-line px-3 py-2 text-center font-mono text-xs text-[#ffb072] underline" href={fileLinks[item.object_id].zipUrl} download={fileLinks[item.object_id].zipName}>
@@ -774,6 +822,7 @@ export function MarketplacePage() {
                           </a>
                         </>
                       ) : null}
+                      <p className="text-xs text-mist">A normal unzip does not show the document. View, or choose the key CSV, then Save the file. The zip stays sealed.</p>
                       <p className="text-xs text-mist">List a price. The seal stays on this browser. The server does not get a key.</p>
                       {item.buyer_kem && item.possession === "locked" && item.possessor === desk?.deskId ? (
                         <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void release(item)}>

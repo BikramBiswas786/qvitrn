@@ -294,6 +294,14 @@ export function DataNftPage() {
       detail: String(body.detail || ""),
     };
     if (!body.ok) {
+      if (String(body.detail || "").includes("already held")) {
+        setPending(null);
+        clearPending();
+        chain.detail = "Already held. Open this object id on the marketplace. Choose the key CSV there. Do not paste part of the key.";
+        setReceipt(chain);
+        setNote(`Already held. Object id ${chain.objectId}. Open the marketplace on this browser, or choose the key CSV. The object id is the objectId line in the downloaded JSON. The 32 words are the passphrase line in the key CSV.`);
+        return;
+      }
       setNote(String(body.detail || "The hold was refused. The payment may still be on Preview. The sealed file is on this device."));
       setReceipt(chain);
       return;
@@ -340,6 +348,11 @@ export function DataNftPage() {
       const plain = new Uint8Array(await file.arrayBuffer());
       if (plain.length < 1) throw new Error("The file is empty.");
       if (plain.length > MAX_BYTES) throw new Error(`This mint seals up to ${MAX_BYTES} bytes. This file is ${plain.length} bytes. It was not sent.`);
+      const head = new TextDecoder().decode(plain.slice(0, 800));
+      if (head.includes("opening-key,") || head.startsWith("field,value")) {
+        setNote("That file is a key CSV, not the document. Choose the original file. The key CSV only opens an NFT that already exists.");
+        return;
+      }
       const found = sensitiveHints(plain);
       setHints(found);
       if (found.length > 0 && !ack) {
@@ -446,6 +459,11 @@ export function DataNftPage() {
         <button type="button" className="mt-4 min-h-11 rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void mint()}>
           {busy ? "Waiting for the wallet…" : pending ? "Find the receipt" : "Seal and sign a shielded receipt"}
         </button>
+        {pending ? (
+          <button type="button" className="mt-2 min-h-11 rounded-md border border-line px-3 py-2 font-mono text-xs text-mist" onClick={() => { clearPending(); setPending(null); setNote("The unfinished seal was cleared. Choose the document, not a key CSV, then seal again."); }}>
+            Seal a different file
+          </button>
+        ) : null}
       </section>
 
       <p className="text-sm leading-relaxed text-foam" data-testid="data-nft-note">{note}</p>
@@ -486,9 +504,11 @@ export function DataNftPage() {
       ) : null}
       <section className="border border-line p-4">
         <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Restore from paper</p>
-        <p className="mt-2 text-sm text-mist">Type the object id from the on-chain record and the 32 words from the paper. Nothing is uploaded.</p>
-        <input className="mt-3 w-full border border-line bg-[#0d1513] px-3 py-2 font-mono text-xs text-foam" placeholder="Object id" value={paperObject} onChange={(event) => setPaperObject(event.target.value.trim())} />
-        <textarea className="mt-2 h-24 w-full border border-line bg-[#0d1513] p-2 font-mono text-xs text-foam" placeholder="32 words, in order" value={paperPhrase} onChange={(event) => setPaperPhrase(event.target.value)} />
+        <p className="mt-2 text-sm text-mist">Two fields. Nothing is uploaded.</p>
+        <p className="mt-2 text-sm text-mist">Object id: the objectId line in the downloaded JSON. It is 32 hex characters. It is not the transaction hash and not the owner address.</p>
+        <p className="mt-1 text-sm text-mist">32 words: the passphrase line in the key CSV, in order. Not the opening-key line. Not desktop-password.</p>
+        <input className="mt-3 w-full border border-line bg-[#0d1513] px-3 py-2 font-mono text-xs text-foam" placeholder="Object id from the JSON objectId line" value={paperObject} onChange={(event) => setPaperObject(event.target.value.trim())} />
+        <textarea className="mt-2 h-24 w-full border border-line bg-[#0d1513] p-2 font-mono text-xs text-foam" placeholder="32 words from the passphrase line" value={paperPhrase} onChange={(event) => setPaperPhrase(event.target.value)} />
         <button type="button" className="mt-2 min-h-11 rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]" onClick={() => {
           try {
             const restored = keyFromPaper(paperPhrase);
@@ -502,7 +522,7 @@ export function DataNftPage() {
       </section>
       <section className="border border-line p-4">
         <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Restore a key CSV</p>
-        <p className="mt-2 text-sm text-mist">If this browser was cleared, choose the CSV. The words and the opening key stay on this device. They are not uploaded.</p>
+        <p className="mt-2 text-sm text-mist">Or choose the key CSV. Do not copy the key out of a spreadsheet. A spreadsheet cuts it, and the page then says the key is short. The file stays on this device.</p>
         <input className="mt-3 block text-sm text-foam" type="file" accept=".csv,text/csv" onChange={(event) => {
           const picked = event.target.files?.[0];
           if (!picked) return;
