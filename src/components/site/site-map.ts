@@ -20,7 +20,7 @@ export type Entry = {
 export type Section = { title: string; blurb: string; items: Entry[] };
 
 export const HUB: Entry[] = [
-  { to: "/hub/pki", name: "Bank, defense, hospital", line: "Paste the algorithms you use today. The list is the same free receipt. No HSM, no certificate.", price: "Free", guide: "hub-pki", badge: "Free" },
+  { to: "/hub/pki", name: "Check our readiness", line: "Paste the algorithms you use today. The list can be signed and recorded on the test log. It is advisory, not an HSM or a certificate.", price: "Free", guide: "hub-pki", badge: "Free" },
   { to: "/hub/room", name: "Two-key release", line: "Two-key release record. Both fingerprints go on the Hedera testnet topic.", price: "Free", guide: "hub-room", badge: "Free" },
   { to: "/hub/counsel", name: "Inventor, journalist, lawyer", line: "What are you proving, then the file. ML-DSA over the claim. The hash is written to the topic. No wallet.", price: "Free", guide: "hub-counsel", badge: "Free" },
   { to: "/hub/evidence", name: "Evidence desk", line: "Drop the receipt, then the file. One verdict: signature matches and the hash is on the log.", price: "Free", guide: "hub-evidence", badge: "Free" },
