@@ -7,6 +7,8 @@ const KEEP_SYMMETRIC_NOTE = "Symmetric. Keep the 256-bit size.";
 const BROKEN_NOTE = "Already broken or disallowed. Not a quantum issue. Replace it now.";
 const CLASSICAL_NEXT = "ML-KEM-768 for keys, ML-DSA-65 for signatures";
 const CLASSICAL_NEXT_CNSA = "ML-KEM-1024 for keys, ML-DSA-87 for signatures";
+const SIG_NEXT = "ML-DSA-65";
+const SIG_NEXT_CNSA = "ML-DSA-87";
 const FN_DSA_LABEL = "post-quantum, not yet standardized (FIPS 206 draft)";
 const CLASSICAL_LABEL = "replace (deprecated after 2030; disallowed after 2035)";
 const CNSA_SHA_LABEL = "review (CNSA requires SHA-384/512; LMS SHA-256/192 exception)";
@@ -51,6 +53,24 @@ function verdict(kind, next, note, label = kind, ref) {
 /** @param {boolean} cnsa */
 function classical(cnsa) {
   return verdict("replace", cnsa ? CLASSICAL_NEXT_CNSA : CLASSICAL_NEXT, IR8547_NOTE, cnsa ? "replace" : CLASSICAL_LABEL, IR8547_URL);
+}
+
+/** Signature-only classical algorithms point at ML-DSA, not a KEM.
+ * @param {boolean} cnsa
+ */
+function classicalSignature(cnsa) {
+  return verdict("replace", cnsa ? SIG_NEXT_CNSA : SIG_NEXT, IR8547_NOTE, cnsa ? "replace" : CLASSICAL_LABEL, IR8547_URL);
+}
+
+/** @param {string} name */
+function isSignatureOnlyName(name) {
+  return /^(?:DSA(?:-\d+)?|ECDSA|EdDSA|Ed25519|Ed448|RSA-PSS(?:-\d+)?)$/i.test(name);
+}
+
+/** @param {string} name */
+function isKeyEstablishmentName(name) {
+  if (/^RSA-PSS(?:-\d+)?$/i.test(name)) return false;
+  return /^(?:ECDH|X25519|X448|DH(?:-\d+)?|RSA(?:-\d+)?|ML-KEM(?:-\d+)?|KYBER|hybrid key exchange)$/i.test(name);
 }
 
 /** @param {boolean} cnsa @param {string | undefined} size */
@@ -204,14 +224,24 @@ const DETECTORS = [
       verdict: verdict("review", "HQC once its standard is final", "Post-quantum key establishment, not yet standardized. Check again when the standard is final.", "post-quantum, not yet standardized"),
     }),
   },
-  { re: new RegExp(`${B}ec ?dsa${E}`, "g"), make: (_m, cnsa) => ({ name: "ECDSA", verdict: classical(cnsa) }) },
-  { re: new RegExp(`${B}ed ?dsa${E}`, "g"), make: (_m, cnsa) => ({ name: "EdDSA", verdict: classical(cnsa) }) },
-  { re: new RegExp(`${B}ed ?(25519|448)${E}`, "g"), make: (m, cnsa) => ({ name: `Ed${m[1]}`, verdict: classical(cnsa) }) },
+  { re: new RegExp(`${B}ec ?dsa${E}`, "g"), make: (_m, cnsa) => ({ name: "ECDSA", verdict: classicalSignature(cnsa) }) },
+  { re: new RegExp(`${B}ed ?dsa${E}`, "g"), make: (_m, cnsa) => ({ name: "EdDSA", verdict: classicalSignature(cnsa) }) },
+  { re: new RegExp(`${B}ed ?(25519|448)${E}`, "g"), make: (m, cnsa) => ({ name: `Ed${m[1]}`, verdict: classicalSignature(cnsa) }) },
   { re: new RegExp(`${B}ec ?dhe?${E}`, "g"), make: (_m, cnsa) => ({ name: "ECDH", verdict: classical(cnsa) }) },
   { re: new RegExp(`${B}x ?(25519|448)${E}`, "g"), make: (m, cnsa) => ({ name: `X${m[1]}`, verdict: classical(cnsa) }) },
   {
     re: new RegExp(`${B}(?:curve ?25519|secp ?\\d{3} ?[rk] ?1|prime ?256 ?v ?1|brainpool[a-z0-9]*|(?:nist ?)?p ?(?:256|384|521)|ecies|ecc|elliptic curve)${E}`, "g"),
     make: (m, cnsa) => ({ name: m[0].trim().toUpperCase().replace(/ /g, "-"), verdict: classical(cnsa) }),
+  },
+  {
+    re: new RegExp(`${B}rsa ?pss(?: ?(\\d{3,5}))?${E}`, "g"),
+    make: (m, cnsa) => {
+      const name = m[1] ? `RSA-PSS-${m[1]}` : "RSA-PSS";
+      if (m[1] && Number(m[1]) < 2048) {
+        return { name, verdict: verdict("replace", cnsa ? SIG_NEXT_CNSA : SIG_NEXT, BELOW_MINIMUM_NOTE, cnsa ? "replace" : "replace (below the 112-bit minimum)") };
+      }
+      return { name, verdict: classicalSignature(cnsa) };
+    },
   },
   {
     re: new RegExp(`${B}rsa[a-z]*(?: ?(\\d{3,5}))?(?![0-9])`, "g"),
@@ -225,7 +255,7 @@ const DETECTORS = [
     re: new RegExp(`${B}dsa(?: ?(\\d{3,5}))?${E}`, "g"),
     make: (m, cnsa) => {
       const name = m[1] ? `DSA-${m[1]}` : "DSA";
-      return { name, verdict: verdict("replace", cnsa ? CLASSICAL_NEXT_CNSA : CLASSICAL_NEXT, DSA_NOTE, cnsa ? "replace" : DSA_LABEL) };
+      return { name, verdict: verdict("replace", cnsa ? SIG_NEXT_CNSA : SIG_NEXT, DSA_NOTE, cnsa ? "replace" : DSA_LABEL) };
     },
   },
   {
@@ -353,7 +383,7 @@ function dedupeNext(parts) {
 }
 
 /**
- * @typedef {{ pos: number, name: string, verdict: Verdict }} Hit
+ * @typedef {{ pos: number, end: number, name: string, verdict: Verdict }} Hit
  * @param {string} text
  * @param {boolean} cnsa
  * @returns {{ hits: Hit[], excluded: Hit[] }}
@@ -369,7 +399,7 @@ function findAlgorithms(text, cnsa) {
     work = work.replace(detector.re, (...args) => {
       const offset = /** @type {number} */ (args.find((arg) => typeof arg === "number"));
       const groups = args.slice(0, args.indexOf(offset)).map((arg) => (arg === undefined ? undefined : String(arg)));
-      const hit = { pos: offset, ...detector.make(/** @type {string[]} */ (groups), cnsa) };
+      const hit = { pos: offset, end: offset + String(args[0]).length, ...detector.make(/** @type {string[]} */ (groups), cnsa) };
       (isNegated(normalised, offset) ? excluded : hits).push(hit);
       return " ".repeat(String(args[0]).length);
     });
@@ -377,6 +407,22 @@ function findAlgorithms(text, cnsa) {
   hits.sort((a, b) => a.pos - b.pos);
   excluded.sort((a, b) => a.pos - b.pos);
   return { hits, excluded };
+}
+
+/**
+ * True when a negation (not, no longer, disabled, removed, unused) follows a counted token,
+ * and is not a leading "not RSA" exclusion of a later token.
+ * @param {string} normalised
+ * @param {number} end
+ * @param {Hit[]} excluded
+ */
+function hasTrailingNegation(normalised, end, excluded) {
+  const after = normalised.slice(end);
+  const match = /^(?: (?:is|was|are|were))* (?:no longer|not|disabled|removed|unused)\b/.exec(after);
+  if (!match) return false;
+  const restStart = end + match[0].length;
+  if (excluded.some((hit) => hit.pos >= end && hit.pos <= restStart + 1)) return false;
+  return true;
 }
 
 /**
@@ -427,12 +473,21 @@ export function classifyLine(raw, opts = {}) {
   }
   if (worst.kind === "keep" && excluded.length > 0) label = "keep (negated token ignored)";
   if (excludedNote) note = note ? `${note} ${excludedNote}` : excludedNote;
+  if (hits.some((hit) => hasTrailingNegation(normalised, hit.end, excluded))) {
+    const caution = "Read literally; check the wording.";
+    if (!note.includes(caution)) note = note ? `${note} ${caution}` : caution;
+  }
+  const signatureOnlyLine = hits.some((hit) => isSignatureOnlyName(hit.name)) && !hits.some((hit) => isKeyEstablishmentName(hit.name));
+  const nextParts = pool.map((hit) => {
+    if (signatureOnlyLine && /ML-KEM/.test(hit.verdict.next)) return cnsa ? SIG_NEXT_CNSA : SIG_NEXT;
+    return hit.verdict.next;
+  });
   /** @type {Row} */
   const row = {
     item,
     kind: worst.kind,
     label,
-    next: dedupeNext(pool.map((hit) => hit.verdict.next)),
+    next: dedupeNext(nextParts),
     note,
     found: hits.map((hit) => ({ name: hit.name, kind: hit.verdict.kind, label: hit.verdict.label })),
     ...modeField,

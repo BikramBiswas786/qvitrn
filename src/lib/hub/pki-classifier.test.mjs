@@ -180,6 +180,35 @@ test("DSA of any size is replace under FIPS 186-5, not the 2030 deprecation", ()
   }
 });
 
+test("DSA and other signature-only algorithms suggest ML-DSA, not a KEM", () => {
+  for (const name of ["DSA", "DSA-1024", "DSA-2048", "DSA-3072", "ECDSA", "ECDSA P-256", "EdDSA", "Ed25519", "Ed448", "RSA-PSS", "RSA-PSS-2048"]) {
+    const row = one(name);
+    assert.equal(row.next, "ML-DSA-65", name);
+    assert.doesNotMatch(row.next, /ML-KEM/, name);
+    const cnsa = one(name, CNSA);
+    assert.equal(cnsa.next, "ML-DSA-87", `${name} in CNSA mode`);
+    assert.doesNotMatch(cnsa.next, /ML-KEM/, `${name} in CNSA mode`);
+  }
+  assert.match(one("RSA-2048").next, /ML-KEM-768/);
+  assert.match(one("RSA-2048").next, /ML-DSA-65/);
+  assert.match(one("ECDH P-256").next, /ML-KEM/);
+});
+
+test("a trailing negation keeps the token and asks the reader to check the wording", () => {
+  for (const line of ["RSA-2048 is not used", "RSA not used", "RSA disabled", "RSA no longer used", "RSA-2048 removed", "RSA unused"]) {
+    const row = one(line);
+    assert.equal(row.kind, "replace", line);
+    assert.match(row.note, /Read literally; check the wording\./, line);
+  }
+  const excluded = one("ML-KEM-1024 (no RSA)");
+  assert.equal(excluded.kind, "keep");
+  assert.doesNotMatch(excluded.note, /Read literally; check the wording/);
+  assert.match(excluded.note, /RSA was read as excluded/);
+  const leading = one("ML-KEM-1024 not RSA");
+  assert.equal(leading.kind, "keep");
+  assert.doesNotMatch(leading.note, /Read literally; check the wording/);
+});
+
 test("negated tokens are not counted for the verdict", () => {
   const a = one("ML-KEM-1024 (no RSA)");
   assert.equal(a.kind, "keep");
