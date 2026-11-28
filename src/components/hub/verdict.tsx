@@ -9,6 +9,15 @@ const TONE_CLASS: Record<Verdict["tone"], string> = {
   pending: "border-sky-400",
 };
 
+// Visible ring when the verdict takes focus after a check (WCAG 2.4.7).
+const FOCUS_CLASS: Record<Verdict["tone"], string> = {
+  idle: "focus:outline-foam",
+  pass: "focus:outline-emerald-500",
+  amber: "focus:outline-amber-400",
+  fail: "focus:outline-red-500",
+  pending: "focus:outline-sky-400",
+};
+
 function Icon({ tone }: { tone: Verdict["tone"] }) {
   if (tone === "idle") return null;
   const path =
@@ -42,7 +51,7 @@ export const EvidenceVerdict = forwardRef<HTMLDivElement, { verdict: Verdict; on
     const proof = verdict.proof;
     return (
       <section className={`border-2 p-4 ${TONE_CLASS[verdict.tone]}`} aria-label="Verdict">
-        <div ref={ref} id="hub-verdict" role="status" aria-live="polite" tabIndex={-1} className="flex flex-col gap-2 outline-none">
+        <div ref={ref} id="hub-verdict" role="status" aria-live="polite" tabIndex={-1} className={`flex flex-col gap-2 outline-none focus:outline-2 focus:outline-offset-4 focus:outline-solid ${FOCUS_CLASS[verdict.tone]}`}>
           <p className="flex items-center gap-2 font-mono text-sm uppercase tracking-wide">
             <Icon tone={verdict.tone} />
             <span>{verdict.label}</span>
