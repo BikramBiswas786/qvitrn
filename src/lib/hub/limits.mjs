@@ -34,12 +34,13 @@ export function hubClientIp(request) {
 
 /**
  * A hub write is a hub-tool job paid by the shared operator account.
- * @param {any} job
+ * @param {unknown} job
  * @param {string} operatorId
  */
 export function isHubJob(job, operatorId) {
   if (!job || typeof job !== "object") return false;
-  return HUB_TOOLS.includes(job.tool) && job.payeeAccountId === operatorId;
+  const row = /** @type {{ tool?: string, payeeAccountId?: string }} */ (job);
+  return HUB_TOOLS.includes(String(row.tool)) && row.payeeAccountId === operatorId;
 }
 
 /**

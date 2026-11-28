@@ -33,12 +33,12 @@ export function fileTooLarge(size) {
 export const FILE_TOO_LARGE = `That file is over ${HUB_CAPS.fileBytes / (1024 * 1024)} MB. This page hashes the whole file in your browser, so it refuses larger ones.`;
 
 /**
- * @param {any} data
+ * @param {unknown} data
  * @returns {string | null} an error, or null when the envelope is within bounds
  */
 export function checkEnvelope(data) {
   if (!data || typeof data !== "object") return "Missing envelope.";
-  const { publicKeyHex, signatureHex, payerSignatureHex, job } = data;
+  const { publicKeyHex, signatureHex, payerSignatureHex, job } = /** @type {Record<string, unknown>} */ (data);
   if (typeof publicKeyHex === "string" && publicKeyHex.length > HUB_CAPS.hexChars) return "The public key is too long.";
   if (typeof signatureHex === "string" && signatureHex.length > HUB_CAPS.hexChars) return "The signature is too long.";
   if (typeof payerSignatureHex === "string" && payerSignatureHex.length > HUB_CAPS.payerHexChars) return "The payment signature is too long.";
