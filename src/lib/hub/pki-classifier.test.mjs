@@ -4,11 +4,10 @@ import * as desk from "./desk.mjs";
 
 // Regression set for the PKI desk classifier (P0 item 3).
 // Cases 1-11 are the ones reproduced in the tech audit against main 4d39887.
-// CNSA 2.0 mode is behind the PKI_CNSA_MODE flag, which is off by default, so the CNSA
-// cases below force the flag on through the options argument.
+// CNSA 2.0 mode is a normal toggle (the cnsa option). Default mode is what you get without it.
 
 const DEFAULT = {};
-const CNSA = { cnsa: true, cnsaFlag: true };
+const CNSA = { cnsa: true };
 const IR_TEXT = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547, Oct 2026)";
 
 /** @param {string} line @param {import("./desk.mjs").ClassifyOptions} [opts] */
@@ -35,9 +34,12 @@ test("audit 3: TLS_ECDHE_RSA_WITH_AES256_GCM_SHA384 is replace, not keep", () =>
   assert.equal(one("TLS_ECDHE_RSA_WITH_AES256_GCM_SHA384").kind, "replace");
 });
 
-test("audit 4: AES-128 beside ML-KEM-768 is not silently keep", () => {
+test("audit 4: AES-128 beside ML-KEM-768 is read, and CNSA mode flags it", () => {
+  // pki-cases.csv: NIST IR 8547 Table 6 does not deprecate AES-128, so default mode keeps it.
   const row = one("AES-128 with ML-KEM-768");
-  assert.equal(row.kind, "review");
+  assert.equal(row.kind, "keep");
+  assert.deepEqual(row.found.map((hit) => hit.name), ["AES-128", "ML-KEM-768"]);
+  assert.equal(one("AES-128 with ML-KEM-768", CNSA).kind, "review");
 });
 
 test("audit 5: SHA-1 on RSA-2048 certificates keeps the RSA finding", () => {
@@ -50,14 +52,14 @@ test("audit 5: SHA-1 on RSA-2048 certificates keeps the RSA finding", () => {
 test("audit 6: FN-DSA is a post-quantum signature and is never replace", () => {
   const row = one("FN-DSA");
   assert.notEqual(row.kind, "replace");
-  assert.equal(verdict(row), "PQ, not yet standardized (FIPS 206 draft)");
+  assert.equal(verdict(row), "post-quantum, not yet standardized (FIPS 206 draft)");
 });
 
 test("audit 7: Falcon gets the same label as FN-DSA", () => {
   for (const name of ["Falcon", "Falcon-512", "Falcon-1024"]) {
     const row = one(name);
     assert.notEqual(row.kind, "replace", name);
-    assert.equal(verdict(row), "PQ, not yet standardized (FIPS 206 draft)", name);
+    assert.equal(verdict(row), "post-quantum, not yet standardized (FIPS 206 draft)", name);
   }
 });
 
@@ -128,7 +130,8 @@ test("worst token wins in TLS suites with any classical-only key exchange or sig
 
 test("worst token wins on mixed lines", () => {
   assert.equal(one("ML-KEM-768 and AES-256 and SHA-1").kind, "replace");
-  assert.equal(one("ML-KEM-768 and AES-128").kind, "review");
+  assert.equal(one("ML-KEM-768 and AES-128", CNSA).kind, "review");
+  assert.equal(one("ML-KEM-768 and SHA").kind, "review");
   assert.equal(one("ML-KEM-768 and AES-256-GCM").kind, "keep");
 });
 
@@ -143,16 +146,19 @@ test("RSA, ECDSA, EdDSA and ECDH rows use the IR 8547 text and link", () => {
 
 test("existing classic cases still hold", () => {
   for (const name of ["DH-2048", "DSA", "SHA-1", "MD5"]) assert.equal(one(name).kind, "replace", name);
-  assert.equal(one("AES-128-GCM").kind, "review");
+  assert.equal(one("AES-128-GCM").kind, "keep");
   assert.equal(one("AES-256-GCM").kind, "keep");
   assert.equal(one("ML-KEM-768").kind, "keep");
   assert.equal(one("ML-DSA-65").kind, "keep");
   assert.equal(one("some unknown thing").kind, "review");
 });
 
-test("a CNSA request is ignored while the flag is off", () => {
-  const row = one("ML-KEM-768", { cnsa: true, cnsaFlag: false });
-  assert.equal(row.kind, "keep");
+test("default mode is the default, and CNSA mode is an explicit choice", () => {
+  assert.equal(one("ML-KEM-768").kind, "keep");
+  assert.equal(one("ML-KEM-768", { cnsa: false }).kind, "keep");
+  assert.equal(one("ML-KEM-768", { cnsa: true }).kind, "review");
+  assert.equal(one("ML-KEM-768").mode, undefined);
+  assert.equal(one("ML-KEM-768", CNSA).mode, "cnsa-2.0");
 });
 
 // ---- CNSA 2.0 mode (flag forced on) ---------------------------------------------------------
@@ -161,6 +167,10 @@ test("CNSA mode: the larger parameter sizes are keep", () => {
   for (const name of ["ML-KEM-1024", "ML-DSA-87", "AES-256", "AES-256-GCM", "SHA-384", "SHA-512"]) {
     assert.equal(one(name, CNSA).kind, "keep", name);
   }
+});
+
+test("CNSA mode: LMS SHA-256/192 is the recommended set", () => {
+  assert.equal(verdict(one("LMS SHA-256/192", CNSA)), "keep (firmware/software signing only; recommended set)");
 });
 
 test("CNSA mode: the smaller sizes are review (not broken)", () => {
@@ -174,7 +184,7 @@ test("CNSA mode: the smaller sizes are review (not broken)", () => {
 test("CNSA mode: SLH-DSA is 'replace (not approved in NSS)'", () => {
   const row = one("SLH-DSA", CNSA);
   assert.equal(row.kind, "replace");
-  assert.equal(verdict(row), "replace (not approved in NSS)");
+  assert.equal(verdict(row), "replace (not approved for any use in NSS)");
 });
 
 test("CNSA mode: LMS and XMSS are 'keep (firmware/software signing only)'", () => {
@@ -183,6 +193,18 @@ test("CNSA mode: LMS and XMSS are 'keep (firmware/software signing only)'", () =
     assert.equal(row.kind, "keep", name);
     assert.equal(verdict(row), "keep (firmware/software signing only)", name);
   }
+});
+
+test("CNSA mode: FN-DSA is replace (NSA does not plan to add it); default mode never replaces it", () => {
+  const row = one("FN-DSA", CNSA);
+  assert.equal(row.kind, "replace");
+  assert.equal(verdict(row), "replace (NSA does not plan to add FN-DSA)");
+  assert.notEqual(one("Falcon-512").kind, "replace");
+});
+
+test("HashML-DSA is keep in default mode and review in CNSA mode", () => {
+  assert.equal(one("HashML-DSA-87").kind, "keep");
+  assert.equal(verdict(one("HashML-DSA-87", CNSA)), "review (not allowed in CNSA 2.0 at present)");
 });
 
 test("CNSA mode: HSS and XMSS^MT are replace (multi-tree)", () => {
@@ -240,4 +262,37 @@ test("pasted key material is not matched on random base64", () => {
   const b64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA/des/dh/rc4/MIIBIjANBgkqhkiG9w0B";
   const rows = desk.classifyInventory(b64);
   assert.equal(rows[0].kind, "review");
+});
+
+// ---- copy rules for desk 1 -----------------------------------------------------------------
+
+test("desk 1 copy never says audit or CERT-In", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (/** @type {string} */ path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const siteMap = read("../../components/site/site-map.ts");
+  const tile = /\{ to: "\/hub\/pki"[^\n]*/.exec(siteMap)?.[0] ?? "";
+  assert.ok(tile.length > 0, "the desk 1 tile is in site-map.ts");
+  const sources = /** @type {[string, string][]} */ ([
+    ["hub.pki.tsx", read("../../routes/hub.pki.tsx")],
+    ["desk.mjs", read("./desk.mjs")],
+    ["desk 1 tile", tile],
+  ]);
+  for (const [name, text] of sources) {
+    assert.doesNotMatch(text, /audit/i, `${name} must not say audit`);
+    assert.doesNotMatch(text, /cert-?in/i, `${name} must not mention CERT-In`);
+  }
+  // Every verdict string the classifier prints for the CSV inputs, in both modes.
+  const inputs = read("./pki-cases.csv").split("\n").slice(1).map((line) => line.split(",")[0]).join("\n");
+  for (const cnsa of [false, true]) {
+    assert.doesNotMatch(JSON.stringify(desk.classifyInventory(inputs, { cnsa })), /audit|cert-?in/i);
+  }
+});
+
+test("desk 1 uses the agreed advisory wording", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (/** @type {string} */ path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const route = read("../../routes/hub.pki.tsx");
+  assert.match(route, /it does not certify compliance\./);
+  assert.match(route, /It is an advisory list\. It does not attest or certify compliance\./);
+  assert.match(read("../../components/site/site-map.ts"), /It is advisory, not an HSM or a certificate\./);
 });

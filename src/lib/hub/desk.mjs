@@ -3,10 +3,13 @@
 export const IR8547_URL = "https://doi.org/10.6028/NIST.IR.8547";
 const IR8547_NOTE = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547, Oct 2026).";
 const BELOW_MINIMUM_NOTE = "Already below the 112-bit minimum. Replace it now.";
+const KEEP_SYMMETRIC_NOTE = "Symmetric. Keep the 256-bit size.";
 const BROKEN_NOTE = "Already broken or disallowed. Not a quantum issue. Replace it now.";
 const CLASSICAL_NEXT = "ML-KEM-768 for keys, ML-DSA-65 for signatures";
 const CLASSICAL_NEXT_CNSA = "ML-KEM-1024 for keys, ML-DSA-87 for signatures";
-const FN_DSA_LABEL = "PQ, not yet standardized (FIPS 206 draft)";
+const FN_DSA_LABEL = "post-quantum, not yet standardized (FIPS 206 draft)";
+const CLASSICAL_LABEL = "replace (deprecated after 2030; disallowed after 2035)";
+const CNSA_SHA_LABEL = "review (CNSA requires SHA-384/512; LMS SHA-256/192 exception)";
 
 /** Most lines one list may hold. Larger lists are refused, never cut short. */
 export const MAX_INVENTORY_LINES = 2000;
@@ -14,23 +17,11 @@ export const MAX_INVENTORY_LINES = 2000;
 const MAX_LINE_CHARS = 20000;
 
 /**
- * CNSA 2.0 mode is off unless the build sets VITE_PKI_CNSA_MODE=1 (or a node process sets
- * PKI_CNSA_MODE=1). Its source, the NSA CNSA 2.0 FAQ, is still being checked, so the mode
- * stays hidden until that is done.
- */
-function readFlag() {
-  const fromVite = import.meta.env?.VITE_PKI_CNSA_MODE;
-  const fromNode = typeof process !== "undefined" ? process.env?.PKI_CNSA_MODE : undefined;
-  return /^(1|true|on)$/i.test(String(fromVite ?? fromNode ?? ""));
-}
-export const PKI_CNSA_MODE = readFlag();
-
-/**
  * @typedef {"keep" | "review" | "replace"} Kind
  * @typedef {{ kind: Kind, label: string, next: string, note: string, ref?: string }} Verdict
  * @typedef {{ name: string, kind: Kind, label: string }} Found
  * @typedef {{ item: string, kind: Kind, label: string, next: string, note: string, found: Found[], ref?: string, mode?: string }} Row
- * @typedef {{ cnsa?: boolean, cnsaFlag?: boolean }} ClassifyOptions
+ * @typedef {{ cnsa?: boolean }} ClassifyOptions
  * @typedef {{ re: RegExp, make: (m: string[], cnsa: boolean) => { name: string, verdict: Verdict } }} Detector
  */
 
@@ -50,12 +41,12 @@ function verdict(kind, next, note, label = kind, ref) {
 
 /** @param {boolean} cnsa */
 function classical(cnsa) {
-  return verdict("replace", cnsa ? CLASSICAL_NEXT_CNSA : CLASSICAL_NEXT, IR8547_NOTE, "replace", IR8547_URL);
+  return verdict("replace", cnsa ? CLASSICAL_NEXT_CNSA : CLASSICAL_NEXT, IR8547_NOTE, cnsa ? "replace" : CLASSICAL_LABEL, IR8547_URL);
 }
 
 /** @param {boolean} cnsa @param {string | undefined} size */
 function belowMinimumOr(cnsa, size) {
-  if (size && Number(size) < 2048) return verdict("replace", cnsa ? CLASSICAL_NEXT_CNSA : CLASSICAL_NEXT, BELOW_MINIMUM_NOTE);
+  if (size && Number(size) < 2048) return verdict("replace", cnsa ? CLASSICAL_NEXT_CNSA : CLASSICAL_NEXT, BELOW_MINIMUM_NOTE, cnsa ? "replace" : "replace (below the 112-bit minimum)");
   return classical(cnsa);
 }
 
@@ -64,7 +55,7 @@ const E = "(?![a-z0-9])";
 const CLASSICAL_KEX = "x ?25519|x ?448|curve ?25519|secp ?256 ?r ?1|secp ?384 ?r ?1|nist ?p ?256|nist ?p ?384|p ?256|p ?384|ec ?dhe?";
 const KEM_NAME = "ml ?kem(?: ?(?:512|768|1024))?|kyber(?: ?(?:512|768|1024))?(?: ?draft ?\\d+)?";
 const HYBRID_GLUE = "(?: ?(?:plus|and|with|hybrid))*";
-const HASH_NOTE = "Hash. A quantum search does not remove it.";
+const HASH_NOTE = "Hash. Keep it.";
 const SHA_NEXT = "SHA-384 or SHA-512";
 
 /**
@@ -76,19 +67,23 @@ const SHA_NEXT = "SHA-384 or SHA-512";
 const DETECTORS = [
   {
     re: new RegExp(`${B}(?:(?:${CLASSICAL_KEX})${HYBRID_GLUE} ?(?:${KEM_NAME})|(?:${KEM_NAME})${HYBRID_GLUE} ?(?:${CLASSICAL_KEX}))${E}`, "g"),
-    make: (m, cnsa) => ({
-      name: "hybrid key exchange",
-      verdict: cnsa
-        ? verdict("review", "ML-KEM-1024", "Not broken. CNSA 2.0 asks for ML-KEM-1024 on its own, not a hybrid.")
-        : verdict("keep", "Keep the hybrid", "Hybrid of a classical and a post-quantum key exchange. Keep it.", "keep (hybrid)"),
-    }),
+    make: (m, cnsa) => {
+      const size = /(?:kem|kyber) ?(512|768|1024)/.exec(m[0])?.[1];
+      const small = size && size !== "1024" ? `ML-KEM-${size} below CNSA; ` : "";
+      return {
+        name: "hybrid key exchange",
+        verdict: cnsa
+          ? verdict("review", "ML-KEM-1024", "Not broken. CNSA 2.0 asks for ML-KEM-1024 on its own, not a hybrid.", `review (${small}non-standard hybrids not for NSS mission systems)`)
+          : verdict("keep", "Keep the hybrid", "Hybrid of a classical and a post-quantum key exchange. Keep it.", "keep (hybrid)"),
+      };
+    },
   },
   {
     re: new RegExp(`${B}xmss ?mt${E}`, "g"),
     make: (_m, cnsa) => ({
       name: "XMSS^MT",
       verdict: cnsa
-        ? verdict("replace", "XMSS or LMS", "Multi-tree hash-based signatures are not allowed in CNSA 2.0.")
+        ? verdict("replace", "XMSS or LMS", "Multi-tree hash-based signatures are not allowed in CNSA 2.0.", "replace (multi-tree not allowed)")
         : verdict("keep", "XMSS^MT", "Hash-based signature. Keep it."),
     }),
   },
@@ -97,18 +92,21 @@ const DETECTORS = [
     make: (_m, cnsa) => ({
       name: "HSS",
       verdict: cnsa
-        ? verdict("replace", "XMSS or LMS", "Multi-tree hash-based signatures are not allowed in CNSA 2.0.")
+        ? verdict("replace", "XMSS or LMS", "Multi-tree hash-based signatures are not allowed in CNSA 2.0.", "replace (multi-tree not allowed)")
         : verdict("keep", "HSS", "Hash-based signature. Keep it."),
     }),
   },
   {
-    re: new RegExp(`${B}(lms|xmss)${E}`, "g"),
+    re: new RegExp(`${B}(lms|xmss)(?: ?(?:sha ?(?:2 ?)?|shake ?)?(?:256|192)(?: ?(192|256))?)?${E}`, "g"),
     make: (m, cnsa) => {
       const name = m[1].toUpperCase();
+      // LMS SHA-256/192 is the parameter set CNSA 2.0 recommends.
+      const recommended = name === "LMS" && /sha ?2? ?256 ?192/.test(m[0]);
+      const label = recommended ? "keep (firmware/software signing only; recommended set)" : "keep (firmware/software signing only)";
       return {
         name,
         verdict: cnsa
-          ? verdict("keep", name, "Hash-based signature. CNSA 2.0 allows it for firmware and software signing only.", "keep (firmware/software signing only)")
+          ? verdict("keep", name, "Hash-based signature. CNSA 2.0 allows it for firmware and software signing only.", label)
           : verdict("keep", name, "Hash-based signature. Keep it."),
       };
     },
@@ -118,7 +116,7 @@ const DETECTORS = [
     make: (_m, cnsa) => ({
       name: "SLH-DSA",
       verdict: cnsa
-        ? verdict("replace", "ML-DSA-87", "SLH-DSA is not approved for national security systems under CNSA 2.0.", "replace (not approved in NSS)")
+        ? verdict("replace", "ML-DSA-87", "SLH-DSA is not approved for national security systems under CNSA 2.0.", "replace (not approved for any use in NSS)")
         : verdict("keep", "SLH-DSA", "Hash-based signature. Keep it."),
     }),
   },
@@ -126,13 +124,22 @@ const DETECTORS = [
     re: new RegExp(`${B}(?:fn ?dsa|falcon)(?: ?(?:512|1024|padded))?${E}`, "g"),
     make: (_m, cnsa) => ({
       name: "FN-DSA (Falcon)",
-      verdict: verdict(
-        "review",
-        "FN-DSA once FIPS 206 is final",
-        cnsa ? "Post-quantum signature, draft standard. Not in the CNSA 2.0 algorithm set." : "Post-quantum signature, draft standard. Do not replace it. Check again when FIPS 206 is final.",
-        FN_DSA_LABEL,
-      ),
+      verdict: cnsa
+        ? verdict("replace", "ML-DSA-87", "Post-quantum signature, draft standard. NSA does not plan to add it to CNSA 2.0.", "replace (NSA does not plan to add FN-DSA)")
+        : verdict("review", "FN-DSA once FIPS 206 is final", "Post-quantum signature, draft standard. Do not replace it. Check again when FIPS 206 is final.", FN_DSA_LABEL),
     }),
+  },
+  {
+    re: new RegExp(`${B}hash ?ml ?dsa(?: ?(44|65|87))?${E}`, "g"),
+    make: (m, cnsa) => {
+      const name = m[1] ? `HashML-DSA-${m[1]}` : "HashML-DSA";
+      return {
+        name,
+        verdict: cnsa
+          ? verdict("review", "ML-DSA-87", "Not broken. CNSA 2.0 does not allow the pre-hash variant at present.", "review (not allowed in CNSA 2.0 at present)")
+          : verdict("keep", name, "Post-quantum signature (pre-hash variant)."),
+      };
+    },
   },
   {
     re: new RegExp(`${B}(?:ml ?dsa(?: ?(44|65|87))?|dilithium(?: ?(2|3|5))?)${E}`, "g"),
@@ -142,7 +149,7 @@ const DETECTORS = [
       const name = size ? `ML-DSA-${size}` : "ML-DSA";
       if (!cnsa) return { name, verdict: verdict("keep", size ? name : "ML-DSA-65", "Post-quantum signature.") };
       if (size === "87") return { name, verdict: verdict("keep", name, "Post-quantum signature.") };
-      return { name, verdict: verdict("review", "ML-DSA-87", "Not broken. CNSA 2.0 requires ML-DSA-87.") };
+      return { name, verdict: verdict("review", "ML-DSA-87", "Not broken. CNSA 2.0 requires ML-DSA-87.", "review (CNSA requires ML-DSA-87)") };
     },
   },
   {
@@ -152,14 +159,14 @@ const DETECTORS = [
       const name = size ? `ML-KEM-${size}` : "ML-KEM";
       if (!cnsa) return { name, verdict: verdict("keep", size ? name : "ML-KEM-768", "Post-quantum key establishment. NIST’s default.") };
       if (size === "1024") return { name, verdict: verdict("keep", name, "Post-quantum key establishment.") };
-      return { name, verdict: verdict("review", "ML-KEM-1024", "Not broken. CNSA 2.0 requires ML-KEM-1024.") };
+      return { name, verdict: verdict("review", "ML-KEM-1024", "Not broken. CNSA 2.0 requires ML-KEM-1024.", "review (CNSA requires ML-KEM-1024)") };
     },
   },
   {
     re: new RegExp(`${B}hqc(?: ?(?:128|192|256))?${E}`, "g"),
     make: () => ({
       name: "HQC",
-      verdict: verdict("review", "HQC once its standard is final", "Post-quantum key establishment, not yet standardized. Check again when the standard is final.", "PQ, not yet standardized"),
+      verdict: verdict("review", "HQC once its standard is final", "Post-quantum key establishment, not yet standardized. Check again when the standard is final.", "post-quantum, not yet standardized"),
     }),
   },
   { re: new RegExp(`${B}ec ?dsa${E}`, "g"), make: (_m, cnsa) => ({ name: "ECDSA", verdict: classical(cnsa) }) },
@@ -185,21 +192,31 @@ const DETECTORS = [
   },
   {
     re: new RegExp(`${B}(?:3 ?des(?: ?ede3?)?|tdea|tdes|triple ?des|des ?ede3?|des|rc4|arc4|arcfour|rc2|md ?[245])${E}`, "g"),
-    make: (m) => {
+    make: (m, cnsa) => {
       const raw = m[0].trim();
       const name = /rc|md/.test(raw) ? raw.toUpperCase().replace(/ /g, "") : raw === "des" ? "DES" : "3DES";
-      return { name, verdict: verdict("replace", "AES-256-GCM", BROKEN_NOTE) };
+      /** @type {Record<string, string>} */
+      const labels = { "3DES": "replace (112-bit symmetric disallowed in 2030)", RC4: "replace (prohibited in TLS)" };
+      return { name, verdict: verdict("replace", "AES-256-GCM", BROKEN_NOTE, cnsa ? "replace" : (labels[name] ?? "replace")) };
     },
   },
   {
     re: new RegExp(`${B}sha ?1${E}`, "g"),
-    make: () => ({ name: "SHA-1", verdict: verdict("replace", "SHA-384", "Broken or too short. Not a quantum issue. Replace it now.") }),
+    make: (_m, cnsa) => ({
+      name: "SHA-1",
+      verdict: verdict("replace", "SHA-384", "Broken or too short. Not a quantum issue. Replace it now.", cnsa ? "replace" : "replace (deprecated; disallowed in FIPS modules after 2030)"),
+    }),
   },
   {
     re: new RegExp(`${B}sha ?3(?: ?(224|256|384|512))?${E}`, "g"),
     make: (m, cnsa) => {
       const name = m[1] ? `SHA3-${m[1]}` : "SHA-3";
-      return { name, verdict: cnsa ? verdict("review", SHA_NEXT, `Not broken. CNSA 2.0 requires ${SHA_NEXT}.`) : verdict("keep", name, HASH_NOTE) };
+      return {
+        name,
+        verdict: cnsa
+          ? verdict("review", SHA_NEXT, `Not broken. CNSA 2.0 requires ${SHA_NEXT}, with a narrow exception for hardware-internal integrity.`, "review (hardware-internal integrity only)")
+          : verdict("keep", name, HASH_NOTE),
+      };
     },
   },
   {
@@ -207,14 +224,14 @@ const DETECTORS = [
     make: (m, cnsa) => {
       const name = `SHA-${m[1]}`;
       if (!cnsa || m[1] === "384" || m[1] === "512") return { name, verdict: verdict("keep", name, HASH_NOTE) };
-      return { name, verdict: verdict("review", SHA_NEXT, `Not broken. CNSA 2.0 requires ${SHA_NEXT}.`) };
+      return { name, verdict: verdict("review", SHA_NEXT, `Not broken. CNSA 2.0 requires ${SHA_NEXT}.`, CNSA_SHA_LABEL) };
     },
   },
   {
     re: new RegExp(`${B}sha ?2${E}`, "g"),
     make: (_m, cnsa) => ({
       name: "SHA-2",
-      verdict: cnsa ? verdict("review", SHA_NEXT, `Name the size. CNSA 2.0 requires ${SHA_NEXT}.`) : verdict("keep", "SHA-2", HASH_NOTE),
+      verdict: cnsa ? verdict("review", SHA_NEXT, `Name the size. CNSA 2.0 requires ${SHA_NEXT}.`, CNSA_SHA_LABEL) : verdict("keep", "SHA-2", HASH_NOTE),
     }),
   },
   {
@@ -225,8 +242,8 @@ const DETECTORS = [
     re: new RegExp(`${B}aes ?(128|192|256)${E}`, "g"),
     make: (m, cnsa) => {
       const name = `AES-${m[1]}`;
-      if (m[1] === "256") return { name, verdict: verdict("keep", "AES-256-GCM", "Symmetric. A quantum search does not remove it.") };
-      return { name, verdict: verdict("review", "AES-256-GCM", cnsa ? "Not broken. CNSA 2.0 requires AES-256." : "Prefer 256-bit symmetric keys.") };
+      if (m[1] === "256") return { name, verdict: verdict("keep", "AES-256-GCM", KEEP_SYMMETRIC_NOTE) };
+      return { name, verdict: cnsa ? verdict("review", "AES-256-GCM", "Not broken. CNSA 2.0 requires AES-256.", "review (CNSA requires AES-256)") : verdict("keep", name, "Not deprecated by NIST IR 8547. Prefer 256-bit symmetric keys.") };
     },
   },
   {
@@ -237,7 +254,7 @@ const DETECTORS = [
     re: new RegExp(`${B}chacha ?20${E}`, "g"),
     make: (_m, cnsa) => ({
       name: "ChaCha20",
-      verdict: cnsa ? verdict("review", "AES-256-GCM", "Not broken. It is not in the CNSA 2.0 algorithm set.") : verdict("keep", "AES-256-GCM", "Symmetric. A quantum search does not remove it."),
+      verdict: cnsa ? verdict("review", "AES-256-GCM", "Not broken. It is not in the CNSA 2.0 algorithm set.", "review (not in the CNSA 2.0 algorithm set)") : verdict("keep", "AES-256-GCM", KEEP_SYMMETRIC_NOTE),
     }),
   },
 ];
@@ -267,11 +284,6 @@ function findAlgorithms(text, cnsa) {
   return hits.sort((a, b) => a.pos - b.pos);
 }
 
-/** @param {boolean | undefined} wanted @param {boolean | undefined} flag */
-function cnsaOn(wanted, flag) {
-  return Boolean(wanted && (flag ?? PKI_CNSA_MODE));
-}
-
 /**
  * Classify one line. Every algorithm token on the line is classified and the row takes the
  * worst verdict (replace over review over keep).
@@ -282,7 +294,7 @@ function cnsaOn(wanted, flag) {
 export function classifyLine(raw, opts = {}) {
   const text = String(raw || "").trim();
   if (!text) return null;
-  const cnsa = cnsaOn(opts.cnsa, opts.cnsaFlag);
+  const cnsa = Boolean(opts.cnsa);
   const item = text.slice(0, 180);
   const modeField = cnsa ? { mode: "cnsa-2.0" } : {};
   /** @param {string} next @param {string} note @returns {Row} */
