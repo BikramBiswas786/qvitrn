@@ -28,6 +28,39 @@ function operatorKey(): string {
   return (process.env.HEDERA_OPERATOR_KEY ?? "").replace(/^0x/, "").trim();
 }
 
+/** The key that matches the operator account. Hex ECDSA, or the DER form. */
+async function operatorPrivateKey(sdk: typeof import("@hiero-ledger/sdk")) {
+  const raw = operatorKey();
+  const accountId = process.env.HEDERA_OPERATOR_ID || OPERATOR_ID;
+  const candidates = [tryKey(sdk, "ecdsa", raw), tryKey(sdk, "der", raw), tryKey(sdk, "ed25519", raw)].filter(Boolean);
+  if (!candidates.length) throw new Error("The desk key could not be read.");
+  let onchain = "";
+  try {
+    const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${accountId}`);
+    if (response.ok) {
+      const body = (await response.json()) as { key?: { key?: string } };
+      onchain = (body.key?.key || "").toLowerCase();
+    }
+  } catch {
+    onchain = "";
+  }
+  const match = candidates.find((key) => key && key.publicKey.toStringRaw().toLowerCase() === onchain);
+  if (onchain && !match) {
+    throw new Error(`The desk key does not match ${accountId}. Nothing was submitted.`);
+  }
+  return match || candidates[0];
+}
+
+function tryKey(sdk: typeof import("@hiero-ledger/sdk"), kind: "ecdsa" | "der" | "ed25519", raw: string) {
+  try {
+    if (kind === "ecdsa") return sdk.PrivateKey.fromStringECDSA(raw);
+    if (kind === "der") return sdk.PrivateKey.fromStringDer(raw);
+    return sdk.PrivateKey.fromStringED25519(raw);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Publish bytes as chunked messages on the material topic. The mirror serves topic messages for
  * free (it does not serve file contents), and a 5 KB key + signature costs a few cents of HBAR
@@ -106,8 +139,9 @@ async function writePublicFile(
   // ML-DSA-65 key + signature). 30 days keeps the material fetchable for any audit window the desk
   // promises at about a third of the cost; the SHA-384 on the topic outlives the file either way.
   const days = Math.max(1, Math.min(90, Number(process.env.QVITRN_FILE_DAYS ?? 30) || 30));
+  const deskKey = await operatorPrivateKey(sdk);
   const created = await new sdk.FileCreateTransaction()
-    .setKeys([sdk.PrivateKey.fromStringECDSA(operatorKey()).publicKey])
+    .setKeys([deskKey.publicKey])
     .setExpirationTime(new sdk.Timestamp(Math.floor(Date.now() / 1000) + days * 86400, 0))
     .setContents(Buffer.from(chunks[0]))
     .setMaxTransactionFee(new sdk.Hbar(20))
@@ -157,7 +191,7 @@ export async function demonstrateOmission(label: string): Promise<
   if (!tree.ok) return { ok: false, detail: tree.detail };
   const leaf = sha384Text(label);
   const sdk = await import("@hiero-ledger/sdk");
-  const key = sdk.PrivateKey.fromStringECDSA(operatorKey());
+  const key = await operatorPrivateKey(sdk);
   const message = receiptCanonical({ v: "q-vitrn/receipt@1", leaf, root: tree.root });
   const signature = key.sign(message);
   const judged = judgeReceipt({
@@ -416,7 +450,7 @@ async function publish(prepared: Prepared, deskKey = false): Promise<AnchorResul
     const client = sdk.Client.forTestnet();
     client.setOperator(
       sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
-      sdk.PrivateKey.fromStringECDSA(operatorKey()),
+      await operatorPrivateKey(sdk),
     );
     client.setDefaultMaxTransactionFee(new sdk.Hbar(5));
     try {
@@ -491,7 +525,7 @@ export async function submitRollup(input: {
     const client = sdk.Client.forTestnet();
     client.setOperator(
       sdk.AccountId.fromString(process.env.HEDERA_OPERATOR_ID || OPERATOR_ID),
-      sdk.PrivateKey.fromStringECDSA(operatorKey()),
+      await operatorPrivateKey(sdk),
     );
     client.setDefaultMaxTransactionFee(new sdk.Hbar(5));
     try {
