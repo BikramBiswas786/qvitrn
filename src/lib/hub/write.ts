@@ -3,6 +3,7 @@ import { JOB_SCHEMA, canonicalJobBytes, type Job } from "@/lib/qvitrn/job";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex, utf8 } from "@/lib/qvitrn/bytes";
 import { hubReceiptV2Canonical } from "@/lib/hub/evidence.mjs";
+import { pausedDetail } from "./paused.mjs";
 
 /** Older format: the signature covers only the job. The PKI and data-room desks still write it. */
 export const HUB_SCHEMA = "qv-hub-receipt@1";
@@ -146,7 +147,7 @@ export function logFromAnchor(result: AnchorLike): HubLog {
   const detail =
     result.status === "prepared"
       ? "Nothing was written. The operator key is not set. No sequence."
-      : result.detail || result.reason || "Nothing was written. No sequence.";
+      : pausedDetail(result.detail || result.reason || "Nothing was written. No sequence.");
   return {
     network: "hedera-testnet",
     topicId: TOPIC_ID,

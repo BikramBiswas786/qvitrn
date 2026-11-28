@@ -1,4 +1,19 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+
+/** The hub header: a way back to the hub, and Verify always in reach. */
+export function HubHeader() {
+  return (
+    <nav className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs" aria-label="Hub">
+      <Link to="/hub" className="text-foam underline">
+        Q-VITRN preview
+      </Link>
+      <Link to="/hub/evidence" className="min-h-11 content-center rounded-md border border-[#e85d04] px-3 text-foam no-underline" aria-label="Verify a receipt">
+        Verify
+      </Link>
+    </nav>
+  );
+}
 
 export function DeskFrame({
   kicker,
@@ -13,6 +28,7 @@ export function DeskFrame({
 }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:px-8" data-page={kicker}>
+      <HubHeader />
       <header>
         <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">{kicker}</p>
         <h1 className="mt-2 font-serif text-4xl">{title}</h1>
