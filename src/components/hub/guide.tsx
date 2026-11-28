@@ -1,13 +1,11 @@
-/** Short steps for one desk. The file stays on this computer. */
-export function DeskGuide({ steps }: { steps: string[] }) {
+import { Link } from "@tanstack/react-router";
+
+/** Opens the full guidebook. The short list is gone. */
+export function DeskGuide() {
   return (
-    <details className="rounded-md border border-line-dark p-3" data-testid="desk-guide">
-      <summary className="cursor-pointer font-mono text-xs text-mist">How to use this desk</summary>
-      <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-sm">
-        {steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-    </details>
+    <Link to="/hub/guide" className="w-fit rounded-md border border-[#e85d04] px-3 py-2 font-mono text-sm text-foam no-underline" data-testid="desk-guide">
+      Open the guidebook
+    </Link>
   );
 }
+
