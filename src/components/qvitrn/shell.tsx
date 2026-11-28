@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SeatBar } from "@/components/qvitrn/seat-bar";
 import { WritePausedBanner } from "@/components/hub/paused";
 import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, HUB, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
@@ -29,6 +29,12 @@ function Mark() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  // Closing the drawer without following a link puts focus back on the Menu button.
+  const closeToMenu = () => {
+    setOpen(false);
+    menuButton.current?.focus();
+  };
   const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, hub: true, products: false, demos: false });
 
   useEffect(() => {
@@ -40,7 +46,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closeToMenu();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -121,6 +127,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line-dark bg-night/95 px-3 backdrop-blur lg:hidden">
         <Mark />
         <button
+          ref={menuButton}
           type="button"
           className="min-h-11 rounded-md border border-[#e85d04] px-4 font-mono text-sm text-[#ffb072]"
           aria-expanded={open}
@@ -131,7 +138,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {open ? "Close" : "Menu"}
         </button>
       </header>
-      {open ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)} /> : null}
+      {open ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={closeToMenu} /> : null}
 
       <aside
         id="site-drawer"
@@ -144,7 +151,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex shrink-0 items-center justify-between border-b border-line-dark px-4 py-4">
           <Mark />
-          <button type="button" className="min-h-11 px-2 font-mono text-xs text-mist lg:hidden" onClick={() => setOpen(false)}>
+          <button type="button" className="min-h-11 px-2 font-mono text-xs text-mist lg:hidden" onClick={closeToMenu}>
             Close
           </button>
         </div>

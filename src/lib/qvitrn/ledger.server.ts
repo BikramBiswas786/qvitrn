@@ -9,6 +9,7 @@ import { sha384Hex, sha384Text } from "./hash";
 import { toHex, utf8 } from "./bytes";
 import { judgeReceipt, receiptCanonical } from "./fault";
 import { isTrustedTopicWriter, messagePayer } from "./topic-trust.mjs";
+import { hubAnchorFromRow } from "../hub/evidence.mjs";
 
 type SdkClient = { close(): void };
 type SdkReceipt = {
@@ -892,6 +893,27 @@ export async function listSeals(payee: string): Promise<{ ok: true; rows: Timeli
       });
     }
     return { ok: true, rows };
+  } catch {
+    return { ok: false, detail: "The mirror node did not answer." };
+  }
+}
+
+/**
+ * Evidence desk read (P0 item 1): the anchor at one sequence, as the fields the desk compares
+ * (payload, intent, pk, writer, desk-writer trust). Read-only mirror GET; no digest filter, so the
+ * desk can tell "different hash at this sequence" apart from "not shown yet".
+ */
+export async function readHubAnchor(
+  sequenceRaw: string,
+): Promise<{ ok: true; hits: NonNullable<ReturnType<typeof hubAnchorFromRow>>[] } | { ok: false; detail: string }> {
+  const sequence = sequenceRaw.trim();
+  if (!/^[1-9][0-9]{0,9}$/.test(sequence)) return { ok: false, detail: "Sequence must be a positive whole number." };
+  try {
+    const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/topics/${TOPIC_ID}/messages/${sequence}`);
+    if (response.status === 404) return { ok: true, hits: [] };
+    if (!response.ok) return { ok: false, detail: "The mirror node did not answer." };
+    const hit = hubAnchorFromRow(await response.json());
+    return { ok: true, hits: hit ? [hit] : [] };
   } catch {
     return { ok: false, detail: "The mirror node did not answer." };
   }

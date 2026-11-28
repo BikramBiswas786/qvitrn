@@ -6,7 +6,7 @@ import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
 import { useWriteState } from "@/components/hub/paused";
-import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
+import { buildJob, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/counsel")({
   component: CounselDesk,
@@ -32,19 +32,17 @@ function CounselDesk() {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const sha384 = sha384Hex(bytes);
       const job = buildJob("file_proof", claim, sha384);
-      const signer = signJob(job, "claimant");
+      const { signer, seal } = signJobForReceipt(job, "claimant");
       const result = await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
       const log = logFromAnchor(result);
-      const packed: HubReceipt = {
-        schema: HUB_SCHEMA,
+      const packed = seal({
         desk: "counsel",
         fileName: file.name,
         statement: claim.trim(),
         sha384,
         signedAt: new Date().toISOString(),
-        signers: [signer],
         logs: [log],
-      };
+      });
       const sentence = sentenceFor([log], 1);
       downloadText(`${file.name}.receipt.json`, JSON.stringify(packed, null, 2));
       setCard({
@@ -105,7 +103,15 @@ function CounselDesk() {
         <p className="text-sm">Preview: writing to the public test log is paused right now. You can still write the claim and choose the file. Nothing will be recorded until writing resumes. You can still check an existing receipt.</p>
       ) : null}
       <p className="text-sm" role="status" aria-live="polite">{note}</p>
-      {card ? <ReceiptCard sentence={note} lattice={card.lattice} hashLabel={card.hashLabel} logLabel={card.logLabel} /> : null}
+      {card ? (
+        <ReceiptCard
+          sentence={note}
+          lattice={card.lattice}
+          hashLabel={card.hashLabel}
+          logLabel={card.logLabel}
+          footer="The ML-DSA-65 signature covers the whole receipt: the claim, the file name, the file hash, the time and the log line. It does not show who holds the key. A sequence is shown only when the topic accepted the write."
+        />
+      ) : null}
       <p className="text-sm text-mist">
         This is not a post-quantum network account, not an RFC 3161 timestamp, and not a court order. The log is a test network. It does not confirm who held the key, and it isn't legal evidence.
       </p>

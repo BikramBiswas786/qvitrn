@@ -107,6 +107,16 @@ export const checkSeal = createServerFn({ method: "POST" })
     return findSeal(data.digest, data.sequence);
   });
 
+export const checkHubAnchor = createServerFn({ method: "POST" })
+  .validator((data: { digest?: string; sequence: string }) => {
+    if (!data || typeof data.sequence !== "string") throw new Error("Missing sequence.");
+    return { sequence: data.sequence.trim() };
+  })
+  .handler(async ({ data }) => {
+    const { readHubAnchor } = await import("./ledger.server");
+    return readHubAnchor(data.sequence);
+  });
+
 export const postRollup = createServerFn({ method: "POST" })
   .validator((data: { leaves: string[]; payee: string }) => {
     if (!data || !Array.isArray(data.leaves) || typeof data.payee !== "string") throw new Error("Missing rollup.");
