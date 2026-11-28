@@ -7,7 +7,7 @@ import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
 import { FILE_TOO_LARGE, HUB_CAPS, capCount } from "@/lib/hub/caps.mjs";
 import { useWriteState } from "@/components/hub/paused";
-import { buildJob, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
+import { buildJob, FILE_FINGERPRINT_PURPOSE, V2_FOOTER, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/counsel")({
   component: CounselDesk,
@@ -32,7 +32,7 @@ function CounselDesk() {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const sha384 = sha384Hex(bytes);
-      const job = buildJob("file_proof", claim, sha384);
+      const job = buildJob("file_proof", FILE_FINGERPRINT_PURPOSE, sha384);
       const { signer, seal } = signJobForReceipt(job, "claimant");
       const result = await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
       const log = logFromAnchor(result);
@@ -63,7 +63,7 @@ function CounselDesk() {
     <DeskFrame
       kicker="Record a file fingerprint"
       title="Record a file fingerprint"
-      lede="Write what you are proving, then choose the file. This browser signs with ML-DSA-65. The claim text is sent to the server. Only the file fingerprint goes on the public test log. The file stays on this computer. No wallet."
+      lede="Write what you are proving, then choose the file. This browser signs with ML-DSA-65. The claim stays in the receipt on this computer. It is not sent to the server. Only the file fingerprint goes on the public test log. The file stays on this computer. No wallet."
     >
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         What are you proving?
@@ -81,7 +81,7 @@ function CounselDesk() {
         {capCount(claim.length, HUB_CAPS.claimChars)}
       </p>
       <p id="claim-notice" className="font-mono text-xs text-mist">
-        The claim text is sent to the server. Only the file fingerprint is written to the public test log.
+        The claim stays in the receipt on this computer. It is not sent to the server. Only the file fingerprint is written to the public test log.
       </p>
       {claim.trim() ? (
         <div className="flex flex-col gap-1">
@@ -123,7 +123,7 @@ function CounselDesk() {
           lattice={card.lattice}
           hashLabel={card.hashLabel}
           logLabel={card.logLabel}
-          footer="The ML-DSA-65 signature covers the whole receipt: the claim, the file name, the file hash, the time and the log line. It does not show who holds the key. A sequence is shown only when the topic accepted the write."
+          footer={V2_FOOTER}
         />
       ) : null}
       <p className="text-sm text-mist">

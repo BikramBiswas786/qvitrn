@@ -1,3 +1,21 @@
+import { TOPIC_ID } from "@/lib/qvitrn/constants";
+
+function LogState({ label }: { label: string }) {
+  const sequences = [...label.matchAll(/\b(\d{1,10})\b/g)].map((match) => match[1]);
+  if (sequences.length === 0) return <>{label}</>;
+  return (
+    <span>
+      {label}
+      {sequences.map((sequence) => (
+        <a key={sequence} className="ml-2 underline" href={`https://hashscan.io/testnet/topic/${TOPIC_ID}/${sequence}`} target="_blank" rel="noreferrer">
+          Open sequence {sequence}
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      ))}
+    </span>
+  );
+}
+
 export function ReceiptCard({
   sentence,
   lattice,
@@ -27,7 +45,7 @@ export function ReceiptCard({
             <tr key={name} className="border-t border-line-dark">
               <th className="py-2 pr-3 font-normal">{name}</th>
               <td className="py-2 pr-3 font-mono text-xs text-mist">{kind}</td>
-              <td className="py-2 font-mono text-xs">{state}</td>
+              <td className="py-2 font-mono text-xs">{name === "Public log" ? <LogState label={state} /> : state}</td>
             </tr>
           ))}
         </tbody>

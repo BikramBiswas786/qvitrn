@@ -1,5 +1,23 @@
 import { forwardRef } from "react";
+import { TOPIC_ID } from "@/lib/qvitrn/constants";
 import type { Verdict } from "@/lib/hub/evidence.mjs";
+
+function SequenceLinks({ sequence, topic }: { sequence: string; topic: string }) {
+  const sequences = sequence.split(/[^\d]+/).filter(Boolean);
+  const topicId = topic || TOPIC_ID;
+  if (sequences.length === 0) return <>{sequence || "none"}</>;
+  return (
+    <span>
+      {sequences.map((item, index) => (
+        <a key={item} className="underline" href={`https://hashscan.io/testnet/topic/${topicId}/${item}`} target="_blank" rel="noreferrer">
+          {index > 0 ? ", " : ""}
+          {item}
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      ))}
+    </span>
+  );
+}
 
 const TONE_CLASS: Record<Verdict["tone"], string> = {
   idle: "border-line-dark",
@@ -103,7 +121,7 @@ export const EvidenceVerdict = forwardRef<HTMLDivElement, { verdict: Verdict; on
               <dt>Topic</dt>
               <dd>{proof.topic ? `${proof.topic} (Hedera testnet)` : "none"}</dd>
               <dt>Sequence</dt>
-              <dd>{proof.sequence || "none"}</dd>
+              <dd>{proof.sequence ? <SequenceLinks sequence={proof.sequence} topic={proof.topic} /> : "none"}</dd>
               <dt>Consensus time</dt>
               <dd>{proof.consensus || "not read"}</dd>
               <dt>Writer</dt>

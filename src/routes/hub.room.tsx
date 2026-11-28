@@ -6,7 +6,7 @@ import { ReceiptCard } from "@/components/hub/receipt";
 import { useWriteState } from "@/components/hub/paused";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
-import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJobWithKey, type HubLog, type HubReceipt, type HubSigner } from "@/lib/hub/write";
+import { buildJob, ROOM_PURPOSE, V2_FOOTER, logFromAnchor, sentenceFor, signJobWithKey, type HubLog, type HubSigner } from "@/lib/hub/write";
 import {
   DESK2_COPY,
   KEY_FILE_WARNING,
@@ -19,6 +19,7 @@ import {
   keyFingerprint,
   markBackedUp,
   parseKeyFile,
+  sealHubReceipt,
   setSessionKey,
   shortFp,
 } from "@/lib/hub/room-release";
@@ -154,7 +155,7 @@ function RoomDesk() {
       setPending(null);
       return;
     }
-    const job = buildJob("room_release", `${room} · ${pending.who}`, pending.sha384);
+    const job = buildJob("room_release", ROOM_PURPOSE, pending.sha384);
     const signer = signJobWithKey(job, "releaser", key);
     const next = [...others, signer];
     setSigners(next);
@@ -179,16 +180,20 @@ function RoomDesk() {
         const result = await submit({ data: { job: signer.job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
         next.push(logFromAnchor(result));
       }
-      const packed: HubReceipt = {
-        schema: HUB_SCHEMA,
-        desk: "room",
-        fileName: file.name,
-        statement: room,
-        sha384: signers[0].job.payloadSha384,
-        signedAt: new Date().toISOString(),
+      const keys = signers.map((signer) => getSessionKey(signer.name ?? ""));
+      if (keys.some((key) => !key)) throw new Error("A signing key is no longer in this tab. The receipt was not sealed.");
+      const packed = sealHubReceipt(
+        {
+          desk: "room",
+          fileName: file.name,
+          statement: room.trim(),
+          sha384: signers[0].job.payloadSha384,
+          signedAt: new Date().toISOString(),
+          logs: next,
+        },
         signers,
-        logs: next,
-      };
+        keys.filter((key): key is NonNullable<typeof key> => Boolean(key)),
+      );
       const [a, b] = distinctKeys(signers);
       const landed = next.filter((row) => row.status === "anchored" && row.sequence).length;
       setLogs(next);
@@ -216,6 +221,9 @@ function RoomDesk() {
       </label>
       <p id="room-name-count" className="font-mono text-xs text-mist">
         {capCount(room.length, HUB_CAPS.nameChars)}
+      </p>
+      <p className="font-mono text-xs text-mist">
+        The room name stays in the receipt on this computer. The server receives the file fingerprint, not the name.
       </p>
       <div className="flex flex-col gap-1">
         <label htmlFor="room-key-holder" className="font-mono text-xs text-mist">
@@ -352,7 +360,8 @@ function RoomDesk() {
           sentence={note}
           lattice={written === 2 ? "Matches" : "One of two"}
           hashLabel="Ready"
-          logLabel={written === 2 ? logs.map((row) => row.sequence).join(", ") : "Not written"}
+          logLabel={written === 2 ? logs.map((row) => row.sequence ?? "").filter(Boolean).join(", ") : "Not written"}
+          footer={V2_FOOTER}
         />
       ) : null}
     </DeskFrame>

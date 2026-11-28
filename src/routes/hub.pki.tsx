@@ -7,7 +7,7 @@ import { classifyInventoryChecked, inventoryCanonical, rowKey, type Row } from "
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { useWriteState } from "@/components/hub/paused";
-import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
+import { buildJob, INVENTORY_PURPOSE, V2_FOOTER, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/pki")({
   component: PkiDesk,
@@ -59,20 +59,18 @@ function PkiDesk() {
     try {
       const body = inventoryCanonical(rows);
       const sha384 = sha384Text(body);
-      const job = buildJob("algorithm_inventory", "Algorithm inventory", sha384);
-      const signer = signJob(job, "claimant");
+      const job = buildJob("algorithm_inventory", INVENTORY_PURPOSE, sha384);
+      const { signer, seal } = signJobForReceipt(job, "claimant");
       const result = await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
       const log = logFromAnchor(result);
-      const packed: HubReceipt = {
-        schema: HUB_SCHEMA,
+      const packed = seal({
         desk: "pki",
         fileName: "algorithm-inventory.txt",
-        statement: "Algorithm inventory",
+        statement: INVENTORY_PURPOSE,
         sha384,
         signedAt: new Date().toISOString(),
-        signers: [signer],
         logs: [log],
-      };
+      });
       const sentence = log.status === "anchored"
         ? "This inventory is the receipt. Signed with ML-DSA-65. The hash is on the log. It is an advisory list. It does not prove compliance."
         : sentenceFor([log], 1);
@@ -179,7 +177,7 @@ function PkiDesk() {
         </button>
       ) : null}
       <div role="status" aria-live="polite">{note ? <p className="text-sm">{note}</p> : null}</div>
-      {signed ? <ReceiptCard sentence={note} lattice="Matches" hashLabel="Inventory" logLabel={logLabel} /> : null}
+      {signed ? <ReceiptCard sentence={note} lattice="Matches" hashLabel="Inventory" logLabel={logLabel} footer={V2_FOOTER} /> : null}
       <p className="text-sm text-mist">No charge. Drop the inventory text and the receipt on the Evidence desk. The secret key is not saved.</p>
     </DeskFrame>
   );

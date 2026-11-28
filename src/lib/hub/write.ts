@@ -6,10 +6,18 @@ import { hubReceiptV2Canonical } from "@/lib/hub/evidence.mjs";
 import { pausedDetail } from "./paused.mjs";
 import { signWithKey, twoKeySuccess, verifyWithKey, type ReleaserKey } from "./room-release";
 
-/** Older format: the signature covers only the job. The PKI and data-room desks still write it. */
+/** Older format: the signature covers only the job. Evidence never marks it Pass. */
 export const HUB_SCHEMA = "qv-hub-receipt@1";
 /** Current format: every signer also signs the whole receipt (see hubReceiptV2Canonical). */
 export const HUB_SCHEMA_V2 = "qv-hub-receipt@2";
+
+/** Fixed job purposes. The visitor's words stay in the local receipt. They are not the purpose sent to the server. */
+export const FILE_FINGERPRINT_PURPOSE = "File fingerprint";
+export const ROOM_PURPOSE = "Two-key release";
+export const INVENTORY_PURPOSE = "Algorithm inventory";
+
+export const V2_FOOTER =
+  "The ML-DSA-65 signature covers the whole receipt: the claim, the file name, the file hash, the time and the log line. It does not show who holds the key. A sequence is shown only when the topic accepted the write.";
 
 export type HubDesk = "counsel" | "pki" | "room";
 
