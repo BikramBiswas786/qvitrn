@@ -30,6 +30,7 @@ const BANNED = [
   /Live on Hedera testnet/i,
   /\bStart free\b/,
   /Person [123]/,
+  /MetaMask/,
 ];
 
 test("banned phrases do not appear in hub, shell, seat or home copy", () => {
@@ -107,7 +108,7 @@ test("/hub has an index route, a Verify link, four tiles, and a not-found splat"
   assert.match(index, /No account\. No wallet\. No test credit\. Test network only\. A receipt is not legal evidence\./);
   assert.match(read("src/components/hub/frame.tsx"), /Verify a receipt/);
   assert.ok(existsSync(new URL("src/routes/hub.$.tsx", root)), "the not-found splat route is missing");
-  assert.match(read("src/routes/hub.$.tsx"), /This hub page is not here\./);
+  assert.match(read("src/routes/hub.$.tsx"), /<h1\b[^>]*>Page not found<\/h1>/);
   const tree = read("src/routeTree.gen.ts");
   assert.match(tree, /'\/hub\/'|"\/hub\/"/);
   assert.match(read("src/components/qvitrn/shell.tsx"), /path === "\/hub"/);
@@ -134,4 +135,59 @@ test("a reserve refusal never reads as 'operator key is not set'", () => {
   assert.match(read("src/lib/hub/write.ts"), /pausedDetail\(/);
   assert.match(read("src/routes/ready.tsx"), /The desk will not spend the last 5 ℏ, so writing is paused\./);
   assert.doesNotMatch(read("src/routes/ready.tsx"), /Anyone could drain the operator/);
+});
+
+test("a missing hub page is noindexed, titled Page not found, and is a 404", () => {
+  const splat = read("src/routes/hub.$.tsx");
+  assert.match(splat, /head:\s*\(\)\s*=>/);
+  assert.match(splat, /name:\s*"robots"/);
+  assert.match(splat, /content:\s*"noindex"/);
+  assert.match(splat, /<h1\b[^>]*>Page not found<\/h1>/);
+  assert.match(splat, /throw notFound\(/);
+  assert.match(splat, /notFoundComponent:/);
+  const smoke = read("scripts/hub-smoke.mjs");
+  assert.match(smoke, /nothing-here.*404|path === "\/hub\/nothing-here"/);
+});
+
+function assertWritePausedButton(file) {
+  const text = read(file);
+  assert.match(text, /useWriteState/, file);
+  assert.match(text, /disabled=\{[^}]*writeState === "paused"/, file);
+  assert.match(text, /"Writing is paused"/, file);
+}
+
+test("desk 1 (PKI) disables its write button when writing is paused", () => {
+  assertWritePausedButton("src/routes/hub.pki.tsx");
+});
+
+test("desk 2 (Room) disables its write button when writing is paused", () => {
+  assertWritePausedButton("src/routes/hub.room.tsx");
+});
+
+test("desk 3 (fingerprint / counsel) disables its write button when writing is paused", () => {
+  assertWritePausedButton("src/routes/hub.counsel.tsx");
+});
+
+test("the evidence desk has no write button and keeps the check-receipts line", () => {
+  const ev = read("src/routes/hub.evidence.tsx");
+  assert.doesNotMatch(ev, /Writing is paused/);
+  assert.doesNotMatch(ev, /useWriteState/);
+  assert.doesNotMatch(ev, /anchorJob/);
+  assert.match(read("src/lib/hub/paused.mjs"), /You can still check receipts\./);
+  assert.match(read("src/components/qvitrn/shell.tsx"), /WritePausedBanner/);
+});
+
+test("the Start page is testnet-only and does not name a wallet company", () => {
+  const start = read("src/routes/start.tsx");
+  assert.match(start, /<h1\b[^>]*>Testnet only, no real funds<\/h1>/);
+  assert.doesNotMatch(start, /Free on testnet/);
+  assert.doesNotMatch(start, /No MetaMask\?/);
+  assert.match(start, /No browser wallet\?/);
+});
+
+test("desk 3's file input has a visible File to record label", () => {
+  const counsel = read("src/routes/hub.counsel.tsx");
+  assert.match(counsel, /<label htmlFor="counsel-file"/);
+  assert.match(counsel, /File to record/);
+  assert.match(counsel, /<input[^>]*id="counsel-file"/);
 });
