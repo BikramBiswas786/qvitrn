@@ -104,6 +104,9 @@ function RoomDesk() {
         {capCount(room.length, HUB_CAPS.nameChars)}
       </p>
       <div className="flex flex-col gap-1">
+        <label htmlFor="room-holder-name" className="text-sm">
+          Releaser name
+        </label>
         <div className="flex flex-wrap gap-2">
           <input id="room-holder-name" aria-describedby="room-holder-count" className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" placeholder="Releaser" maxLength={HUB_CAPS.nameChars} value={name} onChange={(event) => setName(event.target.value)} />
           <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={addReleaser}>

@@ -159,3 +159,8 @@ test("desk notes are a live region, and the holder cap does not say releasers", 
   assert.equal(capLines.length, 1);
   assert.doesNotMatch(capLines[0], /releaser/i);
 });
+
+test("the releaser name field has a visible label", () => {
+  const src = readFileSync(new URL("../../routes/hub.room.tsx", import.meta.url), "utf8");
+  assert.match(src, /<label htmlFor="room-holder-name"[^>]*>\s*Releaser name\s*<\/label>/);
+});
