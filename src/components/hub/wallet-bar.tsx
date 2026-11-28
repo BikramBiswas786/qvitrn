@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveAccount } from "@/lib/qvitrn/fns";
+import { pairHashPack } from "@/lib/hub/wallet-sign";
 import { ensureHederaSnap } from "@/lib/hub/metamask-snap";
 
 const ACCOUNT = /^0\.0\.[1-9][0-9]{0,9}$/;
