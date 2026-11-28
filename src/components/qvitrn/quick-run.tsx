@@ -76,12 +76,12 @@ export function useUserWallet() {
     setNote("");
     try {
       if (kind === "metamask" && hasMetaMask === false) {
-        setNote("MetaMask is not installed in this browser. Install it from metamask.io/download, reload this page, or use the browser wallet.");
+        setNote("No wallet extension found in this browser. Install one, reload this page, or use the browser wallet.");
         return;
       }
       const address = kind === "new-browser" ? await tryNewBrowserWallet() : kind === "browser" ? await tryBrowserWallet() : await tryMetaMask(true);
       if (!address) {
-        setNote(kind === "metamask" ? "MetaMask did not return an account. Unlock it and approve the connection, or use the browser wallet." : "The browser wallet did not start.");
+        setNote(kind === "metamask" ? "The wallet extension did not return an account. Unlock it and approve the connection, or use the browser wallet." : "The browser wallet did not start.");
         return;
       }
       const a = address.toLowerCase();
@@ -220,11 +220,11 @@ export function WalletBar({ w }: { w: ReturnType<typeof useUserWallet> }) {
       <div className="flex flex-wrap gap-2">
         {w.hasMetaMask === false ? (
           <a className="border border-ink px-3 py-2 font-mono text-sm underline" href={METAMASK_INSTALL} target="_blank" rel="noreferrer">
-            MetaMask not found: install it
+            No wallet extension found: install one
           </a>
         ) : (
           <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={w.busy !== ""} onClick={() => void w.connect("metamask")}>
-            {w.evm && w.status ? "Switch MetaMask account" : "Connect MetaMask"}
+            {w.evm && w.status ? "Switch wallet account" : "Connect a browser wallet"}
           </button>
         )}
         <button type="button" className="border border-ink px-3 py-2 font-mono text-sm disabled:opacity-40" disabled={w.busy !== ""} data-testid="wallet-browser" onClick={() => void w.connect("browser")}>
