@@ -21,6 +21,7 @@ import {
   setSessionKey,
   shortFp,
 } from "@/lib/hub/room-release";
+import { retainFocus, trapTabKey } from "@/lib/hub/focus-trap";
 
 export const Route = createFileRoute("/hub/room")({
   component: RoomDesk,
@@ -49,7 +50,14 @@ function RoomDesk() {
   const refresh = () => setTick((n) => n + 1);
 
   useEffect(() => {
-    if (pending) panelRef.current?.focus();
+    if (!pending) return;
+    const panel = panelRef.current;
+    panelRef.current?.focus();
+    const onFocusIn = (event: FocusEvent) => {
+      if (panel) retainFocus(panel, event.target);
+    };
+    document.addEventListener("focusin", onFocusIn);
+    return () => document.removeEventListener("focusin", onFocusIn);
   }, [pending]);
 
   function cancelApproval() {
@@ -266,7 +274,12 @@ function RoomDesk() {
           role="group"
           aria-label={`Approval ${pending.index} of 2`}
           onKeyDown={(event) => {
-            if (event.key === "Escape") cancelApproval();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancelApproval();
+              return;
+            }
+            if (panelRef.current) trapTabKey(panelRef.current, event);
           }}
         >
           <p className="text-sm">{approvalCopy({ index: pending.index, fileName: file.name, fingerprint: shortFp(pending.sha384), room, at: pending.at })}</p>
