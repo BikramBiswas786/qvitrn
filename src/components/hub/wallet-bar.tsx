@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveAccount } from "@/lib/qvitrn/fns";
-import { tryMetaMask, writeAccount, writeLastEvm } from "@/lib/qvitrn/wallet";
+import { pairHashPack } from "@/lib/hub/wallet-sign";
 
 const ACCOUNT = /^0\.0\.[1-9][0-9]{0,9}$/;
 const HEDERA_TESTNET = {
@@ -34,17 +34,12 @@ export function HubWalletBar({ onAccount }: { onAccount: (id: string, source: st
   }
 
   async function connectHashPack() {
-    const pack = (window as HashPackWindow).hashpack;
-    if (!pack?.connect) {
-      setNote("HashPack is not in this browser. Install the HashPack extension, then press Connect HashPack.");
-      return;
-    }
     try {
-      const result = await pack.connect();
-      if (result?.accountId) useAccount(result.accountId, "HashPack");
-      else setNote("HashPack did not return a testnet account id.");
-    } catch {
-      setNote("HashPack did not connect.");
+      const accountId = await pairHashPack();
+      useAccount(accountId, "HashPack");
+      setNote(`HashPack paired. The next write opens an approval in HashPack for ${accountId}.`);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "HashPack did not connect.");
     }
   }
 
@@ -71,8 +66,8 @@ export function HubWalletBar({ onAccount }: { onAccount: (id: string, source: st
     }
     writeLastEvm(evm);
     const resolved = await lookup({ data: { id: evm } });
-    if (resolved.ok) useAccount(resolved.id, "MetaMask on Hedera testnet");
-    else setNote("MetaMask connected, but that address is not a Hedera testnet account yet.");
+    if (resolved.ok) useAccount(resolved.id, "MetaMask");
+    else setNote("MetaMask connected, but that address is not a Hedera testnet account. MetaMask signs EVM calls. A topic write needs HashPack.");
   }
 
   function useDesk() {

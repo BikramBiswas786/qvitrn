@@ -11,6 +11,7 @@ import { FILE_TOO_LARGE, HUB_CAPS, capCount } from "@/lib/hub/caps.mjs";
 import { useWriteState } from "@/components/hub/paused";
 import { buildJob, FILE_FINGERPRINT_PURPOSE, V2_FOOTER, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
 import { submitSharedTopic } from "@/lib/hub/user-pay";
+import { approveTopicWrite } from "@/lib/hub/wallet-sign";
 
 export const Route = createFileRoute("/hub/counsel")({
   component: CounselDesk,
@@ -39,8 +40,9 @@ function CounselDesk() {
       const sha384 = sha384Hex(bytes);
       const job = buildJob("file_proof", FILE_FINGERPRINT_PURPOSE, sha384);
       const { signer, seal } = signJobForReceipt(job, "claimant");
+      const message = JSON.stringify({ v: "qv-hub-receipt@2", desk: "counsel", sha384 });
       const result = payer !== "desk"
-        ? await payAs({ data: { accountId: payer, message: JSON.stringify({ v: "qv-hub-receipt@2", desk: "counsel", sha384 }) } })
+        ? await approveTopicWrite(payer, message).then((approved) => ({ ok: true as const, sequence: "", transactionId: approved.transactionId }))
         : await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
       if (payer !== "desk" && result && "ok" in result && result.ok === false) {
         setNote(result.detail);
@@ -126,7 +128,7 @@ function CounselDesk() {
           void write();
         }}
       >
-        {busy ? "Writing the fingerprint" : writeState === "paused" ? "Writing is paused" : "Sign and write the fingerprint"}
+        {busy ? "Waiting for the wallet" : writeState === "paused" ? "Writing is paused" : payer === "desk" ? "Sign and write the fingerprint" : "Approve in wallet"}
       </button>
       {writeState === "paused" ? (
         <p className="text-sm">Preview: writing to the public test log is paused right now. You can still write the claim and choose the file. Nothing will be recorded until writing resumes. You can still check an existing receipt.</p>
