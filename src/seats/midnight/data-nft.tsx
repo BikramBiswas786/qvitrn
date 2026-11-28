@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
-import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { ciphertextSha384, generateDeskKeys, holdMessage, sealTo, signDesk, signPqWrap } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { fileKeyCsv, restoreFileKeyCsv, saveFileKey, walletPassphrase } from "@/lib/midnight/qzip.mjs";
+import { fileKeyCsv, keyFromPaper, paperWords, restoreFileKeyCsv, saveFileKey } from "@/lib/midnight/qzip.mjs";
 import { findFreshReceipt, signShieldedDownload, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
@@ -138,6 +137,8 @@ export function DataNftPage() {
   const [note, setNote] = useState("Connect Lace or 1AM on Midnight Preview, then add a file.");
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
   const [backup, setBackup] = useState("");
+  const [paperObject, setPaperObject] = useState("");
+  const [paperPhrase, setPaperPhrase] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
 
   useEffect(() => {
@@ -348,12 +349,13 @@ export function DataNftPage() {
       const existing = loadDesk(address);
       const desk = existing || { name: walletName || "Preview", ...generateDeskKeys() };
       saveDesk(address, desk);
-      const fileKeys = ml_kem768.keygen();
-      const openingKey = bytesToHex(fileKeys.secretKey);
-      const passphrase = walletPassphrase();
+      const paper = paperWords();
+      const derived = keyFromPaper(paper.words.join(" "));
+      const openingKey = derived.kemSk;
+      const passphrase = paper.words.join(" ");
       const objectId = bytesToHex(randomBytes(16));
       const doc = documentText(file.name, plain, found);
-      const sealed = sealTo(doc, fileKeys.publicKey, objectId);
+      const sealed = sealTo(doc, derived.publicKey, objectId);
       saveFileKey(objectId, { kemSk: openingKey, passphrase, fileName: file.name });
       setBackup(fileKeyCsv({ fileName: file.name, objectId, passphrase, kemSk: openingKey }));
       const supplyN = kind === "SFT" ? supply : 1;
@@ -371,7 +373,7 @@ export function DataNftPage() {
           plaintextSha384: sealed.plaintextSha384,
         },
         ciphertextSha384: ciphertextSha384(sealed),
-        kemPkSha384: bytesToHex(sha384(fileKeys.publicKey)),
+        kemPkSha384: bytesToHex(sha384(derived.publicKey)),
         seen: [],
       };
       rememberPending(address, {
@@ -467,15 +469,40 @@ export function DataNftPage() {
           </button>
           <pre className="overflow-x-auto border border-line p-3 font-mono text-xs text-mist">{JSON.stringify(receipt, null, 2)}</pre>
           {backup ? (
-            <a className="min-h-11 rounded-md border border-[#e85d04] px-3 py-2 text-center font-mono text-xs text-[#ffb072] underline" href={URL.createObjectURL(new Blob([backup], { type: "text/csv;charset=utf-8" }))} download={`${String(receipt.objectId || "file")}-key.csv`}>
-              Download key CSV. The server never receives this.
-            </a>
+            <div className="border border-line p-3">
+              <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Write these 32 words on paper</p>
+              <p className="mt-2 text-sm text-mist">These words are the opening key. They are not uploaded. Write them by hand, then you may delete the CSV. The internet never receives them. Anyone who reads the paper can open the file.</p>
+              <ol className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs sm:grid-cols-4">
+                {backup.split("\n").find((line) => line.startsWith("passphrase,"))?.slice("passphrase,".length).trim().split(" ").map((word, index) => (
+                  <li key={`${index}-${word}`}>{index + 1}. {word}</li>
+                ))}
+              </ol>
+              <a className="mt-3 inline-block min-h-11 rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] underline" href={URL.createObjectURL(new Blob([backup], { type: "text/csv;charset=utf-8" }))} download={`${String(receipt.objectId || "file")}-key.csv`}>
+                Optional CSV. Delete it after the paper copy is written.
+              </a>
+            </div>
           ) : null}
         </div>
       ) : null}
       <section className="border border-line p-4">
+        <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Restore from paper</p>
+        <p className="mt-2 text-sm text-mist">Type the object id from the on-chain record and the 32 words from the paper. Nothing is uploaded.</p>
+        <input className="mt-3 w-full border border-line bg-[#0d1513] px-3 py-2 font-mono text-xs text-foam" placeholder="Object id" value={paperObject} onChange={(event) => setPaperObject(event.target.value.trim())} />
+        <textarea className="mt-2 h-24 w-full border border-line bg-[#0d1513] p-2 font-mono text-xs text-foam" placeholder="32 words, in order" value={paperPhrase} onChange={(event) => setPaperPhrase(event.target.value)} />
+        <button type="button" className="mt-2 min-h-11 rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]" onClick={() => {
+          try {
+            const restored = keyFromPaper(paperPhrase);
+            if (!/^[0-9a-f]{32}$/.test(paperObject)) throw new Error("The object id is 32 hex characters. It is on the on-chain record, not on the paper.");
+            saveFileKey(paperObject, { kemSk: restored.kemSk, passphrase: restored.words, fileName: "" });
+            setNote("Restored from paper. The opening key is on this device only. It was not uploaded.");
+          } catch (cause) {
+            setNote(cause instanceof Error ? cause.message : "Those words did not restore a key.");
+          }
+        }}>Restore from paper</button>
+      </section>
+      <section className="border border-line p-4">
         <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Restore a key CSV</p>
-        <p className="mt-2 text-sm text-mist">If this browser was cleared, choose the CSV. The passphrase and the opening key stay on this device. They are not uploaded.</p>
+        <p className="mt-2 text-sm text-mist">If this browser was cleared, choose the CSV. The words and the opening key stay on this device. They are not uploaded.</p>
         <input className="mt-3 block text-sm text-foam" type="file" accept=".csv,text/csv" onChange={(event) => {
           const picked = event.target.files?.[0];
           if (!picked) return;

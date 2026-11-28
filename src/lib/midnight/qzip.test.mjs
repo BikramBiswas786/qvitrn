@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { generateDeskKeys } from "./dataset-seal.mjs";
-import { buildQzip, desktopPassword, fileKeyCsv, fileNameFromReading, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, readOpeningCsv, readOpeningKey, readStoredZip, restoreFileKeyCsv, verifyAttachedPq, walletPassphrase } from "./qzip.mjs";
+import { buildQzip, desktopPassword, fileKeyCsv, fileNameFromReading, keyFromPaper, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, paperWords, readOpeningCsv, readOpeningKey, readStoredZip, restoreFileKeyCsv, verifyAttachedPq, walletPassphrase } from "./qzip.mjs";
 
 const objectId = "e".repeat(32);
 
@@ -81,17 +81,17 @@ test("one NFT produces two different files and view needs the key", () => {
   assert.equal(readOpeningCsv(csv).kemSk, Buffer.from(keys.secretKey).toString("hex"));
 });
 
-test("a file key CSV is a local backup and is not the document", () => {
-  const words = walletPassphrase().split(" ");
-  assert.equal(words.length, 12);
-  const kemSk = "ab".repeat(2400);
-  const csv = fileKeyCsv({ fileName: "report.md", objectId: "a".repeat(32), passphrase: words.join(" "), kemSk });
-  assert.equal(csv.includes("report.md"), true);
-  assert.equal(csv.includes(kemSk), true);
-  assert.equal(csv.includes("SECRET"), false);
-  const restored = restoreFileKeyCsv(csv);
-  assert.equal(restored.kemSk, kemSk);
-  assert.equal(restored.passphrase, words.join(" "));
+test("32 paper words recreate the opening key and the CSV is optional", () => {
+  const paper = paperWords();
+  assert.equal(paper.words.length, 32);
+  const made = keyFromPaper(paper.words.join(" "));
+  const again = keyFromPaper(made.words);
+  assert.equal(again.kemSk, made.kemSk);
+  assert.equal(walletPassphrase().split(" ").length, 32);
+  const csv = fileKeyCsv({ fileName: "report.md", objectId: "a".repeat(32), passphrase: made.words, kemSk: made.kemSk });
+  assert.equal(csv.includes(made.kemSk), true);
+  assert.equal(restoreFileKeyCsv(csv).kemSk, made.kemSk);
+  assert.throws(() => keyFromPaper(paper.words.slice(0, 31).join(" ")));
 });
 
 test("the desktop file hides the report under ML-KEM and signs it with ML-DSA", () => {

@@ -19,7 +19,7 @@ const STEPS = [
   {
     n: "4",
     title: "Download the key CSV now",
-    body: "The browser makes a new opening key for that file, the way a wallet makes a seed. Download the key CSV before you leave the page. It holds a 12-word passphrase and the ML-KEM-768 opening key. The server never receives either one. Write the passphrase down. Treat the CSV like a private key: anyone who has it can open the file. If you clear this browser and lose the CSV, the file cannot be opened.",
+    body: "The browser makes a 32-word paper phrase. Those words are the opening key: typing them recreates it. Write them on paper. The server never receives them. The CSV is optional. After the paper copy is written, delete the CSV. Anyone who reads the paper can open the file. Lose the paper and clear the browser, and the file cannot be opened.",
   },
   {
     n: "5",
@@ -59,7 +59,7 @@ const STEPS = [
   {
     n: "12",
     title: "Restore a key if the browser was cleared",
-    body: "On the dataset page, use Restore a key CSV and choose the file you saved. The passphrase and the opening key stay on this device. They are not uploaded. After that, open Portfolio on this browser and prepare the downloads again.",
+    body: "On the dataset page, type the object id from the on-chain record and the 32 words from the paper. They stay on this device. They are not uploaded. After that, open Portfolio on this browser and prepare the downloads again.",
   },
 ];
 
