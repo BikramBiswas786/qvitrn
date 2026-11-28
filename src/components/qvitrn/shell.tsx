@@ -1,12 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SeatBar } from "@/components/qvitrn/seat-bar";
-import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
+import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, HUB, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
 
-type GroupId = "start" | "products" | "demos";
+type GroupId = "start" | "hub" | "products" | "demos";
 
 function groupFor(path: string): GroupId | null {
   if (path === "/start" || path === "/swap") return "start";
+  if (path.startsWith("/hub/")) return "hub";
   if (path === "/products" || PRODUCT_SECTIONS.some((s) => s.items.some((i) => i.to === path))) return "products";
   if (path === "/demos" || DEMO_SECTIONS.some((s) => s.items.some((i) => i.to === path))) return "demos";
   return null;
@@ -27,7 +28,7 @@ function Mark() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
-  const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, products: false, demos: false });
+  const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, hub: true, products: false, demos: false });
 
   useEffect(() => {
     setOpen(false);
@@ -153,6 +154,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             "Free setup in one click",
             null,
             START.map((item) => sub(item)),
+          )}
+          {group(
+            "hub",
+            "Services",
+            "Four desks",
+            null,
+            HUB.map((item) => sub(item)),
           )}
           {group(
             "products",

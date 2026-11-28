@@ -101,6 +101,10 @@ import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVaultRouteImport } from './routes/api/vault'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
+import { Route as HubCounselRouteImport } from './routes/hub.counsel'
+import { Route as HubEvidenceRouteImport } from './routes/hub.evidence'
+import { Route as HubPkiRouteImport } from './routes/hub.pki'
+import { Route as HubRoomRouteImport } from './routes/hub.room'
 import { Route as MidnightIndexRouteImport } from './routes/midnight.index'
 import { Route as MidnightActionGuardRouteImport } from './routes/midnight.action-guard'
 import { Route as MidnightAttestRouteImport } from './routes/midnight.attest'
@@ -113,6 +117,8 @@ import { Route as MidnightCardRouteImport } from './routes/midnight.card'
 import { Route as MidnightCheckRouteImport } from './routes/midnight.check'
 import { Route as MidnightConsumeRouteImport } from './routes/midnight.consume'
 import { Route as MidnightCustodyRouteImport } from './routes/midnight.custody'
+import { Route as MidnightDataNftRouteImport } from './routes/midnight.data-nft'
+import { Route as MidnightDatasetGuideRouteImport } from './routes/midnight.dataset-guide'
 import { Route as MidnightDemosRouteImport } from './routes/midnight.demos'
 import { Route as MidnightDeskRouteImport } from './routes/midnight.desk'
 import { Route as MidnightEscrowRouteImport } from './routes/midnight.escrow'
@@ -122,6 +128,7 @@ import { Route as MidnightGuideRouteImport } from './routes/midnight.guide'
 import { Route as MidnightJobRouteImport } from './routes/midnight.job'
 import { Route as MidnightJobbatchRouteImport } from './routes/midnight.jobbatch'
 import { Route as MidnightLadderRouteImport } from './routes/midnight.ladder'
+import { Route as MidnightMarketplaceRouteImport } from './routes/midnight.marketplace'
 import { Route as MidnightMembershipRouteImport } from './routes/midnight.membership'
 import { Route as MidnightMigrateRouteImport } from './routes/midnight.migrate'
 import { Route as MidnightModelsRouteImport } from './routes/midnight.models'
@@ -161,6 +168,7 @@ import { Route as ActionGuardDeskHederaRouteImport } from './routes/action-guard
 import { Route as ActionGuardDeskMidnightRouteImport } from './routes/action-guard.desk.midnight'
 import { Route as ActionGuardDeskStarknetRouteImport } from './routes/action-guard.desk.starknet'
 import { Route as ApiActionGuardHederaRouteImport } from './routes/api/action-guard.hedera'
+import { Route as ApiMidnightDataNftRouteImport } from './routes/api/midnight.data-nft'
 import { Route as ApiRailHederaRouteImport } from './routes/api/rail.hedera'
 import { Route as ApiRailMidnightRouteImport } from './routes/api/rail.midnight'
 import { Route as ApiRailSessionRouteImport } from './routes/api/rail.session'
@@ -630,6 +638,26 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
   path: '/api/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HubCounselRoute = HubCounselRouteImport.update({
+  id: '/hub/counsel',
+  path: '/hub/counsel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubEvidenceRoute = HubEvidenceRouteImport.update({
+  id: '/hub/evidence',
+  path: '/hub/evidence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubPkiRoute = HubPkiRouteImport.update({
+  id: '/hub/pki',
+  path: '/hub/pki',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubRoomRoute = HubRoomRouteImport.update({
+  id: '/hub/room',
+  path: '/hub/room',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MidnightIndexRoute = MidnightIndexRouteImport.update({
   id: '/midnight/',
   path: '/midnight/',
@@ -690,6 +718,16 @@ const MidnightCustodyRoute = MidnightCustodyRouteImport.update({
   path: '/midnight/custody',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MidnightDataNftRoute = MidnightDataNftRouteImport.update({
+  id: '/midnight/data-nft',
+  path: '/midnight/data-nft',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightDatasetGuideRoute = MidnightDatasetGuideRouteImport.update({
+  id: '/midnight/dataset-guide',
+  path: '/midnight/dataset-guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MidnightDemosRoute = MidnightDemosRouteImport.update({
   id: '/midnight/demos',
   path: '/midnight/demos',
@@ -733,6 +771,11 @@ const MidnightJobbatchRoute = MidnightJobbatchRouteImport.update({
 const MidnightLadderRoute = MidnightLadderRouteImport.update({
   id: '/midnight/ladder',
   path: '/midnight/ladder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MidnightMarketplaceRoute = MidnightMarketplaceRouteImport.update({
+  id: '/midnight/marketplace',
+  path: '/midnight/marketplace',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MidnightMembershipRoute = MidnightMembershipRouteImport.update({
@@ -930,6 +973,11 @@ const ApiActionGuardHederaRoute = ApiActionGuardHederaRouteImport.update({
   path: '/hedera',
   getParentRoute: () => ApiActionGuardRoute,
 } as any)
+const ApiMidnightDataNftRoute = ApiMidnightDataNftRouteImport.update({
+  id: '/api/midnight/data-nft',
+  path: '/api/midnight/data-nft',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRailHederaRoute = ApiRailHederaRouteImport.update({
   id: '/hedera',
   path: '/hedera',
@@ -1063,6 +1111,10 @@ export interface FileRoutesByFullPath {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/hub/counsel': typeof HubCounselRoute
+  '/hub/evidence': typeof HubEvidenceRoute
+  '/hub/pki': typeof HubPkiRoute
+  '/hub/room': typeof HubRoomRoute
   '/midnight/action-guard': typeof MidnightActionGuardRoute
   '/midnight/attest': typeof MidnightAttestRoute
   '/midnight/auction2': typeof MidnightAuction2Route
@@ -1074,6 +1126,8 @@ export interface FileRoutesByFullPath {
   '/midnight/check': typeof MidnightCheckRoute
   '/midnight/consume': typeof MidnightConsumeRoute
   '/midnight/custody': typeof MidnightCustodyRoute
+  '/midnight/data-nft': typeof MidnightDataNftRoute
+  '/midnight/dataset-guide': typeof MidnightDatasetGuideRoute
   '/midnight/demos': typeof MidnightDemosRoute
   '/midnight/desk': typeof MidnightDeskRoute
   '/midnight/escrow': typeof MidnightEscrowRoute
@@ -1083,6 +1137,7 @@ export interface FileRoutesByFullPath {
   '/midnight/job': typeof MidnightJobRoute
   '/midnight/jobbatch': typeof MidnightJobbatchRoute
   '/midnight/ladder': typeof MidnightLadderRoute
+  '/midnight/marketplace': typeof MidnightMarketplaceRoute
   '/midnight/membership': typeof MidnightMembershipRoute
   '/midnight/migrate': typeof MidnightMigrateRoute
   '/midnight/models': typeof MidnightModelsRoute
@@ -1123,6 +1178,7 @@ export interface FileRoutesByFullPath {
   '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
   '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
   '/api/action-guard/hedera': typeof ApiActionGuardHederaRoute
+  '/api/midnight/data-nft': typeof ApiMidnightDataNftRoute
   '/api/rail/hedera': typeof ApiRailHederaRouteWithChildren
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
@@ -1224,6 +1280,10 @@ export interface FileRoutesByTo {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/hub/counsel': typeof HubCounselRoute
+  '/hub/evidence': typeof HubEvidenceRoute
+  '/hub/pki': typeof HubPkiRoute
+  '/hub/room': typeof HubRoomRoute
   '/midnight/action-guard': typeof MidnightActionGuardRoute
   '/midnight/attest': typeof MidnightAttestRoute
   '/midnight/auction2': typeof MidnightAuction2Route
@@ -1235,6 +1295,8 @@ export interface FileRoutesByTo {
   '/midnight/check': typeof MidnightCheckRoute
   '/midnight/consume': typeof MidnightConsumeRoute
   '/midnight/custody': typeof MidnightCustodyRoute
+  '/midnight/data-nft': typeof MidnightDataNftRoute
+  '/midnight/dataset-guide': typeof MidnightDatasetGuideRoute
   '/midnight/demos': typeof MidnightDemosRoute
   '/midnight/desk': typeof MidnightDeskRoute
   '/midnight/escrow': typeof MidnightEscrowRoute
@@ -1244,6 +1306,7 @@ export interface FileRoutesByTo {
   '/midnight/job': typeof MidnightJobRoute
   '/midnight/jobbatch': typeof MidnightJobbatchRoute
   '/midnight/ladder': typeof MidnightLadderRoute
+  '/midnight/marketplace': typeof MidnightMarketplaceRoute
   '/midnight/membership': typeof MidnightMembershipRoute
   '/midnight/migrate': typeof MidnightMigrateRoute
   '/midnight/models': typeof MidnightModelsRoute
@@ -1284,6 +1347,7 @@ export interface FileRoutesByTo {
   '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
   '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
   '/api/action-guard/hedera': typeof ApiActionGuardHederaRoute
+  '/api/midnight/data-nft': typeof ApiMidnightDataNftRoute
   '/api/rail/hedera': typeof ApiRailHederaRouteWithChildren
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
@@ -1387,6 +1451,10 @@ export interface FileRoutesById {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/hub/counsel': typeof HubCounselRoute
+  '/hub/evidence': typeof HubEvidenceRoute
+  '/hub/pki': typeof HubPkiRoute
+  '/hub/room': typeof HubRoomRoute
   '/midnight/action-guard': typeof MidnightActionGuardRoute
   '/midnight/attest': typeof MidnightAttestRoute
   '/midnight/auction2': typeof MidnightAuction2Route
@@ -1398,6 +1466,8 @@ export interface FileRoutesById {
   '/midnight/check': typeof MidnightCheckRoute
   '/midnight/consume': typeof MidnightConsumeRoute
   '/midnight/custody': typeof MidnightCustodyRoute
+  '/midnight/data-nft': typeof MidnightDataNftRoute
+  '/midnight/dataset-guide': typeof MidnightDatasetGuideRoute
   '/midnight/demos': typeof MidnightDemosRoute
   '/midnight/desk': typeof MidnightDeskRoute
   '/midnight/escrow': typeof MidnightEscrowRoute
@@ -1407,6 +1477,7 @@ export interface FileRoutesById {
   '/midnight/job': typeof MidnightJobRoute
   '/midnight/jobbatch': typeof MidnightJobbatchRoute
   '/midnight/ladder': typeof MidnightLadderRoute
+  '/midnight/marketplace': typeof MidnightMarketplaceRoute
   '/midnight/membership': typeof MidnightMembershipRoute
   '/midnight/migrate': typeof MidnightMigrateRoute
   '/midnight/models': typeof MidnightModelsRoute
@@ -1447,6 +1518,7 @@ export interface FileRoutesById {
   '/action-guard/desk/midnight': typeof ActionGuardDeskMidnightRoute
   '/action-guard/desk/starknet': typeof ActionGuardDeskStarknetRoute
   '/api/action-guard/hedera': typeof ApiActionGuardHederaRoute
+  '/api/midnight/data-nft': typeof ApiMidnightDataNftRoute
   '/api/rail/hedera': typeof ApiRailHederaRouteWithChildren
   '/api/rail/midnight': typeof ApiRailMidnightRouteWithChildren
   '/api/rail/session': typeof ApiRailSessionRoute
@@ -1551,6 +1623,10 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/hub/counsel'
+    | '/hub/evidence'
+    | '/hub/pki'
+    | '/hub/room'
     | '/midnight/action-guard'
     | '/midnight/attest'
     | '/midnight/auction2'
@@ -1562,6 +1638,8 @@ export interface FileRouteTypes {
     | '/midnight/check'
     | '/midnight/consume'
     | '/midnight/custody'
+    | '/midnight/data-nft'
+    | '/midnight/dataset-guide'
     | '/midnight/demos'
     | '/midnight/desk'
     | '/midnight/escrow'
@@ -1571,6 +1649,7 @@ export interface FileRouteTypes {
     | '/midnight/job'
     | '/midnight/jobbatch'
     | '/midnight/ladder'
+    | '/midnight/marketplace'
     | '/midnight/membership'
     | '/midnight/migrate'
     | '/midnight/models'
@@ -1611,6 +1690,7 @@ export interface FileRouteTypes {
     | '/action-guard/desk/midnight'
     | '/action-guard/desk/starknet'
     | '/api/action-guard/hedera'
+    | '/api/midnight/data-nft'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
@@ -1712,6 +1792,10 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/hub/counsel'
+    | '/hub/evidence'
+    | '/hub/pki'
+    | '/hub/room'
     | '/midnight/action-guard'
     | '/midnight/attest'
     | '/midnight/auction2'
@@ -1723,6 +1807,8 @@ export interface FileRouteTypes {
     | '/midnight/check'
     | '/midnight/consume'
     | '/midnight/custody'
+    | '/midnight/data-nft'
+    | '/midnight/dataset-guide'
     | '/midnight/demos'
     | '/midnight/desk'
     | '/midnight/escrow'
@@ -1732,6 +1818,7 @@ export interface FileRouteTypes {
     | '/midnight/job'
     | '/midnight/jobbatch'
     | '/midnight/ladder'
+    | '/midnight/marketplace'
     | '/midnight/membership'
     | '/midnight/migrate'
     | '/midnight/models'
@@ -1772,6 +1859,7 @@ export interface FileRouteTypes {
     | '/action-guard/desk/midnight'
     | '/action-guard/desk/starknet'
     | '/api/action-guard/hedera'
+    | '/api/midnight/data-nft'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
@@ -1874,6 +1962,10 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/hub/counsel'
+    | '/hub/evidence'
+    | '/hub/pki'
+    | '/hub/room'
     | '/midnight/action-guard'
     | '/midnight/attest'
     | '/midnight/auction2'
@@ -1885,6 +1977,8 @@ export interface FileRouteTypes {
     | '/midnight/check'
     | '/midnight/consume'
     | '/midnight/custody'
+    | '/midnight/data-nft'
+    | '/midnight/dataset-guide'
     | '/midnight/demos'
     | '/midnight/desk'
     | '/midnight/escrow'
@@ -1894,6 +1988,7 @@ export interface FileRouteTypes {
     | '/midnight/job'
     | '/midnight/jobbatch'
     | '/midnight/ladder'
+    | '/midnight/marketplace'
     | '/midnight/membership'
     | '/midnight/migrate'
     | '/midnight/models'
@@ -1934,6 +2029,7 @@ export interface FileRouteTypes {
     | '/action-guard/desk/midnight'
     | '/action-guard/desk/starknet'
     | '/api/action-guard/hedera'
+    | '/api/midnight/data-nft'
     | '/api/rail/hedera'
     | '/api/rail/midnight'
     | '/api/rail/session'
@@ -2037,6 +2133,10 @@ export interface RootRouteChildren {
   ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVaultRoute: typeof ApiVaultRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
+  HubCounselRoute: typeof HubCounselRoute
+  HubEvidenceRoute: typeof HubEvidenceRoute
+  HubPkiRoute: typeof HubPkiRoute
+  HubRoomRoute: typeof HubRoomRoute
   MidnightActionGuardRoute: typeof MidnightActionGuardRoute
   MidnightAttestRoute: typeof MidnightAttestRoute
   MidnightAuction2Route: typeof MidnightAuction2Route
@@ -2048,6 +2148,8 @@ export interface RootRouteChildren {
   MidnightCheckRoute: typeof MidnightCheckRoute
   MidnightConsumeRoute: typeof MidnightConsumeRoute
   MidnightCustodyRoute: typeof MidnightCustodyRoute
+  MidnightDataNftRoute: typeof MidnightDataNftRoute
+  MidnightDatasetGuideRoute: typeof MidnightDatasetGuideRoute
   MidnightDemosRoute: typeof MidnightDemosRoute
   MidnightDeskRoute: typeof MidnightDeskRoute
   MidnightEscrowRoute: typeof MidnightEscrowRoute
@@ -2057,6 +2159,7 @@ export interface RootRouteChildren {
   MidnightJobRoute: typeof MidnightJobRoute
   MidnightJobbatchRoute: typeof MidnightJobbatchRoute
   MidnightLadderRoute: typeof MidnightLadderRoute
+  MidnightMarketplaceRoute: typeof MidnightMarketplaceRoute
   MidnightMembershipRoute: typeof MidnightMembershipRoute
   MidnightMigrateRoute: typeof MidnightMigrateRoute
   MidnightModelsRoute: typeof MidnightModelsRoute
@@ -2092,6 +2195,7 @@ export interface RootRouteChildren {
   StarknetVerifyRoute: typeof StarknetVerifyRoute
   MidnightIndexRoute: typeof MidnightIndexRoute
   StarknetIndexRoute: typeof StarknetIndexRoute
+  ApiMidnightDataNftRoute: typeof ApiMidnightDataNftRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2740,6 +2844,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hub/counsel': {
+      id: '/hub/counsel'
+      path: '/hub/counsel'
+      fullPath: '/hub/counsel'
+      preLoaderRoute: typeof HubCounselRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/evidence': {
+      id: '/hub/evidence'
+      path: '/hub/evidence'
+      fullPath: '/hub/evidence'
+      preLoaderRoute: typeof HubEvidenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/pki': {
+      id: '/hub/pki'
+      path: '/hub/pki'
+      fullPath: '/hub/pki'
+      preLoaderRoute: typeof HubPkiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/room': {
+      id: '/hub/room'
+      path: '/hub/room'
+      fullPath: '/hub/room'
+      preLoaderRoute: typeof HubRoomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/midnight/': {
       id: '/midnight/'
       path: '/midnight'
@@ -2824,6 +2956,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MidnightCustodyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/midnight/data-nft': {
+      id: '/midnight/data-nft'
+      path: '/midnight/data-nft'
+      fullPath: '/midnight/data-nft'
+      preLoaderRoute: typeof MidnightDataNftRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/dataset-guide': {
+      id: '/midnight/dataset-guide'
+      path: '/midnight/dataset-guide'
+      fullPath: '/midnight/dataset-guide'
+      preLoaderRoute: typeof MidnightDatasetGuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/midnight/demos': {
       id: '/midnight/demos'
       path: '/midnight/demos'
@@ -2885,6 +3031,13 @@ declare module '@tanstack/react-router' {
       path: '/midnight/ladder'
       fullPath: '/midnight/ladder'
       preLoaderRoute: typeof MidnightLadderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/midnight/marketplace': {
+      id: '/midnight/marketplace'
+      path: '/midnight/marketplace'
+      fullPath: '/midnight/marketplace'
+      preLoaderRoute: typeof MidnightMarketplaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/midnight/membership': {
@@ -3160,6 +3313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiActionGuardHederaRouteImport
       parentRoute: typeof ApiActionGuardRoute
     }
+    '/api/midnight/data-nft': {
+      id: '/api/midnight/data-nft'
+      path: '/api/midnight/data-nft'
+      fullPath: '/api/midnight/data-nft'
+      preLoaderRoute: typeof ApiMidnightDataNftRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rail/hedera': {
       id: '/api/rail/hedera'
       path: '/hedera'
@@ -3398,6 +3558,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVaultRoute: ApiVaultRoute,
   ApiVerifyRoute: ApiVerifyRoute,
+  HubCounselRoute: HubCounselRoute,
+  HubEvidenceRoute: HubEvidenceRoute,
+  HubPkiRoute: HubPkiRoute,
+  HubRoomRoute: HubRoomRoute,
   MidnightActionGuardRoute: MidnightActionGuardRoute,
   MidnightAttestRoute: MidnightAttestRoute,
   MidnightAuction2Route: MidnightAuction2Route,
@@ -3409,6 +3573,8 @@ const rootRouteChildren: RootRouteChildren = {
   MidnightCheckRoute: MidnightCheckRoute,
   MidnightConsumeRoute: MidnightConsumeRoute,
   MidnightCustodyRoute: MidnightCustodyRoute,
+  MidnightDataNftRoute: MidnightDataNftRoute,
+  MidnightDatasetGuideRoute: MidnightDatasetGuideRoute,
   MidnightDemosRoute: MidnightDemosRoute,
   MidnightDeskRoute: MidnightDeskRoute,
   MidnightEscrowRoute: MidnightEscrowRoute,
@@ -3418,6 +3584,7 @@ const rootRouteChildren: RootRouteChildren = {
   MidnightJobRoute: MidnightJobRoute,
   MidnightJobbatchRoute: MidnightJobbatchRoute,
   MidnightLadderRoute: MidnightLadderRoute,
+  MidnightMarketplaceRoute: MidnightMarketplaceRoute,
   MidnightMembershipRoute: MidnightMembershipRoute,
   MidnightMigrateRoute: MidnightMigrateRoute,
   MidnightModelsRoute: MidnightModelsRoute,
@@ -3453,6 +3620,7 @@ const rootRouteChildren: RootRouteChildren = {
   StarknetVerifyRoute: StarknetVerifyRoute,
   MidnightIndexRoute: MidnightIndexRoute,
   StarknetIndexRoute: StarknetIndexRoute,
+  ApiMidnightDataNftRoute: ApiMidnightDataNftRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

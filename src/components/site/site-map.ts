@@ -19,6 +19,13 @@ export type Entry = {
 
 export type Section = { title: string; blurb: string; items: Entry[] };
 
+export const HUB: Entry[] = [
+  { to: "/hub/pki", name: "Bank, defense, hospital", line: "List the RSA and ECDH you still run. The desk marks what NIST says to replace before 2030 and 2035.", price: "Free", guide: "hub-pki", badge: "Free" },
+  { to: "/hub/room", name: "M&A or biotech data room", line: "Keep the hash, name who opened the file, put a watermark on that open, and wait for two releasers.", price: "Free", guide: "hub-room", badge: "Free" },
+  { to: "/hub/counsel", name: "Inventor, journalist, lawyer", line: "Sign that this file existed at this time. The file stays on your computer.", price: "Free", guide: "hub-counsel", badge: "Free" },
+  { to: "/hub/evidence", name: "Evidence desk", line: "Check a receipt. Drop the same file to see if the hash still matches.", price: "Free", guide: "hub-evidence", badge: "Free" },
+];
+
 export const START: Entry[] = [
   { to: "/start", name: "Free setup", line: "Connect a wallet and get free test credit in one click. Then every service is one button away.", price: "Free", guide: "start", badge: "Step 1" },
   { to: "/swap", name: "Get QVUSD", line: "Already have testnet HBAR? Swap 1 HBAR for 50 QVUSD of test credit in a single transaction.", price: "1 HBAR → 50 QVUSD", guide: "swap" },
