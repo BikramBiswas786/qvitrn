@@ -321,8 +321,9 @@ async function guardPublish(input: { payee: string; intentHash?: string; pk?: st
   }
   try {
     const mirror = "https://testnet.mirrornode.hedera.com";
+    const feeAccount = process.env.HEDERA_OPERATOR_ID || OPERATOR_ID;
     const [account, payeeAccount] = await Promise.all([
-      fetch(`${mirror}/api/v1/accounts/${OPERATOR_ID}?transactions=false`),
+      fetch(`${mirror}/api/v1/accounts/${feeAccount}?transactions=false`),
       fetch(`${mirror}/api/v1/accounts/${input.payee}?transactions=false`),
     ]);
     if (!account.ok) return "The operator account could not be read.";
