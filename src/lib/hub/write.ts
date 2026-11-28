@@ -1,9 +1,13 @@
 import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_SCHEMA, canonicalJobBytes, type Job } from "@/lib/qvitrn/job";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
-import { toHex } from "@/lib/qvitrn/bytes";
+import { toHex, utf8 } from "@/lib/qvitrn/bytes";
+import { hubReceiptV2Canonical } from "@/lib/hub/evidence.mjs";
 
+/** Older format: the signature covers only the job. The PKI and data-room desks still write it. */
 export const HUB_SCHEMA = "qv-hub-receipt@1";
+/** Current format: every signer also signs the whole receipt (see hubReceiptV2Canonical). */
+export const HUB_SCHEMA_V2 = "qv-hub-receipt@2";
 
 export type HubDesk = "counsel" | "pki" | "room";
 
@@ -33,6 +37,13 @@ export type HubReceipt = {
   signedAt: string;
   signers: HubSigner[];
   logs: HubLog[];
+};
+
+export type HubSignerV2 = HubSigner & { receiptSignature: string };
+
+export type HubReceiptV2 = Omit<HubReceipt, "schema" | "signers"> & {
+  schema: typeof HUB_SCHEMA_V2;
+  signers: HubSignerV2[];
 };
 
 export type AnchorLike = {
@@ -82,6 +93,43 @@ export function signJob(job: Job, role: HubSigner["role"], name?: string): HubSi
     publicKey: toHex(keys.publicKey),
     signature: toHex(signature),
     job,
+  };
+}
+
+/**
+ * Sign the job now (the anchor needs it) and keep the key in memory only until the receipt is
+ * sealed, so the same ML-DSA-65 key also signs the whole qv-hub-receipt@2 once the log line is
+ * known. The secret key is wiped after sealing and is never returned or stored.
+ */
+export function signJobForReceipt(job: Job, role: HubSigner["role"], name?: string): {
+  signer: HubSigner;
+  seal: (receipt: Omit<HubReceiptV2, "schema" | "signers">) => HubReceiptV2;
+} {
+  const keys = generateMlDsa65();
+  const message = canonicalJobBytes(job);
+  const signature = signMlDsa65(message, keys.secretKey);
+  if (!verifyMlDsa65(signature, message, keys.publicKey)) {
+    keys.secretKey.fill(0);
+    throw new Error("The signature did not verify.");
+  }
+  const signer: HubSigner = { role, name, publicKey: toHex(keys.publicKey), signature: toHex(signature), job };
+  let sealed = false;
+  return {
+    signer,
+    seal(body) {
+      if (sealed) throw new Error("This receipt was already sealed.");
+      sealed = true;
+      try {
+        const unsigned = { ...body, schema: HUB_SCHEMA_V2, signers: [signer] };
+        const canonical = utf8(hubReceiptV2Canonical(unsigned));
+        const receiptSignature = signMlDsa65(canonical, keys.secretKey);
+        if (!verifyMlDsa65(receiptSignature, canonical, keys.publicKey)) throw new Error("The receipt signature did not verify.");
+        return { ...body, schema: HUB_SCHEMA_V2, signers: [{ ...signer, receiptSignature: toHex(receiptSignature) }] };
+      } finally {
+        keys.secretKey.fill(0);
+        keys.seed.fill(0);
+      }
+    },
   };
 }
 
