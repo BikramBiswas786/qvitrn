@@ -10,6 +10,7 @@ import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { useWriteState } from "@/components/hub/paused";
 import { buildJob, INVENTORY_PURPOSE, V2_FOOTER, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
+import { approveTopicWrite } from "@/lib/hub/wallet-sign";
 
 export const Route = createFileRoute("/hub/pki")({
   component: PkiDesk,
@@ -34,6 +35,7 @@ function PkiDesk() {
   const [logLabel, setLogLabel] = useState("Not written");
   const writeState = useWriteState();
   const [cnsa, setCnsa] = useState(false);
+  const [payer, setPayer] = useState("desk");
 
   function mark() {
     const checked = classifyInventoryChecked(blob, { cnsa });
@@ -63,7 +65,10 @@ function PkiDesk() {
       const sha384 = sha384Text(body);
       const job = buildJob("algorithm_inventory", INVENTORY_PURPOSE, sha384);
       const { signer, seal } = signJobForReceipt(job, "claimant");
-      const result = await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
+      const message = JSON.stringify({ v: "qv-hub-receipt@2", desk: "pki", sha384 });
+      const result = payer !== "desk"
+        ? await approveTopicWrite(payer, message).then((approved) => ({ ok: true as const, sequence: "", transactionId: approved.transactionId }))
+        : await submit({ data: { job, publicKeyHex: signer.publicKey, signatureHex: signer.signature } });
       const log = logFromAnchor(result);
       const packed = seal({
         desk: "pki",
@@ -96,7 +101,7 @@ function PkiDesk() {
       lede="Paste the algorithms you use today. The desk marks each line Keep, Replace, or Review. You can sign the list and write its fingerprint to the test log. This is not an HSM, it does not issue a certificate, and it does not prove compliance."
     >
       <DeskGuide />
-      <HubWalletBar onAccount={() => undefined} />
+      <HubWalletBar onAccount={(id) => setPayer(id)} />
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Paste the algorithms you use today
         <textarea
@@ -190,7 +195,7 @@ function PkiDesk() {
             void write();
           }}
         >
-          {busy ? "Writing the hash" : writeState === "paused" ? "Writing is paused" : "Sign and write the hash"}
+          {busy ? "Waiting for the wallet" : writeState === "paused" ? "Writing is paused" : payer === "desk" ? "Sign and write the hash" : "Approve in wallet"}
         </button>
       ) : null}
       <div role="status" aria-live="polite">{note ? <p className="text-sm">{note}</p> : null}</div>
