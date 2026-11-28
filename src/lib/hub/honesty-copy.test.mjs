@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+import { PAUSED_BANNER, WRITE_RESERVE_HBAR, isWritePaused, pausedDetail } from "./paused.mjs";
+
+const root = new URL("../../../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+
+/** Files whose text a hub visitor sees: the four desks, the hub index, shared hub parts, the site chrome and the home page. */
+function hubCopyFiles() {
+  const routes = readdirSync(new URL("src/routes/", root)).filter((f) => /^hub[.].*\.tsx$/.test(f)).map((f) => `src/routes/${f}`);
+  const parts = readdirSync(new URL("src/components/hub/", root)).map((f) => `src/components/hub/${f}`);
+  return [...routes, ...parts, "src/components/site/site-map.ts", "src/components/qvitrn/shell.tsx", "src/components/qvitrn/seat-bar.tsx", "src/components/site/seat-frame.tsx", "src/routes/index.tsx", "src/routes/start.tsx", "src/lib/hub/write.ts"];
+}
+
+// Phrases that must not render on the hub or its chrome. Each is one the project rules or the copy deck removed.
+const BANNED = [
+  /post-quantum timestamp/i,
+  /trusted timestamp/i,
+  /qualified timestamp/i,
+  /legal proof/i,
+  /proves when it was created/i,
+  /gap in the market/i,
+  /prove i had it first/i,
+  /second Datasite/i,
+  /with or without this site/i,
+  /even with this site offline/i,
+  /provesHardware/,
+  /qrng\s*=\s*false/,
+  /Live on Hedera testnet/i,
+  /\bStart free\b/,
+  /Person [123]/,
+  /different ML-DSA releasers/i,
+];
+
+test("banned phrases do not appear in hub, shell, seat or home copy", () => {
+  for (const file of hubCopyFiles()) {
+    const text = read(file);
+    for (const pattern of BANNED) {
+      const hit = text.match(pattern);
+      assert.equal(hit, null, `${file} contains banned copy: "${hit?.[0]}"`);
+    }
+  }
+});
+
+test("'first' is not a priority claim in a hub tile or headline", () => {
+  const siteMap = read("src/components/site/site-map.ts");
+  const hubBlock = siteMap.slice(siteMap.indexOf("export const HUB"), siteMap.indexOf("export const START"));
+  assert.doesNotMatch(hubBlock, /\bfirst\b/i);
+  for (const file of hubCopyFiles().filter((f) => f.startsWith("src/routes/hub"))) {
+    const text = read(file);
+    for (const line of text.split("\n").filter((l) => /\b(kicker|title|lede|name|line)=|^\s*(name|line):/.test(l))) {
+      assert.doesNotMatch(line, /\bfirst\b/i, `${file}: ${line.trim()}`);
+    }
+  }
+});
+
+test("the data-room tile and the desk 3 tile carry the agreed names", () => {
+  const siteMap = read("src/components/site/site-map.ts");
+  const row = (to) => siteMap.split("\n").find((l) => l.includes(`to: "${to}"`)) ?? "";
+  assert.match(row("/hub/counsel"), /name: "Record a file fingerprint"/);
+  assert.match(row("/hub/room"), /Two-key release/);
+  const counsel = read("src/routes/hub.counsel.tsx");
+  assert.match(counsel, /kicker="Record a file fingerprint"/);
+  assert.match(counsel, /title="Record a file fingerprint"/);
+});
+
+test("hub tiles say Preview, not Free, and carry the honest price line", () => {
+  const siteMap = read("src/components/site/site-map.ts");
+  const hubBlock = siteMap.slice(siteMap.indexOf("export const HUB"), siteMap.indexOf("export const START"));
+  assert.doesNotMatch(hubBlock, /badge: "Free"|price: "Free"/);
+  assert.equal((hubBlock.match(/badge: "Preview"/g) ?? []).length, 4);
+  assert.equal((hubBlock.match(/price: "No account\. No wallet\. No test credit\."/g) ?? []).length, 4);
+});
+
+test("the Start link says test credit and does not appear on hub routes", () => {
+  const shell = read("src/components/qvitrn/shell.tsx");
+  assert.match(shell, /Set up test credit/);
+  assert.match(shell, /isHub/);
+  assert.match(shell, /not independently audited/);
+  assert.match(shell, /path === "\/hub" \|\| path\.startsWith\("\/hub\/"\)/);
+});
+
+test("the footer and the home meta no longer claim the site is not needed", () => {
+  const shell = read("src/components/qvitrn/shell.tsx");
+  assert.match(shell, /This preview is not a substitute for checking the log yourself/);
+  const home = read("src/routes/index.tsx");
+  assert.match(home, /record a fingerprint on a public test log with an ML-DSA-65 signature/);
+});
+
+test("seat labels show the network, never Person 1, 2 or 3", () => {
+  for (const file of ["src/components/qvitrn/seat-bar.tsx", "src/components/site/seat-frame.tsx"]) {
+    assert.doesNotMatch(read(file), /Person [123]|seat\.name|item\.name/, file);
+  }
+});
+
+test("desk 3 says where the claim goes, next to the claim field", () => {
+  const counsel = read("src/routes/hub.counsel.tsx");
+  assert.match(counsel, /The claim text is sent to the server\. Only the file fingerprint is written to the public test log\./);
+  assert.match(counsel, /aria-describedby="claim-notice"/);
+});
+
+test("/hub has an index route, a Verify link, four tiles, and a not-found splat", () => {
+  assert.ok(existsSync(new URL("src/routes/hub.index.tsx", root)), "src/routes/hub.index.tsx is missing");
+  const index = read("src/routes/hub.index.tsx");
+  assert.match(index, /createFileRoute\("\/hub\/"\)/);
+  for (const to of ["/hub/pki", "/hub/room", "/hub/counsel", "/hub/evidence"]) assert.ok(index.includes(to) || /HUB/.test(index), to);
+  assert.match(index, /No account\. No wallet\. No test credit\. Test network only\. A receipt is not legal evidence\./);
+  assert.match(read("src/components/hub/frame.tsx"), /Verify a receipt/);
+  assert.ok(existsSync(new URL("src/routes/hub.$.tsx", root)), "the not-found splat route is missing");
+  assert.match(read("src/routes/hub.$.tsx"), /This hub page is not here\./);
+  const tree = read("src/routeTree.gen.ts");
+  assert.match(tree, /'\/hub\/'|"\/hub\/"/);
+  assert.match(read("src/components/qvitrn/shell.tsx"), /path === "\/hub"/);
+});
+
+test("writing is paused when the operator is unset or under the 5 HBAR reserve", () => {
+  assert.equal(WRITE_RESERVE_HBAR, 5);
+  assert.equal(isWritePaused({ operatorReady: false, balanceHbar: "100.0000" }), "paused");
+  assert.equal(isWritePaused({ operatorReady: true, balanceHbar: "0.0011" }), "paused");
+  assert.equal(isWritePaused({ operatorReady: true, balanceHbar: "4.9999" }), "paused");
+  assert.equal(isWritePaused({ operatorReady: true, balanceHbar: "5.0000" }), "open");
+  assert.equal(isWritePaused({ operatorReady: true, balanceHbar: "989.9981" }), "open");
+  // An unreadable balance is not claimed to be paused.
+  assert.equal(isWritePaused({ operatorReady: true, balanceHbar: null }), "unknown");
+  assert.equal(PAUSED_BANNER, "Preview: writing to the public test log is paused right now. You can still check receipts.");
+});
+
+test("a reserve refusal never reads as 'operator key is not set'", () => {
+  assert.equal(
+    pausedDetail("Operator reserve is held. The desk will not spend the last 5 ℏ."),
+    "Nothing was written. Writing to the public test log is paused. No sequence.",
+  );
+  assert.equal(pausedDetail("Nothing was written. No sequence."), "Nothing was written. No sequence.");
+  assert.match(read("src/lib/hub/write.ts"), /pausedDetail\(/);
+  assert.match(read("src/routes/ready.tsx"), /The desk will not spend the last 5 ℏ, so writing is paused\./);
+  assert.doesNotMatch(read("src/routes/ready.tsx"), /Anyone could drain the operator/);
+});
