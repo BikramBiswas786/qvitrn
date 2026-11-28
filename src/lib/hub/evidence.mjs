@@ -19,6 +19,16 @@ import { isTrustedTopicWriter, messagePayer } from "../qvitrn/topic-trust.mjs";
 export const HUB_SCHEMA_V1 = "qv-hub-receipt@1";
 export const HUB_SCHEMA_V2 = "qv-hub-receipt@2";
 
+
+/**
+ * Shapes read from a pasted receipt. Every field is optional: the JSON is untrusted input.
+ * @typedef {{ schema?: string, tool?: string, payeeAccountId?: string, computeUnits?: number, rateMicroUsd?: number, purpose?: string, nonce?: string, payloadSha384?: string }} JobLike
+ * @typedef {{ role?: string, name?: string, publicKey?: string, signature?: string, receiptSignature?: string, job?: JobLike }} SignerLike
+ * @typedef {{ network?: string, topicId?: string, status?: string, sequence?: string, transactionId?: string, detail?: string }} LogLike
+ * @typedef {{ schema?: string, desk?: string, fileName?: string, statement?: string, sha384?: string, signedAt?: string, signers?: SignerLike[], logs?: LogLike[], file?: string, claim?: string, at?: string, publicKey?: string, signature?: string, rows?: Array<{ kind: string, item: string, next: string }> }} ReceiptLike
+ * @typedef {{ sequence: number, consensus: string, payload: string, intent: string, pk: string, writer: string, trusted: boolean }} AnchorHit
+ */
+
 const encoder = new TextEncoder();
 const HEX96 = /^[0-9a-f]{96}$/;
 
@@ -32,7 +42,7 @@ export function sha384Bytes(bytes) {
   return bytesToHex(sha384(bytes));
 }
 
-/** Same field order as canonicalJobJson in src/lib/qvitrn/job.ts. @param {any} job */
+/** Same field order as canonicalJobJson in src/lib/qvitrn/job.ts. @param {JobLike} job */
 export function canonicalJobText(job) {
   return JSON.stringify({
     schema: job.schema,
@@ -72,7 +82,7 @@ export function shortFingerprint(publicKeyHex) {
 
 /**
  * The exact text every qv-hub-receipt@2 signer signs. Excludes only the receipt signatures.
- * @param {any} receipt
+ * @param {ReceiptLike} receipt
  */
 export function hubReceiptV2Canonical(receipt) {
   const body = {
@@ -82,14 +92,14 @@ export function hubReceiptV2Canonical(receipt) {
     statement: receipt.statement,
     sha384: receipt.sha384,
     signedAt: receipt.signedAt,
-    signers: (receipt.signers ?? []).map((/** @type {any} */ signer) => ({
+    signers: (receipt.signers ?? []).map((signer) => ({
       role: signer.role,
       name: signer.name ?? null,
       publicKey: signer.publicKey,
       signature: signer.signature,
       job: JSON.parse(canonicalJobText(signer.job ?? {})),
     })),
-    logs: (receipt.logs ?? []).map((/** @type {any} */ log) => ({
+    logs: (receipt.logs ?? []).map((log) => ({
       network: log.network,
       topicId: log.topicId,
       status: log.status,
@@ -119,7 +129,7 @@ export function istDate(consensus) {
 
 /**
  * One topic message from the mirror as the fields the Evidence desk compares. Read-only.
- * @param {{ sequence_number?: number, consensus_timestamp?: string, message?: string, payer_account_id?: string, chunk_info?: any } | null | undefined} row
+ * @param {{ sequence_number?: number, consensus_timestamp?: string, message?: string, payer_account_id?: string, chunk_info?: { initial_transaction_id?: { account_id?: string } } | null } | null | undefined} row
  * @param {Record<string, string | undefined>} [env]
  */
 export function hubAnchorFromRow(row, env) {
@@ -252,8 +262,8 @@ export const COPY = {
  * @typedef {{ kind: "reissue" | "again" | "file" | "receipt", text: string } | null} Next
  * @typedef {{ format: string, fileSha384: string, payloadSha384: string, keyFingerprints: string[], ledgerPk: string, topic: string, sequence: string, consensus: string, writer: string }} Proof
  * @typedef {{ tone: Tone, label: string, cause: string, sentence: string, detail: string, next: Next, rows: Rows, fingerprints: string[], warning: string, needFile: boolean, proof: Proof | null }} Verdict
- * @typedef {{ verify?: (signatureHex: string, message: Uint8Array, publicKeyHex: string) => boolean, jobBytes?: (job: any) => Uint8Array, pkCommitment?: (publicKey: Uint8Array) => string }} Deps
- * @typedef {(query: { digest: string, sequence: string }) => Promise<{ ok: boolean, hits?: any[], detail?: string }>} Lookup
+ * @typedef {{ verify?: (signatureHex: string, message: Uint8Array, publicKeyHex: string) => boolean, jobBytes?: (job: JobLike) => Uint8Array, pkCommitment?: (publicKey: Uint8Array) => string }} Deps
+ * @typedef {(query: { digest: string, sequence: string }) => Promise<{ ok: boolean, hits?: AnchorHit[], detail?: string }>} Lookup
  */
 
 /**
@@ -278,15 +288,15 @@ function verdict(state, fields) {
   };
 }
 
-/** @param {any} value */
+/** @param {unknown} value @returns {value is ReceiptLike & { signers: SignerLike[], logs: LogLike[], sha384: string }} */
 function isHubShape(value) {
+  if (!value || typeof value !== "object") return false;
+  const row = /** @type {ReceiptLike} */ (value);
   return (
-    value &&
-    typeof value === "object" &&
-    (value.schema === HUB_SCHEMA_V1 || value.schema === HUB_SCHEMA_V2) &&
-    Array.isArray(value.signers) &&
-    Array.isArray(value.logs) &&
-    typeof value.sha384 === "string"
+    (row.schema === HUB_SCHEMA_V1 || row.schema === HUB_SCHEMA_V2) &&
+    Array.isArray(row.signers) &&
+    Array.isArray(row.logs) &&
+    typeof row.sha384 === "string"
   );
 }
 
@@ -296,10 +306,10 @@ function isHubShape(value) {
  */
 export async function evaluateEvidence(input) {
   const verify = input.deps?.verify ?? verifyHex;
-  const jobBytes = input.deps?.jobBytes ?? ((/** @type {any} */ job) => encoder.encode(canonicalJobText(job)));
+  const jobBytes = input.deps?.jobBytes ?? ((/** @type {JobLike} */ job) => encoder.encode(canonicalJobText(job)));
   const pkCommitment = input.deps?.pkCommitment ?? rosterCommitment;
   if (!input.raw.trim()) return verdict("ready", { cause: "idle" });
-  /** @type {any} */
+  /** @type {unknown} */
   let parsed;
   try {
     parsed = JSON.parse(input.raw);
@@ -307,21 +317,22 @@ export async function evaluateEvidence(input) {
     return verdict("notReceipt", { cause: "not-a-receipt" });
   }
   if (isHubShape(parsed)) return evaluateHub(parsed, input, { verify, jobBytes, pkCommitment });
-  if (!parsed || typeof parsed !== "object" || !parsed.publicKey || !parsed.signature) {
+  const legacy = parsed && typeof parsed === "object" ? /** @type {ReceiptLike} */ (parsed) : null;
+  if (!legacy || !legacy.publicKey || !legacy.signature) {
     return verdict("notReceipt", { cause: "no-key", detail: "This file has no public key or signature." });
   }
-  return evaluateLegacy(parsed, input, verify);
+  return evaluateLegacy(legacy, input, verify);
 }
 
 /**
- * @param {any} receipt
+ * @param {ReceiptLike & { signers: SignerLike[], logs: LogLike[], sha384: string }} receipt
  * @param {{ file?: { sha384: string, text: string } | null, lookup?: Lookup }} input
  * @param {{ verify: NonNullable<Deps["verify"]>, jobBytes: NonNullable<Deps["jobBytes"]>, pkCommitment: NonNullable<Deps["pkCommitment"]> }} deps
  * @returns {Promise<Verdict>}
  */
 async function evaluateHub(receipt, input, deps) {
   const v2 = receipt.schema === HUB_SCHEMA_V2;
-  const signers = /** @type {any[]} */ (receipt.signers);
+  const signers = receipt.signers;
   const fingerprints = signers.map((signer) => shortFingerprint(String(signer.publicKey ?? "")));
   /** @type {Proof} */
   const proof = {
@@ -337,7 +348,7 @@ async function evaluateHub(receipt, input, deps) {
     }),
     ledgerPk: "",
     topic: String(receipt.logs[0]?.topicId ?? ""),
-    sequence: receipt.logs.map((/** @type {any} */ log) => log?.sequence).filter(Boolean).join(", "),
+    sequence: receipt.logs.map((log) => log?.sequence).filter(Boolean).join(", "),
     consensus: "",
     writer: "",
   };
@@ -359,7 +370,7 @@ async function evaluateHub(receipt, input, deps) {
   if (receipt.desk === "room" && (distinct < 2 || signers.length < 2)) {
     return verdict("badSignature", { ...base, cause: "not-enough-signers", rows: { signature: "Signer missing", file: "Not checked", log: "Not checked" } });
   }
-  if (!signers.every((signer) => signer.job.payloadSha384 === receipt.sha384)) {
+  if (!signers.every((signer) => signer.job?.payloadSha384 === receipt.sha384)) {
     return verdict("disagree", { ...base, cause: "signed-hash-mismatch", rows: { signature: "Matches the job only", file: "Signed job is for a different file", log: "Not checked" } });
   }
   if (!input.file) {
@@ -375,7 +386,7 @@ async function evaluateHub(receipt, input, deps) {
   if (receipt.logs.length !== signers.length) {
     return verdict("notReceipt", { ...matched, cause: "malformed", detail: "The receipt's signers and log lines don't line up.", rows: { signature: "Matches", file: "Matches", log: "Not checked" } });
   }
-  const sequences = /** @type {any[]} */ (receipt.logs).map((log) => (log && log.status === "anchored" && log.sequence ? String(log.sequence) : ""));
+  const sequences = receipt.logs.map((log) => (log && log.status === "anchored" && log.sequence ? String(log.sequence) : ""));
   if (sequences.some((seq) => !seq)) {
     return verdict("notOnLog", { ...matched, cause: "not-written", detail: "This receipt has no anchored sequence. It was signed, but nothing was written to the topic.", rows: { signature: "Matches", file: "Matches", log: "Not written" } });
   }
@@ -383,7 +394,7 @@ async function evaluateHub(receipt, input, deps) {
   for (let index = 0; index < signers.length; index += 1) {
     const seq = sequences[index];
     const signer = signers[index];
-    /** @type {any} */
+    /** @type {{ ok: boolean, hits?: AnchorHit[], detail?: string }} */
     let found;
     try {
       found = input.lookup ? await input.lookup({ digest: receipt.sha384, sequence: seq }) : { ok: false };
@@ -394,7 +405,7 @@ async function evaluateHub(receipt, input, deps) {
     if (!found || !found.ok) {
       return verdict("pending", { ...matched, cause: "mirror-error", sentence: COPY.pending(seq), detail: "The mirror did not answer. Nothing about the file has failed. Try the check again in a minute.", rows: waiting });
     }
-    const hit = (found.hits ?? []).find((/** @type {any} */ row) => row.sequence === Number(seq));
+    const hit = (found.hits ?? []).find((row) => row.sequence === Number(seq));
     if (!hit) {
       return verdict("pending", { ...matched, cause: "not-shown", sentence: COPY.pending(seq), rows: waiting });
     }
@@ -407,7 +418,7 @@ async function evaluateHub(receipt, input, deps) {
     if (hit.payload !== receipt.sha384) {
       return verdict("notOnLog", { ...matched, cause: "log-mismatch", detail: `Sequence ${seq} records a different file fingerprint.`, rows: { signature: "Matches", file: "Matches", log: `Different hash at sequence ${seq}` } });
     }
-    if (hit.intent && hit.intent !== sha384Bytes(deps.jobBytes(signer.job))) {
+    if (hit.intent && hit.intent !== sha384Bytes(deps.jobBytes(signer.job ?? {}))) {
       return verdict("notOnLog", { ...matched, cause: "intent-mismatch", detail: `Sequence ${seq} records a different signed job.`, rows: { signature: "Matches", file: "Matches", log: `Different job at sequence ${seq}` } });
     }
     if (!hit.pk || !HEX96.test(hit.pk)) {
@@ -433,7 +444,7 @@ async function evaluateHub(receipt, input, deps) {
 }
 
 /**
- * @param {any} receipt
+ * @param {ReceiptLike} receipt
  * @param {{ file?: { sha384: string, text: string } | null }} input
  * @param {NonNullable<Deps["verify"]>} verify
  * @returns {Verdict}
