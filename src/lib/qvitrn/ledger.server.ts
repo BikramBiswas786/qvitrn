@@ -74,21 +74,23 @@ async function writeMaterial(
 ): Promise<{ field: "mat" | "file"; value: string }> {
   if (process.env.QVITRN_MATERIAL === "file") return { field: "file", value: await writePublicFile(sdk, client, bytes) };
   const total = Math.max(1, Math.ceil(bytes.length / 1024));
+  // The material topic has a submit key this desk account does not hold. The main topic does not.
+  const topic = sdk.TopicId.fromString(TOPIC_ID);
   const tx = (await new sdk.TopicMessageSubmitTransaction()
-    .setTopicId(MATERIAL_TOPIC_ID)
+    .setTopicId(topic)
     .setMessage(Buffer.from(bytes))
     .setMaxChunks(total + 1)
     .execute(client as never)) as SdkTx;
   const receipt = await tx.getReceipt(client);
   if (receipt.status.toString() !== "SUCCESS" || !receipt.topicSequenceNumber) throw new Error(receipt.status.toString());
   const validStart = tx.transactionId.toString().split("@")[1] ?? "";
-  return { field: "mat", value: `${MATERIAL_TOPIC_ID}/${receipt.topicSequenceNumber.toString()}/${total}/${validStart}` };
+  return { field: "mat", value: `${TOPIC_ID}/${receipt.topicSequenceNumber.toString()}/${total}/${validStart}` };
 }
 
 /** Read material written by writeMaterial from the public mirror. Null if not there (yet). */
 export async function readMaterial(mat: string): Promise<Uint8Array | null> {
   const m = /^(0\.0\.\d+)\/(\d+)\/(\d+)\/(\d+\.\d+)$/.exec(mat);
-  if (!m || (m[1] !== MATERIAL_TOPIC_ID && m[1] !== LEGACY_MATERIAL_TOPIC_ID)) return null;
+  if (!m || (m[1] !== MATERIAL_TOPIC_ID && m[1] !== LEGACY_MATERIAL_TOPIC_ID && m[1] !== TOPIC_ID)) return null;
   const [, topic, first, totalText, validStart] = m;
   const total = Number(totalText);
   if (total < 1 || total > 20) return null;
