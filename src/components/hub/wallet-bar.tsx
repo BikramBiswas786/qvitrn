@@ -1,47 +1,100 @@
 import { useState } from "react";
-import { writeAccount } from "@/lib/qvitrn/wallet";
+import { useServerFn } from "@tanstack/react-start";
+import { resolveAccount } from "@/lib/qvitrn/fns";
+import { tryMetaMask, writeAccount, writeLastEvm } from "@/lib/qvitrn/wallet";
 
 const ACCOUNT = /^0\.0\.[1-9][0-9]{0,9}$/;
+const HEDERA_TESTNET = {
+  chainId: "0x128",
+  chainName: "Hedera Testnet",
+  nativeCurrency: { name: "HBAR", symbol: "HBAR", decimals: 18 },
+  rpcUrls: ["https://testnet.hashio.io/api"],
+  blockExplorerUrls: ["https://hashscan.io/testnet"],
+};
 
-type HashPackWindow = Window & { hashpack?: { connect?: () => Promise<{ accountId?: string }> } };
+type HashPackWindow = Window & {
+  hashpack?: { connect?: () => Promise<{ accountId?: string }> };
+  ethereum?: { request?: (args: { method: string; params?: unknown[] }) => Promise<unknown>; isMetaMask?: boolean };
+};
 
-/** A visitor connects their own Hedera account. The operator account is not used for this write. */
+/** A visitor picks who pays: HashPack, MetaMask on Hedera testnet, the desk wallet, or an account id. */
 export function HubWalletBar({ onAccount }: { onAccount: (id: string) => void }) {
+  const lookup = useServerFn(resolveAccount);
   const [id, setId] = useState("");
-  const [note, setNote] = useState("Connect the account that will pay the test-log write.");
+  const [note, setNote] = useState("Choose who pays the test-log write.");
 
-  function useAccount(next: string) {
+  function useAccount(next: string, how: string) {
     if (!ACCOUNT.test(next)) {
       setNote("Use a testnet account id, 0.0.123.");
       return;
     }
     writeAccount(next);
     onAccount(next);
-    setNote(`Connected ${next}. This account pays the write. The operator account is not used.`);
+    setNote(`${how}: ${next}.`);
   }
 
   async function connectHashPack() {
     const pack = (window as HashPackWindow).hashpack;
     if (!pack?.connect) {
-      setNote("HashPack is not in this browser. Install the HashPack extension, then press Connect HashPack. An Ethereum-style wallet cannot sign a Hedera topic message.");
+      setNote("HashPack is not in this browser. Install the HashPack extension, then press Connect HashPack.");
       return;
     }
     try {
       const result = await pack.connect();
-      if (result?.accountId && ACCOUNT.test(result.accountId)) useAccount(result.accountId);
+      if (result?.accountId) useAccount(result.accountId, "HashPack");
       else setNote("HashPack did not return a testnet account id.");
     } catch {
       setNote("HashPack did not connect.");
     }
   }
 
+  async function connectMetaMask() {
+    const ethereum = (window as HashPackWindow).ethereum;
+    if (!ethereum?.request) {
+      setNote("MetaMask is not in this browser.");
+      return;
+    }
+    try {
+      await ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: HEDERA_TESTNET.chainId }] });
+    } catch {
+      try {
+        await ethereum.request({ method: "wallet_addEthereumChain", params: [HEDERA_TESTNET] });
+      } catch {
+        setNote("MetaMask did not add Hedera testnet.");
+        return;
+      }
+    }
+    const evm = await tryMetaMask(true);
+    if (!evm) {
+      setNote("MetaMask did not return an address.");
+      return;
+    }
+    writeLastEvm(evm);
+    const resolved = await lookup({ data: { id: evm } });
+    if (resolved.ok) useAccount(resolved.id, "MetaMask on Hedera testnet");
+    else setNote("MetaMask connected, but that address is not a Hedera testnet account yet.");
+  }
+
+  function useDesk() {
+    onAccount("desk");
+    setNote("Desk wallet selected. The desk account pays this write. Your wallet is not asked to sign.");
+  }
+
   return (
     <section className="flex flex-col gap-2 rounded-md border border-line-dark p-3" data-testid="hub-wallet">
-      <p className="font-mono text-xs text-mist">Your Hedera wallet pays this write</p>
+      <p className="font-mono text-xs text-mist">Who pays this write</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={() => void connectHashPack()}>
           Connect HashPack
         </button>
+        <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={() => void connectMetaMask()}>
+          Connect MetaMask
+        </button>
+        <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={useDesk}>
+          Desk wallet
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
         <input
           className="min-h-11 rounded-md border border-line-dark bg-panel px-2 font-mono text-sm text-foam"
           value={id}
@@ -49,7 +102,7 @@ export function HubWalletBar({ onAccount }: { onAccount: (id: string) => void })
           placeholder="0.0.123"
           aria-label="Testnet account id"
         />
-        <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={() => useAccount(id)}>
+        <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={() => useAccount(id, "Account")}>
           Use this account
         </button>
       </div>

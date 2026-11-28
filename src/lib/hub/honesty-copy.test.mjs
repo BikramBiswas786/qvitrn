@@ -30,7 +30,6 @@ const BANNED = [
   /Live on Hedera testnet/i,
   /\bStart free\b/,
   /Person [123]/,
-  /MetaMask/,
 ];
 
 test("banned phrases do not appear in hub, shell, seat or home copy", () => {
@@ -107,6 +106,14 @@ test("desk 3 keeps the claim on the computer and does not put it in the job sent
   const pki = read("src/routes/hub.pki.tsx");
   assert.match(pki, /signJobForReceipt\(job, "claimant"\)/);
   assert.match(pki, /schema: HUB_SCHEMA_V2|seal\(/);
+});
+
+test("the hub wallet bar offers HashPack, MetaMask, and the desk wallet", () => {
+  const bar = read("src/components/hub/wallet-bar.tsx");
+  assert.match(bar, /Connect HashPack/);
+  assert.match(bar, /Connect MetaMask/);
+  assert.match(bar, /Desk wallet/);
+  assert.match(bar, /wallet_addEthereumChain/);
 });
 
 test("the hub index names what funding buys and does not call the preview a purchase", () => {
