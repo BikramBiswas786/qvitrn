@@ -97,7 +97,7 @@ test("seat labels show the network, never Person 1, 2 or 3", () => {
 test("desk 3 says where the claim goes, next to the claim field", () => {
   const counsel = read("src/routes/hub.counsel.tsx");
   assert.match(counsel, /The claim text is sent to the server\. Only the file fingerprint is written to the public test log\./);
-  assert.match(counsel, /aria-describedby="claim-notice"/);
+  assert.match(counsel, /aria-describedby="[^"]*\bclaim-notice\b[^"]*"/);
 });
 
 test("/hub has an index route, a Verify link, four tiles, and a not-found splat", () => {

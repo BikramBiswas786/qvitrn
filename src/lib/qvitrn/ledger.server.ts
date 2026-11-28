@@ -9,6 +9,7 @@ import { sha384Hex, sha384Text } from "./hash";
 import { toHex, utf8 } from "./bytes";
 import { judgeReceipt, receiptCanonical } from "./fault";
 import { isTrustedTopicWriter, messagePayer } from "./topic-trust.mjs";
+import { sharedPayeeCapDetail } from "../hub/limits.mjs";
 import { hubAnchorFromRow } from "../hub/evidence.mjs";
 
 type SdkClient = { close(): void };
@@ -373,6 +374,10 @@ async function guardPublish(input: { payee: string; intentHash?: string; pk?: st
       }
       url = topicBody.links?.next ? `${mirror}${topicBody.links.next}` : null;
       pages += 1;
+    }
+    if (same >= PAYEE_CAP && input.payee === OPERATOR_ID) {
+      // Every free hub desk writes under the operator, so this allowance is shared, not "your account".
+      return sharedPayeeCapDetail(PAYEE_CAP, minutesUntil(oldestSame));
     }
     if (same >= PAYEE_CAP) {
       return `Your account ${input.payee} already has ${same} seals in the last hour (limit ${PAYEE_CAP} per account). Other accounts are not affected. Try again in about ${minutesUntil(oldestSame)} min.`;

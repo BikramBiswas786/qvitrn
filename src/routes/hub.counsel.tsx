@@ -5,6 +5,7 @@ import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
+import { FILE_TOO_LARGE, HUB_CAPS, capCount } from "@/lib/hub/caps.mjs";
 import { useWriteState } from "@/components/hub/paused";
 import { buildJob, logFromAnchor, sentenceFor, signJobForReceipt } from "@/lib/hub/write";
 
@@ -67,13 +68,18 @@ function CounselDesk() {
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         What are you proving?
         <input
-          aria-describedby="claim-notice"
+          id="counsel-claim"
+          aria-describedby="counsel-claim-count claim-notice"
           className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam"
           value={claim}
+          maxLength={HUB_CAPS.claimChars}
           onChange={(event) => setClaim(event.target.value)}
           placeholder="Lab note filed before the grant application"
         />
       </label>
+      <p id="counsel-claim-count" className="font-mono text-xs text-mist">
+        {capCount(claim.length, HUB_CAPS.claimChars)}
+      </p>
       <p id="claim-notice" className="font-mono text-xs text-mist">
         The claim text is sent to the server. Only the file fingerprint is written to the public test log.
       </p>
@@ -82,7 +88,15 @@ function CounselDesk() {
           <label htmlFor="counsel-file" className="font-mono text-xs text-mist">
             File to record
           </label>
-          <input id="counsel-file" type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <input id="counsel-file" type="file" onChange={(event) => {
+            const picked = event.target.files?.[0] ?? null;
+            if (picked && picked.size > HUB_CAPS.fileBytes) {
+              setFile(null);
+              setNote(FILE_TOO_LARGE);
+              return;
+            }
+            setFile(picked);
+          }} />
         </div>
       ) : null}
       {file ? <p className="font-mono text-xs text-mist">{file.name}</p> : null}
