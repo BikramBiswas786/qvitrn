@@ -9,6 +9,7 @@
 import { sha384 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { hubReceiptV2Canonical } from "./evidence.mjs";
 
 export const KEY_FILE_SCHEMA = "qv-hub-key@1";
 const PUBLIC_KEY_BYTES = 1952;
@@ -56,6 +57,52 @@ export function verifyWithKey(signatureHex: string, message: Uint8Array, publicK
   } catch {
     return false;
   }
+}
+
+type SealSigner = {
+  role: "claimant" | "releaser";
+  name?: string;
+  publicKey: string;
+  signature: string;
+  job: {
+    schema: string;
+    tool: string;
+    payeeAccountId: string;
+    computeUnits: number;
+    rateMicroUsd: number;
+    purpose: string;
+    nonce: string;
+    payloadSha384: string;
+  };
+};
+
+type SealLog = {
+  network: "hedera-testnet";
+  topicId: string;
+  status: "anchored" | "not-written";
+  sequence?: string;
+  transactionId?: string;
+  detail?: string;
+};
+
+/** Every listed key signs the same qv-hub-receipt@2 bytes. */
+export function sealHubReceipt<T extends SealSigner>(
+  body: { desk: "counsel" | "pki" | "room"; fileName: string; statement: string; sha384: string; signedAt: string; logs: SealLog[] },
+  signers: T[],
+  keys: Array<Pick<ReleaserKey, "publicKey" | "secretKey">>,
+): { schema: "qv-hub-receipt@2"; signers: Array<T & { receiptSignature: string }> } & typeof body {
+  const unsigned = { ...body, schema: "qv-hub-receipt@2" as const, signers };
+  const canonical = new TextEncoder().encode(hubReceiptV2Canonical(unsigned));
+  const sealed = signers.map((signer) => {
+    const key = keys.find((item) => item.publicKey.toLowerCase() === signer.publicKey.toLowerCase());
+    if (!key) throw new Error("A signing key is no longer in this tab. The receipt was not sealed.");
+    const receiptSignature = signWithKey(canonical, key);
+    if (!verifyWithKey(receiptSignature, canonical, key.publicKey)) {
+      throw new Error("The receipt signature did not verify.");
+    }
+    return { ...signer, receiptSignature };
+  });
+  return { ...unsigned, signers: sealed };
 }
 
 /** Full SHA-384 of the public key bytes, lowercase hex. */

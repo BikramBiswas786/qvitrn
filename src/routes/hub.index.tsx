@@ -30,6 +30,14 @@ function HubIndex() {
           </li>
         ))}
       </ul>
+      <section className="flex flex-col gap-3 text-sm leading-relaxed">
+        <h2 className="font-serif text-2xl">Who this preview is for</h2>
+        <p>Inventor, journalist, or lawyer. Record a file fingerprint. The words you type stay in the receipt on this computer. The log is a test network. It is not a court order.</p>
+        <p>Bank, hospital, or defence. Mark the algorithms you paste as Keep, Replace, or Review. This is not an HSM, and it does not prove compliance.</p>
+        <p>Biotech lab or M&A. Two keys sign one file. This page cannot confirm they belong to two different people. There is no viewer list and no watermark.</p>
+        <p>Anyone holding a receipt. Verify a receipt returns Pass, Check needed, or Did not pass.</p>
+        <p>This preview is not a regulated deployment and not a paid data room.</p>
+      </section>
       <p className="font-mono text-xs text-mist">No account. No wallet. No test credit. Test network only. A receipt is not legal evidence.</p>
     </main>
   );

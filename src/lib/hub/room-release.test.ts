@@ -13,11 +13,13 @@ import {
   keyFingerprint,
   parseKeyFile,
   setSessionKey,
+  sealHubReceipt,
   shortFp,
   signWithKey,
   twoKeySuccess,
   verifyWithKey,
 } from "./room-release.ts";
+import { hubReceiptV2Canonical } from "./evidence.mjs";
 
 const FORBIDDEN = /different releasers|different ML-DSA releasers|two[- ]person|dual[- ]control|2-person/i;
 const desk2Files = ["src/lib/hub/write.ts", "src/routes/hub.room.tsx", "src/components/site/site-map.ts", "src/lib/hub/room-release.ts"];
@@ -141,4 +143,43 @@ test("the approval panel is a labelled dialog, and the file input has a visible 
   assert.match(page, /<h2 id="room-approval-title"/);
   assert.match(page, /<label htmlFor="room-file"/);
   assert.match(page, /<input id="room-file"/);
+});
+
+test("two session keys seal one v2 receipt, and a missing key is refused", () => {
+  const ada = createReleaserKey("Ada");
+  const ben = createReleaserKey("Ben");
+  const hash = "ab".repeat(48);
+  const signers = [ada, ben].map((key) => ({
+    role: "releaser" as const,
+    name: key.name,
+    publicKey: key.publicKey,
+    signature: signWithKey(new TextEncoder().encode("job"), key),
+    job: {
+      schema: "q-vitrn/job@1",
+      tool: "room_release",
+      payeeAccountId: "0.0.11396212",
+      computeUnits: 0,
+      rateMicroUsd: 0,
+      purpose: "Two-key release",
+      nonce: "abcdefgh",
+      payloadSha384: hash,
+    },
+  }));
+  const body = {
+    desk: "room" as const,
+    fileName: "note.txt",
+    statement: "Series B",
+    sha384: hash,
+    signedAt: "2026-11-28T12:00:00.000Z",
+    logs: [
+      { network: "hedera-testnet" as const, topicId: "0.0.11345042", status: "anchored" as const, sequence: "1" },
+      { network: "hedera-testnet" as const, topicId: "0.0.11345042", status: "anchored" as const, sequence: "2" },
+    ],
+  };
+  const packed = sealHubReceipt(body, signers, [ada, ben]);
+  assert.equal(packed.schema, "qv-hub-receipt@2");
+  const canonical = new TextEncoder().encode(hubReceiptV2Canonical(packed));
+  assert.equal(verifyWithKey(packed.signers[0].receiptSignature, canonical, ada.publicKey), true);
+  assert.equal(verifyWithKey(packed.signers[1].receiptSignature, canonical, ben.publicKey), true);
+  assert.throws(() => sealHubReceipt(body, signers, [ada]), /no longer in this tab/);
 });

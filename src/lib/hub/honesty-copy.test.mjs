@@ -94,10 +94,18 @@ test("seat labels show the network, never Person 1, 2 or 3", () => {
   }
 });
 
-test("desk 3 says where the claim goes, next to the claim field", () => {
+test("desk 3 keeps the claim on the computer and does not put it in the job sent to the server", () => {
   const counsel = read("src/routes/hub.counsel.tsx");
-  assert.match(counsel, /The claim text is sent to the server\. Only the file fingerprint is written to the public test log\./);
+  assert.match(counsel, /The claim stays in the receipt on this computer\. It is not sent to the server\. Only the file fingerprint is written to the public test log\./);
   assert.match(counsel, /aria-describedby="[^"]*\bclaim-notice\b[^"]*"/);
+  assert.match(counsel, /buildJob\("file_proof", FILE_FINGERPRINT_PURPOSE, sha384\)/);
+  assert.doesNotMatch(counsel, /buildJob\("file_proof", claim/);
+  const room = read("src/routes/hub.room.tsx");
+  assert.match(room, /buildJob\("room_release", ROOM_PURPOSE, pending\.sha384\)/);
+  assert.match(room, /sealHubReceipt\(/);
+  const pki = read("src/routes/hub.pki.tsx");
+  assert.match(pki, /signJobForReceipt\(job, "claimant"\)/);
+  assert.match(pki, /schema: HUB_SCHEMA_V2|seal\(/);
 });
 
 test("/hub has an index route, a Verify link, four tiles, and a not-found splat", () => {
