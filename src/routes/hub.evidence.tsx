@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame } from "@/components/hub/frame";
+import { DeskGuide } from "@/components/hub/guide";
 import { EvidenceVerdict } from "@/components/hub/verdict";
 import { checkHubAnchor } from "@/lib/qvitrn/fns";
 import { fromHex } from "@/lib/qvitrn/bytes";
@@ -91,6 +92,12 @@ function EvidenceDesk() {
       title="Evidence desk"
       lede="Drop the receipt, then the file. One verdict, with its cause. A pass means the file matches a fingerprint signed by a key that the test network recorded; it doesn't confirm who holds that key."
     >
+      <DeskGuide steps={[
+        "Paste the receipt from the fingerprint, readiness, or two-key desk.",
+        "Drop the same file. It is hashed in this browser.",
+        "Read the verdict. A pass needs a valid signature, the same hash, and a sequence on the topic.",
+        "No wallet is needed. This desk does not write.",
+      ]} />
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Receipt
         <textarea
