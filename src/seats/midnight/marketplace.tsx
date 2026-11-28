@@ -182,14 +182,13 @@ function packDownload(item: Item, wrap: Wrap, desk: Desk, secretBytes?: Uint8Arr
   const reading = openSeal(wrap, secret, item.object_id);
   const file = originalFile(reading);
   const fileName = file.name || fileNameFromReading(reading) || item.title || "dataset";
-  const password = desktopPassword(desk.kemSk);
   const packed = buildQzip({
     fileName,
     objectId: item.object_id,
     deskId: desk.deskId,
     plainBytes: file.bytes,
     publicKey,
-    password,
+    password: secret,
   });
   const safe = fileName.replace(/[^\w.\-]+/g, "-").replace(/^\.+/, "").slice(0, 80) || "dataset";
   const row = {
@@ -197,7 +196,7 @@ function packDownload(item: Item, wrap: Wrap, desk: Desk, secretBytes?: Uint8Arr
     fileName,
     bytes: packed.bytes,
     safe,
-    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk, desktopPassword: password, fileSha384: packed.fileSha384 }),
+    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk, desktopPassword: desktopPassword(secret), fileSha384: packed.fileSha384 }),
   };
   packedDownloads.set(item.object_id, row);
   return row;

@@ -1,3 +1,4 @@
+import { gcm } from "@noble/ciphers/aes.js";
 import { sha256, sha384, sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
@@ -90,21 +91,27 @@ function cryptZip(bytes, password, encrypt) {
 }
 
 export function desktopPassword(secret) {
+  return bytesToHex(deskAesKey(secret));
+}
+
+function deskAesKey(secret) {
   const bytes = secret instanceof Uint8Array ? secret : hexToBytes(secret);
-  return bytesToHex(sha256(bytes)).slice(0, 32);
+  return sha256(concat([text.encode("qv-desk-aes-256-gcm@1\n"), bytes]));
 }
 
-function zipEncrypt(plain, password, crc) {
-  const header = new Uint8Array(12);
-  crypto.getRandomValues(header);
-  header[11] = (crc >>> 24) & 0xff;
-  return cryptZip(concat([header, plain]), text.encode(password), true);
+function zipEncrypt(plain, secret) {
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = gcm(deskAesKey(secret), nonce).encrypt(plain);
+  return concat([text.encode("QVAES1"), nonce, cipher]);
 }
 
-function zipDecrypt(cipher, password, crc) {
-  const plain = cryptZip(cipher, text.encode(password), false);
-  if (plain[11] !== ((crc >>> 24) & 0xff)) throw new Error("The password was refused. The zip stays sealed.");
-  return plain.slice(12);
+function zipDecrypt(payload, secret) {
+  if (decoder.decode(payload.slice(0, 6)) !== "QVAES1") throw new Error("This zip is not AES-256-GCM. ZipCrypto is refused.");
+  try {
+    return gcm(deskAesKey(secret), payload.slice(6, 18)).decrypt(payload.slice(18));
+  } catch {
+    throw new Error("The key was refused. The zip stays sealed.");
+  }
 }
 
 function zipStore(files, password) {
@@ -114,7 +121,7 @@ function zipStore(files, password) {
   for (const file of files) {
     const name = text.encode(file.name);
     const crc = crc32(file.data);
-    const payload = password ? zipEncrypt(file.data, password, crc) : file.data;
+    const payload = password ? zipEncrypt(file.data, password) : file.data;
     const flag = password ? 1 : 0;
     const local = concat([
       u32(0x04034b50),
@@ -325,7 +332,7 @@ export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, p
 export function openQuantumZip(bytes, secret) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (view[0] === 0x50 && view[1] === 0x4b) {
-    const entries = readStoredZip(view, desktopPassword(secret));
+    const entries = readStoredZip(view, secret);
     if (entries.has("HEADING.txt") && entries.has("seal.json")) {
       const opened = readQzip(view);
       const reading = openSeal(opened.wrap, secret, opened.objectId);
@@ -401,7 +408,7 @@ export function readStoredZip(view, password) {
     const localExtra = readU16(view, localOffset + 28);
     const dataStart = localOffset + 30 + localName + localExtra;
     const payload = view.slice(dataStart, dataStart + compressed);
-    files.set(name, flags & 1 ? zipDecrypt(payload, password || "", crc) : payload);
+    files.set(name, decoder.decode(payload.slice(0, 6)) === "QVAES1" ? zipDecrypt(payload, password || "") : payload);
     cursor += 46 + nameLength + extraLength + commentLength;
   }
   if (files.size === 0) throw new Error("The zip has no files.");
@@ -544,7 +551,7 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPasswor
     ["pq", "ML-DSA-65"],
     ["file-sha384", fileSha384 || ""],
     ["opening-key", kemSk],
-    ["instruction", "The desktop password only opens the zip. The heading is readable. The report stays sealed under ML-KEM-768 until the opening key is used. ML-DSA-65 signs that sealed report."],
+    ["instruction", "The desktop file is AES-256-GCM, keyed from the ML-KEM-768 opening key. ZipCrypto is not used. The 32 paper words recreate that key. A normal unzip does not open it."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }

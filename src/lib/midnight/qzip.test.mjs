@@ -15,7 +15,7 @@ function packed(keys) {
     deskId: "desk_test",
     plainBytes: file.bytes,
     publicKey: keys.publicKey,
-    password: desktopPassword(keys.secretKey),
+    password: keys.secretKey,
   });
 }
 
@@ -57,7 +57,7 @@ test("the key restores the original file bytes", () => {
   const payload = btoa("hello-file");
   const reading = `qv-owner-doc@1\nname: stamp-epoch.json\nbytes: 10\nsha384: ab\nsensitive: none\n\nbinary: yes\npayload-b64: ${payload}`;
   const file = originalFile(reading);
-  const built = buildQzip({ fileName: file.name, objectId, deskId: "desk_test", plainBytes: file.bytes, publicKey: keys.publicKey, password: desktopPassword(keys.secretKey) });
+  const built = buildQzip({ fileName: file.name, objectId, deskId: "desk_test", plainBytes: file.bytes, publicKey: keys.publicKey, password: keys.secretKey });
   const opened = openQuantumZip(built.bytes, keys.secretKey);
   assert.equal(opened.name, "stamp-epoch.json");
   assert.equal(new TextDecoder().decode(opened.bytes), "hello-file");
@@ -68,7 +68,7 @@ test("one NFT produces two different files and view needs the key", () => {
   const keys = ml_kem768.keygen();
   const reading = "qv-owner-doc@1\nname: stamp-epoch.json\nbytes: 10\nsha384: ab\nsensitive: none\n\nbinary: yes\npayload-b64: " + btoa("{\"epoch\":1}");
   const file = originalFile(reading);
-  const built = buildQzip({ fileName: file.name, objectId, deskId: "desk_test", plainBytes: file.bytes, publicKey: keys.publicKey, password: desktopPassword(keys.secretKey) });
+  const built = buildQzip({ fileName: file.name, objectId, deskId: "desk_test", plainBytes: file.bytes, publicKey: keys.publicKey, password: keys.secretKey });
   const csv = openingKeyCsv({ fileName: built.fileName, zipHash: built.hash, deskId: "desk_test", kemSk: Buffer.from(keys.secretKey).toString("hex") });
   assert.notEqual(new TextDecoder().decode(built.bytes).slice(0, 4), csv.slice(0, 4));
   assert.equal(built.bytes[0], 0x50);
@@ -97,8 +97,8 @@ test("32 paper words recreate the opening key and the CSV is optional", () => {
 test("the desktop file hides the report under ML-KEM and signs it with ML-DSA", () => {
   const keys = ml_kem768.keygen();
   const plain = new TextEncoder().encode("# Report\n\nReadable line.\n");
-  const built = buildQzip({ fileName: "Q-VITRN-Midnight-Progress-2026-11-19.md", objectId, deskId: "desk_test", plainBytes: plain, publicKey: keys.publicKey, password: desktopPassword(keys.secretKey) });
-  const entries = readStoredZip(built.bytes, desktopPassword(keys.secretKey));
+  const built = buildQzip({ fileName: "Q-VITRN-Midnight-Progress-2026-11-19.md", objectId, deskId: "desk_test", plainBytes: plain, publicKey: keys.publicKey, password: keys.secretKey });
+  const entries = readStoredZip(built.bytes, keys.secretKey);
   assert.deepEqual([...entries.keys()], ["Q-VITRN-Midnight-Progress-2026-11-19.md"]);
   const file = entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md");
   const text = new TextDecoder().decode(file);
