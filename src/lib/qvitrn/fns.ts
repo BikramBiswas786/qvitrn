@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { TOKEN_ID } from "@/lib/qvitrn/constants";
+import { checkEnvelope } from "@/lib/hub/caps.mjs";
 
 export const getDesk = createServerFn({ method: "GET" }).handler(async () => {
   const { readDeskStatus } = await import("./ledger.server");
@@ -28,9 +29,15 @@ export const anchorJob = createServerFn({ method: "POST" })
     if (data.payerSignatureHex !== undefined && typeof data.payerSignatureHex !== "string") {
       throw new Error("The payment signature is not a string.");
     }
+    const tooBig = checkEnvelope(data);
+    if (tooBig) throw new Error(tooBig);
     return data;
   })
   .handler(async ({ data }) => {
+    // A hub write counts against the caller's address before any mirror read or chain write.
+    const { guardHubWrite } = await import("@/lib/hub/limits.server");
+    const blocked = await guardHubWrite(data.job);
+    if (blocked) return { status: "rejected" as const, detail: blocked };
     const { submitJob } = await import("./ledger.server");
     return submitJob(data);
   });

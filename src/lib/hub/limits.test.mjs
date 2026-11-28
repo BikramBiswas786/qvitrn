@@ -60,12 +60,12 @@ test("the instance-only limiter says so, and says it resets on a cold start", as
 test("the Postgres limiter is atomic, durable per key, and does not count refused tries", async () => {
   const db = new PGlite();
   await db.exec(readFileSync(new URL("../../../migrations/0005_action_guard_rail_quota.sql", import.meta.url), "utf8"));
-  const sql = { query: async (text, params) => (await db.query(text, params)).rows };
+  const sql = { query: async (/** @type {string} */ text, /** @type {unknown[]} */ params) => (await db.query(text, params)).rows };
   const limiter = sqlHubIpLimiter(sql);
   const now = Date.parse("2026-11-28T10:00:00Z");
   const results = await Promise.all(Array.from({ length: HUB_LIMITS.perIpPerHour + 4 }, () => takeHubWrite(limiter, "203.0.113.50", now)));
   assert.equal(results.filter((r) => r.ok).length, HUB_LIMITS.perIpPerHour, "exactly the cap is allowed, even when requests race");
-  const blocked = results.find((r) => !r.ok);
+  const blocked = /** @type {NonNullable<typeof results[number]>} */ (results.find((r) => !r.ok));
   assert.equal(blocked.persistent, true);
   assert.doesNotMatch(blocked.detail, /instance only/i);
   assert.equal((await takeHubWrite(limiter, "203.0.113.51", now)).ok, true);
@@ -78,7 +78,7 @@ test("the Postgres limiter is atomic, durable per key, and does not count refuse
 });
 
 test("only hub jobs paid by the shared operator account are limited", () => {
-  const job = (tool, payee) => ({ tool, payeeAccountId: payee });
+  const job = (/** @type {string} */ tool, /** @type {string} */ payee) => ({ tool, payeeAccountId: payee });
   assert.equal(isHubJob(job("room_release", OPERATOR), OPERATOR), true);
   assert.equal(isHubJob(job("file_proof", OPERATOR), OPERATOR), true);
   assert.equal(isHubJob(job("algorithm_inventory", OPERATOR), OPERATOR), true);
@@ -88,7 +88,7 @@ test("only hub jobs paid by the shared operator account are limited", () => {
 });
 
 test("the client address comes from the platform header first, never a client-set one", () => {
-  const req = (headers) => ({ headers: new Headers(headers) });
+  const req = (/** @type {Record<string, string>} */ headers) => ({ headers: new Headers(headers) });
   assert.equal(hubClientIp(req({ "x-vercel-forwarded-for": "198.51.100.4", "x-forwarded-for": "6.6.6.6" })), "198.51.100.4");
   assert.equal(hubClientIp(req({ "x-real-ip": "198.51.100.5" })), "198.51.100.5");
   assert.equal(hubClientIp(req({})), "unknown");
@@ -114,14 +114,14 @@ test("text and size caps", () => {
 test("the server refuses oversized envelopes before doing any work", () => {
   const ok = { job: {}, publicKeyHex: "ab".repeat(1952), signatureHex: "cd".repeat(3309) };
   assert.equal(checkEnvelope(ok), null);
-  assert.match(checkEnvelope({ ...ok, publicKeyHex: "a".repeat(HUB_CAPS.hexChars + 1) }), /too long/i);
-  assert.match(checkEnvelope({ ...ok, signatureHex: "a".repeat(HUB_CAPS.hexChars + 1) }), /too long/i);
-  assert.match(checkEnvelope({ ...ok, payerSignatureHex: "a".repeat(HUB_CAPS.payerHexChars + 1) }), /too long/i);
-  assert.match(checkEnvelope({ ...ok, job: { purpose: "x".repeat(HUB_CAPS.jsonChars) } }), /too long/i);
+  assert.match(String(checkEnvelope({ ...ok, publicKeyHex: "a".repeat(HUB_CAPS.hexChars + 1) })), /too long/i);
+  assert.match(String(checkEnvelope({ ...ok, signatureHex: "a".repeat(HUB_CAPS.hexChars + 1) })), /too long/i);
+  assert.match(String(checkEnvelope({ ...ok, payerSignatureHex: "a".repeat(HUB_CAPS.payerHexChars + 1) })), /too long/i);
+  assert.match(String(checkEnvelope({ ...ok, job: { purpose: "x".repeat(HUB_CAPS.jsonChars) } })), /too long/i);
 });
 
 test("every hub desk caps what it accepts", () => {
-  const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  const read = (/** @type {string} */ p) => readFileSync(new URL(p, import.meta.url), "utf8");
   assert.match(read("../../routes/hub.counsel.tsx"), /maxLength=\{HUB_CAPS\.claimChars\}/);
   assert.match(read("../../routes/hub.counsel.tsx"), /HUB_CAPS\.fileBytes/);
   assert.match(read("../../routes/hub.room.tsx"), /maxLength=\{HUB_CAPS\.nameChars\}/);

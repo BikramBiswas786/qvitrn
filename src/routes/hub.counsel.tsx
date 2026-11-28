@@ -5,6 +5,7 @@ import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
+import { FILE_TOO_LARGE, HUB_CAPS } from "@/lib/hub/caps.mjs";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/counsel")({
@@ -69,12 +70,21 @@ function CounselDesk() {
         <input
           className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam"
           value={claim}
+          maxLength={HUB_CAPS.claimChars}
           onChange={(event) => setClaim(event.target.value)}
           placeholder="Lab note filed before the grant application"
         />
       </label>
       {claim.trim() ? (
-        <input type="file" aria-label="File to stamp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        <input type="file" aria-label="File to stamp" onChange={(event) => {
+          const picked = event.target.files?.[0] ?? null;
+          if (picked && picked.size > HUB_CAPS.fileBytes) {
+            setFile(null);
+            setNote(FILE_TOO_LARGE);
+            return;
+          }
+          setFile(picked);
+        }} />
       ) : null}
       {file ? <p className="font-mono text-xs text-mist">{file.name}</p> : null}
       <button
