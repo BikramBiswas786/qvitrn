@@ -106,6 +106,19 @@ function PkiDesk() {
           aria-label="Paste the algorithms you use today"
         />
       </label>
+      <label className="flex flex-col gap-1 font-mono text-xs text-mist">
+        Or upload a list
+        <input
+          type="file"
+          accept=".txt,.csv,.md"
+          aria-label="Upload an algorithm list"
+          onChange={async (event) => {
+            const picked = event.target.files?.[0];
+            if (!picked) return;
+            setBlob(await picked.text());
+          }}
+        />
+      </label>
       <fieldset className="flex flex-col gap-1 font-mono text-xs text-mist">
         <legend className="mb-1">Mode</legend>
         <div className="flex gap-4">

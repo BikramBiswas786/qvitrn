@@ -26,7 +26,7 @@ const DESKS: { id: string; title: string; to: string; lead: string; steps: Step[
     to: "/hub/pki",
     lead: "A bank or hospital pastes the algorithms it uses. RSA and ECDH are marked Replace. The list stays on this computer. The hash is written.",
     steps: [
-      { n: "1", title: "Paste the algorithms", body: "One per line. Example: RSA-2048, ECDH P-256, AES-256-GCM, ML-KEM-768, ML-DSA-65.", img: "/guide/hub/g2-pasted.png", alt: "Algorithms pasted" },
+      { n: "1", title: "Paste the list, or upload a file", body: "Paste one algorithm per line, or upload a .txt, .csv, or .md file. The file is read in this browser. It is not uploaded to a server.", img: "/guide/hub/g2-pasted.png", alt: "Algorithms pasted" },
       { n: "2", title: "Press Mark the list", body: "RSA and ECDH are marked Replace. AES-256, ML-KEM and ML-DSA stay. This is not an HSM.", img: "/guide/hub/g2-marked.png", alt: "List marked" },
       { n: "3", title: "Press Sign and write the hash", body: "The lattice signature shows Matches. Example from this run: sequence 1346.", img: "/guide/hub/g2-result.png", alt: "Readiness written" },
     ],
