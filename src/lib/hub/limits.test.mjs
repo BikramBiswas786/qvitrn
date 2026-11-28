@@ -129,3 +129,30 @@ test("every hub desk caps what it accepts", () => {
   assert.match(read("../qvitrn/fns.ts"), /checkEnvelope\(/);
   assert.match(read("../qvitrn/fns.ts"), /guardHubWrite\(/);
 });
+
+test("the claim and name fields have a visible N-of-max counter tied with aria-describedby", () => {
+  const read = (/** @type {string} */ p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  const counsel = read("../../routes/hub.counsel.tsx");
+  assert.match(counsel, /aria-describedby="counsel-claim-count"/);
+  assert.match(counsel, /id="counsel-claim-count"/);
+  assert.match(counsel, /capCount\(\s*claim\.length,\s*HUB_CAPS\.claimChars\s*\)/);
+  const room = read("../../routes/hub.room.tsx");
+  assert.match(room, /aria-describedby="room-name-count"/);
+  assert.match(room, /id="room-name-count"/);
+  assert.match(room, /capCount\(\s*room\.length,\s*HUB_CAPS\.nameChars\s*\)/);
+  assert.match(room, /aria-describedby="room-holder-count"/);
+  assert.match(room, /id="room-holder-count"/);
+  assert.match(room, /capCount\(\s*name\.length,\s*HUB_CAPS\.nameChars\s*\)/);
+});
+
+test("desk notes are a live region, and the holder cap does not say releasers", () => {
+  const read = (/** @type {string} */ p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  const counsel = read("../../routes/hub.counsel.tsx");
+  const room = read("../../routes/hub.room.tsx");
+  assert.match(counsel, /role="status"/);
+  assert.match(room, /role="status"/);
+  assert.match(room, /You can add up to \$\{HUB_CAPS\.holders\} names\./);
+  const capLines = room.split("\n").filter((line) => line.includes("HUB_CAPS.holders") && line.includes("setNote"));
+  assert.equal(capLines.length, 1);
+  assert.doesNotMatch(capLines[0], /releaser/i);
+});
