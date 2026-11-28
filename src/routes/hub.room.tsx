@@ -217,12 +217,7 @@ function RoomDesk() {
       title={DESK2_COPY.title}
       lede={DESK2_COPY.lede}
     >
-      <DeskGuide steps={[
-        "Name the room. The name stays on this computer.",
-        "Add two key holders. Create a key for each and download the backup.",
-        "Choose the file, then sign as each name.",
-        "Connect a wallet and press Write both hashes. A lost key cannot be recovered.",
-      ]} />
+      <DeskGuide />
       <HubWalletBar onAccount={() => undefined} />
       <label htmlFor="room-name" className="flex flex-col gap-1 font-mono text-xs text-mist">
         Room

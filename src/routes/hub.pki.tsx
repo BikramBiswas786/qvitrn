@@ -95,12 +95,7 @@ function PkiDesk() {
       title="Check our readiness"
       lede="Paste the algorithms you use today. The desk marks each line Keep, Replace, or Review. You can sign the list and write its fingerprint to the test log. This is not an HSM, it does not issue a certificate, and it does not prove compliance."
     >
-      <DeskGuide steps={[
-        "Paste the algorithms you use today, one per line.",
-        "Press Mark the list. RSA and ECDH are marked Replace.",
-        "Connect a wallet, or use the desk wallet.",
-        "Press Sign and write the hash. The list stays in the receipt on this computer.",
-      ]} />
+      <DeskGuide />
       <HubWalletBar onAccount={() => undefined} />
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Paste the algorithms you use today
