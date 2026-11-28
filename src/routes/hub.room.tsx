@@ -5,11 +5,29 @@ import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
-import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubLog, type HubReceipt, type HubSigner } from "@/lib/hub/write";
+import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJobWithKey, type HubLog, type HubReceipt, type HubSigner } from "@/lib/hub/write";
+import {
+  KEY_FILE_WARNING,
+  SAME_KEY_REFUSAL,
+  approvalCopy,
+  createReleaserKey,
+  distinctKeys,
+  exportKeyFile,
+  getSessionKey,
+  keyFingerprint,
+  markBackedUp,
+  parseKeyFile,
+  setSessionKey,
+  shortFp,
+} from "@/lib/hub/room-release";
 
 export const Route = createFileRoute("/hub/room")({
   component: RoomDesk,
 });
+
+const NOT_RELEASED = "Not released. Two signatures from two distinct keys and two log lines are required.";
+
+type Pending = { who: string; sha384: string; at: Date; index: number };
 
 function RoomDesk() {
   const submit = useServerFn(anchorJob);
@@ -20,9 +38,13 @@ function RoomDesk() {
   const [signers, setSigners] = useState<HubSigner[]>([]);
   const [logs, setLogs] = useState<HubLog[]>([]);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [, setTick] = useState(0);
   const [note, setNote] = useState("Add two releasers, then the file.");
 
-  const ready = releasers.length >= 2 && file && signers.length >= 2 && new Set(signers.map((item) => item.publicKey)).size >= 2;
+  const refresh = () => setTick((n) => n + 1);
+  const keyCount = distinctKeys(signers).length;
+  const ready = releasers.length >= 2 && file && signers.length >= 2 && keyCount >= 2;
   const written = useMemo(() => logs.filter((row) => row.status === "anchored" && row.sequence).length, [logs]);
 
   function addReleaser() {
@@ -32,30 +54,91 @@ function RoomDesk() {
     setName("");
   }
 
-  async function signAs(who: string) {
+  function chooseFile(next: File | null) {
+    // A signature covers one file. A different file means starting the approvals again.
+    setFile(next);
+    setSigners([]);
+    setLogs([]);
+    setPending(null);
+  }
+
+  function keyInUseElsewhere(who: string, publicKey: string): boolean {
+    return releasers.some((other) => other !== who && getSessionKey(other)?.publicKey.toLowerCase() === publicKey.toLowerCase());
+  }
+
+  function createKey(who: string) {
+    // Never regenerate: a releaser who already has a key keeps it.
+    if (getSessionKey(who)) return;
+    setSessionKey(createReleaserKey(who));
+    setNote(`Key created for ${who}. Download the key backup before approving.`);
+    refresh();
+  }
+
+  function downloadBackup(who: string) {
+    const key = getSessionKey(who);
+    if (!key) return;
+    downloadText(`${who.replace(/[^A-Za-z0-9_-]+/g, "_")}.qv-hub-key.json`, exportKeyFile(key));
+    markBackedUp(who);
+    setNote(`Key backup for ${who} downloaded. ${KEY_FILE_WARNING}`);
+    refresh();
+  }
+
+  async function loadKey(who: string, picked: File | null) {
+    if (!picked) return;
+    const parsed = parseKeyFile(await picked.text());
+    if (!parsed.ok) {
+      setNote(parsed.detail);
+      return;
+    }
+    if (keyInUseElsewhere(who, parsed.key.publicKey)) {
+      setNote(SAME_KEY_REFUSAL);
+      return;
+    }
+    setSessionKey({ ...parsed.key, name: who });
+    setNote(`Key loaded for ${who}.`);
+    refresh();
+  }
+
+  async function review(who: string) {
     if (!file) {
       setNote("Choose the file first.");
       return;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const sha384 = sha384Hex(bytes);
-    const job = buildJob("room_release", `${room} · ${who}`, sha384);
-    const signer = signJob(job, "releaser", who);
-    setSigners((prev) => {
-      const next = [...prev.filter((item) => item.name !== who), signer];
-      const keys = new Set(next.map((item) => item.publicKey));
-      if (keys.size < next.length) {
-        setNote("A second signature from the same public key is refused.");
-        return prev;
-      }
-      setNote(`${who} signed. ${next.length < 2 ? "A second releaser still has to sign." : "Both releasers signed. Write both hashes."}`);
-      return next;
-    });
+    const key = getSessionKey(who);
+    if (!key?.backedUp) {
+      setNote(`Create ${who}'s key and download its backup first.`);
+      return;
+    }
+    const sha384 = sha384Hex(new Uint8Array(await file.arrayBuffer()));
+    const others = signers.filter((item) => item.name !== who).length;
+    setPending({ who, sha384, at: new Date(), index: Math.min(2, others + 1) });
+  }
+
+  function confirm() {
+    if (!pending || !file) return;
+    const key = getSessionKey(pending.who);
+    if (!key?.backedUp) return;
+    const others = signers.filter((item) => item.name !== pending.who);
+    if (others.some((item) => item.publicKey.toLowerCase() === key.publicKey.toLowerCase())) {
+      setNote(SAME_KEY_REFUSAL);
+      setPending(null);
+      return;
+    }
+    const job = buildJob("room_release", `${room} · ${pending.who}`, pending.sha384);
+    const signer = signJobWithKey(job, "releaser", key);
+    const next = [...others, signer];
+    setSigners(next);
+    setPending(null);
+    setNote(`${pending.who} approved. ${next.length < 2 ? "A second releaser still has to approve." : "Both approvals are signed. Write both hashes."}`);
   }
 
   async function writeBoth() {
     if (!file || signers.length < 2) {
-      setNote("Not released. Two different releasers and two log lines are required.");
+      setNote(NOT_RELEASED);
+      return;
+    }
+    if (distinctKeys(signers).length < 2) {
+      setNote(SAME_KEY_REFUSAL);
       return;
     }
     setBusy(true);
@@ -75,54 +158,100 @@ function RoomDesk() {
         signers,
         logs: next,
       };
+      const [a, b] = distinctKeys(signers);
       setLogs(next);
-      setNote(sentenceFor(next, 2));
+      setNote(sentenceFor(next, 2, [shortFp(keyFingerprint(a)), shortFp(keyFingerprint(b))]));
       downloadText(`${file.name}.receipt.json`, JSON.stringify(packed, null, 2));
     } catch (err) {
-      setNote(err instanceof Error ? err.message : "Not released. Two different releasers and two log lines are required.");
+      setNote(err instanceof Error ? err.message : NOT_RELEASED);
     } finally {
       setBusy(false);
     }
   }
 
+  const btn = "min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm";
   return (
     <DeskFrame
       kicker="M&A or biotech data room"
       title="M&A or biotech data room"
-      lede="Name two releasers, then the file. Each signs with a different ML-DSA-65 key. Both hashes are written to the Hedera testnet topic. No viewer list, no watermark, no open tracking."
+      lede="Name two releasers, then the file. Each approval is signed with an ML-DSA-65 key made in this browser. Back up each key file: this page keeps no copy. Both hashes are written to the Hedera testnet topic. This page can't confirm who holds a key. No viewer list, no watermark, no open tracking."
     >
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Room
         <input className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} onChange={(event) => setRoom(event.target.value)} />
       </label>
       <div className="flex flex-wrap gap-2">
-        <input className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" placeholder="Releaser" value={name} onChange={(event) => setName(event.target.value)} />
+        <input aria-label="Releaser name" className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" placeholder="Releaser" value={name} onChange={(event) => setName(event.target.value)} />
         <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={addReleaser}>
           Add releaser
         </button>
       </div>
-      <ul className="font-mono text-xs text-mist">
-        {releasers.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
+      <p className="font-mono text-xs text-mist">
+        Keys stay in this tab until you close or reload it. A key file you download is the only copy. {KEY_FILE_WARNING}
+      </p>
+      <ul className="flex flex-col gap-3 font-mono text-xs text-mist">
+        {releasers.map((who) => {
+          const key = getSessionKey(who);
+          return (
+            <li key={who} className="flex flex-col gap-2">
+              <span>
+                {who}
+                {key ? ` · key ${shortFp(keyFingerprint(key.publicKey))} · ${key.backedUp ? "backup saved" : "backup not downloaded yet"}` : " · no key yet"}
+              </span>
+              <span className="flex flex-wrap gap-2">
+                {!key ? (
+                  <button type="button" className={btn} onClick={() => createKey(who)}>
+                    Create key for {who}
+                  </button>
+                ) : null}
+                {key && !key.backedUp ? (
+                  <button type="button" className={btn} onClick={() => downloadBackup(who)}>
+                    Download key backup for {who}
+                  </button>
+                ) : null}
+                {!key ? (
+                  <label className={`${btn} inline-flex cursor-pointer items-center`}>
+                    Load key file for {who}
+                    <input type="file" accept="application/json,.json" className="sr-only" aria-label={`Load key file for ${who}`} onChange={(event) => void loadKey(who, event.target.files?.[0] ?? null)} />
+                  </label>
+                ) : null}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {releasers.length >= 2 ? (
-        <input type="file" aria-label="File to release" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        <input type="file" aria-label="File to release" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
       ) : null}
       {file ? <p className="font-mono text-xs text-mist">{file.name}</p> : null}
       {file
-        ? releasers.map((item) => (
-            <button key={item} type="button" className="min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm" onClick={() => void signAs(item)}>
-              Sign as {item}
+        ? releasers.map((who) => (
+            <button key={who} type="button" className={btn} disabled={!getSessionKey(who)?.backedUp} onClick={() => void review(who)}>
+              Review approval as {who}
             </button>
           ))
         : null}
+      {pending && file ? (
+        <div className="flex flex-col gap-2 rounded-md border border-line-dark p-3" role="group" aria-label={`Approval ${pending.index} of 2`}>
+          <p className="text-sm">{approvalCopy({ index: pending.index, fileName: file.name, fingerprint: shortFp(pending.sha384), room, at: pending.at })}</p>
+          <span className="flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09]" onClick={confirm}>
+              Approve as {pending.who}
+            </button>
+            <button type="button" className={btn} onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </span>
+        </div>
+      ) : null}
       {ready ? (
         <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60" disabled={busy} onClick={() => void writeBoth()}>
           {busy ? "Writing both hashes" : "Write both hashes"}
         </button>
       ) : null}
-      <p className="text-sm">{note}</p>
+      <p className="text-sm" role="status" aria-live="polite">
+        {note}
+      </p>
       {logs.length > 0 ? (
         <ReceiptCard
           sentence={note}

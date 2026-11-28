@@ -2,6 +2,7 @@ import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_SCHEMA, canonicalJobBytes, type Job } from "@/lib/qvitrn/job";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
+import { signWithKey, twoKeySuccess, verifyWithKey, type ReleaserKey } from "./room-release";
 
 export const HUB_SCHEMA = "qv-hub-receipt@1";
 
@@ -85,6 +86,16 @@ export function signJob(job: Job, role: HubSigner["role"], name?: string): HubSi
   };
 }
 
+/** Sign with a key the person already holds (desk 2). Never makes a key. */
+export function signJobWithKey(job: Job, role: HubSigner["role"], key: ReleaserKey): HubSigner {
+  const message = canonicalJobBytes(job);
+  const signature = signWithKey(message, key);
+  if (!verifyWithKey(signature, message, key.publicKey)) {
+    throw new Error("The signature did not verify.");
+  }
+  return { role, name: key.name, publicKey: key.publicKey, signature, job };
+}
+
 export function logFromAnchor(result: AnchorLike): HubLog {
   if (result.status === "anchored" && result.sequence) {
     return {
@@ -107,12 +118,14 @@ export function logFromAnchor(result: AnchorLike): HubLog {
   };
 }
 
-export function sentenceFor(logs: HubLog[], expected: number): string {
+export function sentenceFor(logs: HubLog[], expected: number, keyFps?: [string, string]): string {
   const written = logs.filter((row) => row.status === "anchored" && row.sequence);
   if (written.length === expected && expected > 0) {
     return expected === 1
       ? "Signed with ML-DSA-65. This file's SHA-384 is on the public log."
-      : "Two different ML-DSA releasers signed this hash. Both hashes are on the log.";
+      : keyFps
+        ? twoKeySuccess(keyFps[0], keyFps[1])
+        : "Two signatures are on the log. This page can't confirm who holds the keys.";
   }
   const first = logs.find((row) => row.status !== "anchored");
   return first?.detail || "Nothing was written. No sequence.";
