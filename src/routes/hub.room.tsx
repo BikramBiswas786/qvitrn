@@ -256,7 +256,12 @@ function RoomDesk() {
         })}
       </ul>
       {releasers.length >= 2 ? (
-        <input type="file" aria-label="File to release" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
+        <div className="flex flex-col gap-1">
+          <label htmlFor="room-file" className="font-mono text-xs text-mist">
+            File to release
+          </label>
+          <input id="room-file" type="file" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
+        </div>
       ) : null}
       {file ? <p className="font-mono text-xs text-mist">{file.name}</p> : null}
       {file
@@ -271,8 +276,9 @@ function RoomDesk() {
           ref={panelRef}
           tabIndex={-1}
           className="flex flex-col gap-2 rounded-md border border-line-dark p-3"
-          role="group"
-          aria-label={`Approval ${pending.index} of 2`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="room-approval-title"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -282,6 +288,9 @@ function RoomDesk() {
             if (panelRef.current) trapTabKey(panelRef.current, event);
           }}
         >
+          <h2 id="room-approval-title" className="text-sm">
+            Approval {pending.index} of 2
+          </h2>
           <p className="text-sm">{approvalCopy({ index: pending.index, fileName: file.name, fingerprint: shortFp(pending.sha384), room, at: pending.at })}</p>
           <p className="font-mono text-xs text-mist">{DESK2_COPY.keyDisclaimer}</p>
           <span className="flex flex-wrap gap-2">
