@@ -97,7 +97,7 @@ export function listMessage(objectId, deskId, price) {
 }
 
 export function releaseMessage(objectId, deskId, buyerDesk, seal) {
-  return `qv-release@1\n${objectId}\n${deskId}\n${buyerDesk}\n${seal.plaintextSha384}\n${seal.kemCiphertextHex}\n${seal.aesNonceHex}\n${seal.aesCiphertextHex}`;
+  return `qv-release@2\n${objectId}\n${deskId}\n${buyerDesk}\n${seal.plaintextSha384}`;
 }
 
 export function openWithShared(seal, sharedSecretHex, objectId) {

@@ -92,6 +92,7 @@ async function ensureTables(sql: Awaited<ReturnType<typeof db>>) {
   await sql`alter table midnight_dataset_seal add column if not exists buyer_desk text`;
   await sql`alter table midnight_dataset_seal add column if not exists buyer_kem text`;
   await sql`alter table midnight_dataset_seal add column if not exists pq_wrap text`;
+  await sql`update midnight_dataset_seal set kem_ciphertext = '', aes_nonce = '', aes_ciphertext = '', offer_wrap = null where kem_ciphertext <> '' or aes_ciphertext <> '' or offer_wrap is not null`;
 }
 
 async function loadStore(catalog: CatalogRow[]): Promise<Store> {
@@ -133,9 +134,9 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
         possessor: row.possessor,
         price: askOf(row.price_tnight),
         generation: Number(row.generation) || 1,
-        kemCiphertextHex: row.kem_ciphertext,
-        aesNonceHex: row.aes_nonce,
-        aesCiphertextHex: row.aes_ciphertext,
+        kemCiphertextHex: "",
+        aesNonceHex: "",
+        aesCiphertextHex: "",
         plaintextSha384: row.plaintext_sha384,
         possessorDsaPk: row.possessor_dsa_pk,
         holder: row.holder,
@@ -144,7 +145,7 @@ async function loadStore(catalog: CatalogRow[]): Promise<Store> {
         buyerKem: row.buyer_kem,
         buyerWallet: row.buyer_wallet,
         buyerDsa: row.buyer_dsa,
-        offerWrap: row.offer_wrap,
+        offerWrap: null,
         pqWrap: row.pq_wrap,
       });
     }
@@ -287,8 +288,8 @@ function wrapPayload(row: SealRow) {
 }
 
 export async function registerHeld(catalog: CatalogRow[], body: Record<string, unknown>) {
-  if ("kemSk" in body || "dsaSk" in body || "opening-key" in body || "passphrase" in body || "shared" in body) {
-    return { ok: false as const, status: 400, detail: "An opening key was included. The server does not accept it. Nothing was recorded." };
+  if ("kemSk" in body || "dsaSk" in body || "opening-key" in body || "passphrase" in body || "shared" in body || "kemCiphertextHex" in body || "aesCiphertextHex" in body || "aesNonceHex" in body) {
+    return { ok: false as const, status: 400, detail: "The file or an opening key was included. The server does not accept either. Nothing was recorded." };
   }
   const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
   const owner = typeof body.owner === "string" ? body.owner.trim() : "";
@@ -298,9 +299,6 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
   const payRaw = typeof body.payTx === "string" ? body.payTx.replace(/^0x/i, "").trim().toLowerCase() : "";
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "Dataset NFT";
   const wrap = {
-    kemCiphertextHex: typeof body.kemCiphertextHex === "string" ? body.kemCiphertextHex.trim() : "",
-    aesNonceHex: typeof body.aesNonceHex === "string" ? body.aesNonceHex.trim() : "",
-    aesCiphertextHex: typeof body.aesCiphertextHex === "string" ? body.aesCiphertextHex.trim() : "",
     plaintextSha384: typeof body.plaintextSha384 === "string" ? body.plaintextSha384.trim() : "",
   };
   if (!/^[0-9a-f]{32}$/.test(objectId) || !owner.startsWith("mn_addr_preview") || !/^desk_[0-9a-f]{32}$/.test(deskId)) {
@@ -308,9 +306,6 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
   }
   if (!/^[0-9a-f]{64}$/.test(payRaw) || !/^[0-9a-f]{96}$/.test(wrap.plaintextSha384)) {
     return { ok: false as const, status: 400, detail: "The wallet payment hash or the document hash is missing. Nothing was recorded." };
-  }
-  if (wrap.aesCiphertextHex.length < 2 || wrap.aesCiphertextHex.length > 400_000 || wrap.kemCiphertextHex.length < 2) {
-    return { ok: false as const, status: 400, detail: "The sealed document is missing or too large. Nothing was recorded." };
   }
   let claimed = "";
   try {
@@ -341,9 +336,9 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
     possessor: deskId,
     price: null,
     generation: 1,
-    kemCiphertextHex: wrap.kemCiphertextHex,
-    aesNonceHex: wrap.aesNonceHex,
-    aesCiphertextHex: wrap.aesCiphertextHex,
+    kemCiphertextHex: "",
+    aesNonceHex: "",
+    aesCiphertextHex: "",
     plaintextSha384: wrap.plaintextSha384,
     possessorDsaPk: dsaPkHex,
     holder: owner,
@@ -445,19 +440,8 @@ export async function possessDataset(catalog: CatalogRow[], body: Record<string,
   };
 }
 
-export async function openDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
-  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
-  const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
-  const sig = typeof body.sig === "string" ? body.sig.trim() : "";
-  const store = await loadStore(catalog);
-  const row = store.seals.get(objectId);
-  if (!row || row.possessor === "escrow" || row.possessor !== deskId || !row.possessorDsaPk) {
-    return { ok: false as const, status: 403, detail: "This desk does not hold the opening key." };
-  }
-  if (!verifyDesk(openMessage(objectId, deskId), sig, row.possessorDsaPk)) {
-    return { ok: false as const, status: 403, detail: "The desk signature did not verify. The reading stayed sealed." };
-  }
-  return { ok: true as const, status: 200, issuer: row.issuer, wrap: wrapPayload(row) };
+export async function openDataset(_catalog: CatalogRow[], _body: Record<string, unknown>) {
+  return { ok: false as const, status: 404, detail: "The file is not on the server. Open it on the device that sealed it, or from the zip you saved. The server has the hash and the receipt only." };
 }
 
 export async function relistDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
@@ -500,23 +484,21 @@ export async function relistDataset(catalog: CatalogRow[], body: Record<string, 
 }
 
 export async function releaseDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
+  if ("kemCiphertextHex" in body || "aesCiphertextHex" in body || "aesNonceHex" in body || "kemSk" in body) {
+    return { ok: false as const, status: 400, detail: "The file was included. The server does not accept it. Nothing was delivered." };
+  }
   const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
   const deskId = typeof body.deskId === "string" ? body.deskId.trim() : "";
   const sig = typeof body.sig === "string" ? body.sig.trim() : "";
-  const incoming = {
-    kemCiphertextHex: typeof body.kemCiphertextHex === "string" ? body.kemCiphertextHex : "",
-    aesNonceHex: typeof body.aesNonceHex === "string" ? body.aesNonceHex : "",
-    aesCiphertextHex: typeof body.aesCiphertextHex === "string" ? body.aesCiphertextHex : "",
-    plaintextSha384: typeof body.plaintextSha384 === "string" ? body.plaintextSha384 : "",
-  };
+  const incoming = { plaintextSha384: typeof body.plaintextSha384 === "string" ? body.plaintextSha384 : "" };
   const store = await loadStore(catalog);
   const current = store.seals.get(objectId);
   if (!current || current.possessor !== deskId || !current.possessorDsaPk || !current.buyerDesk || !current.buyerKem || !current.buyerDsa) {
     return { ok: false as const, status: 409, detail: "There is no paid buyer for this seal." };
   }
   if (current.offerWrap) return { ok: false as const, status: 409, detail: "A delivery is already waiting for the buyer to check." };
-  if (incoming.plaintextSha384 !== current.plaintextSha384 || incoming.kemCiphertextHex.length < 2 || incoming.aesCiphertextHex.length < 2) {
-    return { ok: false as const, status: 400, detail: "The new seal does not match this document. Nothing was delivered." };
+  if (incoming.plaintextSha384 !== current.plaintextSha384) {
+    return { ok: false as const, status: 400, detail: "The hash does not match this document. Nothing was delivered." };
   }
   if (!verifyDesk(releaseMessage(objectId, deskId, current.buyerDesk, incoming), sig, current.possessorDsaPk)) {
     return { ok: false as const, status: 400, detail: "The seller signature did not verify. Nothing was delivered." };
@@ -524,7 +506,10 @@ export async function releaseDataset(catalog: CatalogRow[], body: Record<string,
   const row: SealRow = {
     ...current,
     generation: current.generation + 1,
-    offerWrap: JSON.stringify(incoming),
+    offerWrap: "released",
+    kemCiphertextHex: "",
+    aesNonceHex: "",
+    aesCiphertextHex: "",
   };
   if (!(await commit(deskId, row))) {
     return { ok: false as const, status: 409, detail: "The delivery did not stick. The seal was not changed." };
@@ -532,7 +517,7 @@ export async function releaseDataset(catalog: CatalogRow[], body: Record<string,
   return {
     ok: true as const,
     status: 200,
-    detail: "Delivered. The receipt stays locked until the buyer's browser checks the hash. The server did not open the file.",
+    detail: "Released. The server has no copy of the file. Give the buyer the zip. The receipt stays locked until they check the hash.",
   };
 }
 
@@ -561,13 +546,13 @@ export async function offerDataset(catalog: CatalogRow[], body: Record<string, u
   const sig = typeof body.sig === "string" ? body.sig.trim() : "";
   const store = await loadStore(catalog);
   const row = store.seals.get(objectId);
-  if (!row?.offerWrap || row.buyerDesk !== deskId || !row.buyerDsa) {
-    return { ok: false as const, status: 404, detail: "There is no delivery for this desk." };
+  if (row?.offerWrap !== "released" || row.buyerDesk !== deskId || !row.buyerDsa) {
+    return { ok: false as const, status: 404, detail: "There is no release for this desk. The server has no file to send." };
   }
   if (!verifyDesk(openMessage(objectId, deskId), sig, row.buyerDsa)) {
     return { ok: false as const, status: 403, detail: "The buyer signature did not verify." };
   }
-  return { ok: true as const, status: 200, wrap: JSON.parse(row.offerWrap) as ReturnType<typeof wrapPayload> };
+  return { ok: true as const, status: 200, plaintextSha384: row.plaintextSha384, detail: "Released. The server has the hash only. Check the zip the seller gave you." };
 }
 
 export async function acceptDataset(catalog: CatalogRow[], body: Record<string, unknown>) {
@@ -576,14 +561,13 @@ export async function acceptDataset(catalog: CatalogRow[], body: Record<string, 
   const sig = typeof body.sig === "string" ? body.sig.trim() : "";
   const store = await loadStore(catalog);
   const current = store.seals.get(objectId);
-  if (!current?.offerWrap || current.buyerDesk !== deskId || !current.buyerDsa) {
-    return { ok: false as const, status: 409, detail: "There is no delivery to accept." };
+  if (!current || current.offerWrap !== "released" || current.buyerDesk !== deskId || !current.buyerDsa) {
+    return { ok: false as const, status: 409, detail: "There is no release to accept." };
   }
   if (!verifyDesk(acceptMessage(objectId, deskId, current.plaintextSha384), sig, current.buyerDsa)) {
     return { ok: false as const, status: 400, detail: "The buyer signature did not verify. The receipt stays locked." };
   }
-  const offer = JSON.parse(current.offerWrap) as { kemCiphertextHex: string; aesNonceHex: string; aesCiphertextHex: string };
-  const row = settledRow(current, offer);
+  const row = settledRow(current, { kemCiphertextHex: "", aesNonceHex: "", aesCiphertextHex: "" });
   if (!(await commit(current.possessor, row))) {
     return { ok: false as const, status: 409, detail: "The accept did not stick. The receipt stays locked." };
   }
@@ -599,7 +583,7 @@ export async function disputeDataset(catalog: CatalogRow[], body: Record<string,
   const sig = typeof body.sig === "string" ? body.sig.trim() : "";
   const store = await loadStore(catalog);
   const current = store.seals.get(objectId);
-  if (!current?.offerWrap || current.buyerDesk !== deskId || !current.buyerDsa) {
+  if (current?.offerWrap !== "released" || current.buyerDesk !== deskId || !current.buyerDsa) {
     return { ok: false as const, status: 409, detail: "There is no delivery to check." };
   }
   if (!verifyDesk(disputeMessage(objectId, deskId), sig, current.buyerDsa)) {

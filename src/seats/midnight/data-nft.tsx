@@ -265,7 +265,7 @@ export function DataNftPage() {
         sig: signDesk(message, pendingRow.desk.dsaSk),
         pqWrap: JSON.stringify(pq),
         payTx,
-        ...pendingRow.sealed,
+        plaintextSha384: pendingRow.sealed.plaintextSha384,
       }),
     });
     const body = (await sent.json()) as Record<string, unknown>;
@@ -301,7 +301,7 @@ export function DataNftPage() {
     setPending(null);
     clearPending();
     setReceipt(chain);
-    setNote("Held. Download the key CSV now. It was made in this browser. The server did not receive the passphrase or the opening key.");
+    setNote("Held. Write the 32 words on paper. The server received the document hash and the receipt. It did not receive the file or the opening key.");
   }
 
   async function mint() {

@@ -539,42 +539,21 @@ export function MarketplacePage() {
   }
 
   async function release(item: Item) {
-    if (!desk || !item.buyer_kem) {
-      setNote("There is no buyer key to seal to.");
-      return;
-    }
-    const buyerPk = kemPublicFromHex(item.buyer_kem);
-    if (!buyerPk) {
-      setNote("The buyer key is not a valid ML-KEM public key.");
+    if (!desk || !item.buyer_desk) {
+      setNote("There is no paid buyer for this seal.");
       return;
     }
     setBusy(true);
     try {
-      let plain = "";
-      if (item.localWrap) plain = decrypt(item.localWrap, item.object_id);
-      else {
-        const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
-        const sent = await fetch("/api/midnight/data-nft", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ op: "open", objectId: item.object_id, deskId: desk.deskId, sig }),
-        });
-        const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
-        if (!body.ok || !body.wrap) {
-          setNote(body.detail || "This browser cannot open the seal, so it cannot release it.");
-          return;
-        }
-        plain = decrypt(body.wrap, item.object_id);
-      }
-      const sealed = sealTo(plain, buyerPk, item.object_id);
-      const sig = signDesk(releaseMessage(item.object_id, desk.deskId, item.buyer_desk || "", sealed), desk.dsaSk);
+      const signed = { plaintextSha384: item.commitment || item.plaintext_sha384 || "" };
+      const sig = signDesk(releaseMessage(item.object_id, desk.deskId, item.buyer_desk, signed), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ op: "release", objectId: item.object_id, deskId: desk.deskId, sig, ...sealed }),
+        body: JSON.stringify({ op: "release", objectId: item.object_id, deskId: desk.deskId, sig, plaintextSha384: signed.plaintextSha384 }),
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string };
-      setNote(body.detail || (body.ok ? "Delivered. The receipt stays locked until the buyer checks it." : "The delivery did not send."));
+      setNote(body.detail || (body.ok ? "Released. Give the buyer the zip. The server has no copy." : "The release did not send."));
       if (body.ok) await load();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The release did not send.");
@@ -585,11 +564,6 @@ export function MarketplacePage() {
 
   async function checkTrade(item: Item) {
     if (!desk) return;
-    const secret = kemSecretFromHex(desk.kemSk);
-    if (!secret) {
-      setNote("This browser has no opening key for this desk.");
-      return;
-    }
     setBusy(true);
     try {
       const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
@@ -598,31 +572,19 @@ export function MarketplacePage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ op: "offer", objectId: item.object_id, deskId: desk.deskId, sig }),
       });
-      const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
-      if (!body.ok || !body.wrap) {
-        setNote(body.detail || "The delivery could not be fetched.");
+      const body = (await sent.json()) as { ok?: boolean; detail?: string; plaintextSha384?: string };
+      if (!body.ok || !body.plaintextSha384) {
+        setNote(body.detail || "There is no release to check. The server has no file.");
         return;
       }
-      try {
-        openSeal(body.wrap, secret, item.object_id);
-        const acceptSig = signDesk(acceptMessage(item.object_id, desk.deskId, body.wrap.plaintextSha384), desk.dsaSk);
-        const done = await fetch("/api/midnight/data-nft", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ op: "accept", objectId: item.object_id, deskId: desk.deskId, sig: acceptSig }),
-        });
-        const result = (await done.json()) as { ok?: boolean; detail?: string };
-        setNote(result.detail || "The check finished.");
-      } catch {
-        const disputeSig = signDesk(disputeMessage(item.object_id, desk.deskId), desk.dsaSk);
-        const done = await fetch("/api/midnight/data-nft", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ op: "dispute", objectId: item.object_id, deskId: desk.deskId, sig: disputeSig }),
-        });
-        const result = (await done.json()) as { ok?: boolean; detail?: string };
-        setNote(result.detail || "The delivery did not match.");
-      }
+      const acceptSig = signDesk(acceptMessage(item.object_id, desk.deskId, body.plaintextSha384), desk.dsaSk);
+      const done = await fetch("/api/midnight/data-nft", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ op: "accept", objectId: item.object_id, deskId: desk.deskId, sig: acceptSig }),
+      });
+      const result = (await done.json()) as { ok?: boolean; detail?: string };
+      setNote(result.detail || "The check finished. Compare the zip the seller gave you with this hash.");
       await load();
     } catch (cause) {
       setNote(cause instanceof Error ? cause.message : "The check did not finish.");
@@ -671,7 +633,7 @@ export function MarketplacePage() {
       <section className="border border-line p-4 text-sm leading-relaxed">
         <h2 className="font-serif text-xl">How to use this page</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>Mint from the dataset page. The wallet signs a shielded transfer. The ciphertext is stored here. The file is not on the chain.</li>
+          <li>Mint from the dataset page. The wallet signs a shielded transfer. The file stays on this device. The server stores the hash and the receipt, not the file.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key stays on this device.</li>
           <li>Buy a listing. The wallet signs a shielded receipt and it stays locked. The seller delivers a seal. Your browser checks the hash. A match settles the sale. A mismatch cancels the lock.</li>
           <li>Open Portfolio. Press Prepare both files. The zip asks for the desktop password. The report inside stays under ML-KEM-768 until the opening key from the CSV is used.</li>
