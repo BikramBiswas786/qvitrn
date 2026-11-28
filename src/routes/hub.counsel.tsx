@@ -5,6 +5,7 @@ import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
+import { useWriteState } from "@/components/hub/paused";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
 
 export const Route = createFileRoute("/hub/counsel")({
@@ -16,6 +17,7 @@ function CounselDesk() {
   const [claim, setClaim] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const writeState = useWriteState();
   const [note, setNote] = useState("Write the claim, then choose the file. No wallet.");
   const [card, setCard] = useState<{ lattice: string; hashLabel: string; logLabel: string } | null>(null);
 
@@ -60,19 +62,23 @@ function CounselDesk() {
 
   return (
     <DeskFrame
-      kicker="Inventor, journalist, lawyer"
-      title="Inventor, journalist, lawyer"
-      lede="What are you proving? Then the file. This browser signs the claim with ML-DSA-65 and writes the SHA-384 to the Hedera testnet topic. No wallet. The file stays on this computer."
+      kicker="Record a file fingerprint"
+      title="Record a file fingerprint"
+      lede="Write what you are proving, then choose the file. This browser signs with ML-DSA-65. The claim text is sent to the server. Only the file fingerprint goes on the public test log. The file stays on this computer. No wallet."
     >
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         What are you proving?
         <input
+          aria-describedby="claim-notice"
           className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam"
           value={claim}
           onChange={(event) => setClaim(event.target.value)}
           placeholder="Lab note filed before the grant application"
         />
       </label>
+      <p id="claim-notice" className="font-mono text-xs text-mist">
+        The claim text is sent to the server. Only the file fingerprint is written to the public test log.
+      </p>
       {claim.trim() ? (
         <input type="file" aria-label="File to stamp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
       ) : null}
@@ -80,15 +86,18 @@ function CounselDesk() {
       <button
         type="button"
         className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60"
-        disabled={busy || !claim.trim() || !file}
+        disabled={busy || writeState === "paused" || !claim.trim() || !file}
         onClick={() => void write()}
       >
-        {busy ? "Writing the hash" : "Sign and write the hash"}
+        {busy ? "Writing the fingerprint" : writeState === "paused" ? "Writing is paused" : "Sign and write the fingerprint"}
       </button>
-      <p className="text-sm">{note}</p>
+      {writeState === "paused" ? (
+        <p className="text-sm">Preview: writing to the public test log is paused right now. You can still write the claim and choose the file. Nothing will be recorded until writing resumes. You can still check an existing receipt.</p>
+      ) : null}
+      <p className="text-sm" role="status" aria-live="polite">{note}</p>
       {card ? <ReceiptCard sentence={note} lattice={card.lattice} hashLabel={card.hashLabel} logLabel={card.logLabel} /> : null}
       <p className="text-sm text-mist">
-        This is not a post-quantum Hedera account, not an RFC 3161 timestamp, and not a court order. The topic is testnet. The same hash can be sealed on the Starknet seat or recorded on Midnight. Those are separate writes. Neither verifies ML-DSA inside the chain.
+        This is not a post-quantum network account, not an RFC 3161 timestamp, and not a court order. The log is a test network. It does not confirm who held the key, and it isn't legal evidence.
       </p>
     </DeskFrame>
   );

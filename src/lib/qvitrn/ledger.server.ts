@@ -732,6 +732,28 @@ export type DeskStatus = {
   messages: { sequence: number; consensus: string; message: string }[];
 };
 
+let writeStateCache: { at: number; value: { operatorReady: boolean; balanceHbar: string | null } } | null = null;
+
+/** Just what the hub banner needs: is the operator set, and what is its balance. Cached for 60 s per instance. */
+export async function readWriteState(): Promise<{ operatorReady: boolean; balanceHbar: string | null }> {
+  const now = Date.now();
+  if (writeStateCache && now - writeStateCache.at < 60_000) return writeStateCache.value;
+  let balanceHbar: string | null = null;
+  try {
+    const account = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/accounts/${process.env.HEDERA_OPERATOR_ID || OPERATOR_ID}?transactions=false`);
+    if (account.ok) {
+      const body = (await account.json()) as { balance?: { balance?: number } };
+      const tiny = body.balance?.balance;
+      if (typeof tiny === "number") balanceHbar = (tiny / 1e8).toFixed(4);
+    }
+  } catch {
+    balanceHbar = null;
+  }
+  const value = { operatorReady: operatorReady(), balanceHbar };
+  writeStateCache = { at: now, value };
+  return value;
+}
+
 export async function readDeskStatus(): Promise<DeskStatus> {
   let balanceHbar: string | null = null;
   let treasuryMicroUsd: string | null = null;

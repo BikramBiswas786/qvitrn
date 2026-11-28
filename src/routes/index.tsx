@@ -6,7 +6,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Q-VITRN · Seal your files with post-quantum proof" },
-      { name: "description", content: "Lock a file so only you can open it, or prove every byte on a public ledger with an ML-DSA-65 seal. Anyone can verify, even with this site offline. Live on Hedera testnet." },
+      { name: "description", content: "Lock a file so only you can open it, or record a fingerprint on a public test log with an ML-DSA-65 signature. Check a receipt on this preview, or against the public test log." },
     ],
   }),
   component: Home,
@@ -52,7 +52,7 @@ function Home() {
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-14 px-4 py-10 sm:px-8" data-page="home">
       {/* Hero */}
       <section className="flex flex-col gap-5" data-testid="home-hero">
-        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Post-quantum file protection · live on Hedera testnet</p>
+        <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Post-quantum file protection · preview on a test network</p>
         <h1 className="max-w-3xl font-serif text-4xl leading-[1.05] sm:text-6xl">Prove your files are untouched. Let anyone check.</h1>
         <p className="max-w-2xl text-lg leading-relaxed text-foam sm:text-xl">
           Q-VITRN seals your files with a post-quantum signature and writes the receipt to a public ledger. Lock the file so only you can open it, or prove every byte so anyone can check it, with no account and no need to trust us.
@@ -238,7 +238,7 @@ function Home() {
       <section className="flex flex-col items-start gap-3 rounded-xl bg-[#e85d04] p-6 text-[#1a0d09]" data-testid="home-cta">
         <h2 className="font-serif text-3xl !text-[#1a0d09]">Ready when you are. Setup is one click.</h2>
         <p className="max-w-xl text-sm">Connect a wallet, press Set up, and the faucet sends free test HBAR and test credit. No install, no card.</p>
-        <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">Start free</Link>
+        <Link to="/start" className="rounded-md bg-[#1a0d09] px-5 py-3 font-mono text-sm text-[#ffd7b8] no-underline">Set up test credit</Link>
         <p className="font-mono text-[11px]">Hedera testnet · QVUSD is test credit, not money · no independent audit yet · the fee-paying Hedera key is still classical (ECDSA).</p>
       </section>
     </main>

@@ -2,6 +2,7 @@ import { OPERATOR_ID, TOPIC_ID } from "@/lib/qvitrn/constants";
 import { JOB_SCHEMA, canonicalJobBytes, type Job } from "@/lib/qvitrn/job";
 import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa";
 import { toHex } from "@/lib/qvitrn/bytes";
+import { pausedDetail } from "./paused.mjs";
 
 export const HUB_SCHEMA = "qv-hub-receipt@1";
 
@@ -98,7 +99,7 @@ export function logFromAnchor(result: AnchorLike): HubLog {
   const detail =
     result.status === "prepared"
       ? "Nothing was written. The operator key is not set. No sequence."
-      : result.detail || result.reason || "Nothing was written. No sequence.";
+      : pausedDetail(result.detail || result.reason || "Nothing was written. No sequence.");
   return {
     network: "hedera-testnet",
     topicId: TOPIC_ID,

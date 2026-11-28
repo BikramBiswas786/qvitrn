@@ -11,9 +11,9 @@ export type SeatChain = "midnight" | "starknet" | "hedera";
 export type SeatInfo = { id: "1" | "2" | "3"; name: string; chain: SeatChain; network: string; home: string };
 
 export const SEAT_INFO: Record<SeatChain, SeatInfo> = {
-  hedera: { id: "3", name: "Person 3", chain: "hedera", network: "Hedera testnet", home: "/" },
-  starknet: { id: "2", name: "Person 2", chain: "starknet", network: "Starknet Sepolia", home: "/starknet" },
-  midnight: { id: "1", name: "Person 1", chain: "midnight", network: "Midnight Preview", home: "/midnight" },
+  hedera: { id: "3", name: "Hedera testnet", chain: "hedera", network: "Hedera testnet", home: "/" },
+  starknet: { id: "2", name: "Starknet Sepolia", chain: "starknet", network: "Starknet Sepolia", home: "/starknet" },
+  midnight: { id: "1", name: "Midnight Preview", chain: "midnight", network: "Midnight Preview", home: "/midnight" },
 };
 
 /** Display order: the public face first. */

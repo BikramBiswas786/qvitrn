@@ -6,6 +6,12 @@ export const getDesk = createServerFn({ method: "GET" }).handler(async () => {
   return readDeskStatus();
 });
 
+/** Whether the free hub desks can write right now. One mirror read, cached for a minute on the server. */
+export const getWriteState = createServerFn({ method: "GET" }).handler(async () => {
+  const { readWriteState } = await import("./ledger.server");
+  return readWriteState();
+});
+
 export const anchorTrace = createServerFn({ method: "POST" })
   .validator((data: { intent: unknown; publicKeyHex: string; signatureHex: string }) => {
     if (!data || typeof data !== "object") throw new Error("Missing envelope.");

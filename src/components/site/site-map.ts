@@ -20,14 +20,14 @@ export type Entry = {
 export type Section = { title: string; blurb: string; items: Entry[] };
 
 export const HUB: Entry[] = [
-  { to: "/hub/pki", name: "Bank, defense, hospital", line: "Paste the algorithms you use today. The list is the same free receipt. No HSM, no certificate.", price: "Free", guide: "hub-pki", badge: "Free" },
-  { to: "/hub/room", name: "M&A or biotech data room", line: "Two different ML-DSA releasers. Both hashes on the Hedera topic. Not a second Datasite.", price: "Free", guide: "hub-room", badge: "Free" },
-  { to: "/hub/counsel", name: "Inventor, journalist, lawyer", line: "What are you proving, then the file. ML-DSA over the claim. The hash is written to the topic. No wallet.", price: "Free", guide: "hub-counsel", badge: "Free" },
-  { to: "/hub/evidence", name: "Evidence desk", line: "Drop the receipt, then the file. One verdict: signature matches and the hash is on the log.", price: "Free", guide: "hub-evidence", badge: "Free" },
+  { to: "/hub/pki", name: "Check our readiness", line: "Paste the algorithms you use today. The list can be signed and recorded on the test log. It is advisory, not an HSM or a certificate.", price: "No account. No wallet. No test credit.", guide: "hub-pki", badge: "Preview" },
+  { to: "/hub/room", name: "Two-key release", line: "Two-key release record. Two distinct keys sign one file. This page can't confirm they belong to two different people.", price: "No account. No wallet. No test credit.", guide: "hub-room", badge: "Preview" },
+  { to: "/hub/counsel", name: "Record a file fingerprint", line: "Write what you are recording, then choose the file. The claim text is sent to the server; only the file fingerprint goes on the public test log.", price: "No account. No wallet. No test credit.", guide: "hub-counsel", badge: "Preview" },
+  { to: "/hub/evidence", name: "Verify a receipt", line: "Drop the receipt, then the file. You'll get Pass, Check needed, or Did not pass, with the reason.", price: "No account. No wallet. No test credit.", guide: "hub-evidence", badge: "Preview" },
 ];
 
 export const START: Entry[] = [
-  { to: "/start", name: "Free setup", line: "Connect a wallet and get free test credit in one click. Then every service is one button away.", price: "Free", guide: "start", badge: "Step 1" },
+  { to: "/start", name: "Free setup", line: "Get test credit for the tools that charge 1 QVUSD. The hub desks do not use this.", price: "Free", guide: "start", badge: "Step 1" },
   { to: "/swap", name: "Get QVUSD", line: "Already have testnet HBAR? Swap 1 HBAR for 50 QVUSD of test credit in a single transaction.", price: "1 HBAR → 50 QVUSD", guide: "swap" },
 ];
 

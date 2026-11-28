@@ -46,7 +46,8 @@ function StartPage() {
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here</p>
         <h1 className="mt-2 font-serif text-4xl">Sign with a post-quantum key today. Free on testnet.</h1>
-        <p className="mt-3 font-serif text-xl">Three steps. No HBAR, no tokens, nothing to install.</p>
+        <p className="mt-3 font-serif text-xl">Three steps. Test network only. QVUSD is test credit, not money.</p>
+        <p className="mt-2 text-sm text-muted">Connect a wallet only if you need test credit for the paid test-network tools. The hub desks on /hub do not need a wallet.</p>
         <p className="mt-4 text-lg leading-relaxed">
           1 Connect a wallet. 2 Press Set up: the PQFaucet contract {FAUCET_ID} sends {ONBOARD_HBAR} HBAR for fees, {ONBOARD_QVUSD} QVUSD to your wallet and{" "}
           {ONBOARD_CREDIT} QVUSD of service credit, and binds a lattice (ML-DSA-65) key made in this browser. 3 Run any service. Each paid

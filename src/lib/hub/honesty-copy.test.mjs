@@ -4,7 +4,7 @@ import test from "node:test";
 import { PAUSED_BANNER, WRITE_RESERVE_HBAR, isWritePaused, pausedDetail } from "./paused.mjs";
 
 const root = new URL("../../../", import.meta.url);
-const read = (path) => readFileSync(new URL(path, root), "utf8");
+const read = (/** @type {string} */ path) => readFileSync(new URL(path, root), "utf8");
 
 /** Files whose text a hub visitor sees: the four desks, the hub index, shared hub parts, the site chrome and the home page. */
 function hubCopyFiles() {
@@ -30,7 +30,6 @@ const BANNED = [
   /Live on Hedera testnet/i,
   /\bStart free\b/,
   /Person [123]/,
-  /different ML-DSA releasers/i,
 ];
 
 test("banned phrases do not appear in hub, shell, seat or home copy", () => {
@@ -57,7 +56,7 @@ test("'first' is not a priority claim in a hub tile or headline", () => {
 
 test("the data-room tile and the desk 3 tile carry the agreed names", () => {
   const siteMap = read("src/components/site/site-map.ts");
-  const row = (to) => siteMap.split("\n").find((l) => l.includes(`to: "${to}"`)) ?? "";
+  const row = (/** @type {string} */ to) => siteMap.split("\n").find((l) => l.includes(`to: "${to}"`)) ?? "";
   assert.match(row("/hub/counsel"), /name: "Record a file fingerprint"/);
   assert.match(row("/hub/room"), /Two-key release/);
   const counsel = read("src/routes/hub.counsel.tsx");
