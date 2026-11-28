@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
-import { classifyInventory, inventoryCanonical } from "@/lib/hub/desk.mjs";
+import { classifyInventoryChecked, inventoryCanonical, rowKey, type Row } from "@/lib/hub/desk.mjs";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { useWriteState } from "@/components/hub/paused";
@@ -13,7 +13,14 @@ export const Route = createFileRoute("/hub/pki")({
   component: PkiDesk,
 });
 
-type Row = { item: string; kind: string; next: string; note: string };
+const MARK = { keep: "Keep", replace: "Replace", review: "Review" } as const;
+
+/** The visible mark is the plain word. The part of the label after it is shown as a qualifier. */
+function markParts(row: Row) {
+  const word = MARK[row.kind];
+  const rest = row.label.startsWith(row.kind) ? row.label.slice(row.kind.length).trim() : row.label;
+  return { word, rest };
+}
 
 function PkiDesk() {
   const submit = useServerFn(anchorJob);
@@ -24,11 +31,23 @@ function PkiDesk() {
   const [signed, setSigned] = useState(false);
   const [logLabel, setLogLabel] = useState("Not written");
   const writeState = useWriteState();
+  const [cnsa, setCnsa] = useState(false);
 
   function mark() {
-    setRows(classifyInventory(blob) as Row[]);
+    const checked = classifyInventoryChecked(blob, { cnsa });
+    setRows(checked.rows);
     setSigned(false);
-    setNote("");
+    setNote(checked.message);
+  }
+
+  function setMode(next: boolean) {
+    setCnsa(next);
+    setSigned(false);
+    if (rows.length === 0) return;
+    const checked = classifyInventoryChecked(blob, { cnsa: next });
+    setRows(checked.rows);
+    const modeName = next ? "CNSA 2.0" : "Default";
+    setNote(checked.message || `Mode changed to ${modeName}. The list was marked again.`);
   }
 
   async function write() {
@@ -55,7 +74,7 @@ function PkiDesk() {
         logs: [log],
       };
       const sentence = log.status === "anchored"
-        ? "This inventory is the receipt. Signed with ML-DSA-65. The hash is on the log. No charge."
+        ? "This inventory is the receipt. Signed with ML-DSA-65. The hash is on the log. It is an advisory list. It does not prove compliance."
         : sentenceFor([log], 1);
       downloadText("algorithm-inventory.txt", body);
       downloadText("algorithm-inventory.receipt.json", JSON.stringify(packed, null, 2));
@@ -72,9 +91,9 @@ function PkiDesk() {
 
   return (
     <DeskFrame
-      kicker="Bank, defense, hospital"
-      title="Bank, defense, hospital"
-      lede="Paste the algorithms you use today. The desk marks RSA, ECDH and ECDSA for replacement before 2030 and 2035. The list is the same receipt, free. This is not an HSM and it does not issue a certificate."
+      kicker="Check our readiness"
+      title="Check our readiness"
+      lede="Paste the algorithms you use today. The desk marks each line Keep, Replace, or Review. You can sign the list and write its fingerprint to the test log. This is not an HSM, it does not issue a certificate, and it does not prove compliance."
     >
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Paste the algorithms you use today
@@ -85,26 +104,59 @@ function PkiDesk() {
           aria-label="Paste the algorithms you use today"
         />
       </label>
+      <fieldset className="flex flex-col gap-1 font-mono text-xs text-mist">
+        <legend className="mb-1">Mode</legend>
+        <div className="flex gap-4">
+          <label className="flex items-center gap-2">
+            <input type="radio" name="pki-mode" checked={!cnsa} onChange={() => setMode(false)} />
+            Default
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="pki-mode" checked={cnsa} onChange={() => setMode(true)} aria-describedby="pki-cnsa-help" />
+            CNSA 2.0
+          </label>
+        </div>
+        <p id="pki-cnsa-help">CNSA 2.0 uses larger approved sizes. An algorithm marked Review here is not broken; it is smaller than this mode asks for.</p>
+      </fieldset>
       <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09]" onClick={mark}>
         Mark the list
       </button>
       {rows.length > 0 ? (
         <table className="w-full text-left text-sm">
+          <caption className="sr-only">Marked inventory</caption>
           <thead className="font-mono text-[10px] tracking-widest text-mist uppercase">
             <tr>
               <th className="py-2 pr-2">Item</th>
               <th className="py-2 pr-2">Mark</th>
-              <th className="py-2">Replace with</th>
+              <th className="py-2">Next step</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.item} className="border-t border-line-dark align-top">
+            {rows.map((row, index) => (
+              <tr key={rowKey(row, index)} className="border-t border-line-dark align-top">
                 <td className="py-2 pr-2">{row.item}</td>
-                <td className="py-2 pr-2 font-mono text-xs">{row.kind}</td>
+                <td className="py-2 pr-2 font-mono text-xs">
+                  {markParts(row).word}
+                  {markParts(row).rest ? <span className="block text-mist">{markParts(row).rest}</span> : null}
+                </td>
                 <td className="py-2">
                   {row.next}
-                  <span className="mt-1 block text-xs text-mist">{row.note}</span>
+                  <span className="mt-1 block text-xs text-mist">
+                    {row.note}
+                    {row.ref ? (
+                      <>
+                        {" "}
+                        <a className="underline" href={row.ref} target="_blank" rel="noreferrer">
+                          NIST IR 8547<span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      </>
+                    ) : null}
+                  </span>
+                  {row.found.length > 1 ? (
+                    <span className="mt-1 block text-xs text-mist">
+                      Found: {row.found.map((hit) => `${hit.name} (${hit.kind})`).join(", ")}
+                    </span>
+                  ) : null}
                 </td>
               </tr>
             ))}
@@ -126,7 +178,7 @@ function PkiDesk() {
           {busy ? "Writing the hash" : writeState === "paused" ? "Writing is paused" : "Sign and write the hash"}
         </button>
       ) : null}
-      {note ? <p className="text-sm">{note}</p> : null}
+      <div role="status" aria-live="polite">{note ? <p className="text-sm">{note}</p> : null}</div>
       {signed ? <ReceiptCard sentence={note} lattice="Matches" hashLabel="Inventory" logLabel={logLabel} /> : null}
       <p className="text-sm text-mist">No charge. Drop the inventory text and the receipt on the Evidence desk. The secret key is not saved.</p>
     </DeskFrame>
