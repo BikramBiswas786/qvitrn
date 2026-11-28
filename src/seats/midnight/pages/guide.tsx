@@ -30,7 +30,7 @@ function slug(text: string): string {
 
 
 const MIDNIGHT_TASKS: { want: string; to: string; where: string }[] = [
-  { want: "Connect Lace or 1AM and see my Preview address", to: "/midnight/start", where: "Start here" },
+  { want: "Seal a dataset and keep the opening key", to: "/midnight/dataset-guide", where: "How to use · wallet to sealed file" },
   { want: "Get test tNIGHT and DUST", to: "/midnight/start", where: "Start · faucet link, then Generate DUST in the wallet" },
   { want: "Seal a file in the browser", to: "/midnight/seal", where: "Products → Seal files" },
   { want: "Check an epoch file", to: "/midnight/verify", where: "Products → Verify" },
@@ -55,6 +55,9 @@ export function MidnightGuidePage() {
       <h1 className="mt-2 font-serif text-4xl sm:text-5xl">
         {`Steps for Person 1 on ${network}.`}
       </h1>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed">
+        Sealing a file and selling it is a different path. <Link className="underline" to="/midnight/dataset-guide">Start with the wallet and follow it to the sealed file</Link>.
+      </p>
       <p className="mt-3 max-w-2xl text-lg leading-relaxed">
         {"These steps are the epoch desk: two signature families, one wrap, one hash chain. The cut runs in this browser."}
       </p>

@@ -669,7 +669,7 @@ export function MarketplacePage() {
         </ol>
         <p className="mt-3 text-mist">
           Midnight wallets do not show these sealed datasets inside the wallet app. The shielded receipt is not the file. Vercel stores ciphertext only. The server has no opening key.{" "}
-          <Link className="text-[#ffb072] underline" to="/midnight/guide">Full guide</Link>
+          <Link className="text-[#ffb072] underline" to="/midnight/dataset-guide">Full guide, wallet to sealed file</Link>
         </p>
       </section>
 

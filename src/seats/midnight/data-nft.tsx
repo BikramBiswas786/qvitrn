@@ -369,10 +369,14 @@ export function DataNftPage() {
       <p className="text-base leading-relaxed text-foam">
         This browser seals the file with ML-KEM-768 and AES-256-GCM. The wallet signs a shielded transfer back to your own shielded address. That hash is the receipt. It does not contain the file. Vercel stores the ciphertext. The server has no opening key.
       </p>
+      <p className="text-sm text-mist">
+        <Link className="text-[#ffb072] underline" to="/midnight/dataset-guide">Full guide, from wallet to sealed file</Link>
+      </p>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-mist">
         <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
         <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
-        <li>Press seal. Approve the shielded transfer in Lace or 1AM. Proof generator must be Run in this app (WASM). The output is hidden from the public unshielded list. The hash is the receipt.</li>
+        <li>Press seal. Approve the shielded transfer in Lace or 1AM. Proof generator must be Run in this app (WASM). The hash is the receipt. The file is not inside it.</li>
+        <li>Download the key CSV before you leave. It holds the 12-word passphrase and the opening key. The server never receives it.</li>
         <li>The receipt box has Download on-chain record. That file is the hash, owner, and object id. It does not contain the opening key or the document.</li>
         <li>A listing does not give the server a key. When a buyer pays, this browser seals a new copy to the buyer. Your old key then stops being the one they use.</li>
       </ol>
