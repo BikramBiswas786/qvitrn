@@ -434,7 +434,7 @@ export function DataNftPage() {
         <input className="mt-3 block text-sm text-foam" type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
           <label className="flex items-center gap-2"><input type="radio" checked={kind === "NFT"} onChange={() => setKind("NFT")} /> NFT · supply 1</label>
-          <label className="flex items-center gap-2"><input type="radio" checked={kind === "SFT"} onChange={() => setKind("SFT")} /> SFT · same ciphertext, recorded supply</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={kind === "SFT"} onChange={() => setKind("SFT")} /> SFT · one seal, recorded supply</label>
           {kind === "SFT" ? <input className="w-24 border border-line bg-[#0d1513] px-2 py-1 text-foam" type="number" min={2} value={supply} onChange={(event) => setSupply(Number(event.target.value) || 2)} /> : null}
         </div>
         {hints.length > 0 ? (

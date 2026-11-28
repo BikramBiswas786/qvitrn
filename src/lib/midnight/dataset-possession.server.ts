@@ -297,7 +297,8 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
   const dsaPkHex = typeof body.dsaPk === "string" ? body.dsaPk.trim() : "";
   const sig = typeof body.sig === "string" ? body.sig.trim() : "";
   const payRaw = typeof body.payTx === "string" ? body.payTx.replace(/^0x/i, "").trim().toLowerCase() : "";
-  const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "Dataset NFT";
+  const kind = body.kind === "SFT" ? "SFT" : "NFT";
+  const supply = kind === "SFT" ? Math.max(2, Math.min(1_000_000, Math.floor(Number(body.supply) || 2))) : 1;
   const wrap = {
     plaintextSha384: typeof body.plaintextSha384 === "string" ? body.plaintextSha384.trim() : "",
   };
@@ -365,7 +366,7 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
       insert into midnight_data_nft
         (object_id, owner, title, kind, supply, bytes, commitment, pq_alg, manifest_tx, manifest_url, manifest_address, cells)
       values
-        (${objectId}, ${owner}, ${title || "Dataset NFT"}, ${"NFT"}, ${1}, ${0}, ${wrap.plaintextSha384}, ${"ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f"}, ${payRaw}, ${`https://www.midnightexplorer.com/preview/tx/${payRaw}`}, ${""}, ${pqRaw})
+        (${objectId}, ${owner}, ${title || "Dataset NFT"}, ${kind}, ${supply}, ${0}, ${wrap.plaintextSha384}, ${"ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f"}, ${payRaw}, ${`https://www.midnightexplorer.com/preview/tx/${payRaw}`}, ${""}, ${pqRaw})
       on conflict (object_id) do nothing
     `;
   } catch {
@@ -379,7 +380,9 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
     payTx: payRaw,
     pqWrap: publicPq(pqRaw, dsaPkHex),
     manifestUrl: `https://www.midnightexplorer.com/preview/tx/${payRaw}`,
-    detail: `Held by ${owner}. The payment is the chain receipt. Read, download, or list it from Portfolio on this device. The opening key does not leave this browser.`,
+    kind,
+    supply,
+    detail: `Held by ${owner}. ${kind} supply ${supply}. The payment is the chain receipt. The file is not on the server.`,
   };
 }
 
