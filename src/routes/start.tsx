@@ -84,7 +84,7 @@ function StartPage() {
         <h2 className="font-serif text-2xl">1. Connect · 2. Set up</h2>
         <WalletBar w={w} />
         <p className="text-sm text-muted">
-          No browser wallet? The browser wallet makes a fresh testnet key and keeps it in this browser only. Do not put real funds on it. The page
+          No wallet extension? The built-in wallet makes a fresh testnet key and keeps it in this browser only. Do not put real funds on it. The page
           remembers your wallet on reload.
         </p>
         {ready ? <p className="font-mono text-xs">Set up ✓</p> : null}

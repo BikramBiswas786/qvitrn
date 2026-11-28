@@ -182,7 +182,8 @@ test("the Start page is testnet-only and does not name a wallet company", () => 
   assert.match(start, /<h1\b[^>]*>Testnet only, no real funds<\/h1>/);
   assert.doesNotMatch(start, /Free on testnet/);
   assert.doesNotMatch(start, /No MetaMask\?/);
-  assert.match(start, /No browser wallet\?/);
+  assert.match(start, /No wallet extension\? The built-in wallet makes a fresh testnet key/);
+  assert.doesNotMatch(start, /No browser wallet\?/);
 });
 
 test("desk 3's file input has a visible File to record label", () => {
