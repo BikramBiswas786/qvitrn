@@ -138,7 +138,7 @@ test("a valid @1 hub receipt is amber, never green", async () => {
   assert.equal(result.tone, "amber", `desk said "${result.sentence}" with rows ${JSON.stringify(result.rows)}`);
   assert.equal(
     result.sentence,
-    "Older receipt format. The signature is valid, but it doesn't cover this file's fingerprint, so this check can't confirm the file. Re-issue it on the current desk.",
+    "Older receipt format. The signature covers the file fingerprint inside the job, but not the receipt's own fingerprint, file name, date or log line, so this check can't tie the file to the log. Re-issue it on the current desk.",
   );
 });
 

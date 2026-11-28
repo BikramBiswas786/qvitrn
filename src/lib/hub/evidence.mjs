@@ -176,14 +176,14 @@ export const STATES = {
   v1: {
     tone: "amber",
     label: "Check needed",
-    headline: "Older receipt format. The signature is valid, but it doesn't cover this file's fingerprint, so this check can't confirm the file. Re-issue it on the current desk.",
+    headline: "Older receipt format. The signature covers the file fingerprint inside the job, but not the receipt's own fingerprint, file name, date or log line, so this check can't tie the file to the log. Re-issue it on the current desk.",
     detail: "This is a qv-hub-receipt@1 receipt. The signed bytes are the job only, not the rest of the receipt.",
     next: { kind: "reissue", text: "Re-issue on the current desk" },
   },
   noPk: {
     tone: "amber",
     label: "Check needed",
-    headline: "This older record has no anchored key, and its signature doesn't cover the file's fingerprint. This check can't confirm the file. Re-issue it on the current desk.",
+    headline: "This log record has no anchored key, so this check can't confirm that the key on the receipt is the one that wrote it. Re-issue it on the current desk.",
     detail: "key not anchored, file binding not signed.",
     next: { kind: "reissue", text: "Re-issue on the current desk" },
   },
