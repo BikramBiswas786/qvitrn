@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
+import { useWriteState } from "@/components/hub/paused";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJobWithKey, type HubLog, type HubReceipt, type HubSigner } from "@/lib/hub/write";
@@ -22,6 +23,7 @@ import {
   shortFp,
 } from "@/lib/hub/room-release";
 import { retainFocus, trapTabKey } from "@/lib/hub/focus-trap";
+import { FILE_TOO_LARGE, HUB_CAPS, capCount } from "@/lib/hub/caps.mjs";
 
 export const Route = createFileRoute("/hub/room")({
   component: RoomDesk,
@@ -33,6 +35,7 @@ type Pending = { who: string; sha384: string; at: Date; index: number };
 
 function RoomDesk() {
   const submit = useServerFn(anchorJob);
+  const writeState = useWriteState();
   const [room, setRoom] = useState("Series B data room");
   const [name, setName] = useState("");
   const [releasers, setReleasers] = useState<string[]>([]);
@@ -72,6 +75,10 @@ function RoomDesk() {
   function addReleaser() {
     const who = name.trim();
     if (!who || releasers.includes(who)) return;
+    if (releasers.length >= HUB_CAPS.holders) {
+      setNote(`You can add up to ${HUB_CAPS.holders} names.`);
+      return;
+    }
     setReleasers((prev) => [...prev, who]);
     setName("");
   }
@@ -205,18 +212,24 @@ function RoomDesk() {
     >
       <label htmlFor="room-name" className="flex flex-col gap-1 font-mono text-xs text-mist">
         Room
-        <input id="room-name" className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} onChange={(event) => setRoom(event.target.value)} />
+        <input id="room-name" aria-describedby="room-name-count" className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} maxLength={HUB_CAPS.nameChars} onChange={(event) => setRoom(event.target.value)} />
       </label>
+      <p id="room-name-count" className="font-mono text-xs text-mist">
+        {capCount(room.length, HUB_CAPS.nameChars)}
+      </p>
       <div className="flex flex-col gap-1">
         <label htmlFor="room-key-holder" className="font-mono text-xs text-mist">
           {DESK2_COPY.nameLabel}
         </label>
         <div className="flex flex-wrap gap-2">
-          <input id="room-key-holder" aria-describedby="room-key-holder-note" className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" value={name} onChange={(event) => setName(event.target.value)} />
+          <input id="room-key-holder" aria-describedby="room-key-holder-count room-key-holder-note" className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" maxLength={HUB_CAPS.nameChars} value={name} onChange={(event) => setName(event.target.value)} />
           <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={addReleaser}>
             {DESK2_COPY.addButton}
           </button>
         </div>
+        <p id="room-key-holder-count" className="font-mono text-xs text-mist">
+          {capCount(name.length, HUB_CAPS.nameChars)}
+        </p>
         <p id="room-key-holder-note" className="font-mono text-xs text-mist">
           {DESK2_COPY.holderNote}
         </p>
@@ -260,7 +273,15 @@ function RoomDesk() {
           <label htmlFor="room-file" className="font-mono text-xs text-mist">
             File to release
           </label>
-          <input id="room-file" type="file" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
+          <input id="room-file" type="file" onChange={(event) => {
+            const picked = event.target.files?.[0] ?? null;
+            if (picked && picked.size > HUB_CAPS.fileBytes) {
+              chooseFile(null);
+              setNote(FILE_TOO_LARGE);
+              return;
+            }
+            chooseFile(picked);
+          }} />
         </div>
       ) : null}
       {file ? <p className="font-mono text-xs text-mist">{file.name}</p> : null}
@@ -304,8 +325,18 @@ function RoomDesk() {
         </div>
       ) : null}
       {ready ? (
-        <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60" disabled={busy} onClick={() => void writeBoth()}>
-          {busy ? "Writing both hashes" : "Write both hashes"}
+        <button
+          type="button"
+          className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60 aria-disabled:opacity-60"
+          disabled={busy}
+          aria-disabled={writeState === "paused" ? true : undefined}
+          aria-describedby={writeState === "paused" ? "write-paused-reason" : undefined}
+          onClick={() => {
+            if (writeState === "paused") return;
+            void writeBoth();
+          }}
+        >
+          {busy ? "Writing both hashes" : writeState === "paused" ? "Writing is paused" : "Write both hashes"}
         </button>
       ) : null}
       <p className="text-sm" role="status" aria-live="polite">
