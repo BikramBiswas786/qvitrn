@@ -24,7 +24,7 @@ const STEPS = [
   {
     n: "5",
     title: "Keep the on-chain record",
-    body: "The receipt box has Download on-chain record. That file is the hash, the owner address, and the object id. It does not contain the document or the opening key. Vercel stores the ciphertext only.",
+    body: "The receipt box has Download on-chain record. That file is the hash, the owner address, and the object id. It does not contain the document or the opening key. The ciphertext stays in this browser.",
   },
   {
     n: "6",
