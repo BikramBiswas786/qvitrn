@@ -25,7 +25,11 @@ export function capText(value, max) {
   return String(value ?? "").trim().slice(0, max);
 }
 
-/** Visible counter, e.g. "120 of 160". */
+/**
+ * Visible counter, e.g. "120 of 160".
+ * @param {number} length
+ * @param {number} max
+ */
 export function capCount(length, max) {
   return `${Number(length) || 0} of ${max}`;
 }
