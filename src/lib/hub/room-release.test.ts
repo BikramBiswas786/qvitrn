@@ -123,3 +123,12 @@ test("desk 2 chrome matches the copy deck and notes are announced", () => {
   assert.match(page, /role="status" aria-live="polite"/);
   assert.match(page, /event\.key === "Escape"/);
 });
+
+test("the approval panel traps Tab and Shift+Tab, and returns focus on close", () => {
+  const page = readFileSync(new URL("../../routes/hub.room.tsx", import.meta.url), "utf8");
+  assert.match(page, /trapTabKey\(/);
+  assert.match(page, /retainFocus\(/);
+  assert.match(page, /event\.key === "Escape"/);
+  assert.match(page, /panelRef\.current\?\.focus\(\)/);
+  assert.match(page, /signButtons\.current\[who\]\?\.focus\(\)/);
+});
