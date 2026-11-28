@@ -45,7 +45,7 @@ function StartPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted uppercase">Start here</p>
-        <h1 className="mt-2 font-serif text-4xl">Sign with a post-quantum key today. Free on testnet.</h1>
+        <h1 className="mt-2 font-serif text-4xl">Testnet only, no real funds</h1>
         <p className="mt-3 font-serif text-xl">Three steps. Test network only. QVUSD is test credit, not money.</p>
         <p className="mt-2 text-sm text-muted">Connect a wallet only if you need test credit for the paid test-network tools. The hub desks on /hub do not need a wallet.</p>
         <p className="mt-4 text-lg leading-relaxed">
@@ -84,7 +84,7 @@ function StartPage() {
         <h2 className="font-serif text-2xl">1. Connect · 2. Set up</h2>
         <WalletBar w={w} />
         <p className="text-sm text-muted">
-          No MetaMask? The browser wallet makes a fresh testnet key and keeps it in this browser only. Do not put real funds on it. The page
+          No browser wallet? The browser wallet makes a fresh testnet key and keeps it in this browser only. Do not put real funds on it. The page
           remembers your wallet on reload.
         </p>
         {ready ? <p className="font-mono text-xs">Set up ✓</p> : null}

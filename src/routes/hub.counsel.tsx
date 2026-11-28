@@ -80,7 +80,12 @@ function CounselDesk() {
         The claim text is sent to the server. Only the file fingerprint is written to the public test log.
       </p>
       {claim.trim() ? (
-        <input type="file" aria-label="File to stamp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        <div className="flex flex-col gap-1">
+          <label htmlFor="counsel-file" className="font-mono text-xs text-mist">
+            File to record
+          </label>
+          <input id="counsel-file" type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        </div>
       ) : null}
       {file ? <p className="font-mono text-xs text-mist">{file.name}</p> : null}
       <button

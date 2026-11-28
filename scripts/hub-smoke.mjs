@@ -21,7 +21,9 @@ for (const path of pages) {
   const text = await page.locator("body").innerText();
   const banned = BANNED.filter((re) => re.test(text)).map(String);
   const row = { path, status: res?.status(), banned, h1: (await page.locator("h1").first().textContent())?.trim(), paused: await page.getByTestId("write-paused").innerText().catch(() => "") };
-  if (row.status !== 200 && path !== "/hub/nothing-here") failed = true;
+  if (path === "/hub/nothing-here") {
+    if (row.status !== 404) failed = true;
+  } else if (row.status !== 200) failed = true;
   if (banned.length) failed = true;
   out.push(row);
   await page.close();

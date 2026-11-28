@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
+import { useWriteState } from "@/components/hub/paused";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubLog, type HubReceipt, type HubSigner } from "@/lib/hub/write";
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/hub/room")({
 
 function RoomDesk() {
   const submit = useServerFn(anchorJob);
+  const writeState = useWriteState();
   const [room, setRoom] = useState("Series B data room");
   const [name, setName] = useState("");
   const [releasers, setReleasers] = useState<string[]>([]);
@@ -118,8 +120,8 @@ function RoomDesk() {
           ))
         : null}
       {ready ? (
-        <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60" disabled={busy} onClick={() => void writeBoth()}>
-          {busy ? "Writing both hashes" : "Write both hashes"}
+        <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09] disabled:opacity-60" disabled={busy || writeState === "paused"} onClick={() => void writeBoth()}>
+          {busy ? "Writing both hashes" : writeState === "paused" ? "Writing is paused" : "Write both hashes"}
         </button>
       ) : null}
       <p className="text-sm">{note}</p>

@@ -149,7 +149,7 @@ test("a missing hub page is noindexed, titled Page not found, and is a 404", () 
   assert.match(smoke, /nothing-here.*404|path === "\/hub\/nothing-here"/);
 });
 
-function assertWritePausedButton(file) {
+function assertWritePausedButton(/** @type {string} */ file) {
   const text = read(file);
   assert.match(text, /useWriteState/, file);
   assert.match(text, /disabled=\{[^}]*writeState === "paused"/, file);
