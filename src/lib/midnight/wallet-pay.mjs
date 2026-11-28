@@ -292,6 +292,53 @@ export function clearPending() {
   }
 }
 
+export function startShieldedTransfer(api, recipient, tokenType) {
+  if (typeof api?.makeTransfer !== "function") {
+    return Promise.reject(new Error("This wallet cannot sign a shielded transfer. Reconnect Lace or 1AM."));
+  }
+  if (!String(recipient || "").startsWith("mn_shield-addr")) {
+    return Promise.reject(new Error("Connect again. The shielded address was not saved, so Lace cannot open the approval."));
+  }
+  const type = tokenType || NATIVE;
+  return api.makeTransfer(
+    [{ kind: "shielded", type, tokenType: type, value: 1n, recipient }],
+    { payFees: true },
+  );
+}
+
+export function hashFromWallet(value) {
+  if (typeof value === "string") {
+    const hex = hashOf(value);
+    return /^[0-9a-f]{64}$/.test(hex) ? hex : "";
+  }
+  if (!value || typeof value !== "object") return "";
+  for (const key of ["txHash", "hash", "txId", "identifier", "id"]) {
+    const hex = hashOf(value[key]);
+    if (/^[0-9a-f]{64}$/.test(hex)) return hex;
+  }
+  return hashFromWallet(value.tx);
+}
+
+export async function finishShieldedTransfer(api, made) {
+  const tx = typeof made === "string" ? made : made?.tx ?? made;
+  if (tx == null || (typeof tx === "string" && tx.length < 2)) {
+    return { ok: false, txHash: "", detail: "The wallet did not build the shielded transfer. Nothing was submitted." };
+  }
+  let submitted;
+  try {
+    submitted = await withTimeout(
+      api.submitTransaction(tx),
+      90_000,
+      "The wallet built the transfer but did not submit it. Approve it in Lace or 1AM.",
+    );
+  } catch (cause) {
+    return { ok: false, txHash: "", detail: describe(cause) };
+  }
+  const txHash = hashFromWallet(submitted) || hashFromWallet(made);
+  if (txHash) return { ok: true, txHash, detail: `Shielded transaction ${txHash}.` };
+  return { ok: true, txHash: "", detail: "The wallet accepted the transfer but did not return a hash. Press Find the receipt. Do not approve a second payment." };
+}
+
 export async function signShieldedDownload(api) {
   if (typeof api?.getShieldedAddresses !== "function" || typeof api?.makeTransfer !== "function" || typeof api?.submitTransaction !== "function") {
     return { ok: false, txHash: "", detail: "This wallet cannot sign a shielded transfer. Reconnect Lace or 1AM." };
@@ -334,7 +381,7 @@ export async function signShieldedDownload(api) {
   let made;
   try {
     made = await withTimeout(
-      api.makeTransfer([{ kind: "shielded", type, value: 1n, recipient }], { payFees: true }),
+      startShieldedTransfer(api, recipient, type),
       90_000,
       "The wallet did not sign the shielded transfer in 90 seconds. Approve it in Lace or 1AM. If proving fails, set Proof generator to Run in this app (WASM).",
     );
@@ -345,13 +392,8 @@ export async function signShieldedDownload(api) {
       : "";
     return { ok: false, txHash: "", detail: `${said}${proving}` };
   }
-  const tx = typeof made === "string" ? made : made?.tx;
-  if (typeof tx !== "string" || tx.length < 2) return { ok: false, txHash: "", detail: "The wallet did not build the shielded transfer." };
-  try {
-    await withTimeout(api.submitTransaction(tx), 90_000, "The wallet built the shielded transfer but did not submit it.");
-  } catch (cause) {
-    return { ok: false, txHash: "", detail: describe(cause) };
-  }
+  const finished = await finishShieldedTransfer(api, made);
+  if (!finished.ok || finished.txHash) return finished;
   if (typeof api.getTxHistory === "function") {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
@@ -359,12 +401,10 @@ export async function signShieldedDownload(api) {
         const fresh = (rows || []).map((row) => hashOf(row?.txHash || row?.hash)).find((hash) => /^[0-9a-f]{64}$/.test(hash) && !seen.has(hash));
         if (fresh) return { ok: true, txHash: fresh, detail: `Shielded transaction ${fresh}. The public unshielded list does not show the output.` };
       } catch {
-        /* the wallet may list the hash on a later read */
+        /* Lace rejects getTxHistory with Method not implemented */
       }
       await delay(1_500);
     }
   }
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(tx)));
-  const local = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return { ok: true, txHash: local, detail: `Shielded transfer submitted. Receipt ${local}. This is a hash of the signed transaction. The public indexer does not list that output.` };
+  return finished;
 }
