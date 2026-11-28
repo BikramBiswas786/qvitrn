@@ -21,7 +21,7 @@ export declare function readGrokExtensionsEnabled(): boolean;
 export declare function readXCreator(): string;
 export declare function readXCreatorId(): string;
 export declare function grokXCreatorHeadTags(creator?: string, creatorId?: string): string[];
-export declare function grokExtensionsHeadTags(projectId?: string): string[];
+export declare function grokExtensionsHeadTags(projectId?: string, enabled?: boolean): string[];
 
 export type OgSite = {
   title?: string;
@@ -41,6 +41,8 @@ export type GrokHeadContext = {
   host?: string | null;
   cwd?: string;
   site?: OgSite;
+  /** `false` never injects the grok.com extensions script. Undefined follows VITE_GROK_EXTENSIONS. */
+  extensions?: boolean;
 };
 
 export declare function readOgSite(cwd?: string): OgSite;
@@ -73,6 +75,7 @@ export declare function normalizeHeadContext(ctx?: GrokHeadContext): {
   host: string;
   cwd: string;
   site: OgSite;
+  extensions: boolean;
 };
 export declare function injectGrokPwaHead(html: string, ctx?: GrokHeadContext): string;
 export declare function createHeadInjector(ctx?: GrokHeadContext): {
