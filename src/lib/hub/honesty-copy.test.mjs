@@ -70,7 +70,8 @@ test("hub tiles say Preview, not Free, and carry the honest price line", () => {
   const hubBlock = siteMap.slice(siteMap.indexOf("export const HUB"), siteMap.indexOf("export const START"));
   assert.doesNotMatch(hubBlock, /badge: "Free"|price: "Free"/);
   assert.equal((hubBlock.match(/badge: "Preview"/g) ?? []).length, 4);
-  assert.equal((hubBlock.match(/price: "No account\. No wallet\. No test credit\."/g) ?? []).length, 4);
+  assert.equal((hubBlock.match(/price: "Your Hedera wallet pays the write\."/g) ?? []).length, 3);
+  assert.equal((hubBlock.match(/price: "No account\. No wallet\. No test credit\."/g) ?? []).length, 1);
 });
 
 test("the Start link says test credit and does not appear on hub routes", () => {

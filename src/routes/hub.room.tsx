@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
+import { HubWalletBar } from "@/components/hub/wallet-bar";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { useWriteState } from "@/components/hub/paused";
 import { anchorJob } from "@/lib/qvitrn/fns";
@@ -215,6 +216,7 @@ function RoomDesk() {
       title={DESK2_COPY.title}
       lede={DESK2_COPY.lede}
     >
+      <HubWalletBar onAccount={() => undefined} />
       <label htmlFor="room-name" className="flex flex-col gap-1 font-mono text-xs text-mist">
         Room
         <input id="room-name" aria-describedby="room-name-count" className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} maxLength={HUB_CAPS.nameChars} onChange={(event) => setRoom(event.target.value)} />

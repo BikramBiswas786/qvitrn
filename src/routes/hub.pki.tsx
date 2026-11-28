@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
+import { HubWalletBar } from "@/components/hub/wallet-bar";
 import { ReceiptCard } from "@/components/hub/receipt";
 import { classifyInventoryChecked, inventoryCanonical, rowKey, type Row } from "@/lib/hub/desk.mjs";
 import { anchorJob } from "@/lib/qvitrn/fns";
@@ -93,6 +94,7 @@ function PkiDesk() {
       title="Check our readiness"
       lede="Paste the algorithms you use today. The desk marks each line Keep, Replace, or Review. You can sign the list and write its fingerprint to the test log. This is not an HSM, it does not issue a certificate, and it does not prove compliance."
     >
+      <HubWalletBar onAccount={() => undefined} />
       <label className="flex flex-col gap-1 font-mono text-xs text-mist">
         Paste the algorithms you use today
         <textarea
