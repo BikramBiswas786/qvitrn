@@ -4,6 +4,7 @@ import { generateMlDsa65, signMlDsa65, verifyMlDsa65 } from "@/lib/qvitrn/mldsa"
 import { toHex, utf8 } from "@/lib/qvitrn/bytes";
 import { hubReceiptV2Canonical } from "@/lib/hub/evidence.mjs";
 import { pausedDetail } from "./paused.mjs";
+import { signWithKey, twoKeySuccess, verifyWithKey, type ReleaserKey } from "./room-release";
 
 /** Older format: the signature covers only the job. The PKI and data-room desks still write it. */
 export const HUB_SCHEMA = "qv-hub-receipt@1";
@@ -97,6 +98,16 @@ export function signJob(job: Job, role: HubSigner["role"], name?: string): HubSi
   };
 }
 
+/** Sign with a key the person already holds (desk 2). Never makes a key. */
+export function signJobWithKey(job: Job, role: HubSigner["role"], key: ReleaserKey): HubSigner {
+  const message = canonicalJobBytes(job);
+  const signature = signWithKey(message, key);
+  if (!verifyWithKey(signature, message, key.publicKey)) {
+    throw new Error("The signature did not verify.");
+  }
+  return { role, name: key.name, publicKey: key.publicKey, signature, job };
+}
+
 /**
  * Sign the job now (the anchor needs it) and keep the key in memory only until the receipt is
  * sealed, so the same ML-DSA-65 key also signs the whole qv-hub-receipt@2 once the log line is
@@ -156,12 +167,14 @@ export function logFromAnchor(result: AnchorLike): HubLog {
   };
 }
 
-export function sentenceFor(logs: HubLog[], expected: number): string {
+export function sentenceFor(logs: HubLog[], expected: number, keyFps?: [string, string]): string {
   const written = logs.filter((row) => row.status === "anchored" && row.sequence);
   if (written.length === expected && expected > 0) {
     return expected === 1
       ? "Signed with ML-DSA-65. This file's SHA-384 is on the public log."
-      : "Two different ML-DSA releasers signed this hash. Both hashes are on the log.";
+      : keyFps
+        ? twoKeySuccess(keyFps[0], keyFps[1])
+        : "Two signatures are on the log. This page can't confirm who holds the keys.";
   }
   const first = logs.find((row) => row.status !== "anchored");
   return first?.detail || "Nothing was written. No sequence.";

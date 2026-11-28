@@ -143,8 +143,8 @@ test("the claim and name fields have a visible N-of-max counter tied with aria-d
   assert.match(room, /aria-describedby="room-name-count"/);
   assert.match(room, /id="room-name-count"/);
   assert.match(room, /capCount\(\s*room\.length,\s*HUB_CAPS\.nameChars\s*\)/);
-  assert.match(room, /aria-describedby="room-holder-count"/);
-  assert.match(room, /id="room-holder-count"/);
+  assert.match(room, /aria-describedby="[^"]*\broom-key-holder-count\b[^"]*"/);
+  assert.match(room, /id="room-key-holder-count"/);
   assert.match(room, /capCount\(\s*name\.length,\s*HUB_CAPS\.nameChars\s*\)/);
 });
 
@@ -162,5 +162,5 @@ test("desk notes are a live region, and the holder cap does not say releasers", 
 
 test("the releaser name field has a visible label", () => {
   const src = readFileSync(new URL("../../routes/hub.room.tsx", import.meta.url), "utf8");
-  assert.match(src, /<label htmlFor="room-holder-name"[^>]*>\s*Releaser name\s*<\/label>/);
+  assert.match(src, /<label htmlFor="room-key-holder"[^>]*>\s*\{DESK2_COPY.nameLabel\}\s*<\/label>/);
 });
