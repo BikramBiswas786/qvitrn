@@ -78,8 +78,22 @@ export function twoKeySuccess(fp1: string, fp2: string): string {
   return `Two distinct keys signed this release: ${fp1} and ${fp2}. This page can't confirm they belong to two different people.`;
 }
 
-export const SAME_KEY_REFUSAL =
-  "Both approvals use the same key. That counts as one key, not two, so nothing was written. Create or load a second key.";
+export const SAME_KEY_REFUSAL = "A second signature from the same key is refused. Use a different key.";
+
+export const DESK2_COPY = {
+  kicker: "Two-key release record",
+  title: "Two-key release",
+  lede: "Two distinct keys sign this file, one after the other. Both fingerprints are written to the public test log. This page can't confirm the keys belong to two different people. Each key is made in this browser and kept in this tab only: download its backup file, because this page keeps no copy. No viewer list, no watermark, no open tracking.",
+  idle: "Add two key holders, then choose the file.",
+  nameLabel: "Key holder name",
+  addButton: "Add key holder",
+  holderNote: "The name is a local label only. It is not proof of identity.",
+  keyDisclaimer: "This signature is from the key in this browser. It does not prove who is at the keyboard.",
+  firstSigned: (fp: string) => `Key ${fp} signed. A second, different key still has to sign.`,
+  bothSigned: "Two distinct keys have signed. You can write both fingerprints to the test log.",
+  partial:
+    "Only one of the two fingerprints was recorded. This release is not complete. Try the write again when the test log is accepting messages, or start over.",
+} as const;
 
 const IST_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

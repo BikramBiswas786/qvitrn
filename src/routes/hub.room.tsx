@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
@@ -7,6 +7,7 @@ import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Hex } from "@/lib/qvitrn/hash";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJobWithKey, type HubLog, type HubReceipt, type HubSigner } from "@/lib/hub/write";
 import {
+  DESK2_COPY,
   KEY_FILE_WARNING,
   SAME_KEY_REFUSAL,
   approvalCopy,
@@ -40,9 +41,22 @@ function RoomDesk() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [, setTick] = useState(0);
-  const [note, setNote] = useState("Add two releasers, then the file.");
+  const [note, setNote] = useState<string>(DESK2_COPY.idle);
+  const [receiptJson, setReceiptJson] = useState<{ name: string; text: string } | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const signButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const refresh = () => setTick((n) => n + 1);
+
+  useEffect(() => {
+    if (pending) panelRef.current?.focus();
+  }, [pending]);
+
+  function cancelApproval() {
+    const who = pending?.who;
+    setPending(null);
+    if (who) setTimeout(() => signButtons.current[who]?.focus(), 0);
+  }
   const keyCount = distinctKeys(signers).length;
   const ready = releasers.length >= 2 && file && signers.length >= 2 && keyCount >= 2;
   const written = useMemo(() => logs.filter((row) => row.status === "anchored" && row.sequence).length, [logs]);
@@ -59,6 +73,7 @@ function RoomDesk() {
     setFile(next);
     setSigners([]);
     setLogs([]);
+    setReceiptJson(null);
     setPending(null);
   }
 
@@ -129,7 +144,8 @@ function RoomDesk() {
     const next = [...others, signer];
     setSigners(next);
     setPending(null);
-    setNote(`${pending.who} approved. ${next.length < 2 ? "A second releaser still has to approve." : "Both approvals are signed. Write both hashes."}`);
+    setNote(next.length < 2 ? DESK2_COPY.firstSigned(shortFp(keyFingerprint(key.publicKey))) : DESK2_COPY.bothSigned);
+    setTimeout(() => signButtons.current[pending.who]?.focus(), 0);
   }
 
   async function writeBoth() {
@@ -159,9 +175,12 @@ function RoomDesk() {
         logs: next,
       };
       const [a, b] = distinctKeys(signers);
+      const landed = next.filter((row) => row.status === "anchored" && row.sequence).length;
       setLogs(next);
-      setNote(sentenceFor(next, 2, [shortFp(keyFingerprint(a)), shortFp(keyFingerprint(b))]));
-      downloadText(`${file.name}.receipt.json`, JSON.stringify(packed, null, 2));
+      setNote(landed === 1 ? DESK2_COPY.partial : sentenceFor(next, 2, [shortFp(keyFingerprint(a)), shortFp(keyFingerprint(b))]));
+      const text = JSON.stringify(packed, null, 2);
+      setReceiptJson({ name: `${file.name}.receipt.json`, text });
+      downloadText(`${file.name}.receipt.json`, text);
     } catch (err) {
       setNote(err instanceof Error ? err.message : NOT_RELEASED);
     } finally {
@@ -172,19 +191,27 @@ function RoomDesk() {
   const btn = "min-h-11 w-fit rounded-md border border-[#e85d04] px-4 font-mono text-sm";
   return (
     <DeskFrame
-      kicker="M&A or biotech data room"
-      title="M&A or biotech data room"
-      lede="Name two releasers, then the file. Each approval is signed with an ML-DSA-65 key made in this browser. Back up each key file: this page keeps no copy. Both hashes are written to the Hedera testnet topic. This page can't confirm who holds a key. No viewer list, no watermark, no open tracking."
+      kicker={DESK2_COPY.kicker}
+      title={DESK2_COPY.title}
+      lede={DESK2_COPY.lede}
     >
-      <label className="flex flex-col gap-1 font-mono text-xs text-mist">
+      <label htmlFor="room-name" className="flex flex-col gap-1 font-mono text-xs text-mist">
         Room
-        <input className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} onChange={(event) => setRoom(event.target.value)} />
+        <input id="room-name" className="rounded-md border border-line-dark bg-panel p-2 text-sm text-foam" value={room} onChange={(event) => setRoom(event.target.value)} />
       </label>
-      <div className="flex flex-wrap gap-2">
-        <input aria-label="Releaser name" className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" placeholder="Releaser" value={name} onChange={(event) => setName(event.target.value)} />
-        <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={addReleaser}>
-          Add releaser
-        </button>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="room-key-holder" className="font-mono text-xs text-mist">
+          {DESK2_COPY.nameLabel}
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <input id="room-key-holder" aria-describedby="room-key-holder-note" className="min-h-11 flex-1 rounded-md border border-line-dark bg-panel px-2 text-sm" value={name} onChange={(event) => setName(event.target.value)} />
+          <button type="button" className="min-h-11 rounded-md border border-[#e85d04] px-3 font-mono text-sm" onClick={addReleaser}>
+            {DESK2_COPY.addButton}
+          </button>
+        </div>
+        <p id="room-key-holder-note" className="font-mono text-xs text-mist">
+          {DESK2_COPY.holderNote}
+        </p>
       </div>
       <p className="font-mono text-xs text-mist">
         Keys stay in this tab until you close or reload it. A key file you download is the only copy. {KEY_FILE_WARNING}
@@ -226,19 +253,29 @@ function RoomDesk() {
       {file ? <p className="font-mono text-xs text-mist">{file.name}</p> : null}
       {file
         ? releasers.map((who) => (
-            <button key={who} type="button" className={btn} disabled={!getSessionKey(who)?.backedUp} onClick={() => void review(who)}>
-              Review approval as {who}
+            <button key={who} type="button" ref={(el) => { signButtons.current[who] = el; }} className={btn} disabled={!getSessionKey(who)?.backedUp} onClick={() => void review(who)}>
+              Sign as {who}
             </button>
           ))
         : null}
       {pending && file ? (
-        <div className="flex flex-col gap-2 rounded-md border border-line-dark p-3" role="group" aria-label={`Approval ${pending.index} of 2`}>
+        <div
+          ref={panelRef}
+          tabIndex={-1}
+          className="flex flex-col gap-2 rounded-md border border-line-dark p-3"
+          role="group"
+          aria-label={`Approval ${pending.index} of 2`}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") cancelApproval();
+          }}
+        >
           <p className="text-sm">{approvalCopy({ index: pending.index, fileName: file.name, fingerprint: shortFp(pending.sha384), room, at: pending.at })}</p>
+          <p className="font-mono text-xs text-mist">{DESK2_COPY.keyDisclaimer}</p>
           <span className="flex flex-wrap gap-2">
             <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09]" onClick={confirm}>
-              Approve as {pending.who}
+              Sign with this key
             </button>
-            <button type="button" className={btn} onClick={() => setPending(null)}>
+            <button type="button" className={btn} onClick={cancelApproval}>
               Cancel
             </button>
           </span>
@@ -252,6 +289,11 @@ function RoomDesk() {
       <p className="text-sm" role="status" aria-live="polite">
         {note}
       </p>
+      {receiptJson ? (
+        <button type="button" className={btn} onClick={() => downloadText(receiptJson.name, receiptJson.text)}>
+          Download the receipt
+        </button>
+      ) : null}
       {logs.length > 0 ? (
         <ReceiptCard
           sentence={note}

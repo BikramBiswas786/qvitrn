@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   approvalCopy,
   clearSessionKeys,
+  DESK2_COPY,
+  SAME_KEY_REFUSAL,
   createReleaserKey,
   distinctKeys,
   exportKeyFile,
@@ -100,4 +102,24 @@ test("fingerprints are short, stable and differ between keys", () => {
   assert.equal(keyFingerprint(a.publicKey), keyFingerprint(a.publicKey));
   assert.notEqual(keyFingerprint(a.publicKey), keyFingerprint(b.publicKey));
   assert.match(shortFp(keyFingerprint(a.publicKey)), /^[0-9a-f]{4}…[0-9a-f]{4}$/);
+});
+
+test("the key-holder input has a real label and no placeholder-only name", () => {
+  const page = readFileSync(new URL("../../routes/hub.room.tsx", import.meta.url), "utf8");
+  assert.match(page, /<label htmlFor="room-key-holder"/);
+  assert.match(page, /<input id="room-key-holder"/);
+  assert.doesNotMatch(page, /placeholder=/);
+  assert.equal(DESK2_COPY.nameLabel, "Key holder name");
+});
+
+test("desk 2 chrome matches the copy deck and notes are announced", () => {
+  assert.equal(DESK2_COPY.title, "Two-key release");
+  assert.equal(DESK2_COPY.kicker, "Two-key release record");
+  assert.equal(DESK2_COPY.idle, "Add two key holders, then choose the file.");
+  assert.equal(SAME_KEY_REFUSAL, "A second signature from the same key is refused. Use a different key.");
+  assert.match(DESK2_COPY.lede, /can't confirm the keys belong to two different people/);
+  assert.match(DESK2_COPY.keyDisclaimer, /does not prove who is at the keyboard/);
+  const page = readFileSync(new URL("../../routes/hub.room.tsx", import.meta.url), "utf8");
+  assert.match(page, /role="status" aria-live="polite"/);
+  assert.match(page, /event\.key === "Escape"/);
 });
