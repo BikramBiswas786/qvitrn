@@ -1,7 +1,9 @@
 {
   "name": "qvitrn",
   "private": true,
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/lib/zod-no-eval.ts"
+  ],
   "type": "module",
   "overrides": {
     "nf3": "0.3.17"

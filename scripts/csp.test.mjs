@@ -60,3 +60,9 @@ test("the deployed server never injects the grok.com extensions script", () => {
   const baked = '<html><head><script src="https://grok.com/grok-app-builder/extensions.js" defer></script></head></html>';
   assert.doesNotMatch(injectGrokPwaHead(baked, { appName: "Demo", extensions: false }), /extensions\.js/);
 });
+
+test("the browser build tells zod not to probe Function(), so the CSP has nothing to block", () => {
+  const router = readFileSync(new URL("src/router.tsx", root), "utf8");
+  assert.match(router.split("\n")[0], /^import "@\/lib\/zod-no-eval";/, "zod-no-eval must be the first import in router.tsx");
+  assert.match(readFileSync(new URL("src/lib/zod-no-eval.ts", root), "utf8"), /config\(\{ jitless: true \}\)/);
+});
