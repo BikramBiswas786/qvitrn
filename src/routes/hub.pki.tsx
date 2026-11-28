@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DeskFrame, downloadText } from "@/components/hub/frame";
 import { ReceiptCard } from "@/components/hub/receipt";
-import { classifyInventory, inventoryCanonical } from "@/lib/hub/desk.mjs";
+import { classifyInventoryChecked, inventoryCanonical, PKI_CNSA_MODE, rowKey, type Row } from "@/lib/hub/desk.mjs";
 import { anchorJob } from "@/lib/qvitrn/fns";
 import { sha384Text } from "@/lib/qvitrn/hash";
 import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubReceipt } from "@/lib/hub/write";
@@ -11,8 +11,6 @@ import { buildJob, HUB_SCHEMA, logFromAnchor, sentenceFor, signJob, type HubRece
 export const Route = createFileRoute("/hub/pki")({
   component: PkiDesk,
 });
-
-type Row = { item: string; kind: string; next: string; note: string };
 
 function PkiDesk() {
   const submit = useServerFn(anchorJob);
@@ -22,11 +20,13 @@ function PkiDesk() {
   const [note, setNote] = useState("");
   const [signed, setSigned] = useState(false);
   const [logLabel, setLogLabel] = useState("Not written");
+  const [cnsa, setCnsa] = useState(false);
 
   function mark() {
-    setRows(classifyInventory(blob) as Row[]);
+    const checked = classifyInventoryChecked(blob, { cnsa });
+    setRows(checked.rows);
     setSigned(false);
-    setNote("");
+    setNote(checked.message);
   }
 
   async function write() {
@@ -83,6 +83,12 @@ function PkiDesk() {
           aria-label="Paste the algorithms you use today"
         />
       </label>
+      {PKI_CNSA_MODE ? (
+        <label className="flex items-center gap-2 font-mono text-xs text-mist">
+          <input type="checkbox" checked={cnsa} onChange={(event) => setCnsa(event.target.checked)} />
+          CNSA 2.0 mode (experimental). Marks the list against the NSA CNSA 2.0 algorithm set. Check the result against the NSA CNSA 2.0 FAQ.
+        </label>
+      ) : null}
       <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09]" onClick={mark}>
         Mark the list
       </button>
@@ -96,13 +102,28 @@ function PkiDesk() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.item} className="border-t border-line-dark align-top">
+            {rows.map((row, index) => (
+              <tr key={rowKey(row, index)} className="border-t border-line-dark align-top">
                 <td className="py-2 pr-2">{row.item}</td>
-                <td className="py-2 pr-2 font-mono text-xs">{row.kind}</td>
+                <td className="py-2 pr-2 font-mono text-xs">{row.label}</td>
                 <td className="py-2">
                   {row.next}
-                  <span className="mt-1 block text-xs text-mist">{row.note}</span>
+                  <span className="mt-1 block text-xs text-mist">
+                    {row.note}
+                    {row.ref ? (
+                      <>
+                        {" "}
+                        <a className="underline" href={row.ref} target="_blank" rel="noreferrer">
+                          NIST IR 8547
+                        </a>
+                      </>
+                    ) : null}
+                  </span>
+                  {row.found.length > 1 ? (
+                    <span className="mt-1 block text-xs text-mist">
+                      Found: {row.found.map((hit) => `${hit.name} (${hit.kind})`).join(", ")}
+                    </span>
+                  ) : null}
                 </td>
               </tr>
             ))}

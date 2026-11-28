@@ -11,11 +11,13 @@ const DEFAULT = {};
 const CNSA = { cnsa: true, cnsaFlag: true };
 const IR_TEXT = "Deprecated after 2030, disallowed after 2035 (NIST IR 8547, Oct 2026)";
 
+/** @param {string} line @param {import("./desk.mjs").ClassifyOptions} [opts] */
 function one(line, opts = DEFAULT) {
   const rows = desk.classifyInventory(line, opts);
   assert.equal(rows.length, 1, `expected one row for ${JSON.stringify(line)}`);
   return rows[0];
 }
+/** @param {{ label?: string, kind: string }} row */
 const verdict = (row) => row.label ?? row.kind;
 
 // ---- audit cases (default mode) ------------------------------------------------------------
