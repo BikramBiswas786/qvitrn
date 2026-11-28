@@ -40,6 +40,8 @@ function injectHeadStreaming(response: Response, host: string): Response {
   const injector = createHeadInjector({
     host,
     site: grokOgIdentity.site,
+    // vercel.json's CSP has no grok.com origin, so the deployed app never injects this script.
+    extensions: false,
   });
   const transformed = response.body!.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
