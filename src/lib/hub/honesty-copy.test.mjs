@@ -191,3 +191,12 @@ test("desk 3's file input has a visible File to record label", () => {
   assert.match(counsel, /File to record/);
   assert.match(counsel, /<input[^>]*id="counsel-file"/);
 });
+
+test("the shared wallet bar on /start names no wallet vendor", () => {
+  const src = read("src/components/qvitrn/quick-run.tsx");
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const literals = code.match(/(["'`])(?:(?!\1)[^\n\\]|\\.)*MetaMask(?:(?!\1)[^\n\\]|\\.)*\1/g) ?? [];
+  const jsxText = code.match(/>[^<>{}]*MetaMask[^<>{}]*</g) ?? [];
+  assert.deepEqual([...literals, ...jsxText], [], "visible wallet copy must not name a vendor");
+  assert.match(code, /"Connect a browser wallet"/);
+});
