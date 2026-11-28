@@ -136,7 +136,7 @@ test("every hub desk caps what it accepts", () => {
 test("the claim and name fields have a visible N-of-max counter tied with aria-describedby", () => {
   const read = (/** @type {string} */ p) => readFileSync(new URL(p, import.meta.url), "utf8");
   const counsel = read("../../routes/hub.counsel.tsx");
-  assert.match(counsel, /aria-describedby="counsel-claim-count"/);
+  assert.match(counsel, /aria-describedby="[^"]*\bcounsel-claim-count\b[^"]*"/);
   assert.match(counsel, /id="counsel-claim-count"/);
   assert.match(counsel, /capCount\(\s*claim\.length,\s*HUB_CAPS\.claimChars\s*\)/);
   const room = read("../../routes/hub.room.tsx");

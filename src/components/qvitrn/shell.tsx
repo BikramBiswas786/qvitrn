@@ -1,13 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SeatBar } from "@/components/qvitrn/seat-bar";
+import { WritePausedBanner } from "@/components/hub/paused";
 import { DEMO_PATHS, DEMO_SECTIONS, FEATURED, FOOTER, HUB, PRODUCT_SECTIONS, START, type Entry } from "@/components/site/site-map";
 
 type GroupId = "start" | "hub" | "products" | "demos";
 
 function groupFor(path: string): GroupId | null {
   if (path === "/start" || path === "/swap") return "start";
-  if (path.startsWith("/hub/")) return "hub";
+  if (path === "/hub" || path.startsWith("/hub/")) return "hub";
   if (path === "/products" || PRODUCT_SECTIONS.some((s) => s.items.some((i) => i.to === path))) return "products";
   if (path === "/demos" || DEMO_SECTIONS.some((s) => s.items.some((i) => i.to === path))) return "demos";
   return null;
@@ -28,6 +29,12 @@ function Mark() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  // Closing the drawer without following a link puts focus back on the Menu button.
+  const closeToMenu = () => {
+    setOpen(false);
+    menuButton.current?.focus();
+  };
   const [groups, setGroups] = useState<Record<GroupId, boolean>>({ start: false, hub: true, products: false, demos: false });
 
   useEffect(() => {
@@ -39,7 +46,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closeToMenu();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -47,6 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   if (path === "/pitch") return <>{children}</>;
   const isDemo = DEMO_PATHS.has(path);
+  const isHub = path === "/hub" || path.startsWith("/hub/");
   const toggle = (g: GroupId) => setGroups((prev) => ({ ...prev, [g]: !prev[g] }));
 
   const top = (to: string, label: string, note?: string, featured = false) => (
@@ -74,7 +82,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       }`}
     >
       <span>{item.name}</span>
-      {item.badge === "Free" ? <span className={`font-mono text-[10px] uppercase ${path === item.to ? "" : "text-signal"}`}>free</span> : null}
+      {item.badge === "Free" || item.badge === "Preview" ? <span className={`font-mono text-[10px] uppercase ${path === item.to ? "" : "text-signal"}`}>{item.badge === "Free" ? "free" : "preview"}</span> : null}
     </Link>
   );
 
@@ -119,6 +127,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line-dark bg-night/95 px-3 backdrop-blur lg:hidden">
         <Mark />
         <button
+          ref={menuButton}
           type="button"
           className="min-h-11 rounded-md border border-[#e85d04] px-4 font-mono text-sm text-[#ffb072]"
           aria-expanded={open}
@@ -129,7 +138,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {open ? "Close" : "Menu"}
         </button>
       </header>
-      {open ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)} /> : null}
+      {open ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={closeToMenu} /> : null}
 
       <aside
         id="site-drawer"
@@ -142,7 +151,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex shrink-0 items-center justify-between border-b border-line-dark px-4 py-4">
           <Mark />
-          <button type="button" className="min-h-11 px-2 font-mono text-xs text-mist lg:hidden" onClick={() => setOpen(false)}>
+          <button type="button" className="min-h-11 px-2 font-mono text-xs text-mist lg:hidden" onClick={closeToMenu}>
             Close
           </button>
         </div>
@@ -192,20 +201,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {top("/guide", "Guide", "Where to do what, step by step")}
         </nav>
         <div className="shrink-0 border-t border-line-dark px-4 py-3">
-          <Link to="/start" className="block rounded-md bg-[#e85d04] px-3 py-2 text-center font-mono text-sm text-[#1a0d09] no-underline">
-            Start free
-          </Link>
-          <p className="mt-2 text-center font-mono text-[10px] text-faint">Hedera testnet · test credit only</p>
+          {isHub ? null : (
+            <Link to="/start" className="block rounded-md bg-[#e85d04] px-3 py-2 text-center font-mono text-sm text-[#1a0d09] no-underline">
+              Set up test credit
+            </Link>
+          )}
+          <p className="mt-2 text-center font-mono text-[10px] text-faint">Test network · test credit only</p>
         </div>
       </aside>
 
       <div className="flex min-h-screen flex-col">
         <p className="border-b border-[#9a3412] bg-[#e85d04] px-4 py-1.5 text-center font-mono text-[11px] text-[#1a0d09]" data-testid="onboard-bar">
-          Live on Hedera testnet · free test credit · not yet independently audited ·{" "}
-          <Link className="text-[#1a0d09] underline" to="/start">
-            Start free
-          </Link>
+          Preview · test network · not independently audited
+          {isHub ? null : (
+            <>
+              {" "}·{" "}
+              <Link className="text-[#1a0d09] underline" to="/start">
+                Set up test credit
+              </Link>
+            </>
+          )}
         </p>
+        {isHub ? <WritePausedBanner /> : null}
         <SeatBar />
         {isDemo ? (
           <p className="border-b border-line bg-panel px-4 py-2 text-center font-mono text-xs text-mist" data-testid="demo-banner">
@@ -225,7 +242,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-4">
             <div>
               <Mark />
-              <p className="mt-3 text-sm text-mist">Seal files with NIST post-quantum signatures. Check them from the public ledger, with or without this site.</p>
+              <p className="mt-3 text-sm text-mist">Seal files with NIST post-quantum signatures. Receipts are recorded on the public test log. This preview is not a substitute for checking the log yourself.</p>
             </div>
             {FOOTER.map((col) => (
               <div key={col.title}>
@@ -249,7 +266,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </div>
           <p className="mx-auto mt-8 max-w-5xl font-mono text-[11px] leading-5 text-faint">
-            Hedera testnet only. QVUSD is test credit, not money. The Hedera account that pays network fees still uses a classical key. provesHardware = false · qrng = false.
+            Test network only. QVUSD is test credit, not money. The account that pays network fees still uses a classical key.
           </p>
         </footer>
       </div>

@@ -101,6 +101,8 @@ import { Route as ApiTescrowRouteImport } from './routes/api/tescrow'
 import { Route as ApiTthresholdRouteImport } from './routes/api/tthreshold'
 import { Route as ApiVaultRouteImport } from './routes/api/vault'
 import { Route as ApiVerifyRouteImport } from './routes/api/verify'
+import { Route as HubIndexRouteImport } from './routes/hub.index'
+import { Route as HubSplatRouteImport } from './routes/hub.$'
 import { Route as HubCounselRouteImport } from './routes/hub.counsel'
 import { Route as HubEvidenceRouteImport } from './routes/hub.evidence'
 import { Route as HubPkiRouteImport } from './routes/hub.pki'
@@ -638,6 +640,16 @@ const ApiVerifyRoute = ApiVerifyRouteImport.update({
   path: '/api/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HubIndexRoute = HubIndexRouteImport.update({
+  id: '/hub/',
+  path: '/hub/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubSplatRoute = HubSplatRouteImport.update({
+  id: '/hub/$',
+  path: '/hub/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HubCounselRoute = HubCounselRouteImport.update({
   id: '/hub/counsel',
   path: '/hub/counsel',
@@ -1111,6 +1123,7 @@ export interface FileRoutesByFullPath {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/hub/$': typeof HubSplatRoute
   '/hub/counsel': typeof HubCounselRoute
   '/hub/evidence': typeof HubEvidenceRoute
   '/hub/pki': typeof HubPkiRoute
@@ -1172,6 +1185,7 @@ export interface FileRoutesByFullPath {
   '/starknet/vault': typeof StarknetVaultRoute
   '/starknet/verify': typeof StarknetVerifyRoute
   '/action-guard/': typeof ActionGuardIndexRoute
+  '/hub/': typeof HubIndexRoute
   '/midnight/': typeof MidnightIndexRoute
   '/starknet/': typeof StarknetIndexRoute
   '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
@@ -1280,6 +1294,7 @@ export interface FileRoutesByTo {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/hub/$': typeof HubSplatRoute
   '/hub/counsel': typeof HubCounselRoute
   '/hub/evidence': typeof HubEvidenceRoute
   '/hub/pki': typeof HubPkiRoute
@@ -1341,6 +1356,7 @@ export interface FileRoutesByTo {
   '/starknet/vault': typeof StarknetVaultRoute
   '/starknet/verify': typeof StarknetVerifyRoute
   '/action-guard': typeof ActionGuardIndexRoute
+  '/hub': typeof HubIndexRoute
   '/midnight': typeof MidnightIndexRoute
   '/starknet': typeof StarknetIndexRoute
   '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
@@ -1451,6 +1467,7 @@ export interface FileRoutesById {
   '/api/tthreshold': typeof ApiTthresholdRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/verify': typeof ApiVerifyRoute
+  '/hub/$': typeof HubSplatRoute
   '/hub/counsel': typeof HubCounselRoute
   '/hub/evidence': typeof HubEvidenceRoute
   '/hub/pki': typeof HubPkiRoute
@@ -1512,6 +1529,7 @@ export interface FileRoutesById {
   '/starknet/vault': typeof StarknetVaultRoute
   '/starknet/verify': typeof StarknetVerifyRoute
   '/action-guard/': typeof ActionGuardIndexRoute
+  '/hub/': typeof HubIndexRoute
   '/midnight/': typeof MidnightIndexRoute
   '/starknet/': typeof StarknetIndexRoute
   '/action-guard/desk/hedera': typeof ActionGuardDeskHederaRoute
@@ -1623,6 +1641,7 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/hub/$'
     | '/hub/counsel'
     | '/hub/evidence'
     | '/hub/pki'
@@ -1684,6 +1703,7 @@ export interface FileRouteTypes {
     | '/starknet/vault'
     | '/starknet/verify'
     | '/action-guard/'
+    | '/hub/'
     | '/midnight/'
     | '/starknet/'
     | '/action-guard/desk/hedera'
@@ -1792,6 +1812,7 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/hub/$'
     | '/hub/counsel'
     | '/hub/evidence'
     | '/hub/pki'
@@ -1853,6 +1874,7 @@ export interface FileRouteTypes {
     | '/starknet/vault'
     | '/starknet/verify'
     | '/action-guard'
+    | '/hub'
     | '/midnight'
     | '/starknet'
     | '/action-guard/desk/hedera'
@@ -1962,6 +1984,7 @@ export interface FileRouteTypes {
     | '/api/tthreshold'
     | '/api/vault'
     | '/api/verify'
+    | '/hub/$'
     | '/hub/counsel'
     | '/hub/evidence'
     | '/hub/pki'
@@ -2023,6 +2046,7 @@ export interface FileRouteTypes {
     | '/starknet/vault'
     | '/starknet/verify'
     | '/action-guard/'
+    | '/hub/'
     | '/midnight/'
     | '/starknet/'
     | '/action-guard/desk/hedera'
@@ -2133,6 +2157,7 @@ export interface RootRouteChildren {
   ApiTthresholdRoute: typeof ApiTthresholdRoute
   ApiVaultRoute: typeof ApiVaultRoute
   ApiVerifyRoute: typeof ApiVerifyRoute
+  HubSplatRoute: typeof HubSplatRoute
   HubCounselRoute: typeof HubCounselRoute
   HubEvidenceRoute: typeof HubEvidenceRoute
   HubPkiRoute: typeof HubPkiRoute
@@ -2193,6 +2218,7 @@ export interface RootRouteChildren {
   StarknetSwapRoute: typeof StarknetSwapRoute
   StarknetVaultRoute: typeof StarknetVaultRoute
   StarknetVerifyRoute: typeof StarknetVerifyRoute
+  HubIndexRoute: typeof HubIndexRoute
   MidnightIndexRoute: typeof MidnightIndexRoute
   StarknetIndexRoute: typeof StarknetIndexRoute
   ApiMidnightDataNftRoute: typeof ApiMidnightDataNftRoute
@@ -2842,6 +2868,20 @@ declare module '@tanstack/react-router' {
       path: '/api/verify'
       fullPath: '/api/verify'
       preLoaderRoute: typeof ApiVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/': {
+      id: '/hub/'
+      path: '/hub'
+      fullPath: '/hub/'
+      preLoaderRoute: typeof HubIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/$': {
+      id: '/hub/$'
+      path: '/hub/$'
+      fullPath: '/hub/$'
+      preLoaderRoute: typeof HubSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hub/counsel': {
@@ -3558,6 +3598,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTthresholdRoute: ApiTthresholdRoute,
   ApiVaultRoute: ApiVaultRoute,
   ApiVerifyRoute: ApiVerifyRoute,
+  HubSplatRoute: HubSplatRoute,
   HubCounselRoute: HubCounselRoute,
   HubEvidenceRoute: HubEvidenceRoute,
   HubPkiRoute: HubPkiRoute,
@@ -3618,6 +3659,7 @@ const rootRouteChildren: RootRouteChildren = {
   StarknetSwapRoute: StarknetSwapRoute,
   StarknetVaultRoute: StarknetVaultRoute,
   StarknetVerifyRoute: StarknetVerifyRoute,
+  HubIndexRoute: HubIndexRoute,
   MidnightIndexRoute: MidnightIndexRoute,
   StarknetIndexRoute: StarknetIndexRoute,
   ApiMidnightDataNftRoute: ApiMidnightDataNftRoute,
