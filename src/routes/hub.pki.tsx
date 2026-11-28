@@ -38,6 +38,16 @@ function PkiDesk() {
     setNote(checked.message);
   }
 
+  function setMode(next: boolean) {
+    setCnsa(next);
+    setSigned(false);
+    if (rows.length === 0) return;
+    const checked = classifyInventoryChecked(blob, { cnsa: next });
+    setRows(checked.rows);
+    const modeName = next ? "CNSA 2.0" : "Default";
+    setNote(checked.message || `Mode changed to ${modeName}. The list was marked again.`);
+  }
+
   async function write() {
     if (rows.length === 0) {
       setNote("Paste the algorithms, then mark the list.");
@@ -94,19 +104,17 @@ function PkiDesk() {
       </label>
       <fieldset className="flex flex-col gap-1 font-mono text-xs text-mist">
         <legend className="mb-1">Mode</legend>
-        <div className="flex gap-4" role="radiogroup" aria-label="Mode">
+        <div className="flex gap-4">
           <label className="flex items-center gap-2">
-            <input type="radio" name="pki-mode" checked={!cnsa} onChange={() => setCnsa(false)} />
+            <input type="radio" name="pki-mode" checked={!cnsa} onChange={() => setMode(false)} />
             Default
           </label>
           <label className="flex items-center gap-2">
-            <input type="radio" name="pki-mode" checked={cnsa} onChange={() => setCnsa(true)} />
+            <input type="radio" name="pki-mode" checked={cnsa} onChange={() => setMode(true)} aria-describedby="pki-cnsa-help" />
             CNSA 2.0
           </label>
         </div>
-        {cnsa ? (
-          <p>CNSA 2.0 uses larger approved sizes. An algorithm marked Review here is not broken; it is smaller than this mode asks for.</p>
-        ) : null}
+        <p id="pki-cnsa-help">CNSA 2.0 uses larger approved sizes. An algorithm marked Review here is not broken; it is smaller than this mode asks for.</p>
       </fieldset>
       <button type="button" className="min-h-11 w-fit rounded-md bg-[#e85d04] px-4 font-mono text-sm text-[#1a0d09]" onClick={mark}>
         Mark the list
@@ -137,7 +145,7 @@ function PkiDesk() {
                       <>
                         {" "}
                         <a className="underline" href={row.ref} target="_blank" rel="noreferrer">
-                          NIST IR 8547
+                          NIST IR 8547<span className="sr-only"> (opens in a new tab)</span>
                         </a>
                       </>
                     ) : null}

@@ -336,3 +336,16 @@ test("desk 1 uses the agreed advisory wording", async () => {
   assert.match(route, /It is an advisory list\. It does not prove compliance\./);
   assert.match(read("../../components/site/site-map.ts"), /It is advisory, not an HSM or a certificate\./);
 });
+
+test("desk 1 re-marks on a mode change and meets the a11y notes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const route = readFileSync(new URL("../../routes/hub.pki.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(route, /role="radiogroup"/);
+  assert.doesNotMatch(route, /aria-label="Mode"/);
+  assert.match(route, /aria-describedby="pki-cnsa-help"/);
+  assert.match(route, /id="pki-cnsa-help"/);
+  assert.match(route, /<span className="sr-only"> \(opens in a new tab\)<\/span>/);
+  assert.match(route, /Mode changed to \$\{modeName\}\. The list was marked again\./);
+  assert.match(route, /function setMode\(next: boolean\)/);
+  assert.match(route, /setSigned\(false\)/);
+});
