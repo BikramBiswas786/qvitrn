@@ -292,6 +292,19 @@ export function clearPending() {
   }
 }
 
+export function startReceiptTransfer(api, payer) {
+  if (typeof api?.makeTransfer !== "function") {
+    return Promise.reject(new Error("This wallet cannot pay. Reconnect Lace or 1AM."));
+  }
+  if (!String(payer || "").startsWith("mn_addr_preview")) {
+    return Promise.reject(new Error("Connect again. The Preview address was not saved."));
+  }
+  return api.makeTransfer(
+    [{ kind: "unshielded", type: NATIVE, tokenType: NATIVE, value: STAR, recipient: payer }],
+    { payFees: true },
+  );
+}
+
 export function startShieldedTransfer(api, recipient, tokenType) {
   if (typeof api?.makeTransfer !== "function") {
     return Promise.reject(new Error("This wallet cannot sign a shielded transfer. Reconnect Lace or 1AM."));
