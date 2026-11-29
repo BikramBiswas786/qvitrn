@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
-import { signShieldedDownload, holdsFor } from "@/lib/midnight/wallet-pay.mjs";
+import { holdsFor, startReceiptTransfer, finishShieldedTransfer } from "@/lib/midnight/wallet-pay.mjs";
 import {
   bindMessage,
   generateDeskKeys,
@@ -11,7 +11,6 @@ import {
   kemSecretFromHex,
   acceptMessage,
   disputeMessage,
-  listMessage,
   openMessage,
   openSeal,
   ownerReport,
@@ -398,9 +397,10 @@ export function MarketplacePage() {
     }
     setBusy(true);
     try {
-      const paid = await signShieldedDownload(walletSession.api);
+      const made = await startReceiptTransfer(walletSession.api, wallet);
+      const paid = await finishShieldedTransfer(walletSession.api, made);
       if (!paid.ok || !paid.txHash) {
-        setNote(paid.detail || "The wallet did not submit a shielded transfer. Possession was not moved.");
+        setNote(paid.detail || "The wallet did not submit the receipt transfer. Possession was not moved.");
         return;
       }
       const payTx = paid.txHash;
@@ -420,12 +420,21 @@ export function MarketplacePage() {
         }),
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string };
-      if (!body.ok) {
-        setNote(body.detail || "The payment was signed, but the sale was not recorded.");
-        return;
-      }
+      const transfer = await fetch("/api/midnight/data-nft", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "transfer",
+          objectId: item.object_id,
+          from: item.owner || item.holder || "",
+          to: wallet,
+          price: ask,
+          payTx,
+        }),
+      });
+      const moved = (await transfer.json()) as { ok?: boolean; detail?: string; tx?: string; url?: string };
       setLastPay((current) => ({ ...current, [item.object_id]: payTx }));
-      setNote(body.detail || `Shielded receipt ${payTx}. The seller's browser must release the seal. The server cannot open it.`);
+      setNote(moved.ok ? `On-chain transfer ${moved.tx}. Receipt ${payTx}. ${body.detail || ""}` : (body.detail || moved.detail || `Receipt ${payTx} recorded.`));
       await load();
       const recent = await readRecentTxs(wallet);
       setHistory(recent.txs || []);
@@ -565,31 +574,29 @@ export function MarketplacePage() {
       setCardNote((current) => ({ ...current, [item.object_id]: text }));
       setNote(text);
     };
-    if (!desk) {
+    if (!desk || !wallet) {
       say("Connect the wallet on this page, then list.");
       return;
     }
     setBusy(true);
     try {
-      const sig = signDesk(listMessage(item.object_id, desk.deskId, price), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          op: "relist",
+          op: "list",
           objectId: item.object_id,
-          deskId: desk.deskId,
+          from: wallet,
           price,
-          sig,
         }),
       });
-      const body = (await sent.json()) as { ok?: boolean; detail?: string };
+      const body = (await sent.json()) as { ok?: boolean; detail?: string; tx?: string; url?: string };
       if (!body.ok) {
         say(body.detail || "The listing did not send.");
         return;
       }
       setItems((current) => current.map((row) => row.object_id === item.object_id ? { ...row, price_tnight: price, possession: "listed" } : row));
-      say(`Listed for ${price} tNIGHT. Open the Market tab. You still hold it until someone buys.`);
+      say(`Listed for ${price} tNIGHT. On-chain cell ${body.tx}. Open the Market tab. You still hold it until someone buys.`);
       await load();
     } catch (cause) {
       say(cause instanceof Error ? cause.message : "The listing did not send.");
@@ -879,7 +886,7 @@ export function MarketplacePage() {
                   ) : listedItem && ask ? (
                     wallet ? (
                       <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void buy(item)}>
-                        Lock a shielded receipt for {ask} tNIGHT
+                        Pay {ask} tNIGHT receipt and transfer
                       </button>
                     ) : (
                       <button type="button" className="min-h-11 w-full rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]" disabled={busy} onClick={() => void connectWallet()}>

@@ -298,6 +298,31 @@ export function DataNftPage() {
     });
     const body = (await sent.json()) as Record<string, unknown>;
     const pay = String(body.payTx || payTx);
+    const wrapPayload = JSON.stringify({
+      schema: "qv-data-nft-wrap@1",
+      objectId: pendingRow.objectId,
+      kemCiphertextHex: pendingRow.sealed.kemCiphertextHex,
+      aesNonceHex: pendingRow.sealed.aesNonceHex,
+      aesCiphertextHex: pendingRow.sealed.aesCiphertextHex,
+      plaintextSha384: pendingRow.sealed.plaintextSha384,
+    });
+    let cellNote = "";
+    try {
+      const anchored = await fetch("/api/midnight/data-nft", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "anchor",
+          objectId: pendingRow.objectId,
+          owner: address,
+          payload: wrapPayload,
+        }),
+      });
+      const cells = (await anchored.json()) as { ok?: boolean; detail?: string; cells?: string[] };
+      if (cells.ok) cellNote = ` ${cells.detail || `Ciphertext cells: ${(cells.cells || []).join(", ")}`}`;
+    } catch {
+      cellNote = " Ciphertext cells could not be posted. The receipt is still the chain record.";
+    }
     const chain = {
       network: "Midnight Preview",
       objectId: String(body.objectId || pendingRow.objectId),
@@ -319,7 +344,7 @@ export function DataNftPage() {
       },
       payTx: pay,
       manifestUrl: String(body.manifestUrl || (pay ? `https://www.midnightexplorer.com/preview/tx/${pay}` : "")),
-      detail: String(body.detail || ""),
+      detail: String(body.detail || "") + cellNote,
     };
     if (!body.ok) {
       if (String(body.detail || "").includes("already held")) {

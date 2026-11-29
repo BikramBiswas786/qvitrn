@@ -77,7 +77,7 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
       POST: async ({ request }) => {
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) return json({ ok: false, detail: "The mint body could not be read. Nothing was submitted." }, 400);
-        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : body.op === "possess" ? "possess" : body.op === "open" ? "open" : body.op === "relist" ? "relist" : body.op === "bind" ? "bind" : body.op === "hold" ? "hold" : body.op === "release" ? "release" : body.op === "accept" ? "accept" : body.op === "dispute" ? "dispute" : body.op === "offer" ? "offer" : "mint";
+        const op = body.op === "transfer" ? "transfer" : body.op === "list" ? "list" : body.op === "anchor" ? "anchor" : body.op === "possess" ? "possess" : body.op === "open" ? "open" : body.op === "relist" ? "relist" : body.op === "bind" ? "bind" : body.op === "hold" ? "hold" : body.op === "release" ? "release" : body.op === "accept" ? "accept" : body.op === "dispute" ? "dispute" : body.op === "offer" ? "offer" : "mint";
         if (op === "hold" || op === "possess" || op === "open" || op === "relist" || op === "bind" || op === "release" || op === "accept" || op === "dispute" || op === "offer") {
           const { possessDataset, openDataset, relistDataset, bindHolder, registerHeld, releaseDataset, acceptDataset, disputeDataset, offerDataset } = await import("@/lib/midnight/dataset-possession.server");
           const shipped = catalog as Item[];
@@ -86,6 +86,7 @@ export const Route = createFileRoute("/api/midnight/data-nft")({
         }
         if (op === "transfer") return transfer(body);
         if (op === "list") return listForSale(body);
+        if (op === "anchor") return anchorCells(body);
         try {
           return await mint();
         } catch (error) {
@@ -106,6 +107,53 @@ async function mint() {
     },
     409,
   );
+}
+
+async function anchorCells(body: Record<string, unknown>) {
+  const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
+  const owner = typeof body.owner === "string" ? body.owner.trim() : "";
+  const payload = typeof body.payload === "string" ? body.payload : "";
+  if (!/^[0-9a-f]{32}$/.test(objectId) || !owner.startsWith("mn_addr_preview")) {
+    return json({ ok: false, detail: "Anchor needs the object id and the owner Preview address. Nothing was submitted." }, 400);
+  }
+  if (payload.length < 3 || payload.length > 200_000) {
+    return json({ ok: false, detail: "The ciphertext payload is missing or too large. Nothing was submitted." }, 400);
+  }
+  if (/kemSk|dsaSk|opening-key|passphrase|shared/i.test(payload)) {
+    return json({ ok: false, detail: "The payload contains a key or passphrase. The server refuses it. Nothing was submitted." }, 400);
+  }
+  const { previewDeployDataCell } = await import("@/lib/midnight/preview-transfer.server");
+  const chunks: string[] = [];
+  const size = 20000;
+  for (let i = 0; i < payload.length; i += size) {
+    chunks.push(JSON.stringify({
+      schema: "qv-data-nft-file@1",
+      objectId,
+      index: Math.floor(i / size),
+      count: Math.ceil(payload.length / size),
+      total: payload.length,
+      data: payload.slice(i, i + size),
+    }));
+  }
+  const hashes: string[] = [];
+  for (const chunk of chunks) {
+    const deployed = await previewDeployDataCell(chunk);
+    if (!deployed.ok || !deployed.hash) return json({ ok: false, detail: deployed.detail || "Midnight refused a ciphertext cell." }, 502);
+    hashes.push(deployed.hash);
+  }
+  try {
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    await sql`update midnight_data_nft set cells = ${JSON.stringify(hashes)} where object_id = ${objectId} and owner = ${owner}`;
+  } catch {
+    /* the cells are on-chain even if the index is quiet */
+  }
+  return json({
+    ok: true,
+    objectId,
+    cells: hashes,
+    detail: `Posted ${hashes.length} post-quantum ciphertext cell${hashes.length === 1 ? "" : "s"} on Midnight Preview. Node operators see only the encrypted wrap. The opening key never left this device.`,
+  });
 }
 
 async function listForSale(body: Record<string, unknown>) {
