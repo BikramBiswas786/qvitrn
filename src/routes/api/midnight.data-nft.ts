@@ -156,9 +156,49 @@ async function anchorCells(body: Record<string, unknown>) {
   });
 }
 
+async function readySeal(sql: { unsafe?: unknown } & ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>)) {
+  await sql`alter table midnight_dataset_seal add column if not exists holder text`;
+  await sql`alter table midnight_dataset_seal add column if not exists pay_tx text`;
+  await sql`alter table midnight_dataset_seal add column if not exists buyer_wallet text`;
+  await sql`alter table midnight_dataset_seal add column if not exists buyer_desk text`;
+  await sql`alter table midnight_dataset_seal add column if not exists buyer_dsa text`;
+  await sql`alter table midnight_dataset_seal add column if not exists offer_wrap text`;
+  await sql`alter table midnight_dataset_seal add column if not exists pq_wrap text`;
+  await sql`alter table midnight_data_nft add column if not exists price_tnight integer`;
+}
+
+async function deployCells(objectId: string, payload: string) {
+  if (payload.length < 3) return [] as string[];
+  if (/kemSk|dsaSk|opening-key|passphrase|"shared"/i.test(payload)) {
+    throw new Error("The payload contains a key or passphrase. The server refuses it. Nothing was submitted.");
+  }
+  const { previewDeployDataCell } = await import("@/lib/midnight/preview-transfer.server");
+  const size = 20000;
+  const count = Math.ceil(payload.length / size);
+  const hashes: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const chunk = JSON.stringify({
+      schema: "qv-pq-nft@1",
+      alg: "ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f",
+      objectId,
+      index,
+      count,
+      total: payload.length,
+      data: payload.slice(index * size, index * size + size),
+    });
+    const deployed = await previewDeployDataCell(chunk);
+    if (!deployed.ok || !deployed.hash) throw new Error(deployed.detail || "Midnight refused a ciphertext cell.");
+    hashes.push(deployed.hash);
+  }
+  return hashes;
+}
+
 async function listForSale(body: Record<string, unknown>) {
   const objectId = typeof body.objectId === "string" ? body.objectId.trim() : "";
   const from = typeof body.from === "string" ? body.from.trim() : "";
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 160) : "Dataset NFT";
+  const commitment = typeof body.commitment === "string" && /^[0-9a-f]{96}$/.test(body.commitment) ? body.commitment : "0".repeat(96);
+  const payload = typeof body.payload === "string" ? body.payload : "";
   const price = Number(body.price);
   if (!/^[0-9a-f]{32}$/.test(objectId) || !from.startsWith("mn_addr_preview")) {
     return json({ ok: false, detail: "A listing needs the object id and the owner Preview address. Nothing was submitted." }, 400);
@@ -167,37 +207,75 @@ async function listForSale(body: Record<string, unknown>) {
     return json({ ok: false, detail: "The ask is 1, 2, or 3 tNIGHT. Nothing was submitted." }, 400);
   }
   const shipped = (catalog as Item[]).find((row) => row.object_id === objectId);
-  let current = "";
-  try {
-    const { getSql } = await import("@/lib/db");
-    const sql = await getSql();
-    const rows = await sql<{ owner: string }>`select owner from midnight_data_nft where object_id = ${objectId}`;
-    current = rows[0]?.owner ?? "";
-  } catch {
-    current = "";
+  if (shipped && shipped.owner !== from) {
+    return json({ ok: false, detail: "Only the recorded owner can list it. Nothing was submitted." }, 403);
   }
-  if (!current && shipped) current = shipped.owner;
-  if (!current) return json({ ok: false, detail: "That mint is not in the index. Nothing was submitted." }, 404);
-  if (current !== from) return json({ ok: false, detail: "Only the recorded owner can list it. Nothing was submitted." }, 403);
-  const { previewDeployDataCell } = await import("@/lib/midnight/preview-transfer.server");
-  const payload = JSON.stringify({ schema: "qv-data-nft-list@1", objectId, seller: from, price });
-  const deployed = await previewDeployDataCell(payload);
-  if (!deployed.ok || !deployed.hash) return json({ ok: false, detail: deployed.detail || "Midnight refused the listing." }, 502);
-  const url = `https://www.midnightexplorer.com/preview/tx/${deployed.hash}`;
   try {
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
-    await sql`update midnight_data_nft set price_tnight = ${price} where object_id = ${objectId} and owner = ${from}`;
-  } catch {
-    /* the listing cell is the receipt */
+    await readySeal(sql as never);
+    const nft = await sql<{ owner: string }>`select owner from midnight_data_nft where object_id = ${objectId}`;
+    const seal = await sql<{ holder: string | null; issuer: string }>`select holder, issuer from midnight_dataset_seal where object_id = ${objectId}`;
+    const recorded = nft[0]?.owner || seal[0]?.holder || seal[0]?.issuer || "";
+    if (recorded && recorded !== from) {
+      return json({ ok: false, detail: "Only the recorded owner can list it. Nothing was submitted." }, 403);
+    }
+    await sql`
+      insert into midnight_data_nft
+        (object_id, owner, title, kind, supply, bytes, commitment, pq_alg, manifest_tx, manifest_url, manifest_address, cells, price_tnight)
+      values
+        (${objectId}, ${from}, ${title}, ${"NFT"}, ${1}, ${0}, ${commitment}, ${"ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f"}, ${""}, ${""}, ${""}, ${"[]"}, ${price})
+      on conflict (object_id) do update set owner = ${from}, title = ${title}, price_tnight = ${price}
+    `;
+    if (seal[0]) {
+      await sql`update midnight_dataset_seal set holder = ${from}, issuer = coalesce(issuer, ${from}), price_tnight = ${price}, updated_at = now() where object_id = ${objectId}`;
+    } else {
+      await sql`
+        insert into midnight_dataset_seal
+          (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, holder)
+        values
+          (${objectId}, ${from}, ${from}, ${price}, ${1}, ${""}, ${""}, ${""}, ${commitment}, ${from})
+        on conflict (object_id) do update set holder = ${from}, price_tnight = ${price}, updated_at = now()
+      `;
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 240) : "The index did not accept the listing.";
+    return json({ ok: false, detail: `${message} Nothing was submitted.` }, 502);
+  }
+  const { rememberMarket } = await import("@/lib/midnight/dataset-possession.server");
+  rememberMarket(objectId, { holder: from, issuer: from, price });
+  let hashes: string[] = [];
+  let chainDetail = "";
+  try {
+    const listing = JSON.stringify({ schema: "qv-pq-nft-list@1", objectId, seller: from, price, alg: "ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f" });
+    hashes = await deployCells(objectId, payload ? `${listing}\n${payload}` : listing);
+    chainDetail = `Listed for ${price} tNIGHT. ${hashes.length} Preview cell${hashes.length === 1 ? "" : "s"} hold the post-quantum ciphertext. Lace shows the tNIGHT receipt in activity, not a picture gallery.`;
+    try {
+      const { getSql } = await import("@/lib/db");
+      const sql = await getSql();
+      const url = `https://www.midnightexplorer.com/preview/tx/${hashes[0]}`;
+      await sql`update midnight_data_nft set manifest_tx = ${hashes[0]}, manifest_url = ${url}, cells = ${JSON.stringify(hashes)} where object_id = ${objectId}`;
+    } catch {
+      /* the cells are on Preview even if the index link is quiet */
+    }
+  } catch (error) {
+    chainDetail = error instanceof Error ? error.message.slice(0, 300) : "Midnight did not accept the cell.";
+    return json({
+      ok: true,
+      objectId,
+      price,
+      listed: true,
+      detail: `Listed for ${price} tNIGHT in this market. The Preview cell did not land: ${chainDetail}`,
+    });
   }
   return json({
     ok: true,
     objectId,
     price,
-    tx: deployed.hash,
-    url,
-    detail: `Listed for ${price} tNIGHT. The ciphertext stays encrypted. The key file is not for sale by itself.`,
+    tx: hashes[0],
+    url: `https://www.midnightexplorer.com/preview/tx/${hashes[0]}`,
+    cells: hashes,
+    detail: chainDetail,
   });
 }
 
@@ -215,18 +293,49 @@ async function transfer(body: Record<string, unknown>) {
   try {
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
+    await readySeal(sql as never);
     const rows = await sql<{ owner: string }>`select owner from midnight_data_nft where object_id = ${objectId}`;
-    current = rows[0]?.owner ?? "";
+    const seal = await sql<{ holder: string | null }>`select holder from midnight_dataset_seal where object_id = ${objectId}`;
+    current = seal[0]?.holder || rows[0]?.owner || "";
     if (current && current !== from) {
       return json({ ok: false, detail: "That address is not the recorded owner. Nothing was submitted." }, 403);
     }
-  } catch {
-    current = "";
+    await sql`
+      insert into midnight_data_nft
+        (object_id, owner, title, kind, supply, bytes, commitment, pq_alg, manifest_tx, manifest_url, manifest_address, cells, price_tnight)
+      values
+        (${objectId}, ${to}, ${"Dataset NFT"}, ${"NFT"}, ${1}, ${0}, ${"0".repeat(96)}, ${"ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f"}, ${payTx}, ${payTx ? `https://www.midnightexplorer.com/preview/tx/${payTx}` : ""}, ${""}, ${"[]"}, ${null})
+      on conflict (object_id) do update set owner = ${to}, price_tnight = null
+    `;
+    if (seal[0]) {
+      await sql`update midnight_dataset_seal set holder = ${to}, price_tnight = null, pay_tx = ${payTx || null}, buyer_wallet = null, buyer_desk = null, updated_at = now() where object_id = ${objectId}`;
+    } else {
+      await sql`
+        insert into midnight_dataset_seal
+          (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, holder, pay_tx)
+        values
+          (${objectId}, ${from}, ${to}, ${null}, ${1}, ${""}, ${""}, ${""}, ${"0".repeat(96)}, ${to}, ${payTx || null})
+        on conflict (object_id) do update set holder = ${to}, price_tnight = null, pay_tx = ${payTx || null}
+      `;
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 200) : "The owner index did not move.";
+    return json({ ok: false, detail: message }, 502);
   }
+  const { rememberMarket } = await import("@/lib/midnight/dataset-possession.server");
+  rememberMarket(objectId, { holder: to, price: null, payTx: payTx || null });
   const { previewDeployDataCell } = await import("@/lib/midnight/preview-transfer.server");
   const payload = JSON.stringify({ schema: "qv-data-nft-transfer@1", objectId, from, to, price: ask || undefined, payTx: payTx || undefined });
   const deployed = await previewDeployDataCell(payload);
-  if (!deployed.ok || !deployed.hash) return json({ ok: false, detail: deployed.detail || "Midnight refused the transfer." }, 502);
+  if (!deployed.ok || !deployed.hash) {
+    return json({
+      ok: true,
+      objectId,
+      from,
+      to,
+      detail: `Ownership moved to ${to}. The Preview transfer cell did not land: ${deployed.detail || "Midnight refused the cell."} Open Portfolio on the buyer wallet.`,
+    });
+  }
   const url = `https://www.midnightexplorer.com/preview/tx/${deployed.hash}`;
   try {
     const { getSql } = await import("@/lib/db");

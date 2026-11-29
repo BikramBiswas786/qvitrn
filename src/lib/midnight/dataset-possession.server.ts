@@ -50,6 +50,35 @@ type Store = {
 
 const memory = globalThis as typeof globalThis & { __qvDatasetStore?: Store; __qvHeldTitles?: Map<string, string> };
 
+export function rememberMarket(objectId: string, patch: { holder?: string | null; price?: number | null; payTx?: string | null; issuer?: string }) {
+  const store = memory.__qvDatasetStore;
+  if (!store || !/^[0-9a-f]{32}$/.test(objectId)) return;
+  const current = store.seals.get(objectId);
+  const next: SealRow = current
+    ? { ...current, ...patch, price: patch.price === undefined ? current.price : patch.price }
+    : {
+        objectId,
+        issuer: patch.issuer || patch.holder || "",
+        possessor: patch.holder || "",
+        price: patch.price ?? null,
+        generation: 1,
+        kemCiphertextHex: "",
+        aesNonceHex: "",
+        aesCiphertextHex: "",
+        plaintextSha384: "",
+        possessorDsaPk: null,
+        holder: patch.holder ?? null,
+        payTx: patch.payTx ?? null,
+        buyerDesk: null,
+        buyerKem: null,
+        buyerWallet: null,
+        buyerDsa: null,
+        offerWrap: null,
+        pqWrap: null,
+      };
+  store.seals.set(objectId, next);
+}
+
 function heldTitles() {
   if (!memory.__qvHeldTitles) memory.__qvHeldTitles = new Map();
   return memory.__qvHeldTitles;
@@ -90,8 +119,13 @@ async function ensureTables(sql: Awaited<ReturnType<typeof db>>) {
       updated_at timestamptz not null default now()
     )
   `;
+  await sql`alter table midnight_dataset_seal add column if not exists holder text`;
+  await sql`alter table midnight_dataset_seal add column if not exists pay_tx text`;
   await sql`alter table midnight_dataset_seal add column if not exists buyer_desk text`;
   await sql`alter table midnight_dataset_seal add column if not exists buyer_kem text`;
+  await sql`alter table midnight_dataset_seal add column if not exists buyer_wallet text`;
+  await sql`alter table midnight_dataset_seal add column if not exists buyer_dsa text`;
+  await sql`alter table midnight_dataset_seal add column if not exists offer_wrap text`;
   await sql`alter table midnight_dataset_seal add column if not exists pq_wrap text`;
   await sql`update midnight_dataset_seal set kem_ciphertext = '', aes_nonce = '', aes_ciphertext = '', offer_wrap = null where kem_ciphertext <> '' or aes_ciphertext <> '' or offer_wrap is not null`;
 }
@@ -230,7 +264,7 @@ export async function annotateCatalog<T extends CatalogRow>(items: T[]) {
   const annotated = items.map((item) => {
     const seal = store.seals.get(item.object_id);
     if (!seal) return item;
-    return { ...item, owner: seal.issuer, title: heldTitles().get(item.object_id) || item.title, ...publicSeal(seal, askOf(item.price_tnight)) };
+    return { ...item, owner: seal.holder || seal.issuer, title: heldTitles().get(item.object_id) || item.title, ...publicSeal(seal, askOf(item.price_tnight)) };
   });
   const seen = new Set(annotated.map((item) => item.object_id));
   const extras: T[] = [];
@@ -238,7 +272,7 @@ export async function annotateCatalog<T extends CatalogRow>(items: T[]) {
     if (seen.has(seal.objectId) || !seal.payTx) continue;
     extras.push({
       object_id: seal.objectId,
-      owner: seal.issuer,
+      owner: seal.holder || seal.issuer,
       title: heldTitles().get(seal.objectId) || "Dataset NFT",
       kind: "NFT",
       supply: 1,
@@ -247,9 +281,8 @@ export async function annotateCatalog<T extends CatalogRow>(items: T[]) {
       pq_alg: "ML-KEM-768+AES-256-GCM",
       manifest_tx: seal.payTx,
       manifest_url: `https://www.midnightexplorer.com/preview/tx/${seal.payTx}`,
-      price_tnight: seal.price,
       ...publicSeal(seal, null),
-    } as T);
+    } as unknown as T);
   }
   return {
     escrow_pk: store.escrowPk,
@@ -358,17 +391,22 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
   try {
     const sql = await db();
     await sql`
-      insert into midnight_dataset_seal
-        (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx, pq_wrap)
-      values
-        (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk}, ${row.holder}, ${row.payTx}, ${row.pqWrap})
-      on conflict (object_id) do nothing
-    `;
-    await sql`
       insert into midnight_data_nft
         (object_id, owner, title, kind, supply, bytes, commitment, pq_alg, manifest_tx, manifest_url, manifest_address, cells)
       values
         (${objectId}, ${owner}, ${title || "Dataset NFT"}, ${kind}, ${supply}, ${0}, ${wrap.plaintextSha384}, ${"ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f"}, ${payRaw}, ${`https://www.midnightexplorer.com/preview/tx/${payRaw}`}, ${""}, ${pqRaw})
+      on conflict (object_id) do nothing
+    `;
+  } catch {
+    /* index insert is retried on list */
+  }
+  try {
+    const sql = await db();
+    await sql`
+      insert into midnight_dataset_seal
+        (object_id, issuer, possessor, price_tnight, generation, kem_ciphertext, aes_nonce, aes_ciphertext, plaintext_sha384, possessor_dsa_pk, holder, pay_tx, pq_wrap)
+      values
+        (${row.objectId}, ${row.issuer}, ${row.possessor}, ${row.price}, ${row.generation}, ${row.kemCiphertextHex}, ${row.aesNonceHex}, ${row.aesCiphertextHex}, ${row.plaintextSha384}, ${row.possessorDsaPk}, ${row.holder}, ${row.payTx}, ${row.pqWrap})
       on conflict (object_id) do nothing
     `;
   } catch {
