@@ -114,6 +114,30 @@ function zipDecrypt(payload, secret) {
   }
 }
 
+function zipPasswordBytes(password) {
+  if (!password) return null;
+  if (typeof password === "string") return text.encode(password);
+  return text.encode(desktopPassword(password));
+}
+
+function zipCryptoSeal(plain, password) {
+  const pass = zipPasswordBytes(password);
+  const header = new Uint8Array(12);
+  crypto.getRandomValues(header);
+  header[11] = (crc32(plain) >>> 24) & 0xff;
+  return cryptZip(concat([header, plain]), pass, true);
+}
+
+function zipCryptoOpen(payload, password) {
+  const pass = zipPasswordBytes(password);
+  if (!pass) throw new Error("This zip asks for the desktop password.");
+  const opened = cryptZip(payload, pass, false);
+  if (opened.length < 13) throw new Error("The password was refused.");
+  const data = opened.slice(12);
+  if (opened[11] !== ((crc32(data) >>> 24) & 0xff)) throw new Error("The password was refused.");
+  return data;
+}
+
 function zipStore(files, password) {
   const locals = [];
   const central = [];
@@ -121,7 +145,7 @@ function zipStore(files, password) {
   for (const file of files) {
     const name = text.encode(file.name);
     const crc = crc32(file.data);
-    const payload = password ? zipEncrypt(file.data, password) : file.data;
+    const payload = password ? zipCryptoSeal(file.data, password) : file.data;
     const flag = password ? 1 : 0;
     const local = concat([
       u32(0x04034b50),
@@ -324,9 +348,9 @@ export function buildQzip({ fileName, objectId, deskId, plainBytes, publicKey, p
   ]);
   const pq = attachPq(fileName, plainBytes, publicKey, objectId);
   const bytes = password
-    ? zipStore([{ name: fileName, data: pq.data }], password)
+    ? zipStore([{ name: fileName, data: plainBytes }], password)
     : zipStore([{ name: `${fileName}.sealed`, data: sealed }]);
-  return { bytes, hash: bytesToHex(sha384(bytes)), fileName, desktopPassword: password || "", fileSha384: pq.sha384 };
+  return { bytes, hash: bytesToHex(sha384(bytes)), fileName, desktopPassword: password ? (typeof password === "string" ? password : desktopPassword(password)) : "", fileSha384: pq.sha384 };
 }
 
 export function openQuantumZip(bytes, secret) {
@@ -408,7 +432,13 @@ export function readStoredZip(view, password) {
     const localExtra = readU16(view, localOffset + 28);
     const dataStart = localOffset + 30 + localName + localExtra;
     const payload = view.slice(dataStart, dataStart + compressed);
-    files.set(name, decoder.decode(payload.slice(0, 6)) === "QVAES1" ? zipDecrypt(payload, password || "") : payload);
+    const encrypted = (flags & 1) !== 0;
+    const data = !encrypted
+      ? payload
+      : decoder.decode(payload.slice(0, 6)) === "QVAES1"
+        ? zipDecrypt(payload, password || "")
+        : zipCryptoOpen(payload, password || "");
+    files.set(name, data);
     cursor += 46 + nameLength + extraLength + commentLength;
   }
   if (files.size === 0) throw new Error("The zip has no files.");
@@ -470,7 +500,7 @@ export function paperWords() {
 }
 
 export function keyFromPaper(words) {
-  const list = String(words || "").trim().split(/\s+/);
+  const list = String(words || "").trim().toLowerCase().split(/\s+/);
   if (list.length !== 32) throw new Error("The paper phrase is 32 words.");
   const entropy = new Uint8Array(32);
   for (let index = 0; index < 32; index += 1) {
@@ -539,7 +569,7 @@ export function restoreFileKeyCsv(raw) {
   return row;
 }
 
-export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPassword: asked, fileSha384 }) {
+export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPassword: asked, fileSha384, passphrase }) {
   if (typeof kemSk !== "string" || kemSk.length !== 4800) throw new Error("The opening key was not written. Prepare the files again on this browser.");
   const rows = [
     ["field", "value"],
@@ -548,10 +578,11 @@ export function openingKeyCsv({ fileName, zipHash, deskId, kemSk, desktopPasswor
     ["algorithm", "ML-KEM-768+AES-256-GCM"],
     ["desk", deskId],
     ["desktop-password", asked || desktopPassword(kemSk)],
+    ["passphrase", passphrase || ""],
     ["pq", "ML-DSA-65"],
     ["file-sha384", fileSha384 || ""],
     ["opening-key", kemSk],
-    ["instruction", "The desktop file is AES-256-GCM, keyed from the ML-KEM-768 opening key. ZipCrypto is not used. The 32 paper words recreate that key. A normal unzip does not open it."],
+    ["instruction", "The zip password is the desktop-password line. Type that into Windows or macOS. The file inside is the document. The 32 passphrase words open this NFT on the marketplace. They are not the zip password. The NFT seal is ML-KEM-768. Windows only accepts ZipCrypto."],
   ];
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }

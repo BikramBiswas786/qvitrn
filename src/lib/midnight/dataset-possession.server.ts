@@ -55,8 +55,9 @@ function heldTitles() {
   return memory.__qvHeldTitles;
 }
 
-function askOf(value: number | null | undefined) {
-  return value === 1 || value === 2 || value === 3 ? value : null;
+function askOf(value: unknown) {
+  const price = Number(value);
+  return price === 1 || price === 2 || price === 3 ? price : null;
 }
 
 async function db() {
@@ -299,6 +300,7 @@ export async function registerHeld(catalog: CatalogRow[], body: Record<string, u
   const payRaw = typeof body.payTx === "string" ? body.payTx.replace(/^0x/i, "").trim().toLowerCase() : "";
   const kind = body.kind === "SFT" ? "SFT" : "NFT";
   const supply = kind === "SFT" ? Math.max(2, Math.min(1_000_000, Math.floor(Number(body.supply) || 2))) : 1;
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 160) : "";
   const wrap = {
     plaintextSha384: typeof body.plaintextSha384 === "string" ? body.plaintextSha384.trim() : "",
   };
@@ -457,8 +459,11 @@ export async function relistDataset(catalog: CatalogRow[], body: Record<string, 
   }
   const store = await loadStore(catalog);
   const current = store.seals.get(objectId);
-  if (!current || current.possessor !== deskId || !current.possessorDsaPk) {
-    return { ok: false as const, status: 403, detail: "Only the desk holding the reading can trade it." };
+  if (!current) {
+    return { ok: false as const, status: 404, detail: "This NFT is not in the index. Nothing was listed." };
+  }
+  if (current.possessor !== deskId || !current.possessorDsaPk) {
+    return { ok: false as const, status: 403, detail: "This browser's desk is not the one that holds the NFT. List from the browser that sealed it. Nothing was listed." };
   }
   if (!verifyDesk(listMessage(objectId, deskId, price), sig, current.possessorDsaPk)) {
     return { ok: false as const, status: 400, detail: "The desk signature did not verify. The reading stayed with you." };

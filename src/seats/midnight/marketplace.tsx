@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { classifyWallets, connectionDecision, explainConnectError, within } from "@/lib/midnight/connector.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { signShieldedDownload, holdsFor } from "@/lib/midnight/wallet-pay.mjs";
@@ -150,6 +151,16 @@ function pastedSecret(raw: string) {
   return { secret };
 }
 
+function openFailure(cause: unknown, typed: string) {
+  const message = cause instanceof Error ? cause.message : "";
+  if (/aes-gcm|invalid tag|refused|decaps/i.test(message)) {
+    const words = typed.trim().split(/\s+/);
+    if (words.length === 32) return "Those 32 words are not the paper for this file. Each NFT has its own phrase. Words from another file do not open this one. Nothing is shown.";
+    return "That key does not open this file. Choose this NFT's key CSV, or paste its own 32 words. Nothing is shown.";
+  }
+  return message || "The key did not open this NFT. Nothing is shown.";
+}
+
 function loadDesk() {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
@@ -214,12 +225,14 @@ function packDownload(item: Item, wrap: Wrap, desk: Desk, secretBytes?: Uint8Arr
     password: secret,
   });
   const safe = fileName.replace(/[^\w.\-]+/g, "-").replace(/^\.+/, "").slice(0, 80) || "dataset";
+  const owned = fileKeyFor(item.object_id);
+  const kemSk = bytesToHex(secret);
   const row = {
     hash: packed.hash,
     fileName,
     bytes: packed.bytes,
     safe,
-    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk: desk.kemSk, desktopPassword: desktopPassword(secret), fileSha384: packed.fileSha384 }),
+    csv: openingKeyCsv({ fileName, zipHash: packed.hash, deskId: desk.deskId, kemSk, desktopPassword: packed.desktopPassword || desktopPassword(secret), fileSha384: packed.fileSha384, passphrase: owned?.passphrase || "" }),
   };
   packedDownloads.set(item.object_id, row);
   return row;
@@ -434,20 +447,16 @@ export function MarketplacePage() {
       return;
     }
     const typed = String(raw ?? paperKey).trim();
-    let secret = typed ? pastedSecret(typed).secret : undefined;
-    if (typed && !secret) {
-      say(pastedSecret(typed).error || "Choose the key CSV.");
+    if (!typed) {
+      say("Paste the 32 words from this file's paper, or choose its key CSV. An empty box does not open the file.");
       return;
     }
-    if (!secret) {
-      const owned = fileKeyFor(item.object_id);
-      secret = owned?.kemSk ? kemSecretFromHex(owned.kemSk) || undefined : undefined;
-    }
-    if (!secret) {
-      say("This browser has no key for this NFT. Choose the key CSV. Do not paste part of the opening-key line.");
+    const parsed = pastedSecret(typed);
+    if (!parsed.secret) {
+      say(parsed.error || "Choose the key CSV.");
       return;
     }
-    const key = secret;
+    const key = parsed.secret;
     const show = (wrap: Wrap) => {
       const reading = openSeal(wrap, key, item.object_id);
       const file = originalFile(reading);
@@ -458,13 +467,13 @@ export function MarketplacePage() {
       setReadings((current) => ({ ...current, [item.object_id]: shown }));
       const url = URL.createObjectURL(new Blob([file.bytes.slice()]));
       setOpenedFile((current) => ({ ...current, [item.object_id]: { name: file.name, url } }));
-      say(`Opened. ${file.name} is on this card. Save it below if you want the file on this computer. ${file.bytes.length} bytes.`);
+      say(`Opened with the key you gave. ${file.name} is on this card. ${file.bytes.length} bytes.`);
     };
-    if (item.localOnly && item.localWrap) {
+    if (item.localWrap) {
       try {
         show(item.localWrap);
       } catch (cause) {
-        say(cause instanceof Error ? cause.message : "The key did not open this NFT. Nothing is shown.");
+        say(openFailure(cause, typed));
       }
       return;
     }
@@ -479,15 +488,19 @@ export function MarketplacePage() {
       const body = (await sent.json()) as { ok?: boolean; detail?: string; wrap?: Wrap };
       if (!body.ok || !body.wrap) {
         if (item.localWrap && item.possessor !== "escrow") {
-          show(item.localWrap);
+          try {
+            show(item.localWrap);
+          } catch (cause) {
+            say(openFailure(cause, typed));
+          }
           return;
         }
-        say(body.detail || "The reading stayed sealed.");
+        say(body.detail || "This browser does not have the sealed file. The server does not keep it. Restore is only on the computer that sealed it.");
         return;
       }
       show(body.wrap);
     } catch (cause) {
-      say(cause instanceof Error ? cause.message : "The key did not open this NFT. Nothing is shown.");
+      say(openFailure(cause, typed));
     } finally {
       setBusy(false);
     }
@@ -511,14 +524,18 @@ export function MarketplacePage() {
     const finish = (wrap: Wrap) => {
       const links = linkPair(item, wrap, desk, stored);
       setFileLinks((current) => ({ ...current, [item.object_id]: links }));
-      say(`Two files are ready below. ${links.zipName} is ${links.zipSize} bytes. ${links.csvName} is ${links.csvSize} bytes. Click both links. The CSV holds the opening key.`);
+      say(`Two files are ready. ${links.zipName} is the document in a zip. ${links.csvName} has desktop-password for Windows and the 32 words for this page. Click both.`);
     };
     setBusy(true);
     try {
-      if (item.localOnly && item.localWrap) {
+    if (item.localWrap) {
+      try {
         finish(item.localWrap);
-        return;
+      } catch (cause) {
+        say(cause instanceof Error ? cause.message : "Download failed.");
       }
+      return;
+    }
       const sig = signDesk(openMessage(item.object_id, desk.deskId), desk.dsaSk);
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
@@ -544,7 +561,14 @@ export function MarketplacePage() {
   }
 
   async function trade(item: Item, price: 1 | 2 | 3) {
-    if (!desk) return;
+    const say = (text: string) => {
+      setCardNote((current) => ({ ...current, [item.object_id]: text }));
+      setNote(text);
+    };
+    if (!desk) {
+      say("Connect the wallet on this page, then list.");
+      return;
+    }
     setBusy(true);
     try {
       const sig = signDesk(listMessage(item.object_id, desk.deskId, price), desk.dsaSk);
@@ -561,13 +585,14 @@ export function MarketplacePage() {
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string };
       if (!body.ok) {
-        setNote(body.detail || "The listing did not send.");
+        say(body.detail || "The listing did not send.");
         return;
       }
-      setNote(body.detail || "Listed. The server does not hold a key.");
+      setItems((current) => current.map((row) => row.object_id === item.object_id ? { ...row, price_tnight: price, possession: "listed" } : row));
+      say(`Listed for ${price} tNIGHT. Open the Market tab. You still hold it until someone buys.`);
       await load();
     } catch (cause) {
-      setNote(cause instanceof Error ? cause.message : "The listing did not send.");
+      say(cause instanceof Error ? cause.message : "The listing did not send.");
     } finally {
       setBusy(false);
     }
@@ -629,35 +654,46 @@ export function MarketplacePage() {
   }
 
   const mineOf = (item: Item) => Boolean(wallet && desk && (item.holder === wallet || item.possessor === desk.deskId || item.buyer_wallet === wallet || item.buyer_desk === desk.deskId || item.localOnly));
-  const localRows = wallet
-    ? (holdsFor(wallet) as Array<Record<string, string>>)
-        .filter((row) => row?.objectId && row.kemCiphertextHex && !items.some((item) => item.object_id === row.objectId))
-        .map((row) => ({
-          object_id: row.objectId,
-          owner: wallet,
-          issuer: wallet,
-          holder: wallet,
-          possessor: row.deskId || desk?.deskId || "",
-          title: row.title || "Dataset NFT",
-          kind: "NFT",
-          supply: 1,
-          bytes: 0,
-          commitment: row.plaintextSha384 || "",
-          manifest_tx: row.payTx || "",
-          manifest_url: row.payTx ? `https://preview.midnightexplorer.com/tx/${row.payTx}` : "",
-          price_tnight: null,
-          localWrap: {
-            kemCiphertextHex: row.kemCiphertextHex,
-            aesNonceHex: row.aesNonceHex,
-            aesCiphertextHex: row.aesCiphertextHex,
-            plaintextSha384: row.plaintextSha384,
-          },
-          localOnly: true,
-        }))
-    : [];
-  const merged = [...localRows, ...items];
+  const holdRows = wallet ? (holdsFor(wallet) as Array<Record<string, string>>) : [];
+  const holdById = new Map(holdRows.filter((row) => row?.objectId && row.kemCiphertextHex).map((row) => [row.objectId, row]));
+  const wrapOf = (row: Record<string, string>) => ({
+    kemCiphertextHex: row.kemCiphertextHex,
+    aesNonceHex: row.aesNonceHex,
+    aesCiphertextHex: row.aesCiphertextHex,
+    plaintextSha384: row.plaintextSha384,
+  });
+  const localRows = holdRows
+    .filter((row) => row?.objectId && row.kemCiphertextHex && !items.some((item) => item.object_id === row.objectId))
+    .map((row) => ({
+      object_id: row.objectId,
+      owner: wallet,
+      issuer: wallet,
+      holder: wallet,
+      possessor: row.deskId || desk?.deskId || "",
+      title: row.title || "Dataset NFT",
+      kind: "NFT",
+      supply: 1,
+      bytes: 0,
+      commitment: row.plaintextSha384 || "",
+      manifest_tx: row.payTx || "",
+      manifest_url: row.payTx ? `https://www.midnightexplorer.com/preview/tx/${row.payTx}` : "",
+      price_tnight: null,
+      localWrap: wrapOf(row),
+      localOnly: true,
+    } as Item));
+  const merged = [
+    ...localRows,
+    ...items.map((item) => {
+      const row = holdById.get(item.object_id);
+      return row ? { ...item, localWrap: wrapOf(row) } : item;
+    }),
+  ];
+  const askPrice = (value: unknown) => {
+    const price = Number(value);
+    return price === 1 || price === 2 || price === 3 ? price : null;
+  };
   const held = merged.filter(mineOf);
-  const listed = merged.filter((item) => item.possession === "listed" && !mineOf(item));
+  const listed = merged.filter((item) => item.possession === "listed" || askPrice(item.price_tnight) !== null);
   const visible = tab === "portfolio" ? held : listed;
 
   return (
@@ -671,7 +707,7 @@ export function MarketplacePage() {
           <li>Mint from the dataset page. The wallet signs a shielded transfer. The file stays on this device. The server stores the hash and the receipt, not the file.</li>
           <li>Connect a Midnight Preview wallet. That address is the profile. The opening key stays on this device.</li>
           <li>Buy a listing. The wallet signs a shielded receipt and it stays locked. The seller delivers a seal. Your browser checks the hash. A match settles the sale. A mismatch cancels the lock.</li>
-          <li>Open Portfolio. Press Prepare both files. The zip asks for the desktop password. The report inside stays under ML-KEM-768 until the opening key from the CSV is used.</li>
+          <li>Open Portfolio. Paste this file's 32 words, or choose its key CSV, then press View. An empty box does not open it. Prepare both files downloads a zip and a CSV. The zip password is the desktop-password line. The 32 words are not that password.</li>
           <li>List a price from the card. When a buyer has locked a receipt, press Deliver. You are not paid before their check.</li>
         </ol>
         <p className="mt-3 text-mist">
@@ -743,9 +779,9 @@ export function MarketplacePage() {
           </p>
         ) : null}
         {visible.map((item) => {
-          const ask = item.price_tnight === 1 || item.price_tnight === 2 || item.price_tnight === 3 ? item.price_tnight : null;
+          const ask = askPrice(item.price_tnight);
           const mine = mineOf(item);
-          const listedItem = item.possessor === "escrow" || item.possession === "escrow";
+          const listedItem = item.possession === "listed" || ask !== null || item.possessor === "escrow" || item.possession === "escrow";
           const issuer = item.issuer || item.owner;
           const reading = readings[item.object_id];
           const pay = lastPay[item.object_id] || item.pay_tx || "";
@@ -787,10 +823,10 @@ export function MarketplacePage() {
                   {reading ? <pre className="overflow-x-auto border border-line p-3 font-mono text-xs whitespace-pre-wrap">{visibleReading(reading)}</pre> : null}
                   {mine ? (
                     <>
-                      <p className="text-xs text-mist">On this browser, press View. No paste. On another computer, choose the key CSV. Do not copy the key from a spreadsheet. A spreadsheet cuts it, and the box then looks short.</p>
+                      <p className="text-xs text-mist">Paste the 32 words from this file's paper, or choose its key CSV. Words from another NFT do not open this one. An empty box does not open it.</p>
                       <label className="text-xs text-mist">
-                        Key CSV, the whole CSV text, the 32 passphrase words, or the opening-key line
-                        <textarea className="mt-1 h-28 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value)} placeholder="Leave empty on this browser" />
+                        32 words, the key CSV text, or the opening-key line
+                        <textarea className="mt-1 h-28 w-full border border-line bg-transparent p-2 font-mono text-xs" value={paperKey} onChange={(event) => setPaperKey(event.target.value)} placeholder="32 words from this file, in order" />
                       </label>
                       <label className="text-xs text-mist">
                         Choose the key CSV
@@ -822,7 +858,7 @@ export function MarketplacePage() {
                           </a>
                         </>
                       ) : null}
-                      <p className="text-xs text-mist">A normal unzip does not show the document. View, or choose the key CSV, then Save the file. The zip stays sealed.</p>
+                      <p className="text-xs text-mist">Download 1 is a zip. Windows asks for a password. Type the desktop-password line from the CSV. The file inside is the document. The 32 words are not that password.</p>
                       <p className="text-xs text-mist">List a price. The seal stays on this browser. The server does not get a key.</p>
                       {item.buyer_kem && item.possession === "locked" && item.possessor === desk?.deskId ? (
                         <button type="button" className="min-h-11 w-full rounded-md bg-[#e85d04] px-3 py-2 font-mono text-xs text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void release(item)}>
