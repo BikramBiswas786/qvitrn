@@ -6,7 +6,7 @@ import { classifyWallets, connectionDecision, explainConnectError, within } from
 import { ciphertextSha384, generateDeskKeys, holdMessage, sealTo, signDesk, signPqWrap } from "@/lib/midnight/dataset-seal.mjs";
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { fileKeyCsv, keyFromPaper, paperWords, restoreFileKeyCsv, saveFileKey } from "@/lib/midnight/qzip.mjs";
-import { findFreshReceipt, startShieldedTransfer, finishShieldedTransfer, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
+import { findFreshReceipt, startReceiptTransfer, finishShieldedTransfer, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -134,6 +134,7 @@ export function DataNftPage() {
   const [kind, setKind] = useState<"NFT" | "SFT">("NFT");
   const [supply, setSupply] = useState(2);
   const [busy, setBusy] = useState(false);
+  const [waitLabel, setWaitLabel] = useState("");
   const [ack, setAck] = useState(false);
   const [hints, setHints] = useState<string[]>([]);
   const [note, setNote] = useState("Connect Lace or 1AM on Midnight Preview, then add a file.");
@@ -371,24 +372,29 @@ export function DataNftPage() {
       setNote("That file is a key CSV, not the document. Choose the original file. The key CSV only opens an NFT that already exists.");
       return;
     }
-    if (!session.shielded.startsWith("mn_shield-addr")) {
-      setNote("Connect the wallet again. Lace did not give a shielded address, so this page cannot open the approval. Nothing was submitted.");
-      return;
-    }
     if (pending) {
       clearPending();
       setPending(null);
     }
     setBusy(true);
+    setWaitLabel("Waiting for Lace…");
     setReceipt(null);
-    setNote("Approve the shielded transfer in Lace or 1AM. The window opens with this click.");
-    const payment = startShieldedTransfer(session.api, session.shielded, session.shieldedType);
+    setNote("Approve the 1 tNIGHT send to yourself in Lace or 1AM. The window opens with this click. Do not approve a second one.");
+    const payment = within(
+      startReceiptTransfer(session.api, address),
+      90_000,
+      "Lace did not return the transfer in 90 seconds. Open Lace activity. If there is no new Send to Self, nothing was submitted. Press Seal once more and approve once. If a new Send to Self is there, do not approve again. Press Find the receipt.",
+    );
     payment.catch(() => {});
     const seenBefore = readRecentTxs(address).then((recent) => (recent?.txs || []).map((row) => String(row.hash || "")).filter(Boolean)).catch(() => [] as string[]);
+    const plainPromise = file.arrayBuffer();
+    const timer = window.setTimeout(() => {
+      setNote("If you already approved, Lace is still finishing that send. Stay on this page. Do not press the button again.");
+    }, 12_000);
     try {
-      const plain = new Uint8Array(await file.arrayBuffer());
-      if (plain.length < 1) throw new Error("The file is empty.");
-      if (plain.length > MAX_BYTES) throw new Error(`This mint seals up to ${MAX_BYTES} bytes. This file is ${plain.length} bytes. It was not sent.`);
+      const plain = new Uint8Array(await plainPromise);
+      if (plain.length < 1) throw new Error("The file is empty. If a wallet window is open, reject it.");
+      if (plain.length > MAX_BYTES) throw new Error(`This mint seals up to ${MAX_BYTES} bytes. This file is ${plain.length} bytes. If a wallet window is open, reject it.`);
       const head = new TextDecoder().decode(plain.slice(0, 800));
       if (head.includes("opening-key,") || head.startsWith("field,value")) {
         setNote("That file is a key CSV, not the document. If a wallet window is open, reject it.");
@@ -397,9 +403,20 @@ export function DataNftPage() {
       const found = sensitiveHints(plain);
       setHints(found);
       if (found.length > 0 && !ack) {
-        setNote(`This file looks like it contains ${found.join(" and ")}. Nothing was uploaded. Tick the box to seal it anyway. If a wallet window is open, reject it.`);
+        setNote(`This file looks like it contains ${found.join(" and ")}. Tick the box, then press Seal again. If a wallet window is open, reject it.`);
         return;
       }
+      const made = await payment;
+      window.clearTimeout(timer);
+      setWaitLabel("Submitting…");
+      setNote("Lace returned the transfer. Submitting it now.");
+      const paid = await finishShieldedTransfer(session.api, made);
+      if (!paid.ok) {
+        setNote(paid.detail || "The wallet did not submit the transfer. Nothing was stored.");
+        return;
+      }
+      setWaitLabel("Sealing the file…");
+      setNote("The transfer was submitted. Sealing the file in this browser.");
       const existing = loadDesk(address);
       const desk = existing || { name: walletName || "Preview", ...generateDeskKeys() };
       saveDesk(address, desk);
@@ -414,12 +431,6 @@ export function DataNftPage() {
       setBackup(fileKeyCsv({ fileName: file.name, objectId, passphrase, kemSk: openingKey }));
       const supplyN = kind === "SFT" ? supply : 1;
       const titleShown = title || file.name;
-      const made = await payment;
-      const paid = await finishShieldedTransfer(session.api, made);
-      if (!paid.ok) {
-        setNote(paid.detail || "The wallet did not submit a shielded transfer. Nothing was stored.");
-        return;
-      }
       let payTx = paid.txHash;
       const seen = new Set(await seenBefore);
       if (!payTx) {
@@ -476,8 +487,11 @@ export function DataNftPage() {
       };
       await recordHeld(payTx, row);
     } catch (cause) {
+      window.clearTimeout(timer);
       setNote(cause instanceof Error ? cause.message : "The mint stopped.");
     } finally {
+      window.clearTimeout(timer);
+      setWaitLabel("");
       setBusy(false);
     }
   }
@@ -487,7 +501,7 @@ export function DataNftPage() {
       <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Person 1 · Midnight Preview · not mainnet</p>
       <h1 className="font-serif text-4xl leading-tight">Sealed dataset desk</h1>
       <p className="text-base leading-relaxed text-foam">
-        This browser seals the file with ML-KEM-768 and AES-256-GCM. The wallet signs a shielded transfer back to your own shielded address. That hash is the receipt. It does not contain the file or the opening key. The ciphertext stays in this browser. The server receives the document hash and refuses the file and the key.
+        This browser seals the file with ML-KEM-768 and AES-256-GCM. The wallet sends 1 tNIGHT back to your own address. That hash is the receipt. It does not contain the file or the opening key. The ciphertext stays in this browser. The server receives the document hash and refuses the file and the key.
       </p>
       <p className="text-sm text-mist">
         <Link className="text-[#ffb072] underline" to="/midnight/dataset-guide">Full guide, from wallet to sealed file</Link>
@@ -495,7 +509,7 @@ export function DataNftPage() {
       <ol className="list-decimal space-y-1 pl-5 text-sm text-mist">
         <li>Connect Lace or 1AM on Midnight Preview. The address is the owner.</li>
         <li>Add a file up to 60 KB. A local scan looks for identity-number shapes. The file is not sent to an AI and is not rendered as a document.</li>
-        <li>Press seal. Approve the shielded transfer in Lace or 1AM. Proof generator must be Run in this app (WASM). The hash is the receipt. The file is not inside it.</li>
+        <li>Press seal. Approve the 1 tNIGHT send to yourself in Lace or 1AM. That hash is the receipt. The file is not inside it. Do not approve a second time while this page says waiting.</li>
         <li>Download the key CSV before you leave. It holds the 32-word passphrase and the opening key. Twelve words are refused. The server never receives it.</li>
         <li>The receipt box has Download on-chain record. That file is the hash, owner, and object id. It does not contain the opening key or the document.</li>
         <li>A listing does not give the server a key. When a buyer pays, this browser seals a new copy to the buyer. Your old key then stops being the one they use.</li>
@@ -526,7 +540,7 @@ export function DataNftPage() {
           </label>
         ) : null}
         <button type="button" className="mt-4 min-h-11 rounded-md bg-[#e85d04] px-4 py-2 font-mono text-sm text-[#1a0d09] disabled:opacity-40" disabled={busy} onClick={() => void mint()}>
-          {busy ? "Waiting for the wallet…" : pending && !file ? "Find the receipt" : "Seal and sign a shielded receipt"}
+          {busy ? (waitLabel || "Waiting for Lace…") : pending && !file ? "Find the receipt" : "Seal and pay 1 tNIGHT"}
         </button>
         {pending ? (
           <button type="button" className="mt-2 min-h-11 rounded-md border border-line px-3 py-2 font-mono text-xs text-mist" onClick={() => { clearPending(); setPending(null); setNote("The unfinished seal was cleared. Choose the document, not a key CSV, then seal again."); }}>

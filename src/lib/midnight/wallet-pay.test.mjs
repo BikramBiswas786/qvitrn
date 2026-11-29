@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { freshestHash, payFromWallet, signShieldedDownload } from "./wallet-pay.mjs";
+import { freshestHash, payFromWallet, signShieldedDownload, startReceiptTransfer } from "./wallet-pay.mjs";
 
 const PAYER = "mn_addr_preview1payer";
 const OTHER = "mn_addr_preview1other";
@@ -117,6 +117,24 @@ test("a Wallet.Proving refusal is not described as a dust or sync problem", asyn
   assert.equal(result.submitted, false);
   assert.match(result.detail, /Run in this app \(WASM\)/);
   assert.doesNotMatch(result.detail, /zero-dust|refilling|reset the Midnight account sync/);
+});
+
+test("a mint receipt is an unshielded 1 tNIGHT send to the same address", async () => {
+  let output;
+  const made = await startReceiptTransfer(
+    {
+      makeTransfer: async (outputs, options) => {
+        output = { outputs, options };
+        return { tx: "receipt-tx" };
+      },
+    },
+    PAYER,
+  );
+  assert.equal(made.tx, "receipt-tx");
+  assert.equal(output.outputs[0].kind, "unshielded");
+  assert.equal(output.outputs[0].value, 1_000_000n);
+  assert.equal(output.outputs[0].recipient, PAYER);
+  assert.equal(output.options.payFees, true);
 });
 
 test("a download signature is a shielded transfer to the wallet's own shielded address", async () => {
