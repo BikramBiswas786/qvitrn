@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { generateDeskKeys } from "./dataset-seal.mjs";
-import { buildQzip, desktopPassword, fileKeyCsv, fileNameFromReading, keyFromPaper, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, paperWords, readOpeningCsv, readOpeningKey, readStoredZip, restoreFileKeyCsv, verifyAttachedPq, walletPassphrase } from "./qzip.mjs";
+import { buildQzip, desktopPassword, fileKeyCsv, fileNameFromReading, keyFromPaper, openingKeyCsv, openingKeyFile, openQuantumZip, originalFile, paperWords, readOpeningCsv, readOpeningKey, readStoredZip, restoreFileKeyCsv, walletPassphrase } from "./qzip.mjs";
 
 const objectId = "e".repeat(32);
 
@@ -94,21 +94,18 @@ test("32 paper words recreate the opening key and the CSV is optional", () => {
   assert.throws(() => keyFromPaper(paper.words.slice(0, 31).join(" ")));
 });
 
-test("the desktop file hides the report under ML-KEM and signs it with ML-DSA", () => {
+test("the desktop password is what Windows types, and the file inside is the document", () => {
   const keys = ml_kem768.keygen();
   const plain = new TextEncoder().encode("# Report\n\nReadable line.\n");
   const built = buildQzip({ fileName: "Q-VITRN-Midnight-Progress-2026-11-19.md", objectId, deskId: "desk_test", plainBytes: plain, publicKey: keys.publicKey, password: keys.secretKey });
+  assert.equal(built.desktopPassword, desktopPassword(keys.secretKey));
+  assert.equal(built.desktopPassword.length, 64);
+  assert.equal(new TextDecoder().decode(built.bytes).includes("Readable line"), false);
   const entries = readStoredZip(built.bytes, keys.secretKey);
-  assert.deepEqual([...entries.keys()], ["Q-VITRN-Midnight-Progress-2026-11-19.md"]);
-  const file = entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md");
-  const text = new TextDecoder().decode(file);
-  assert.equal(text.includes("Readable line"), false);
-  assert.equal(text.includes("ML-KEM-768+AES-256-GCM"), true);
-  assert.equal(text.includes("ML-DSA-65"), true);
-  assert.equal(verifyAttachedPq(file), true);
-  const changed = new Uint8Array(file);
-  changed[changed.length - 20] ^= 1;
-  assert.equal(verifyAttachedPq(changed), false);
+  assert.equal(new TextDecoder().decode(entries.get("Q-VITRN-Midnight-Progress-2026-11-19.md")), "# Report\n\nReadable line.\n");
+  const byPassword = readStoredZip(built.bytes, built.desktopPassword);
+  assert.equal(new TextDecoder().decode(byPassword.get("Q-VITRN-Midnight-Progress-2026-11-19.md")), "# Report\n\nReadable line.\n");
+  assert.throws(() => readStoredZip(built.bytes, ml_kem768.keygen().secretKey));
   const opened = openQuantumZip(built.bytes, keys.secretKey);
   assert.equal(new TextDecoder().decode(opened.bytes), "# Report\n\nReadable line.\n");
   assert.throws(() => openQuantumZip(built.bytes, ml_kem768.keygen().secretKey));
