@@ -142,6 +142,8 @@ export function DataNftPage() {
   const [backup, setBackup] = useState("");
   const [paperObject, setPaperObject] = useState("");
   const [paperPhrase, setPaperPhrase] = useState("");
+  const [restoreNote, setRestoreNote] = useState("");
+  const [csvNote, setCsvNote] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
 
   useEffect(() => {
@@ -573,11 +575,11 @@ export function DataNftPage() {
             <div className="border border-line p-3">
               <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Write these 32 words on paper</p>
               <p className="mt-2 text-sm text-mist">These words are the opening key. They are not uploaded. Write them by hand, then you may delete the CSV. The internet never receives them. Anyone who reads the paper can open the file.</p>
-              <ol className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs sm:grid-cols-4">
                 {backup.split("\n").find((line) => line.startsWith("passphrase,"))?.slice("passphrase,".length).trim().split(" ").map((word, index) => (
-                  <li key={`${index}-${word}`}>{index + 1}. {word}</li>
+                  <p key={`${index}-${word}`}>{index + 1}. {word}</p>
                 ))}
-              </ol>
+              </div>
               <a className="mt-3 inline-block min-h-11 rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072] underline" href={URL.createObjectURL(new Blob([backup], { type: "text/csv;charset=utf-8" }))} download={`${String(receipt.objectId || "file")}-key.csv`}>
                 Optional CSV. Delete it after the paper copy is written.
               </a>
@@ -587,37 +589,45 @@ export function DataNftPage() {
       ) : null}
       <section className="border border-line p-4">
         <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Restore from paper</p>
-        <p className="mt-2 text-sm text-mist">Two fields. Nothing is uploaded.</p>
-        <p className="mt-2 text-sm text-mist">Object id: the objectId line in the downloaded JSON. It is 32 hex characters. It is not the transaction hash and not the owner address.</p>
-        <p className="mt-1 text-sm text-mist">32 words: the passphrase line in the key CSV, in order. Not the opening-key line. Not desktop-password.</p>
-        <input className="mt-3 w-full border border-line bg-[#0d1513] px-3 py-2 font-mono text-xs text-foam" placeholder="Object id from the JSON objectId line" value={paperObject} onChange={(event) => setPaperObject(event.target.value.trim())} />
-        <textarea className="mt-2 h-24 w-full border border-line bg-[#0d1513] p-2 font-mono text-xs text-foam" placeholder="32 words from the passphrase line" value={paperPhrase} onChange={(event) => setPaperPhrase(event.target.value)} />
+        <p className="mt-2 text-sm text-mist">Paste the object id and the 32 words. Nothing is uploaded. This saves the key on this browser so the marketplace can open the file.</p>
+        <input className="mt-3 w-full border border-line bg-[#0d1513] px-3 py-2 font-mono text-xs text-foam" placeholder="Object id, 32 hex characters" value={paperObject} onChange={(event) => setPaperObject(event.target.value.trim())} />
+        <textarea className="mt-2 h-24 w-full border border-line bg-[#0d1513] p-2 font-mono text-xs text-foam" placeholder="32 words, in order" value={paperPhrase} onChange={(event) => setPaperPhrase(event.target.value)} />
+        <p className="mt-1 font-mono text-xs text-mist">{paperPhrase.trim() ? `${paperPhrase.trim().split(/\s+/).length} words` : "0 words"}</p>
         <button type="button" className="mt-2 min-h-11 rounded-md border border-[#e85d04] px-3 py-2 font-mono text-xs text-[#ffb072]" onClick={() => {
           try {
-            const restored = keyFromPaper(paperPhrase);
-            if (!/^[0-9a-f]{32}$/.test(paperObject)) throw new Error("The object id is 32 hex characters. It is on the on-chain record, not on the paper.");
-            saveFileKey(paperObject, { kemSk: restored.kemSk, passphrase: restored.words, fileName: "" });
-            setNote("Restored from paper. The opening key is on this device only. It was not uploaded.");
+            const objectId = paperObject.trim().toLowerCase();
+            if (!/^[0-9a-f]{32}$/.test(objectId)) throw new Error("The object id is 32 hex characters. It is the objectId line in the on-chain JSON, not the transaction hash.");
+            const restored = keyFromPaper(paperPhrase.toLowerCase());
+            saveFileKey(objectId, { kemSk: restored.kemSk, passphrase: restored.words, fileName: "" });
+            setPaperObject(objectId);
+            setRestoreNote(`Key saved for ${objectId}. Open the marketplace Portfolio on this browser to read the file. Nothing was uploaded.`);
           } catch (cause) {
-            setNote(cause instanceof Error ? cause.message : "Those words did not restore a key.");
+            setRestoreNote(cause instanceof Error ? cause.message : "Those words did not restore a key.");
           }
         }}>Restore from paper</button>
+        {restoreNote ? <p className="mt-2 text-sm text-[#ffb072]" data-testid="restore-note">{restoreNote} {restoreNote.startsWith("Key saved") ? <Link className="underline" to="/midnight/marketplace">Open marketplace</Link> : null}</p> : null}
       </section>
       <section className="border border-line p-4">
         <p className="font-mono text-[11px] tracking-widest text-copper uppercase">Restore a key CSV</p>
-        <p className="mt-2 text-sm text-mist">Or choose the key CSV. Do not copy the key out of a spreadsheet. A spreadsheet cuts it, and the page then says the key is short. The file stays on this device.</p>
+        <p className="mt-2 text-sm text-mist">Choose the file named ending in -key.csv. Not the document. Not a spreadsheet copy.</p>
         <input className="mt-3 block text-sm text-foam" type="file" accept=".csv,text/csv" onChange={(event) => {
           const picked = event.target.files?.[0];
+          event.target.value = "";
           if (!picked) return;
+          if (!/\.csv$/i.test(picked.name)) {
+            setCsvNote(`That is ${picked.name}, not the key CSV. Choose the file ending in -key.csv, or paste the 32 words above.`);
+            return;
+          }
           void picked.text().then((raw) => {
             try {
               const row = restoreFileKeyCsv(raw);
-              setNote(`Restored the opening key for ${row.fileName || "this file"}. It is stored only in this browser.`);
+              setCsvNote(`Key saved for ${row.fileName || "this file"}. Open the marketplace Portfolio on this browser. Nothing was uploaded.`);
             } catch (cause) {
-              setNote(cause instanceof Error ? cause.message : "That CSV could not be restored.");
+              setCsvNote(cause instanceof Error ? cause.message : "That CSV could not be restored.");
             }
           });
         }} />
+        {csvNote ? <p className="mt-2 text-sm text-[#ffb072]" data-testid="csv-note">{csvNote} {csvNote.startsWith("Key saved") ? <Link className="underline" to="/midnight/marketplace">Open marketplace</Link> : null}</p> : null}
       </section>
       <p className="text-sm text-mist">
         After the wallet returns a hash, open the <Link className="text-[#ffb072] underline" to="/midnight/marketplace">marketplace</Link> Portfolio on this browser. Read, download, or list from that card. Another wallet cannot open it.
