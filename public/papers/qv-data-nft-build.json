@@ -26,5 +26,5 @@
     "mintShieldedColor": "abd2cc9c1caea780cae152f0f5297acb30d58acbe97e5cbe62b3e9645f71615f",
     "transfer": "25dce3af12363e22c519c8265ce27e4701dd5bbc7fc9eade32075a31e11f24fd"
   },
-  "note": "Compiled locally with compact 0.36.1 including proving keys. Not deployed. No Preview address. The proof server was not started. File bytes and the 32-word phrase are not circuit inputs."
+  "note": "Compiled locally with compact 0.36.1 including proving keys. Not deployed on Midnight. No Preview address. Fresh Git branch data-nft-preview is for a Vercel preview only. File bytes and the 32-word phrase are not circuit inputs."
 }
