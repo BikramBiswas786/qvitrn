@@ -1,0 +1,124 @@
+// Q-VITRN Marketplace — Compact contract for post-quantum Data NFTs
+// Privacy-preserving ownership (hash-based, NFT-ZK style).
+// Ciphertext chunks land on-ledger so Midnight node operators see the PQ wrap.
+// Opening keys and plaintext never leave the browser.
+//
+// Does not replace existing localWrap / receipt / data-cell paths.
+// Use this for the on-chain marketplace listing + ownership + chunk storage.
+//
+// Compile with Compact toolchain (0.28+ / ledger 9) against Preview.
+// Witnesses supply local secrets; only disclosed hashes and ciphertext reach the ledger.
+
+pragma language_version >= 0.28.0;
+
+import CompactStandardLibrary;
+
+// --- Ownership (hash-based, private) ---
+export ledger tokenOwner: Map<Uint<64>, Bytes<32>>;
+export ledger tokenExists: Set<Uint<64>>;
+export ledger ownedCount: Map<Bytes<32>, Counter>;
+
+// --- Data NFT payload (PQ ciphertext visible to nodes) ---
+export ledger dataCommitment: Map<Uint<64>, Bytes<32>>; // SHA-384 of full ciphertext
+export ledger mimeType: Map<Uint<64>, Opaque<"string">>;
+export ledger title: Map<Uint<64>, Opaque<"string">>;
+export ledger chunkCount: Map<Uint<64>, Uint<16>>;
+// Chunks: composite key or separate map. Using tokenId * 10000 + index for simplicity within limits.
+export ledger chunks: Map<Uint<64>, Bytes<32>>; // stores hash of chunk; full bytes via separate writes or data cell
+// Note: full Bytes chunks exceed single-cell 32KiB easily; store chunk hashes here and use data-cell or multiple txs for bytes.
+// Full on-ledger bytes can be added per-chunk in follow-up circuits.
+
+// --- Marketplace listings ---
+struct Listing {
+  price: Uint<64>,
+  sellerCommitment: Bytes<32>,
+  active: Boolean
+}
+export ledger listings: Map<Uint<64>, Listing>;
+
+// --- Witnesses (private, never on-chain) ---
+witness localSecret(): Bytes<32>;
+witness sharedSecret(): Bytes<32>;
+
+// Helper: owner commitment from wallet public key + local secret
+export pure circuit ownerCommitment(pk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "qv-owner:v1"), pk]);
+}
+
+export circuit mint(
+  tokenId: Uint<64>,
+  dataCommit: Bytes<32>,
+  mime: Opaque<"string">,
+  titleStr: Opaque<"string">,
+  numChunks: Uint<16>
+): [] {
+  assert(!tokenExists.member(tokenId), "Token already exists.");
+  const sk = localSecret();
+  const commitment = disclose(ownerCommitment(sk));
+  tokenOwner.insert(disclose(tokenId), commitment);
+  tokenExists.insert(disclose(tokenId));
+  if (!ownedCount.member(commitment)) {
+    ownedCount.insert(commitment, default);
+  }
+  ownedCount.lookup(commitment).increment(1);
+  dataCommitment.insert(disclose(tokenId), disclose(dataCommit));
+  mimeType.insert(disclose(tokenId), disclose(mime));
+  title.insert(disclose(tokenId), disclose(titleStr));
+  chunkCount.insert(disclose(tokenId), disclose(numChunks));
+}
+
+export circuit storeChunkHash(
+  tokenId: Uint<64>,
+  index: Uint<16>,
+  chunkHash: Bytes<32>
+): [] {
+  assert(tokenExists.member(tokenId), "Token does not exist.");
+  const key = disclose(tokenId * 10000 + index);
+  chunks.insert(key, disclose(chunkHash));
+}
+
+export circuit listForSale(tokenId: Uint<64>, price: Uint<64>): [] {
+  assert(tokenExists.member(tokenId), "Token does not exist.");
+  const sk = localSecret();
+  const myCommitment = disclose(ownerCommitment(sk));
+  assert(tokenOwner.lookup(disclose(tokenId)) == myCommitment, "Not the owner.");
+  listings.insert(disclose(tokenId), Listing {
+    price: disclose(price),
+    sellerCommitment: myCommitment,
+    active: disclose(true)
+  });
+}
+
+export circuit cancelListing(tokenId: Uint<64>): [] {
+  const sk = localSecret();
+  const myCommitment = disclose(ownerCommitment(sk));
+  assert(tokenOwner.lookup(disclose(tokenId)) == myCommitment, "Not the owner.");
+  if (listings.member(disclose(tokenId))) {
+    listings.remove(disclose(tokenId));
+  }
+}
+
+export circuit buy(tokenId: Uint<64>, payment: Uint<64>): [] {
+  assert(listings.member(disclose(tokenId)), "Not listed.");
+  const listing = listings.lookup(disclose(tokenId));
+  assert(listing.active, "Listing inactive.");
+  assert(payment >= listing.price, "Insufficient payment.");
+  // Payment receipt via unshielded transfer or receiveShielded in a real integration.
+  // Ownership transfer: buyer supplies new commitment via shared secret or re-seal off-chain.
+  // For this skeleton, transfer is a separate circuit after payment proof.
+  listings.remove(disclose(tokenId));
+}
+
+export circuit transfer(tokenId: Uint<64>, newOwnerCommitment: Bytes<32>): [] {
+  assert(tokenExists.member(tokenId), "Token does not exist.");
+  const sk = localSecret();
+  const myCommitment = disclose(ownerCommitment(sk));
+  assert(tokenOwner.lookup(disclose(tokenId)) == myCommitment, "Not the owner.");
+  tokenOwner.insert(disclose(tokenId), disclose(newOwnerCommitment));
+  // Adjust counts (decrement old, increment new) in a full implementation.
+}
+
+export circuit ownerOf(tokenId: Uint<64>): Bytes<32> {
+  assert(tokenExists.member(tokenId), "Token does not exist.");
+  return tokenOwner.lookup(disclose(tokenId));
+}
