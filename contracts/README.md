@@ -2,34 +2,35 @@
 
 Privacy-preserving Data NFT marketplace for Midnight Preview.
 
-- Ownership is hash-based (NFT-ZK style). Node operators see only commitments and PQ ciphertext hashes.
-- Opening keys and plaintext stay in the browser (existing `dataset-seal.mjs` + 32-word phrase).
-- Chunk planner already exists in `src/lib/midnight/data-nft-chunk.mjs` (32 KiB chunks).
-- This contract does **not** replace the current receipt, localWrap, or data-cell paths.
+## Storage modes (user-selectable at mint)
 
-## Compile (local)
+- **commitment**: dataCommitment only on ledger.
+- **hybrid**: dataCommitment + dataCellId (reuses existing data-cell anchor path).
+- **ledger-chunks**: chunk hashes + full chunk bytes on ledger (Bytes<32768> map, respects cell limits).
+
+Node operators see the PQ ciphertext (or its chunks/commitment). Opening keys and plaintext stay in the browser.
+
+## Compile
 
 ```bash
 compact compile contracts/marketplace.compact contracts/managed/marketplace
 ```
 
-Requires Compact toolchain matching Preview (ledger 9, language >= 0.28).
+## Full wiring
 
-## Deploy on Preview
+`src/lib/midnight/marketplace-onchain.mjs` exports `prepareMintPayload(fileBytes, title, mime, kemPk, mode)`.
 
-Use Lace (connect to Preview), Midnight.js `deployContract`, and the generated managed API.
-Store the contract address. Call circuits via the wallet (`submitTransaction` after balancing/proving).
+After compiling and deploying on Preview:
 
-## Integration
+1. Call `mint` with the prepared payload and chosen StorageMode.
+2. For ledger-chunks: call `storeChunkBytes` per chunk.
+3. For hybrid: post to existing data-cell anchor, then `setDataCell`.
+4. List / buy / transfer via the contract circuits. Wallet signs via Lace on Preview.
 
-`src/lib/midnight/marketplace-onchain.mjs` prepares the payload using the existing seal and chunk planner.
-After compilation, import the generated contract and call `mint`, `listForSale`, `buy`, `transfer`.
-
-Wallet connect/disconnect is already handled in `connector.mjs` (Preview only, API major 4, Lace preferred).
+Existing receipt, localWrap, and data-cell paths remain intact.
 
 ## Trust model
 
-- Vercel serves only static assets.
-- Secrets never leave the browser.
-- Midnight validators see PQ ciphertext commitments/chunks.
-- No Grok or other AI has access to keys.
+Vercel serves static assets only. Secrets never leave the browser. No AI or third party can access keys.
+
+Wallet connect/disconnect is handled by `connector.mjs` (Preview, Lace preferred).
