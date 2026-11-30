@@ -14,11 +14,12 @@ import {
   openMessage,
   openSeal,
   ownerReport,
+  possessMessage,
   releaseMessage,
   sealTo,
   signDesk,
 } from "@/lib/midnight/dataset-seal.mjs";
-import { buildQzip, desktopPassword, fileKeyFor, fileNameFromReading, keyFromPaper, openingKeyCsv, originalFile, readOpeningCsv } from "@/lib/midnight/qzip.mjs";
+import { buildQzip, desktopPassword, fileKeyCsv, fileKeyFor, fileNameFromReading, keyFromPaper, openingKeyCsv, originalFile, paperWords, readOpeningCsv, saveFileKey } from "@/lib/midnight/qzip.mjs";
 
 type Item = {
   object_id: string;
@@ -100,9 +101,19 @@ function readAddress(value: unknown) {
   return "";
 }
 
-function short(addr: string) {
-  if (!addr || addr.length < 16) return addr;
-  return `${addr.slice(0, 10)}…${addr.slice(-6)}`;
+function mediaOf(name: string, bytes: Uint8Array) {
+  const lower = name.toLowerCase();
+  const head = bytes;
+  if ((head[0] === 0xff && head[1] === 0xd8) || (head[0] === 0x89 && head[1] === 0x50) || (head[0] === 0x47 && head[1] === 0x49) || /\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(lower)) {
+    return { kind: "image" as const, mime: lower.endsWith(".png") ? "image/png" : lower.endsWith(".gif") ? "image/gif" : lower.endsWith(".webp") ? "image/webp" : "image/jpeg" };
+  }
+  if (/\.(mp4|webm|mov)$/i.test(lower) || (head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70)) {
+    return { kind: "video" as const, mime: lower.endsWith(".webm") ? "video/webm" : "video/mp4" };
+  }
+  if (/\.(mp3|wav|ogg|m4a)$/i.test(lower)) {
+    return { kind: "audio" as const, mime: lower.endsWith(".wav") ? "audio/wav" : lower.endsWith(".ogg") ? "audio/ogg" : "audio/mpeg" };
+  }
+  return { kind: "file" as const, mime: "application/octet-stream" };
 }
 
 function visibleReading(reading: string) {
@@ -570,18 +581,6 @@ export function MarketplacePage() {
     }
     setBusy(true);
     try {
-      const wrap = item.localWrap;
-      const payload = wrap
-        ? JSON.stringify({
-            schema: "qv-pq-nft-file@1",
-            alg: "ML-KEM-768+AES-256-GCM+ML-DSA-65+SLH-DSA-SHA2-128f",
-            objectId: item.object_id,
-            kemCiphertextHex: wrap.kemCiphertextHex,
-            aesNonceHex: wrap.aesNonceHex,
-            aesCiphertextHex: wrap.aesCiphertextHex,
-            plaintextSha384: wrap.plaintextSha384,
-          })
-        : "";
       const sent = await fetch("/api/midnight/data-nft", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -592,7 +591,6 @@ export function MarketplacePage() {
           title: item.title,
           commitment: item.commitment || item.plaintext_sha384 || "",
           price,
-          payload,
         }),
       });
       const body = (await sent.json()) as { ok?: boolean; detail?: string; tx?: string; url?: string };

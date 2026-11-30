@@ -7,6 +7,7 @@ import { ciphertextSha384, generateDeskKeys, holdMessage, sealTo, signDesk, sign
 import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { fileKeyCsv, keyFromPaper, paperWords, restoreFileKeyCsv, saveFileKey } from "@/lib/midnight/qzip.mjs";
 import { findFreshReceipt, startReceiptTransfer, finishShieldedTransfer, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
+import { MODES, planHold } from "@/lib/midnight/data-nft-mode.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -132,6 +133,8 @@ export function DataNftPage() {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<"NFT" | "SFT">("NFT");
+  const [storageMode, setStorageMode] = useState(0);
+  const [postCells, setPostCells] = useState(false);
   const [supply, setSupply] = useState(2);
   const [busy, setBusy] = useState(false);
   const [waitLabel, setWaitLabel] = useState("");
@@ -294,34 +297,48 @@ export function DataNftPage() {
         pqWrap: JSON.stringify(pq),
         payTx,
         plaintextSha384: pendingRow.sealed.plaintextSha384,
+        storageMode,
       }),
     });
     const body = (await sent.json()) as Record<string, unknown>;
     const pay = String(body.payTx || payTx);
-    const wrapPayload = JSON.stringify({
-      schema: "qv-data-nft-wrap@1",
-      objectId: pendingRow.objectId,
-      kemCiphertextHex: pendingRow.sealed.kemCiphertextHex,
-      aesNonceHex: pendingRow.sealed.aesNonceHex,
-      aesCiphertextHex: pendingRow.sealed.aesCiphertextHex,
-      plaintextSha384: pendingRow.sealed.plaintextSha384,
-    });
     let cellNote = "";
-    try {
-      const anchored = await fetch("/api/midnight/data-nft", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          op: "anchor",
-          objectId: pendingRow.objectId,
-          owner: address,
-          payload: wrapPayload,
-        }),
+    if (postCells && storageMode === 1) {
+      const wrapPayload = JSON.stringify({
+        schema: "qv-data-nft-wrap@1",
+        objectId: pendingRow.objectId,
+        kemCiphertextHex: pendingRow.sealed.kemCiphertextHex,
+        aesNonceHex: pendingRow.sealed.aesNonceHex,
+        aesCiphertextHex: pendingRow.sealed.aesCiphertextHex,
+        plaintextSha384: pendingRow.sealed.plaintextSha384,
       });
-      const cells = (await anchored.json()) as { ok?: boolean; detail?: string; cells?: string[] };
-      if (cells.ok) cellNote = ` ${cells.detail || `Ciphertext cells: ${(cells.cells || []).join(", ")}`}`;
-    } catch {
-      cellNote = " Ciphertext cells could not be posted. The receipt is still the chain record.";
+      try {
+        const anchored = await fetch("/api/midnight/data-nft", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            op: "anchor",
+            objectId: pendingRow.objectId,
+            owner: address,
+            payload: wrapPayload,
+          }),
+        });
+        const cells = (await anchored.json()) as { ok?: boolean; detail?: string; cells?: string[] };
+        if (cells.ok) cellNote = ` ${cells.detail || `Ciphertext cells: ${(cells.cells || []).join(", ")}`}`;
+      } catch {
+        cellNote = " Ciphertext cells could not be posted. The receipt is still the chain record.";
+      }
+    } else {
+      try {
+        const planned = planHold({
+          mode: storageMode,
+          plaintextSha384: pendingRow.sealed.plaintextSha384,
+          objectId: pendingRow.objectId,
+        });
+        cellNote = ` Mode ${planned.key}. Commitment ${planned.commitment}. No server cell.`;
+      } catch {
+        cellNote = " No server cell. The phrase stayed in this browser.";
+      }
     }
     const chain = {
       network: "Midnight Preview",
@@ -560,6 +577,20 @@ export function DataNftPage() {
           <label className="flex items-center gap-2"><input type="radio" checked={kind === "SFT"} onChange={() => setKind("SFT")} /> SFT · one seal, recorded supply</label>
           {kind === "SFT" ? <input className="w-24 border border-line bg-[#0d1513] px-2 py-1 text-foam" type="number" min={2} value={supply} onChange={(event) => setSupply(Number(event.target.value) || 2)} /> : null}
         </div>
+        <div className="mt-3 grid gap-2 text-sm">
+          {MODES.map((mode) => (
+            <label key={mode.id} className="flex items-start gap-2">
+              <input type="radio" name="storage-mode" checked={storageMode === mode.id} onChange={() => { setStorageMode(mode.id); if (mode.id !== 1) setPostCells(false); }} />
+              <span><span className="text-foam">{mode.label}.</span> <span className="text-mist">{mode.detail}</span></span>
+            </label>
+          ))}
+        </div>
+        {storageMode === 1 ? (
+          <label className="mt-3 flex items-start gap-2 text-sm text-[#ffb072]">
+            <input type="checkbox" checked={postCells} onChange={(event) => setPostCells(event.target.checked)} />
+            <span>Also post ciphertext cells through the desk wallet. This can wait. Leave it off to keep the file off the server.</span>
+          </label>
+        ) : null}
         {hints.length > 0 ? (
           <label className="mt-3 flex items-start gap-2 text-sm text-[#ffb072]">
             <input type="checkbox" checked={ack} onChange={(event) => setAck(event.target.checked)} />

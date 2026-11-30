@@ -244,6 +244,15 @@ async function listForSale(body: Record<string, unknown>) {
   }
   const { rememberMarket } = await import("@/lib/midnight/dataset-possession.server");
   rememberMarket(objectId, { holder: from, issuer: from, price });
+  if (body.anchor !== "server-cell") {
+    return json({
+      ok: true,
+      objectId,
+      price,
+      listed: true,
+      detail: `Listed for ${price} tNIGHT. No server cell was posted, so this request does not wait on the desk wallet. The file and the phrase stayed in the browser. A public or shielded color, once the Compact contract is deployed, is what Lace can list.`,
+    });
+  }
   let hashes: string[] = [];
   let chainDetail = "";
   try {
@@ -324,6 +333,15 @@ async function transfer(body: Record<string, unknown>) {
   }
   const { rememberMarket } = await import("@/lib/midnight/dataset-possession.server");
   rememberMarket(objectId, { holder: to, price: null, payTx: payTx || null });
+  if (body.anchor !== "server-cell") {
+    return json({
+      ok: true,
+      objectId,
+      from,
+      to,
+      detail: `Ownership index moved to ${to}. Receipt ${payTx || "not attached"}. No server cell was posted. The ciphertext did not move. The seller seals a new copy to the buyer in the browser. The old phrase stops opening that new copy.`,
+    });
+  }
   const { previewDeployDataCell } = await import("@/lib/midnight/preview-transfer.server");
   const payload = JSON.stringify({ schema: "qv-data-nft-transfer@1", objectId, from, to, price: ask || undefined, payTx: payTx || undefined });
   const deployed = await previewDeployDataCell(payload);
