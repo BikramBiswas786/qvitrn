@@ -2,13 +2,15 @@ pragma language_version 0.28.0;
 
 import CompactStandardLibrary;
 
-// Q-VITRN data-NFT ledger. Not a Midnight Improvement Proposal.
-// The file, the 32-word phrase, and every opening key stay off this contract.
-// Modes: 0 seal (commitment only), 1 hybrid (commitment + chunk root),
-// 2 public unshielded color (1 unit, wallet-visible), 3 shielded color (1 unit).
-// Owner authority is a hash of a browser secret. The secret is a witness.
-// Compiled target: Compact toolchain 0.36.1, language 0.28.0, ledger 9, Preview.
-// Not deployed by this source file.
+// Q-VITRN data-NFT application contract.
+// Uses Midnight's mintUnshieldedToken and mintShieldedToken.
+// Not an assigned Midnight Improvement Proposal number.
+// The plaintext file and the 32-word phrase are not circuit inputs.
+// Modes: 0 seal, 1 hybrid (cell id of PQ ciphertext), 2 public color, 3 shielded color.
+// buy() takes the listed price in tNIGHT (1 tNIGHT = 1_000_000 STAR) into this contract.
+// claim() pays that amount to the seller address stored at list time.
+// Compiled target: Compact 0.36.1, language 0.28.0, ledger 9, Preview.
+// This source is not deployed. There is no Preview address in the repository.
 
 export ledger nextId: Uint<64>;
 export ledger ownerCommit: Map<Uint<64>, Bytes<32>>;
@@ -20,6 +22,9 @@ export ledger generation: Map<Uint<64>, Uint<64>>;
 export ledger chunkRoot: Map<Uint<64>, Bytes<32>>;
 export ledger chunkCount: Map<Uint<64>, Uint<16>>;
 export ledger publicColor: Map<Uint<64>, Bytes<32>>;
+export ledger seller: Map<Uint<64>, UserAddress>;
+export ledger escrow: Map<Uint<64>, Boolean>;
+export ledger cellOf: Map<Uint<64>, Bytes<32>>;
 
 witness ownerSecret(): Bytes<32>;
 witness nextOwnerSecret(): Bytes<32>;
@@ -41,6 +46,11 @@ circuit requireOwner(id: Uint<64>): [] {
   assert(ownerCommit.lookup(disclose(id)) == disclose(tag), "not the holder");
 }
 
+circuit askStars(price: Uint<64>): Uint<128> {
+  assert(price == 1 || price == 2 || price == 3, "ask is 1, 2, or 3");
+  return (price * 1000000) as Uint<128>;
+}
+
 export circuit mint(fileCommitIn: Bytes<32>, mode: Uint<8>, chunks: Uint<16>, root: Bytes<32>): Uint<64> {
   assert(mode < 4, "mode is 0 seal, 1 hybrid, 2 public token, or 3 shielded token");
   assert(disclose(fileCommitIn) != pad(32, ""), "empty commitment");
@@ -60,11 +70,10 @@ export circuit mint(fileCommitIn: Bytes<32>, mode: Uint<8>, chunks: Uint<16>, ro
   generation.insert(disclose(id), 1);
   chunkCount.insert(disclose(id), disclose(chunks));
   chunkRoot.insert(disclose(id), disclose(root));
+  escrow.insert(disclose(id), false);
   return id;
 }
 
-// One unshielded unit of a fresh color, sent to the caller's unshielded address.
-// Lace can list that color. This circuit does not store the file.
 export circuit mintPublicColor(id: Uint<64>, recipient: UserAddress, salt: Bytes<32>): Bytes<32> {
   requireOwner(id);
   assert(modeOf.lookup(disclose(id)) == 2, "not public-token mode");
@@ -86,8 +95,6 @@ export circuit mintPublicColor(id: Uint<64>, recipient: UserAddress, salt: Bytes
   return color;
 }
 
-// One shielded unit. The recipient is a shielded coin public key, not the phrase.
-// The phrase never enters this circuit.
 export circuit mintShieldedColor(id: Uint<64>, recipient: ZswapCoinPublicKey, nonce: Bytes<32>, salt: Bytes<32>): Bytes<32> {
   requireOwner(id);
   assert(modeOf.lookup(disclose(id)) == 3, "not shielded-token mode");
@@ -111,39 +118,70 @@ export circuit mintShieldedColor(id: Uint<64>, recipient: ZswapCoinPublicKey, no
   return coin.color;
 }
 
-export circuit listForSale(id: Uint<64>, price: Uint<64>): [] {
+export circuit listForSale(id: Uint<64>, price: Uint<64>, sellerAddr: UserAddress): [] {
   requireOwner(id);
+  assert(!(escrow.member(disclose(id)) && escrow.lookup(disclose(id))), "payment is already in the contract");
   assert(price == 1 || price == 2 || price == 3, "ask is 1, 2, or 3");
   priceOf.insert(disclose(id), disclose(price));
   listed.insert(disclose(id), true);
+  seller.insert(disclose(id), disclose(sellerAddr));
 }
 
 export circuit delist(id: Uint<64>): [] {
   requireOwner(id);
+  assert(!(escrow.member(disclose(id)) && escrow.lookup(disclose(id))), "payment is already in the contract");
   listed.insert(disclose(id), false);
   priceOf.insert(disclose(id), 0);
 }
 
-// Buyer presents the new secret. The old secret stops matching.
-// tNIGHT still moves in the wallet transfer the page already signs.
-// This circuit does not see the phrase or the file.
+// Buyer must pay the ask. The wallet balances nativeToken() into this contract.
+// Ownership rotates to nextOwnerSecret. The phrase is not an argument.
+// The seller is paid by claim(), not by this circuit, so the just-received
+// coins are not spent in the same call.
 export circuit buy(id: Uint<64>): [] {
   assert(listed.member(disclose(id)) && listed.lookup(disclose(id)), "not listed");
+  assert(!(escrow.member(disclose(id)) && escrow.lookup(disclose(id))), "already sold");
+  const price = priceOf.lookup(disclose(id));
+  const stars = askStars(price);
+  receiveUnshielded(nativeToken(), disclose(stars));
   const next = ownerTag(nextOwnerSecret());
   const prev = generation.lookup(disclose(id));
   assert(prev < 18446744073709551615, "generation full");
   ownerCommit.insert(disclose(id), disclose(next));
   generation.insert(disclose(id), (prev + 1) as Uint<64>);
   listed.insert(disclose(id), false);
+  escrow.insert(disclose(id), true);
+}
+
+export circuit claim(id: Uint<64>): [] {
+  assert(escrow.member(disclose(id)) && escrow.lookup(disclose(id)), "nothing to claim");
+  const price = priceOf.lookup(disclose(id));
+  const stars = askStars(price);
+  const payee = seller.lookup(disclose(id));
+  sendUnshielded(
+    nativeToken(),
+    disclose(stars),
+    right<ContractAddress, UserAddress>(disclose(payee))
+  );
+  escrow.insert(disclose(id), false);
   priceOf.insert(disclose(id), 0);
 }
 
 export circuit transfer(id: Uint<64>): [] {
   requireOwner(id);
   assert(!(listed.member(disclose(id)) && listed.lookup(disclose(id))), "delist before transfer");
+  assert(!(escrow.member(disclose(id)) && escrow.lookup(disclose(id))), "claim before transfer");
   const next = ownerTag(nextOwnerSecret());
   const prev = generation.lookup(disclose(id));
   assert(prev < 18446744073709551615, "generation full");
   ownerCommit.insert(disclose(id), disclose(next));
   generation.insert(disclose(id), (prev + 1) as Uint<64>);
+}
+
+// Records the id of a data cell that holds PQ ciphertext, not plaintext.
+export circuit bindCell(id: Uint<64>, cell: Bytes<32>): [] {
+  requireOwner(id);
+  assert(modeOf.lookup(disclose(id)) == 1, "cells bind in hybrid mode");
+  assert(disclose(cell) != pad(32, ""), "empty cell");
+  cellOf.insert(disclose(id), disclose(cell));
 }
