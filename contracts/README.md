@@ -1,36 +1,9 @@
-# Marketplace Compact Contract
+# contracts
 
-Privacy-preserving Data NFT marketplace for Midnight Preview.
+Solidity files in this folder are the older Q-VITRN contracts. They are not Midnight.
 
-## Storage modes (user-selectable at mint)
+Compact sources that have actually been compiled with toolchain 0.36.1 live in `public/papers/` and are checked by `scripts/verify-build.mjs`. The only recorded Preview deployment from that build is the epoch-statement cell in `public/papers/compact-build.json` (`epochStatementCell`). `seal-allow-v2.compact` in this folder is explicitly not compiled and not deployed.
 
-- **commitment**: dataCommitment only on ledger.
-- **hybrid**: dataCommitment + dataCellId (reuses existing data-cell anchor path).
-- **ledger-chunks**: chunk hashes + full chunk bytes on ledger (Bytes<32768> map, respects cell limits).
+There is no compiled NFT marketplace contract and no marketplace contract address. A sketch added on 2026-11-30 was removed because it had not been compiled, had not been deployed, and was not what the app calls.
 
-Node operators see the PQ ciphertext (or its chunks/commitment). Opening keys and plaintext stay in the browser.
-
-## Compile
-
-```bash
-compact compile contracts/marketplace.compact contracts/managed/marketplace
-```
-
-## Full wiring
-
-`src/lib/midnight/marketplace-onchain.mjs` exports `prepareMintPayload(fileBytes, title, mime, kemPk, mode)`.
-
-After compiling and deploying on Preview:
-
-1. Call `mint` with the prepared payload and chosen StorageMode.
-2. For ledger-chunks: call `storeChunkBytes` per chunk.
-3. For hybrid: post to existing data-cell anchor, then `setDataCell`.
-4. List / buy / transfer via the contract circuits. Wallet signs via Lace on Preview.
-
-Existing receipt, localWrap, and data-cell paths remain intact.
-
-## Trust model
-
-Vercel serves static assets only. Secrets never leave the browser. No AI or third party can access keys.
-
-Wallet connect/disconnect is handled by `connector.mjs` (Preview, Lace preferred).
+The live Data NFT chain write is `previewDeployDataCell` in `src/lib/midnight/preview-transfer.server.ts`. The server desk wallet deploys one contract cell per chunk (3 to 28000 bytes). The browser seals the file. The opening key is not in that payload.
