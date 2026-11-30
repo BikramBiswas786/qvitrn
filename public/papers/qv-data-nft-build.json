@@ -1,0 +1,30 @@
+{
+  "toolchain": "0.36.1",
+  "languageVersion": "0.28.0",
+  "runtimeVersion": "0.21.0",
+  "ledger": "9",
+  "network": "preview",
+  "deployed": false,
+  "address": null,
+  "standard": "application contract, not a Midnight Improvement Proposal",
+  "sourceSha256": "95c80ab7518f760a0c7220775082f34e1550d1de43fcc5dc2640e1d0a63bd796",
+  "circuits": [
+    "buy",
+    "delist",
+    "listForSale",
+    "mint",
+    "mintPublicColor",
+    "mintShieldedColor",
+    "transfer"
+  ],
+  "verifierSha256": {
+    "buy": "d79ed06a43cddba368e4367f7dcbd1a8eb3f09d9dd7758eac07e2838a900208c",
+    "delist": "037b9708c265f7b12e8db5ab1ef40816deb9bfae0f753c5dc9e5597b464dc6fa",
+    "listForSale": "5fbe5b579231e3049cc9ead60374df16320979445602e8f0bca271cf76729312",
+    "mint": "285f766c5bdc5d22804ba580d3f8df67603638244079467f4f7adefb9d4f5dfd",
+    "mintPublicColor": "d710ec004ed19a3285c4ebf695262718bf515c5a17209803ffbe4856a645bc96",
+    "mintShieldedColor": "abd2cc9c1caea780cae152f0f5297acb30d58acbe97e5cbe62b3e9645f71615f",
+    "transfer": "25dce3af12363e22c519c8265ce27e4701dd5bbc7fc9eade32075a31e11f24fd"
+  },
+  "note": "Compiled locally with compact 0.36.1 including proving keys. Not deployed. No Preview address. The proof server was not started. File bytes and the 32-word phrase are not circuit inputs."
+}
