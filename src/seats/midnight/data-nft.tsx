@@ -8,6 +8,7 @@ import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { fileKeyCsv, keyFromPaper, paperWords, restoreFileKeyCsv, saveFileKey } from "@/lib/midnight/qzip.mjs";
 import { findFreshReceipt, startReceiptTransfer, finishShieldedTransfer, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 import { MODES, planHold } from "@/lib/midnight/data-nft-mode.mjs";
+import { QHT, holderWitness } from "@/lib/midnight/qht.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -544,6 +545,14 @@ export function DataNftPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 text-foam sm:px-8">
       <p className="font-mono text-xs tracking-[0.2em] text-copper uppercase">Person 1 · Midnight Preview · not mainnet</p>
       <h1 className="font-serif text-4xl leading-tight">Sealed dataset desk</h1>
+      <section className="border border-line p-4">
+        <p className="font-mono text-[11px] tracking-widest text-copper uppercase">QHT · paid contract · Preview</p>
+        <p className="mt-2 break-all font-mono text-xs text-foam">{QHT.contractAddress}</p>
+        <p className="mt-2 text-sm text-mist">
+          Build on {QHT.circuits.join(", ")}. buy on this address pulls the ask in tNIGHT. claimPayment sends it to the seller recorded at mint. New apps use the hybrid standard in src/lib/qht-pq: ML-DSA-65 plus Ed25519 for the intent, ML-KEM-768 plus X25519 for the file. previewWitness() turns the ML-DSA public key into the 32-byte witness this contract stores. The 32 paper words open the local file on this desk. They are not the owner key. Not an MIP. Not mainnet.
+        </p>
+        <p className="mt-2 break-all font-mono text-xs text-mist">Earlier records, where buy does not collect tNIGHT: {QHT.recordsAddress}</p>
+      </section>
       <p className="text-base leading-relaxed text-foam">
         This browser seals the file with ML-KEM-768 and AES-256-GCM. The wallet sends 1 tNIGHT back to your own address. That hash is the receipt. It does not contain the file or the opening key. The ciphertext stays in this browser. The server receives the document hash and refuses the file and the key.
       </p>
@@ -654,9 +663,10 @@ export function DataNftPage() {
             const objectId = paperObject.trim().toLowerCase();
             if (!/^[0-9a-f]{32}$/.test(objectId)) throw new Error("The object id is 32 hex characters. It is the objectId line in the on-chain JSON, not the transaction hash.");
             const restored = keyFromPaper(paperPhrase.toLowerCase());
+            const holder = holderWitness(restored.words);
             saveFileKey(objectId, { kemSk: restored.kemSk, passphrase: restored.words, fileName: "" });
             setPaperObject(objectId);
-            setRestoreNote(`Key saved for ${objectId}. Open the marketplace Portfolio on this browser to read the file. Nothing was uploaded.`);
+            setRestoreNote(`Key saved for ${objectId}. Holder witness derived here (${holder.witnessHex.slice(0, 8)}…). It was not uploaded. Open the marketplace Portfolio on this browser to read the file.`);
           } catch (cause) {
             setRestoreNote(cause instanceof Error ? cause.message : "Those words did not restore a key.");
           }

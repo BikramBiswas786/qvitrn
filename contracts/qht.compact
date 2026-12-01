@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: MIT
+// Q-VITRN / PQ-Hybrid Data Token — reference contract v2
+// Preview / ledger 9. Not an official MIP. Not mainnet.
+// Adds paid buy via receiveUnshielded(nativeToken(), ...).
+// File and phrase stay off the ledger.
+
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+export ledger nextId: Uint<64>;
+export ledger ownerCommit: Map<Uint<64>, Bytes<32>>;
+export ledger fileCommit: Map<Uint<64>, Bytes<32>>;
+export ledger modeOf: Map<Uint<64>, Uint<8>>;
+export ledger priceOf: Map<Uint<64>, Uint<64>>;
+export ledger listed: Map<Uint<64>, Boolean>;
+export ledger generation: Map<Uint<64>, Uint<64>>;
+export ledger chunkRoot: Map<Uint<64>, Bytes<32>>;
+export ledger chunkCount: Map<Uint<64>, Uint<16>>;
+export ledger publicColor: Map<Uint<64>, Bytes<32>>;
+export ledger sellerOf: Map<Uint<64>, UserAddress>; // unshielded address that should receive payment
+export ledger paidOf: Map<Uint<64>, Uint<128>>;     // STAR units collected for this id
+
+witness ownerSecret(): Bytes<32>;
+witness nextOwnerSecret(): Bytes<32>;
+
+constructor() {
+  nextId = 1;
+}
+
+circuit ownerTag(secret: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([
+    pad(32, "qv:dnft:owner:v1"),
+    secret
+  ]);
+}
+
+circuit requireOwner(id: Uint<64>): [] {
+  assert(ownerCommit.member(disclose(id)), "unknown id");
+  const tag = ownerTag(ownerSecret());
+  assert(ownerCommit.lookup(disclose(id)) == disclose(tag), "not the holder");
+}
+
+export circuit mint(fileCommitIn: Bytes<32>, mode: Uint<8>, chunks: Uint<16>, root: Bytes<32>, seller: UserAddress): Uint<64> {
+  assert(mode < 4, "mode is 0 seal, 1 hybrid, 2 public token, or 3 shielded token");
+  assert(disclose(fileCommitIn) != pad(32, ""), "empty commitment");
+  if (mode == 1) {
+    assert(chunks > 0, "hybrid needs a chunk count");
+    assert(disclose(root) != pad(32, ""), "hybrid needs a chunk root");
+  }
+  const id = nextId;
+  assert(id < 18446744073709551615, "id space is full");
+  nextId = (id + 1) as Uint<64>;
+  const tag = ownerTag(ownerSecret());
+  ownerCommit.insert(disclose(id), disclose(tag));
+  fileCommit.insert(disclose(id), disclose(fileCommitIn));
+  modeOf.insert(disclose(id), disclose(mode));
+  priceOf.insert(disclose(id), 0);
+  listed.insert(disclose(id), false);
+  generation.insert(disclose(id), 1);
+  chunkCount.insert(disclose(id), disclose(chunks));
+  chunkRoot.insert(disclose(id), disclose(root));
+  sellerOf.insert(disclose(id), disclose(seller));
+  paidOf.insert(disclose(id), 0);
+  return id;
+}
+
+export circuit mintPublicColor(id: Uint<64>, recipient: UserAddress, salt: Bytes<32>): Bytes<32> {
+  requireOwner(id);
+  assert(modeOf.lookup(disclose(id)) == 2, "not public-token mode");
+  assert(!publicColor.member(disclose(id)), "color already minted");
+  assert(disclose(salt) != pad(32, ""), "salt is empty");
+  const colorDomain = persistentHash<Vector<2, Bytes<32>>>([
+    persistentHash<Vector<2, Bytes<32>>>([
+      pad(32, "qv:dnft:color:v1"),
+      disclose(fileCommit.lookup(disclose(id)))
+    ]),
+    disclose(salt)
+  ]);
+  const color = mintUnshieldedToken(
+    disclose(colorDomain),
+    1,
+    right<ContractAddress, UserAddress>(disclose(recipient))
+  );
+  publicColor.insert(disclose(id), disclose(color));
+  return color;
+}
+
+export circuit mintShieldedColor(id: Uint<64>, recipient: ZswapCoinPublicKey, nonce: Bytes<32>, salt: Bytes<32>): Bytes<32> {
+  requireOwner(id);
+  assert(modeOf.lookup(disclose(id)) == 3, "not shielded-token mode");
+  assert(!publicColor.member(disclose(id)), "color already minted");
+  assert(disclose(salt) != pad(32, ""), "salt is empty");
+  assert(disclose(nonce) != pad(32, ""), "nonce is empty");
+  const colorDomain = persistentHash<Vector<2, Bytes<32>>>([
+    persistentHash<Vector<2, Bytes<32>>>([
+      pad(32, "qv:dnft:shield:v1"),
+      disclose(fileCommit.lookup(disclose(id)))
+    ]),
+    disclose(salt)
+  ]);
+  const coin = mintShieldedToken(
+    disclose(colorDomain),
+    1,
+    disclose(nonce),
+    left<ZswapCoinPublicKey, ContractAddress>(disclose(recipient))
+  );
+  publicColor.insert(disclose(id), disclose(coin.color));
+  return coin.color;
+}
+
+export circuit listForSale(id: Uint<64>, price: Uint<64>): [] {
+  requireOwner(id);
+  assert(price == 1 || price == 2 || price == 3, "ask is 1, 2, or 3");
+  priceOf.insert(disclose(id), disclose(price));
+  listed.insert(disclose(id), true);
+}
+
+// Paid buy. Buyer must supply tNIGHT equal to the ask (1 NIGHT = 1_000_000 STAR).
+// Contract receives the tokens. Seller later claims them.
+export circuit buy(id: Uint<64>): [] {
+  assert(listed.member(disclose(id)) && listed.lookup(disclose(id)), "not listed");
+  const price = priceOf.lookup(disclose(id));
+  const amount = (price * 1000000) as Uint<128>;
+  receiveUnshielded(nativeToken(), amount);
+  const next = ownerTag(nextOwnerSecret());
+  const prev = generation.lookup(disclose(id));
+  assert(prev < 18446744073709551615, "generation full");
+  ownerCommit.insert(disclose(id), disclose(next));
+  generation.insert(disclose(id), (prev + 1) as Uint<64>);
+  listed.insert(disclose(id), false);
+  priceOf.insert(disclose(id), 0);
+  const already = paidOf.lookup(disclose(id));
+  paidOf.insert(disclose(id), (already + amount) as Uint<128>);
+}
+
+// Original seller (recorded at mint) can claim collected tNIGHT.
+export circuit claimPayment(id: Uint<64>, to: UserAddress): [] {
+  const seller = sellerOf.lookup(disclose(id));
+  assert(disclose(to) == disclose(seller), "not the recorded seller");
+  const amount = paidOf.lookup(disclose(id));
+  assert(amount > 0, "nothing to claim");
+  assert(unshieldedBalanceGte(nativeToken(), amount), "contract balance short");
+  sendUnshielded(
+    nativeToken(),
+    disclose(amount),
+    right<ContractAddress, UserAddress>(disclose(to))
+  );
+  paidOf.insert(disclose(id), 0);
+}
+
+export circuit delist(id: Uint<64>): [] {
+  requireOwner(id);
+  listed.insert(disclose(id), false);
+  priceOf.insert(disclose(id), 0);
+}
+
+export circuit transfer(id: Uint<64>): [] {
+  requireOwner(id);
+  assert(!(listed.member(disclose(id)) && listed.lookup(disclose(id))), "delist before transfer");
+  const next = ownerTag(nextOwnerSecret());
+  const prev = generation.lookup(disclose(id));
+  assert(prev < 18446744073709551615, "generation full");
+  ownerCommit.insert(disclose(id), disclose(next));
+  generation.insert(disclose(id), (prev + 1) as Uint<64>);
+}
