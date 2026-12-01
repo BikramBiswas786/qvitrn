@@ -4,6 +4,8 @@
  * Preview only. Not an MIP. Not mainnet. The file and the phrase stay off the ledger.
  *
  * Holder witness: sha256("qv:dnft:owner-secret:v1:" || phrase).
+ * This is not the QHT-PQ-1 owner. It is not password hardening.
+ * Do not reuse a wallet seed. The hybrid standard rejects a word phrase as an owner key.
  * The contract stores persistentHash([pad(32, "qv:dnft:owner:v1"), witness]).
  * That second hash is computed inside the circuit, not here.
  */
