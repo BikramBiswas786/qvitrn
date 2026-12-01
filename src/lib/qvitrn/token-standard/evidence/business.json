@@ -1,0 +1,79 @@
+{
+  "standard": "qvitrn-token-1",
+  "chainVerifiesPqSignatures": false,
+  "checks": 8,
+  "passed": 8,
+  "cases": [
+    {
+      "id": "bank-01",
+      "desk": "bank",
+      "check": "one officer cannot issue",
+      "ok": true,
+      "reason": "threshold"
+    },
+    {
+      "id": "bank-02",
+      "desk": "bank",
+      "check": "two officers issue the treasury",
+      "ok": true,
+      "supply": 1000000
+    },
+    {
+      "id": "bank-03",
+      "desk": "bank",
+      "check": "two officers pay a supplier",
+      "ok": true,
+      "supplierBalance": 40000
+    },
+    {
+      "id": "bank-04",
+      "desk": "bank",
+      "check": "the supplier spends with one hybrid key",
+      "ok": true,
+      "clientBalance": 15000
+    },
+    {
+      "id": "bank-05",
+      "desk": "bank",
+      "check": "a processor draws only the approved amount",
+      "ok": true,
+      "processorBalance": 5000
+    },
+    {
+      "id": "bank-06",
+      "desk": "bank",
+      "check": "another business replays the receipt",
+      "ok": true,
+      "supply": 1000000
+    },
+    {
+      "id": "bank-07",
+      "desk": "bank",
+      "check": "a changed amount fails the replay",
+      "ok": true,
+      "reason": "hybrid_signature"
+    },
+    {
+      "id": "bank-08",
+      "desk": "bank",
+      "check": "the public record has balances and no officer secret",
+      "ok": true,
+      "treasuryBalance": 960000,
+      "commitment": "bank-credit-book"
+    }
+  ],
+  "public": {
+    "standard": "qvitrn-token-1",
+    "assetId": "QV-CREDIT",
+    "commitment": "bank-credit-book",
+    "treasury": "qvitrn:desk:2ab4429120e96d1686bf866014f301f2461f57b45a64d0789c3cc3a0e61c186f",
+    "supply": 1000000,
+    "balances": {
+      "qvitrn:desk:2ab4429120e96d1686bf866014f301f2461f57b45a64d0789c3cc3a0e61c186f": 960000,
+      "qvitrn:key:24015b4a77a0761458524b4a81871b985e30520655f3c62a5ef64ae2b3aadd89": 20000,
+      "qvitrn:key:bbae07770c1101281ea6d95d5640176792554682175bb118b7771549c4b8aa56": 15000,
+      "qvitrn:key:336e97f8d23d7dfc288f85da1cc82fb853a5f15380b84524fab1479df64c511a": 5000
+    },
+    "stateHash": "c16d49b402872c78d4f33516e9cb1b62bd81337b7482863f064ed674d9ec927d"
+  }
+}
