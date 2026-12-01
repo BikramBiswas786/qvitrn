@@ -1,0 +1,67 @@
+pragma language_version 0.28.0;
+import CompactStandardLibrary;
+
+// On-chain hybrid: Ed25519 plus a REV preimage under persistentHash.
+// This is not FIPS 204 ML-DSA-65. Compact has no mlDsa65Verify.
+// REV stays a witness. The ledger stores the 32-byte commitment.
+
+export ledger pqCommit: Bytes<32>;
+export ledger checked: Boolean;
+
+witness rev(): Bytes<32>;
+
+constructor() {
+  pqCommit = disclose(pad(32, ""));
+  checked = disclose(false);
+}
+
+export pure circuit revCommitment(secret: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([
+    pad(32, "qvitrn-rev-v1"),
+    secret
+  ]);
+}
+
+export pure circuit intentBinding(
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  amountPad: Bytes<32>,
+  noncePad: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "qvitrn-token-1"),
+    fromId,
+    toId,
+    amountPad,
+    noncePad
+  ]);
+}
+
+export circuit registerRev(): [] {
+  assert(!checked, "already registered");
+  const secret = rev();
+  const commit = revCommitment(secret);
+  assert(commit != pad(32, ""), "rev empty");
+  pqCommit = disclose(commit);
+  checked = disclose(true);
+}
+
+export circuit hybridSpend(
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  amountPad: Bytes<32>,
+  noncePad: Bytes<32>,
+  sig: Ed25519Signature,
+  pk: Curve25519Point
+): [] {
+  assert(checked, "not registered");
+  assert(fromId != pad(32, ""), "from empty");
+  assert(toId != pad(32, ""), "to empty");
+  assert(fromId != toId, "recipient");
+  const secret = rev();
+  assert(revCommitment(secret) == pqCommit, "rev rejected");
+  const bound = intentBinding(fromId, toId, amountPad, noncePad);
+  assert(ed25519Verify<32>(bound, sig, pk), "Ed25519 rejected");
+  const spend = persistentHash<Vector<2, Bytes<32>>>([secret, bound]);
+  assert(spend != pad(32, ""), "binding empty");
+}
