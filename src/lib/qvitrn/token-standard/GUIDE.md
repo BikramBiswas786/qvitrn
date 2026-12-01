@@ -28,7 +28,13 @@ Another business does not need this application. They receive the opening state 
 | `auditAsset(genesis, events)` | Replays the receipt. |
 | `publicAsset(state)` | Supply, balances, commitment, desk id. No secrets. |
 
-`commitment` is a hash the business chooses. The file itself is not the token.
+`name`, `ticker`, and `decimals` are required. `registryRecord(state)` returns them. Decimals are an integer from 0 to 18. This matches the identity fields in the open token-registry problem statement, [PR 104](https://github.com/midnightntwrk/midnight-improvement-proposals/pull/104). That pull request is not merged and has no MPS number yet.
+
+Track it on the pull request itself. Open the page, choose Subscribe from the right-hand menu, and turn on GitHub notifications. The conversation is the discussion. The draft file in the PR is `mps/mps-xxx-token-registry.md`.
+
+## What Preview can verify
+
+`contracts/qvitrn-token.compact` circuit `register` calls `ed25519Verify`. Compact on ledger 9 has that primitive. It has no ML-DSA-65 verifier. The circuit stores a 32-byte commitment of the ML-DSA public key and does not check the ML-DSA signature. The application still requires both signatures before a balance moves. The contract is compiled. It is not deployed, so Preview does not yet run this circuit.
 
 ## Business run
 

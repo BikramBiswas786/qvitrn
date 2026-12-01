@@ -1,6 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { canonicalBody, keyIdOf, verifyToken } from "./keys.mjs";
+import { assertIdentity } from "./registry.mjs";
 
 export const STANDARD = "qvitrn-token-1";
 export const VERSION = 1;
@@ -21,6 +22,9 @@ function hashState(state) {
     chainId: state.chainId,
     contract: state.contract,
     assetId: state.assetId,
+    name: state.name,
+    ticker: state.ticker,
+    decimals: state.decimals,
     commitment: state.commitment,
     treasury: state.treasury,
     threshold: state.threshold,
@@ -39,9 +43,10 @@ function rejectPhrase(value) {
   }
 }
 
-export function openAsset({ chainId, contract, assetId, officerKeyIds, threshold = 2, commitment = "00" }) {
+export function openAsset({ chainId, contract, assetId, name, ticker, decimals, officerKeyIds, threshold = 2, commitment = "00" }) {
   rejectPhrase(assetId);
   rejectPhrase(commitment);
+  assertIdentity({ name, ticker, decimals });
   if (!Array.isArray(officerKeyIds) || officerKeyIds.length < threshold || threshold < 1) throw new Error("threshold");
   const officers = [...officerKeyIds].sort();
   if (new Set(officers).size !== officers.length) throw new Error("duplicate officer");
@@ -53,6 +58,9 @@ export function openAsset({ chainId, contract, assetId, officerKeyIds, threshold
     chainId,
     contract,
     assetId,
+    name,
+    ticker,
+    decimals,
     commitment,
     treasury,
     threshold,
@@ -182,6 +190,9 @@ export function publicAsset(state) {
   return {
     standard: state.standard,
     assetId: state.assetId,
+    name: state.name,
+    ticker: state.ticker,
+    decimals: state.decimals,
     commitment: state.commitment,
     treasury: state.treasury,
     supply: state.supply,

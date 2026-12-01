@@ -1,0 +1,52 @@
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+// Ledger 9 verifies Ed25519. Compact has no ML-DSA-65 verifier.
+// register checks one Ed25519 signature over the registry binding.
+// pqCommit is a 32-byte hash of the ML-DSA public key. This circuit does not check that signature.
+// name, ticker, and decimals live in those commitments. The strings stay off the ledger.
+
+export ledger nameCommit: Bytes<32>;
+export ledger tickerCommit: Bytes<32>;
+export ledger decimalsPad: Bytes<32>;
+export ledger pqCommit: Bytes<32>;
+export ledger binding: Bytes<32>;
+export ledger checked: Boolean;
+
+constructor() {
+  nameCommit = disclose(pad(32, ""));
+  tickerCommit = disclose(pad(32, ""));
+  decimalsPad = disclose(pad(32, ""));
+  pqCommit = disclose(pad(32, ""));
+  binding = disclose(pad(32, ""));
+  checked = disclose(false);
+}
+
+export circuit register(
+  nameCommitIn: Bytes<32>,
+  tickerCommitIn: Bytes<32>,
+  decimalsPadIn: Bytes<32>,
+  pqCommitIn: Bytes<32>,
+  sig: Ed25519Signature,
+  pk: Curve25519Point
+): [] {
+  assert(nameCommitIn != pad(32, ""), "name empty");
+  assert(tickerCommitIn != pad(32, ""), "ticker empty");
+  assert(decimalsPadIn != pad(32, ""), "decimals empty");
+  assert(pqCommitIn != pad(32, ""), "pq key empty");
+  const bound = persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "qvitrn/token-registry@1"),
+    nameCommitIn,
+    tickerCommitIn,
+    decimalsPadIn,
+    pqCommitIn
+  ]);
+  assert(ed25519Verify<32>(bound, sig, pk), "Ed25519 rejected");
+  nameCommit = disclose(nameCommitIn);
+  tickerCommit = disclose(tickerCommitIn);
+  decimalsPad = disclose(decimalsPadIn);
+  pqCommit = disclose(pqCommitIn);
+  binding = disclose(bound);
+  checked = disclose(true);
+}
