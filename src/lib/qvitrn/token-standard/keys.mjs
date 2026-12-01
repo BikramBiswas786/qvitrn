@@ -35,6 +35,17 @@ export function messageOf(value) {
   return message;
 }
 
+/** Deterministic keys for the public conformance vector. Not a wallet. */
+export function conformanceOfficer() {
+  const pq = ml_dsa65.keygen(sha256(new TextEncoder().encode("qvitrn-token-1/conformance-pq")));
+  const secretKey = sha256(new TextEncoder().encode("qvitrn-token-1/conformance-ed25519"));
+  return {
+    keyId: keyIdOf(pq.publicKey),
+    pq: { publicKey: pq.publicKey, secretKey: pq.secretKey },
+    classic: { publicKey: ed25519.getPublicKey(secretKey), secretKey },
+  };
+}
+
 /** One officer. Both keys are required. A word phrase is not accepted. */
 export function createOfficer() {
   const pq = ml_dsa65.keygen();

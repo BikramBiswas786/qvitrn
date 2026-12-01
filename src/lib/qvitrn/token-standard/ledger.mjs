@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { canonicalBody, createOfficer, keyIdOf, publicKeysOf, signToken, verifyToken } from "./keys.mjs";
+import { canonicalBody, conformanceOfficer, createOfficer, keyIdOf, messageOf, publicKeysOf, signToken, verifyToken } from "./keys.mjs";
 import { assertIdentity } from "./registry.mjs";
 
 export const STANDARD = "qvitrn-token-1";
@@ -73,6 +73,17 @@ export function openAsset({ chainId, contract, assetId, name, ticker, decimals, 
   return { ...state, stateHash: hashState(state) };
 }
 
+function hasText(value) {
+  return typeof value === "string" && value.length > 0;
+}
+
+function missingField(intent) {
+  const keys = ["chain_id", "contract", "asset_id", "previous_state_hash", "from_key_id"];
+  if (intent.intent === "transfer" || intent.intent === "approve" || intent.intent === "draw") keys.push("to_key_id");
+  if (intent.intent === "draw") keys.push("spender_key_id");
+  return keys.some((key) => !hasText(intent[key]));
+}
+
 function fail(reason) {
   return { ok: false, reason, state: null };
 }
@@ -115,10 +126,13 @@ function authorized(intent, approvals, allowed, need) {
 export function applyAsset(state, intent, approvals, now) {
   if (!intent || intent.standard !== STANDARD || intent.version !== VERSION) return fail("standard");
   if (!INTENTS.has(intent.intent)) return fail("intent");
+  if (missingField(intent)) return fail("field");
+  if (!Number.isSafeInteger(intent.amount) || intent.amount < 1) return fail("amount");
+  if (!Number.isSafeInteger(intent.nonce) || intent.nonce < 0) return fail("nonce");
+  if (!Number.isSafeInteger(intent.created_at) || !Number.isSafeInteger(intent.expires_at) || !Number.isSafeInteger(now)) return fail("expired");
+  if (now > intent.expires_at || intent.created_at > intent.expires_at) return fail("expired");
   if (intent.chain_id !== state.chainId || intent.contract !== state.contract || intent.asset_id !== state.assetId) return fail("binding");
   if (intent.previous_state_hash !== state.stateHash) return fail("state");
-  if (!Number.isSafeInteger(intent.amount) || intent.amount < 1) return fail("amount");
-  if (!Number.isSafeInteger(now) || now > intent.expires_at || intent.created_at > intent.expires_at) return fail("expired");
   const from = intent.from_key_id;
   const spender = intent.intent === "draw" ? intent.spender_key_id : from;
   if (!spender) return fail("spender");
@@ -258,5 +272,81 @@ export function hybridBalanceGate() {
     mlDsaOnlyReason: mlOnly.reason,
     ed25519OnlyReason: edOnly.reason,
     supplyAfterBoth: both.ok ? both.state.supply : 0,
+  };
+}
+
+/**
+ * Public conformance vector. Seeds are labels, not wallets.
+ * A second implementation checks these bytes without this module's verdict.
+ */
+export function conformanceVector() {
+  const officer = conformanceOfficer();
+  const asset = openAsset({
+    chainId: "midnight:preview",
+    contract: "conformance",
+    assetId: "QV-VECTOR",
+    name: "Conformance",
+    ticker: "QVEC",
+    decimals: 0,
+    officerKeyIds: [officer.keyId],
+    threshold: 1,
+  });
+  const now = 1_764_540_000;
+  const intent = {
+    standard: STANDARD,
+    version: VERSION,
+    intent: "issue",
+    chain_id: asset.chainId,
+    contract: asset.contract,
+    asset_id: asset.assetId,
+    nonce: 0,
+    created_at: now,
+    expires_at: now + 3600,
+    previous_state_hash: asset.stateHash,
+    from_key_id: asset.treasury,
+    amount: 1,
+  };
+  const signatures = signToken(intent, officer);
+  const publicKeys = publicKeysOf(officer);
+  const approval = (next) => [{ keyId: officer.keyId, signatures: next, publicKeys }];
+  const both = applyAsset(asset, intent, approval(signatures), now);
+  const mlOnly = applyAsset(asset, intent, approval({ mlDsa: signatures.mlDsa, ed25519: new Uint8Array(64) }), now);
+  const edOnly = applyAsset(asset, intent, approval({ mlDsa: new Uint8Array(3309), ed25519: signatures.ed25519 }), now);
+  const missing = { ...intent, intent: "transfer" };
+  delete missing.to_key_id;
+  const field = applyAsset(asset, missing, [], now);
+  return {
+    standard: STANDARD,
+    version: VERSION,
+    domain: "QVITRN-TOKEN-1\\0",
+    mlDsaContext: "qvitrn-token-1",
+    ed25519Context: "",
+    seeds: {
+      mlDsa65: "SHA-256(UTF-8 qvitrn-token-1/conformance-pq)",
+      ed25519: "SHA-256(UTF-8 qvitrn-token-1/conformance-ed25519)",
+    },
+    keyId: officer.keyId,
+    deskId: asset.treasury,
+    openingStateHash: asset.stateHash,
+    intent,
+    canonical: canonicalBody(intent),
+    messageHex: bytesToHex(messageOf(intent)),
+    publicKeys: {
+      mlDsa: bytesToHex(publicKeys.mlDsa),
+      ed25519: bytesToHex(publicKeys.ed25519),
+    },
+    signatures: {
+      mlDsa: bytesToHex(signatures.mlDsa),
+      ed25519: bytesToHex(signatures.ed25519),
+    },
+    bothAccepted: both.ok === true && both.state.supply === 1 && both.state.balances[asset.treasury] === 1,
+    supplyAfterBoth: both.ok ? both.state.supply : 0,
+    stateHashAfterBoth: both.ok ? both.state.stateHash : "",
+    mlDsaOnlyAccepted: mlOnly.ok === true,
+    ed25519OnlyAccepted: edOnly.ok === true,
+    mlDsaOnlyReason: mlOnly.reason,
+    ed25519OnlyReason: edOnly.reason,
+    missingFieldReason: field.reason,
+    chainVerifiesMlDsa65: false,
   };
 }

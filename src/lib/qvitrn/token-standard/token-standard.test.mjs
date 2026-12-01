@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createOfficer } from "./keys.mjs";
-import { hybridBalanceGate, openAsset } from "./ledger.mjs";
+import { conformanceVector, hybridBalanceGate, openAsset } from "./ledger.mjs";
 import { registryRecord } from "./registry.mjs";
 import { runBusinesses } from "./demo.mjs";
 
@@ -46,6 +46,21 @@ test("registry identity is name, ticker, and decimals", () => {
   assert.match(source, /ed25519Verify<32>/);
   assert.match(source, /already registered/);
   assert.doesNotMatch(source, /ml_dsa|ML-DSA verify/i);
+});
+
+test("the public conformance vector fails closed", () => {
+  const vector = conformanceVector();
+  assert.equal(vector.bothAccepted, true);
+  assert.equal(vector.supplyAfterBoth, 1);
+  assert.equal(vector.mlDsaOnlyAccepted, false);
+  assert.equal(vector.ed25519OnlyAccepted, false);
+  assert.equal(vector.mlDsaOnlyReason, "hybrid_signature");
+  assert.equal(vector.ed25519OnlyReason, "hybrid_signature");
+  assert.equal(vector.missingFieldReason, "field");
+  assert.equal(vector.chainVerifiesMlDsa65, false);
+  assert.equal(vector.publicKeys.mlDsa.length, 1952 * 2);
+  assert.equal(vector.signatures.mlDsa.length, 3309 * 2);
+  assert.equal(vector.signatures.ed25519.length, 128);
 });
 
 test("a balance moves only when both signatures verify", () => {
