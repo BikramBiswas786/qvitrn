@@ -1,0 +1,8 @@
+compiler: compact 0.36.1
+circuits: 1
+circuit: register
+verifies: Ed25519
+doesNotVerify: ML-DSA-65
+source: contracts/qvitrn-token.compact
+sha256: 45050b7f9859b253dd58a097a17a0aa9ee7cd8e57880215a8ec04d85d638aa44
+deployed: false

@@ -30,7 +30,7 @@ Another business does not need this application. They receive the opening state 
 
 `name`, `ticker`, and `decimals` are required. `registryRecord(state)` returns them. Decimals are an integer from 0 to 18. This matches the identity fields in the open token-registry problem statement, [PR 104](https://github.com/midnightntwrk/midnight-improvement-proposals/pull/104). That pull request is not merged and has no MPS number yet.
 
-Track it on the pull request itself. Open the page, choose Subscribe from the right-hand menu, and turn on GitHub notifications. The conversation is the discussion. The draft file in the PR is `mps/mps-xxx-token-registry.md`.
+A user repository checks this standard by running `node verify-qvitrn.mjs` with `QVITRN_ROOT` pointed here. That repository does not own the standard. Q-VITRN does.
 
 ## What Preview can verify
 
