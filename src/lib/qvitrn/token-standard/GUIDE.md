@@ -34,7 +34,11 @@ A user repository checks this standard by running `node verify-qvitrn.mjs` with 
 
 ## What Preview can verify
 
-`contracts/qvitrn-token.compact` circuit `register` calls `ed25519Verify`. Compact on ledger 9 has that primitive. It has no ML-DSA-65 verifier. The circuit stores a 32-byte commitment of the ML-DSA public key and does not check the ML-DSA signature. The application still requires both signatures before a balance moves. The contract is compiled. It is not deployed, so Preview does not yet run this circuit.
+`contracts/qvitrn-token.compact` circuit `register` calls `ed25519Verify`. Compact on ledger 9 has that primitive. It has no ML-DSA-65 verifier. The circuit stores a 32-byte commitment of the ML-DSA public key and does not check the ML-DSA signature. The application still requires both signatures before a balance moves.
+
+Preview has executed `register`. Contract `d7a49c40bbece5c0d9dbd9b973edc708d657d3ae5f3e8f2405e54f551edb89a5`, transaction `27e9613abd4d0d8ec7f8f96dc95126fa69017d8c37205108023429d430411174`, block 353465. The indexed state has `checked` true and binding `5c23e4fb08bcd36e529fd4768296f321fd262deb91911ce0ad75f746d479b12a`. That is one Ed25519 signature over the registry binding. It is not an ML-DSA-65 check. It did not move tNIGHT. It is not mainnet and it is not an MIP.
+
+The older Preview contract `671410eb82d1d8b5207972c0f8831dda380be6b61bb287d56ff93bd040d07006` is a different contract. It does not verify these signatures.
 
 ## Business run
 

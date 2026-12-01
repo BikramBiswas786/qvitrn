@@ -4,5 +4,13 @@ circuit: register
 verifies: Ed25519
 doesNotVerify: ML-DSA-65
 source: contracts/qvitrn-token.compact
-sha256: 45050b7f9859b253dd58a097a17a0aa9ee7cd8e57880215a8ec04d85d638aa44
-deployed: false
+sha256: 20530c224a47df180130664b700af4013dc385d813b40f6bf1038b0585fce7d2
+deployed: true
+network: preview
+address: d7a49c40bbece5c0d9dbd9b973edc708d657d3ae5f3e8f2405e54f551edb89a5
+deployTx: 9ae527545dece611cd451c8fa057dbac83b13de208bb85cbd47d64a86d32fd61
+deployBlock: 353296
+registerTx: 27e9613abd4d0d8ec7f8f96dc95126fa69017d8c37205108023429d430411174
+registerBlock: 353465
+binding: 5c23e4fb08bcd36e529fd4768296f321fd262deb91911ce0ad75f746d479b12a
+checked: true

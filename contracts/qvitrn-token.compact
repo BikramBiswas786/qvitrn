@@ -23,6 +23,21 @@ constructor() {
   checked = disclose(false);
 }
 
+export pure circuit registryBinding(
+  nameCommitIn: Bytes<32>,
+  tickerCommitIn: Bytes<32>,
+  decimalsPadIn: Bytes<32>,
+  pqCommitIn: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "qvitrn/token-registry@1"),
+    nameCommitIn,
+    tickerCommitIn,
+    decimalsPadIn,
+    pqCommitIn
+  ]);
+}
+
 export circuit register(
   nameCommitIn: Bytes<32>,
   tickerCommitIn: Bytes<32>,
@@ -35,13 +50,7 @@ export circuit register(
   assert(tickerCommitIn != pad(32, ""), "ticker empty");
   assert(decimalsPadIn != pad(32, ""), "decimals empty");
   assert(pqCommitIn != pad(32, ""), "pq key empty");
-  const bound = persistentHash<Vector<5, Bytes<32>>>([
-    pad(32, "qvitrn/token-registry@1"),
-    nameCommitIn,
-    tickerCommitIn,
-    decimalsPadIn,
-    pqCommitIn
-  ]);
+  const bound = registryBinding(nameCommitIn, tickerCommitIn, decimalsPadIn, pqCommitIn);
   assert(ed25519Verify<32>(bound, sig, pk), "Ed25519 rejected");
   nameCommit = disclose(nameCommitIn);
   tickerCommit = disclose(tickerCommitIn);
