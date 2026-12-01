@@ -1,0 +1,39 @@
+name: prove-register-once
+on:
+  workflow_dispatch:
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Start proof server
+        run: docker run -d --name proof-server -p 6300:6300 midnightntwrk/proof-server:9.0.2
+      - name: Wait until the proof server answers
+        run: |
+          for i in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:6300/version; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs proof-server
+          exit 1
+      - name: Download the prove payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download prove-register-tmp --repo ${{ github.repository }} --pattern qvitrn-register-prove-payload.bin --output payload.bin
+      - name: Prove
+        run: |
+          free -h
+          curl --http1.1 --max-time 1800 -f -D prove.headers -o proof.bin -H 'Content-Type: application/octet-stream' --data-binary @payload.bin http://127.0.0.1:6300/prove
+          echo
+          cat prove.headers
+          ls -lh proof.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: register-proof
+          path: proof.bin
+          if-no-files-found: error
