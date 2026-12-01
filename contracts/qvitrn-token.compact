@@ -46,6 +46,7 @@ export circuit register(
   sig: Ed25519Signature,
   pk: Curve25519Point
 ): [] {
+  assert(!checked, "already registered");
   assert(nameCommitIn != pad(32, ""), "name empty");
   assert(tickerCommitIn != pad(32, ""), "ticker empty");
   assert(decimalsPadIn != pad(32, ""), "decimals empty");

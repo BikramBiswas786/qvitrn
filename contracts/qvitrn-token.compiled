@@ -3,14 +3,19 @@ circuits: 1
 circuit: register
 verifies: Ed25519
 doesNotVerify: ML-DSA-65
+once: true
+secondCall: rejected already registered
 source: contracts/qvitrn-token.compact
-sha256: 20530c224a47df180130664b700af4013dc385d813b40f6bf1038b0585fce7d2
+sha256: 8d2351ff70967639183eacee64df825962c42a2446fdd8292507fe97d69a9fc6
 deployed: true
 network: preview
-address: d7a49c40bbece5c0d9dbd9b973edc708d657d3ae5f3e8f2405e54f551edb89a5
-deployTx: 9ae527545dece611cd451c8fa057dbac83b13de208bb85cbd47d64a86d32fd61
-deployBlock: 353296
-registerTx: 27e9613abd4d0d8ec7f8f96dc95126fa69017d8c37205108023429d430411174
-registerBlock: 353465
-binding: 5c23e4fb08bcd36e529fd4768296f321fd262deb91911ce0ad75f746d479b12a
+address: 5340d6a25e57f4fc8ef2aed88d0e051f562cb80447d5e0df9eb13492b2e5f790
+deployTx: cb47aba2cb25b2648dadf4640ba021fcbe22739502b22882e02df36602f5683a
+deployBlock: 353968
+registerTx: 36ec4e1d83cdaa1ca73ea9a72adf89156124c829700e1d77397f6c10bb19b49e
+registerBlock: 354018
+binding: 4b4ebca828ce6ee47d440680c71f82c28f7df6892c2f19f840e41a458ec86ee7
 checked: true
+name: Q-VITRN Credit
+ticker: QVCREDIT
+decimals: 6

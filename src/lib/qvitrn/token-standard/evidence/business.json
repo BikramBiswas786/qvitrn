@@ -1,5 +1,6 @@
 {
   "standard": "qvitrn-token-1",
+  "contract": "5340d6a25e57f4fc8ef2aed88d0e051f562cb80447d5e0df9eb13492b2e5f790",
   "chainVerifiesPqSignatures": false,
   "checks": 8,
   "passed": 8,
@@ -69,14 +70,14 @@
     "ticker": "QVCREDIT",
     "decimals": 6,
     "commitment": "bank-credit-book",
-    "treasury": "qvitrn:desk:e319e5f447b5ce1c2933eb23b7586bf2b27293bb20f69068f3d1983abccbf357",
+    "treasury": "qvitrn:desk:3285fa8be3828636d67a3af594b2f35ec2bc711c8c95f31aed8c91e7c1e17539",
     "supply": 1000000,
     "balances": {
-      "qvitrn:desk:e319e5f447b5ce1c2933eb23b7586bf2b27293bb20f69068f3d1983abccbf357": 960000,
-      "qvitrn:key:9a0b19805dbe0c4f32afd4bc26d11eed8fc645e79e02ff1277f5c2eb1f546f1e": 20000,
-      "qvitrn:key:2ddd1f05c1580cf9e19c623f1ed01b6cf3c236ca9dcdb7f58fb601258ad257ee": 15000,
-      "qvitrn:key:a8f6bba027e4588ef8597427c1480864fd621330a9fc1fc92f7bd9c1dc413f27": 5000
+      "qvitrn:desk:3285fa8be3828636d67a3af594b2f35ec2bc711c8c95f31aed8c91e7c1e17539": 960000,
+      "qvitrn:key:c80713b9169a647777968dc4c6b565ffdedbd5bc8466180d5bc9d14b71469d4d": 20000,
+      "qvitrn:key:064256ba373d70f912b46f43f19be2e2b12af87697ddda7f495944bfe96ca1ba": 15000,
+      "qvitrn:key:6b52e5c4ea34c2f6e92ed77eb3abacb532cd8ca88326c42a9b007ce796890a08": 5000
     },
-    "stateHash": "d7fa8f30adb0d05045a12f14f67b172b7fd4d62baf0163ba6cd4ae43cb32e219"
+    "stateHash": "c741771844c929edc6ab58d9d7d4a96bf3aff01bfd2e7c9a7c0fde39db43a913"
   }
 }

@@ -36,9 +36,9 @@ A user repository checks this standard by running `node verify-qvitrn.mjs` with 
 
 `contracts/qvitrn-token.compact` circuit `register` calls `ed25519Verify`. Compact on ledger 9 has that primitive. It has no ML-DSA-65 verifier. The circuit stores a 32-byte commitment of the ML-DSA public key and does not check the ML-DSA signature. The application still requires both signatures before a balance moves.
 
-Preview has executed `register`. Contract `d7a49c40bbece5c0d9dbd9b973edc708d657d3ae5f3e8f2405e54f551edb89a5`, transaction `27e9613abd4d0d8ec7f8f96dc95126fa69017d8c37205108023429d430411174`, block 353465. The indexed state has `checked` true and binding `5c23e4fb08bcd36e529fd4768296f321fd262deb91911ce0ad75f746d479b12a`. That is one Ed25519 signature over the registry binding. It is not an ML-DSA-65 check. It did not move tNIGHT. It is not mainnet and it is not an MIP.
+The one-shot Preview contract is `5340d6a25e57f4fc8ef2aed88d0e051f562cb80447d5e0df9eb13492b2e5f790`. Register transaction `36ec4e1d83cdaa1ca73ea9a72adf89156124c829700e1d77397f6c10bb19b49e`, block 354018. Indexed state: `checked` true, binding `4b4ebca828ce6ee47d440680c71f82c28f7df6892c2f19f840e41a458ec86ee7`. A second `register` against that state fails with `already registered`. That is one Ed25519 signature over the registry binding. It is not an ML-DSA-65 check. It did not move tNIGHT. It is not mainnet.
 
-The older Preview contract `671410eb82d1d8b5207972c0f8831dda380be6b61bb287d56ff93bd040d07006` is a different contract. It does not verify these signatures.
+The business receipt in this folder is opened against that contract. The phrase contract `671410eb82d1d8b5207972c0f8831dda380be6b61bb287d56ff93bd040d07006` is a different contract. It does not verify these signatures.
 
 ## Business run
 
@@ -57,6 +57,6 @@ The last run of the demo passed 8 of 8. Evidence: `src/lib/qvitrn/token-standard
 
 ## What this does not do
 
-The Midnight account that submits a transaction is still classical. Preview contract `671410eb82d1d8b5207972c0f8831dda380be6b61bb287d56ff93bd040d07006` does not verify these signatures. This standard does not move tNIGHT. It is not mainnet.
+The Midnight account that submits a transaction is still classical. This standard does not move tNIGHT. It is not mainnet. Compact still cannot check ML-DSA-65. Both signatures are required in this library before a balance moves.
 
 A behavior change requires `VERSION + 1` in `ledger.mjs` and a new demo run.

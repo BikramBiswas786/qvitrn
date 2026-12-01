@@ -2,13 +2,14 @@
  * Business walkthrough of the Q-VITRN token standard.
  *   node src/lib/qvitrn/token-standard/demo.mjs
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { createOfficer, publicKeysOf, signToken } from "./keys.mjs";
 import { applyAsset, auditAsset, openAsset, publicAsset } from "./ledger.mjs";
 
 const CHAIN = "midnight:preview";
-const CONTRACT = "671410eb82d1d8b5207972c0f8831dda380be6b61bb287d56ff93bd040d07006";
+const stamp = readFileSync(new URL("../../../../contracts/qvitrn-token.compiled", import.meta.url), "utf8");
+const CONTRACT = stamp.split("\n").find((line) => line.startsWith("address: ")).slice("address: ".length).trim();
 const NOW = 1_764_540_000;
 
 function approval(officer, intent) {
@@ -127,6 +128,7 @@ export function runBusinesses() {
 
   return {
     standard: "qvitrn-token-1",
+    contract: CONTRACT,
     chainVerifiesPqSignatures: false,
     checks: checks.length,
     passed: checks.filter((row) => row.ok).length,
