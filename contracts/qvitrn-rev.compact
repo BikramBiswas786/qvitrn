@@ -2,20 +2,22 @@ pragma language_version 0.28.0;
 import CompactStandardLibrary;
 
 // REV is 32 bytes. It stays a witness.
+// The Ed25519 public key is stored at register. A spend verifies against that key.
+// Compact cannot hash a Curve25519Point, so the binding is the stored point, not a hash of it.
 // revCommit = persistentHash(pad(32, "qvitrn-rev-v1"), REV)
 // intentHash = persistentHash(pad(32, "qvitrn-token-1"), from, to, amount, nonce)
-// spendBind = persistentHash(REV, intentHash), checked non-empty, not stored.
-// pk is the caller-supplied Ed25519 point. This circuit does not store it
-// and does not tie it to a key id. That binding is the application key id.
 // This is not FIPS 204. Compact has no mlDsa65Verify.
 
 export ledger pqCommit: Bytes<32>;
+export ledger edPk: Curve25519Point;
 export ledger checked: Boolean;
 
 witness rev(): Bytes<32>;
+witness zeroPk(): Curve25519Point;
 
 constructor() {
   pqCommit = disclose(pad(32, ""));
+  edPk = disclose(zeroPk());
   checked = disclose(false);
 }
 
@@ -41,12 +43,13 @@ export pure circuit intentBinding(
   ]);
 }
 
-export circuit registerRev(): [] {
+export circuit registerRev(pk: Curve25519Point): [] {
   assert(!checked, "already registered");
   const secret = rev();
   const commit = revCommitment(secret);
   assert(commit != pad(32, ""), "rev empty");
   pqCommit = disclose(commit);
+  edPk = disclose(pk);
   checked = disclose(true);
 }
 
@@ -55,8 +58,7 @@ export circuit hybridSpend(
   toId: Bytes<32>,
   amountPad: Bytes<32>,
   noncePad: Bytes<32>,
-  sig: Ed25519Signature,
-  pk: Curve25519Point
+  sig: Ed25519Signature
 ): [] {
   assert(checked, "not registered");
   assert(fromId != pad(32, ""), "from empty");
@@ -65,7 +67,5 @@ export circuit hybridSpend(
   const secret = rev();
   assert(revCommitment(secret) == pqCommit, "rev rejected");
   const bound = intentBinding(fromId, toId, amountPad, noncePad);
-  assert(ed25519Verify<32>(bound, sig, pk), "Ed25519 rejected");
-  const spend = persistentHash<Vector<2, Bytes<32>>>([secret, bound]);
-  assert(spend != pad(32, ""), "binding empty");
+  assert(ed25519Verify<32>(bound, sig, edPk), "Ed25519 rejected");
 }

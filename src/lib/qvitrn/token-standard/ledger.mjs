@@ -481,10 +481,29 @@ export function conformanceVector() {
     amount: "1",
   };
   const spendSelfSig = signToken(spendSelf, officer);
+  const hexKeys = (keys) => ({ mlDsa: bytesToHex(keys.mlDsa), ed25519: bytesToHex(keys.ed25519) });
+  const hexSigs = (sigs) => ({ mlDsa: bytesToHex(sigs.mlDsa), ed25519: bytesToHex(sigs.ed25519) });
+  const hexApproval = (approval) => ({
+    keyId: approval.keyId,
+    publicKeys: hexKeys(approval.publicKeys),
+    signatures: hexSigs(approval.signatures),
+  });
+  const stripHash = (state) => {
+    const { stateHash, ...rest } = state;
+    return rest;
+  };
   const reject = (name, state, body, approvals, clock = now) => ({
     id: name,
     reason: applyAsset(state, body, approvals, clock).reason,
+    now: clock,
+    state: stripHash(state),
+    intent: body,
+    approvals: approvals.map(hexApproval),
   });
+  const repeatedBad = {
+    ...intent,
+  };
+  const repeatedBadSig = { mlDsa: signatures.mlDsa, ed25519: new Uint8Array(64) };
   const rejections = [
     reject("standard", asset, { ...intent, version: 2 }, []),
     reject("intent", asset, { ...intent, intent: "mint" }, []),
@@ -505,6 +524,7 @@ export function conformanceVector() {
       publicKeys: { mlDsa: publicKeys.mlDsa, ed25519: publicKeys.ed25519 },
     }]),
     reject("duplicate", asset, intent, [row(officer, signatures), row(officer, signatures)]),
+    reject("duplicate-bad-second", asset, repeatedBad, [row(officer, signatures), row(officer, repeatedBadSig)]),
     reject("threshold", asset, intent, []),
     reject("hybrid_signature", asset, intent, approval({ mlDsa: signatures.mlDsa, ed25519: new Uint8Array(64) })),
     reject("owner", asset, ownerIntent, [row(second, ownerSig)]),
@@ -513,8 +533,15 @@ export function conformanceVector() {
     reject("allowance", asset, drawEmpty, [row(second, drawEmptySig)]),
     reject("spender", issued, spendSelf, [row(officer, spendSelfSig)]),
   ];
-  const hexKeys = (keys) => ({ mlDsa: bytesToHex(keys.mlDsa), ed25519: bytesToHex(keys.ed25519) });
-  const hexSigs = (sigs) => ({ mlDsa: bytesToHex(sigs.mlDsa), ed25519: bytesToHex(sigs.ed25519) });
+  const caseOf = (state, body, approvals, applied) => ({
+    ok: applied.ok === true,
+    reason: applied.reason || "",
+    now,
+    state: stripHash(state),
+    intent: body,
+    approvals: approvals.map(hexApproval),
+    stateHashAfter: applied.ok ? applied.state.stateHash : "",
+  });
   return {
     standard: STANDARD,
     version: VERSION,
@@ -523,6 +550,7 @@ export function conformanceVector() {
     mlDsaContext: "qvitrn-token-1",
     mlDsaContextBytes: ML_DSA_CONTEXT_BYTES,
     ed25519Context: "",
+    ed25519Rule: "RFC 8032. A non-canonical S, or a non-canonical public key, does not verify. ZIP-215 acceptance is not this standard.",
     amount: "canonical decimal string, 1 to 78 digits, no leading zero",
     keyIdRule: "qvitrn:key: + hex SHA-256(UTF-8 qvitrn/key@1 || 0x00 || mlDsaPublicKey || ed25519PublicKey)",
     commitment: "issuer label, 1 to 64 visible ASCII characters, not a 12-word phrase. Not a key and not a signature. This vector uses 00.",
@@ -555,20 +583,27 @@ export function conformanceVector() {
     desk: {
       threshold: 2,
       decimals: 18,
+      name: "Desk",
+      ticker: "QDESK",
+      assetId: "QV-DESK",
+      opening: stripHash(desk),
+      openingCanonical: canonicalBody(stripHash(desk)),
       openingStateHash: desk.stateHash,
+      intent: wide,
       amount: wide.amount,
       oneOfficerReason: deskOne.reason,
       badSignatureReason: deskBad.reason,
       bothAccepted: deskBoth.ok === true && deskBoth.state.supply === wide.amount,
       officer2KeyId: second.keyId,
       officer2PublicKeys: hexKeys(publicKeysOf(second)),
+      approvals: [hexApproval(row(officer, wideA)), hexApproval(row(second, wideB))],
       signatures: { officer: hexSigs(wideA), officer2: hexSigs(wideB) },
     },
     intents: {
-      transfer: { ok: transferred.ok === true, amount: "1" },
-      approve: { ok: approved.ok === true },
-      draw: { ok: drawn.ok === true },
-      burn: { ok: burned.ok === true && burned.state.supply === "0" },
+      transfer: caseOf(issued, transfer, [row(officer, transferSig)], transferred),
+      approve: caseOf(held, approve, [row(second, approveSig)], approved),
+      draw: caseOf(approved.state, draw, [row(officer, drawSig)], drawn),
+      burn: caseOf(burnFrom, burn, [row(second, burnSig)], burned),
     },
     rejections,
   };
