@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { canonicalBody, keyIdOf, verifyToken } from "./keys.mjs";
+import { canonicalBody, createOfficer, keyIdOf, publicKeysOf, signToken, verifyToken } from "./keys.mjs";
 import { assertIdentity } from "./registry.mjs";
 
 export const STANDARD = "qvitrn-token-1";
@@ -198,5 +198,65 @@ export function publicAsset(state) {
     supply: state.supply,
     balances: state.balances,
     stateHash: state.stateHash,
+  };
+}
+
+/**
+ * A balance moves only when the same intent verifies under ML-DSA-65 and Ed25519.
+ * A correct-length signature for only one of those algorithms is refused.
+ * Compact does not run this check. The library does, before any balance changes.
+ */
+export function hybridBalanceGate() {
+  const officer = createOfficer();
+  const asset = openAsset({
+    chainId: "midnight:preview",
+    contract: "qvitrn-hybrid-gate",
+    assetId: "QV-HYBRID",
+    name: "Hybrid Gate",
+    ticker: "HYBRID",
+    decimals: 0,
+    officerKeyIds: [officer.keyId],
+    threshold: 1,
+  });
+  const now = 1_764_540_000;
+  const move = {
+    standard: STANDARD,
+    version: VERSION,
+    intent: "issue",
+    chain_id: asset.chainId,
+    contract: asset.contract,
+    asset_id: asset.assetId,
+    nonce: 0,
+    expires_at: now + 3600,
+    created_at: now,
+    previous_state_hash: asset.stateHash,
+    from_key_id: asset.treasury,
+    to_key_id: asset.treasury,
+    amount: 1,
+  };
+  const signatures = signToken(move, officer);
+  const publicKeys = publicKeysOf(officer);
+  const decide = (next) => applyAsset(asset, move, [{
+    keyId: officer.keyId,
+    signatures: next,
+    publicKeys,
+  }], now);
+  const both = decide(signatures);
+  const brokenEd = new Uint8Array(signatures.ed25519);
+  brokenEd[63] ^= 1;
+  const mlOnly = decide({ mlDsa: signatures.mlDsa, ed25519: new Uint8Array(64) });
+  const mlFlip = decide({ mlDsa: signatures.mlDsa, ed25519: brokenEd });
+  const brokenMl = new Uint8Array(signatures.mlDsa);
+  brokenMl[0] ^= 1;
+  const edOnly = decide({ mlDsa: new Uint8Array(3309), ed25519: signatures.ed25519 });
+  const edFlip = decide({ mlDsa: brokenMl, ed25519: signatures.ed25519 });
+  return {
+    requiresBoth: ["ML-DSA-65", "Ed25519"],
+    bothAccepted: both.ok === true && both.state?.supply === 1 && both.state.balances[asset.treasury] === 1,
+    mlDsaOnlyAccepted: mlOnly.ok === true || mlFlip.ok === true,
+    ed25519OnlyAccepted: edOnly.ok === true || edFlip.ok === true,
+    mlDsaOnlyReason: mlOnly.reason,
+    ed25519OnlyReason: edOnly.reason,
+    supplyAfterBoth: both.ok ? both.state.supply : 0,
   };
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createOfficer } from "./keys.mjs";
-import { openAsset } from "./ledger.mjs";
+import { hybridBalanceGate, openAsset } from "./ledger.mjs";
 import { registryRecord } from "./registry.mjs";
 import { runBusinesses } from "./demo.mjs";
 
@@ -48,14 +48,30 @@ test("registry identity is name, ticker, and decimals", () => {
   assert.doesNotMatch(source, /ml_dsa|ML-DSA verify/i);
 });
 
+test("a balance moves only when both signatures verify", () => {
+  const gate = hybridBalanceGate();
+  assert.deepEqual(gate.requiresBoth, ["ML-DSA-65", "Ed25519"]);
+  assert.equal(gate.bothAccepted, true);
+  assert.equal(gate.supplyAfterBoth, 1);
+  assert.equal(gate.mlDsaOnlyAccepted, false);
+  assert.equal(gate.ed25519OnlyAccepted, false);
+  assert.equal(gate.mlDsaOnlyReason, "hybrid_signature");
+  assert.equal(gate.ed25519OnlyReason, "hybrid_signature");
+});
+
 test("bank desk, supplier, and auditor all pass", () => {
   const report = runBusinesses();
-  assert.equal(report.passed, 8);
-  assert.equal(report.checks, 8);
+  assert.equal(report.passed, 10);
+  assert.equal(report.checks, 10);
   assert.equal(report.standard, "qvitrn-token-1");
   assert.equal(report.chainVerifiesPqSignatures, false);
   assert.equal(report.contract, CONTRACT);
   assert.equal(report.public.supply, 1_000_000);
   assert.equal(report.public.decimals, 6);
   assert.equal(report.public.ticker, "QVCREDIT");
+  const refused = Object.fromEntries(report.cases.map((row) => [row.id, row]));
+  assert.equal(refused["bank-09"].ok, true);
+  assert.equal(refused["bank-09"].reason, "hybrid_signature");
+  assert.equal(refused["bank-10"].ok, true);
+  assert.equal(refused["bank-10"].reason, "hybrid_signature");
 });

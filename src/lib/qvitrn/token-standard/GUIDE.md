@@ -24,6 +24,7 @@ Another business does not need this application. They receive the opening state 
 | `createOfficer()` | ML-DSA-65 and Ed25519. No phrase. |
 | `openAsset({ officerKeyIds, threshold, assetId, commitment })` | Opens a balance. `threshold: 2` for a treasury. |
 | `signToken(intent, officer)` | Both signatures over the same canonical intent. |
+| `hybridBalanceGate()` | Issues 1 only when both verify. Either signature alone is `hybrid_signature`. |
 | `applyAsset(state, intent, approvals, now)` | Issues, transfers, approves, draws, or burns. |
 | `auditAsset(genesis, events)` | Replays the receipt. |
 | `publicAsset(state)` | Supply, balances, commitment, desk id. No secrets. |
@@ -34,7 +35,7 @@ A user repository checks this standard by running `node verify-qvitrn.mjs` with 
 
 ## What Preview can verify
 
-`contracts/qvitrn-token.compact` circuit `register` calls `ed25519Verify`. Compact on ledger 9 has that primitive. It has no ML-DSA-65 verifier. The circuit stores a 32-byte commitment of the ML-DSA public key and does not check the ML-DSA signature. The application still requires both signatures before a balance moves.
+`contracts/qvitrn-token.compact` circuit `register` calls `ed25519Verify`. Compact on ledger 9 has that primitive. It has no ML-DSA-65 verifier. The circuit stores a 32-byte commitment of the ML-DSA public key and does not check the ML-DSA signature. The application still requires both signatures before a balance moves. `hybridBalanceGate` accepts an issue of 1 when ML-DSA-65 and Ed25519 both verify. The same intent with a zeroed or one-bit-flipped ML-DSA signature is refused. The same intent with a zeroed or one-bit-flipped Ed25519 signature is refused. The reason is `hybrid_signature`. The balance does not change. Preview does not perform this check.
 
 The one-shot Preview contract is `5340d6a25e57f4fc8ef2aed88d0e051f562cb80447d5e0df9eb13492b2e5f790`. Register transaction `36ec4e1d83cdaa1ca73ea9a72adf89156124c829700e1d77397f6c10bb19b49e`, block 354018. Indexed state: `checked` true, binding `4b4ebca828ce6ee47d440680c71f82c28f7df6892c2f19f840e41a458ec86ee7`. A second `register` against that state fails with `already registered`. That is one Ed25519 signature over the registry binding. It is not an ML-DSA-65 check. It did not move tNIGHT. It is not mainnet.
 
@@ -42,7 +43,7 @@ The business receipt in this folder is opened against that contract. The phrase 
 
 ## Business run
 
-The last run of the demo passed 8 of 8. Evidence: `src/lib/qvitrn/token-standard/evidence/business.json`.
+The last run of the demo passed 10 of 10. Evidence: `src/lib/qvitrn/token-standard/evidence/business.json`.
 
 | Id | Result |
 |---|---|
@@ -54,6 +55,8 @@ The last run of the demo passed 8 of 8. Evidence: `src/lib/qvitrn/token-standard
 | bank-06 | Replay produced the same state hash. |
 | bank-07 | Changing the issued amount failed the replay. |
 | bank-08 | The public record has the supply and no secret. |
+| bank-09 | ML-DSA-65 alone was refused, reason `hybrid_signature`. The supplier balance stayed 25000. |
+| bank-10 | Ed25519 alone was refused, reason `hybrid_signature`. The client balance stayed 15000. |
 
 ## What this does not do
 

@@ -83,6 +83,26 @@ export function runBusinesses() {
   asset = moved.state;
   events.push({ intent: onward, approvals: [approval(supplier, onward)] });
 
+  const probe = intent(asset, { intent: "transfer", from_key_id: supplier.keyId, to_key_id: client.keyId, amount: 1 });
+  const signed = approval(supplier, probe);
+  const held = asset.balances[supplier.keyId] === 25_000 && asset.balances[client.keyId] === 15_000;
+  const mlOnly = applyAsset(asset, probe, [{
+    keyId: signed.keyId,
+    publicKeys: signed.publicKeys,
+    signatures: { mlDsa: signed.signatures.mlDsa, ed25519: new Uint8Array(64) },
+  }], NOW);
+  expect("bank-09", "bank", "ML-DSA-65 alone cannot move a balance", mlOnly.ok === false && mlOnly.reason === "hybrid_signature" && mlOnly.state === null && held, {
+    reason: mlOnly.reason,
+  });
+  const edOnly = applyAsset(asset, probe, [{
+    keyId: signed.keyId,
+    publicKeys: signed.publicKeys,
+    signatures: { mlDsa: new Uint8Array(3309), ed25519: signed.signatures.ed25519 },
+  }], NOW);
+  expect("bank-10", "bank", "Ed25519 alone cannot move a balance", edOnly.ok === false && edOnly.reason === "hybrid_signature" && edOnly.state === null && held, {
+    reason: edOnly.reason,
+  });
+
   const grant = intent(asset, { intent: "approve", from_key_id: supplier.keyId, to_key_id: processor.keyId, amount: 5_000 });
   const granted = applyAsset(asset, grant, [approval(supplier, grant)], NOW);
   asset = granted.state;

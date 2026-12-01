@@ -2,8 +2,8 @@
   "standard": "qvitrn-token-1",
   "contract": "5340d6a25e57f4fc8ef2aed88d0e051f562cb80447d5e0df9eb13492b2e5f790",
   "chainVerifiesPqSignatures": false,
-  "checks": 8,
-  "passed": 8,
+  "checks": 10,
+  "passed": 10,
   "cases": [
     {
       "id": "bank-01",
@@ -32,6 +32,20 @@
       "check": "the supplier spends with one hybrid key",
       "ok": true,
       "clientBalance": 15000
+    },
+    {
+      "id": "bank-09",
+      "desk": "bank",
+      "check": "ML-DSA-65 alone cannot move a balance",
+      "ok": true,
+      "reason": "hybrid_signature"
+    },
+    {
+      "id": "bank-10",
+      "desk": "bank",
+      "check": "Ed25519 alone cannot move a balance",
+      "ok": true,
+      "reason": "hybrid_signature"
     },
     {
       "id": "bank-05",
@@ -70,14 +84,14 @@
     "ticker": "QVCREDIT",
     "decimals": 6,
     "commitment": "bank-credit-book",
-    "treasury": "qvitrn:desk:3285fa8be3828636d67a3af594b2f35ec2bc711c8c95f31aed8c91e7c1e17539",
+    "treasury": "qvitrn:desk:221af8cfde16eed4bbfef0a190d0613f346bc5a4be2d5c7b0bb0b6ea1fb53d27",
     "supply": 1000000,
     "balances": {
-      "qvitrn:desk:3285fa8be3828636d67a3af594b2f35ec2bc711c8c95f31aed8c91e7c1e17539": 960000,
-      "qvitrn:key:c80713b9169a647777968dc4c6b565ffdedbd5bc8466180d5bc9d14b71469d4d": 20000,
-      "qvitrn:key:064256ba373d70f912b46f43f19be2e2b12af87697ddda7f495944bfe96ca1ba": 15000,
-      "qvitrn:key:6b52e5c4ea34c2f6e92ed77eb3abacb532cd8ca88326c42a9b007ce796890a08": 5000
+      "qvitrn:desk:221af8cfde16eed4bbfef0a190d0613f346bc5a4be2d5c7b0bb0b6ea1fb53d27": 960000,
+      "qvitrn:key:7828dd0f363e33a8f524b91d47fb44a8f534f79ae3e9d5ac463364b98d33209a": 20000,
+      "qvitrn:key:051be135d3277d010534795b666188f62a2a421a1546aa295dd9853558ce1369": 15000,
+      "qvitrn:key:661b79ab11d2a2519ee2d039e2c4a6347eb52bdc2306a9a4dc401ec40a26d666": 5000
     },
-    "stateHash": "c741771844c929edc6ab58d9d7d4a96bf3aff01bfd2e7c9a7c0fde39db43a913"
+    "stateHash": "49904f5cd07073f1b42db2e04c5d21da0790043df25fb3f92df8b42788107c90"
   }
 }
