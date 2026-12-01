@@ -1,5 +1,7 @@
-import { applyIntent, emptyToken } from "./protocol.mjs";
+import { ed25519 } from "@noble/curves/ed25519.js";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { hybridPublicKeys, signHybrid, verifyHybrid } from "./hybrid-sign.mjs";
+import { applyIntent, emptyToken, intentMessage } from "./protocol.mjs";
 
 /**
  * QHT-PQ-1 hybrid token standard.
@@ -59,13 +61,42 @@ function assertDual(signatures, publicKeys) {
   return "";
 }
 
-/** Ownership transition. ML-DSA alone is not enough. */
+function signedBody(intent) {
+  const copy = { ...intent };
+  delete copy.seller_signature_hex;
+  delete copy.seller_public_key_hex;
+  delete copy.seller_ed25519_hex;
+  delete copy.seller_ed25519_public_hex;
+  return copy;
+}
+
+/** Ownership transition. ML-DSA alone is not enough. Seller material is not inside the signed body. */
 export function applyHybrid(state, intent, signatures, publicKeys, now, binding) {
   phraseRejected(intent?.metadata_commitment);
+  const body = signedBody(intent);
   const profile = assertDual(signatures, publicKeys);
   if (profile) return { ok: false, reason: profile, state: null };
-  if (!verifyHybrid(intent, signatures, publicKeys)) return { ok: false, reason: "hybrid_signature", state: null };
-  return applyIntent(state, intent, signatures.mlDsa, publicKeys.mlDsa, now, binding);
+  if (!verifyHybrid(body, signatures, publicKeys)) return { ok: false, reason: "hybrid_signature", state: null };
+  if (body.intent === "buy") {
+    const sellerClassic = sellerEd25519Ok(body, intent);
+    if (!sellerClassic.ok) return { ok: false, reason: sellerClassic.reason, state: null };
+  }
+  return applyIntent(state, body.intent === "buy" ? intent : body, signatures.mlDsa, publicKeys.mlDsa, now, binding);
+}
+
+function sellerEd25519Ok(body, submitted) {
+  if (typeof submitted.seller_ed25519_hex !== "string" || typeof submitted.seller_ed25519_public_hex !== "string") {
+    return { ok: false, reason: "seller_hybrid" };
+  }
+  try {
+    const signature = hexToBytes(submitted.seller_ed25519_hex);
+    const publicKey = hexToBytes(submitted.seller_ed25519_public_hex);
+    if (signature.length !== 64 || publicKey.length !== 32) return { ok: false, reason: "seller_hybrid" };
+    if (!ed25519.verify(signature, intentMessage(body), publicKey)) return { ok: false, reason: "seller_hybrid" };
+  } catch {
+    return { ok: false, reason: "seller_hybrid" };
+  }
+  return { ok: true, reason: "" };
 }
 
 export function hybridMint({ chainId, contract, tokenId, owner, now, metadataCommitment }) {

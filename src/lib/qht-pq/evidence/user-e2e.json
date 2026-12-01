@@ -1,0 +1,153 @@
+{
+  "standard": "qht-pq-1",
+  "version": 1,
+  "chainId": "midnight:preview",
+  "contract": "671410eb82d1d8b5207972c0f8831dda380be6b61bb287d56ff93bd040d07006",
+  "chainVerifiesPqSignatures": false,
+  "checks": 17,
+  "passed": 17,
+  "cases": [
+    {
+      "id": "lab-01",
+      "desk": "research lab",
+      "check": "phrase is not the owner",
+      "ok": true,
+      "standard": "qht-pq-1"
+    },
+    {
+      "id": "lab-02",
+      "desk": "research lab",
+      "check": "mint requires both signatures",
+      "ok": true,
+      "tokenId": "lab-assay-14",
+      "status": "owned",
+      "mlDsaSignatureBytes": 3309,
+      "ed25519SignatureBytes": 64,
+      "ownerKeyId": "qht:key:5dc21d804286"
+    },
+    {
+      "id": "lab-03",
+      "desk": "research lab",
+      "check": "public view has no plaintext or phrase",
+      "ok": true,
+      "publicFields": [
+        "protocol",
+        "version",
+        "chainId",
+        "contract",
+        "tokenId",
+        "status",
+        "ownerKeyId",
+        "nonce",
+        "metadataCommitment",
+        "price"
+      ]
+    },
+    {
+      "id": "lab-04",
+      "desk": "research lab",
+      "check": "Preview witness is 32 bytes from the ML-DSA key",
+      "ok": true,
+      "witnessPrefix": "933971d79db3bf6b",
+      "chainVerifiesPq": false
+    },
+    {
+      "id": "lab-05",
+      "desk": "research lab",
+      "check": "only the recipient opens the file",
+      "ok": true,
+      "profile": "hybrid-aes-256-gcm",
+      "chunkCount": 1
+    },
+    {
+      "id": "bank-01",
+      "desk": "bank",
+      "check": "list sets a price",
+      "ok": true,
+      "tokenId": "bank-file-7",
+      "price": 25000
+    },
+    {
+      "id": "bank-02",
+      "desk": "bank",
+      "check": "buyer and seller both sign the purchase",
+      "ok": true,
+      "tokenId": "bank-file-7",
+      "newOwnerKeyId": "qht:key:6bdb24ca479c",
+      "note": "State binds the ML-DSA key id. Seller Ed25519 is checked on the same intent. Preview does not collect this payment."
+    },
+    {
+      "id": "bank-03",
+      "desk": "bank",
+      "check": "purchase without the seller Ed25519 signature is refused",
+      "ok": true,
+      "reason": "seller_hybrid"
+    },
+    {
+      "id": "news-01",
+      "desk": "newsroom",
+      "check": "source text is not in the token record",
+      "ok": true,
+      "tokenId": "newsroom-source-3",
+      "status": "owned"
+    },
+    {
+      "id": "gov-01",
+      "desk": "government program",
+      "check": "one guardian cannot rotate the owner",
+      "ok": true,
+      "reason": "quorum"
+    },
+    {
+      "id": "gov-02",
+      "desk": "government program",
+      "check": "two guardians start a timelock",
+      "ok": true,
+      "executeAfter": 1764626400
+    },
+    {
+      "id": "gov-03",
+      "desk": "government program",
+      "check": "the current owner can cancel during the timelock",
+      "ok": true,
+      "status": "active"
+    },
+    {
+      "id": "gov-04",
+      "desk": "government program",
+      "check": "recovery does not finish before the timelock",
+      "ok": true,
+      "reason": "timelock"
+    },
+    {
+      "id": "gov-05",
+      "desk": "government program",
+      "check": "two guardians finish recovery after the timelock",
+      "ok": true,
+      "newOwnerKeyId": "qht:key:7dbfc50dfcd5"
+    },
+    {
+      "id": "gov-06",
+      "desk": "government program",
+      "check": "the holder can revoke",
+      "ok": true,
+      "tokenId": "program-credential-9",
+      "status": "revoked"
+    },
+    {
+      "id": "lab-06",
+      "desk": "research lab",
+      "check": "transfer moves the owner key id",
+      "ok": true,
+      "from": "qht:key:5dc21d804286",
+      "to": "qht:key:dd057cf4799a"
+    },
+    {
+      "id": "dev-01",
+      "desk": "developer check",
+      "check": "ML-DSA without Ed25519 is not this standard",
+      "ok": true,
+      "reason": "profile"
+    }
+  ]
+}

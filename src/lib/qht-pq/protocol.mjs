@@ -205,6 +205,8 @@ function withoutSellerMaterial(intent) {
   const copy = { ...intent };
   delete copy.seller_signature_hex;
   delete copy.seller_public_key_hex;
+  delete copy.seller_ed25519_hex;
+  delete copy.seller_ed25519_public_hex;
   return copy;
 }
 
