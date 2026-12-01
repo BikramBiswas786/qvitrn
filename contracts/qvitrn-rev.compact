@@ -1,9 +1,13 @@
 pragma language_version 0.28.0;
 import CompactStandardLibrary;
 
-// On-chain hybrid: Ed25519 plus a REV preimage under persistentHash.
-// This is not FIPS 204 ML-DSA-65. Compact has no mlDsa65Verify.
-// REV stays a witness. The ledger stores the 32-byte commitment.
+// REV is 32 bytes. It stays a witness.
+// revCommit = persistentHash(pad(32, "qvitrn-rev-v1"), REV)
+// intentHash = persistentHash(pad(32, "qvitrn-token-1"), from, to, amount, nonce)
+// spendBind = persistentHash(REV, intentHash), checked non-empty, not stored.
+// pk is the caller-supplied Ed25519 point. This circuit does not store it
+// and does not tie it to a key id. That binding is the application key id.
+// This is not FIPS 204. Compact has no mlDsa65Verify.
 
 export ledger pqCommit: Bytes<32>;
 export ledger checked: Boolean;

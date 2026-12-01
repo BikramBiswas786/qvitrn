@@ -1,10 +1,24 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { canonicalBody, conformanceOfficer, createOfficer, keyIdOf, messageOf, publicKeysOf, signToken, verifyToken } from "./keys.mjs";
+import { canonicalBody, conformanceOfficer, conformanceOfficer2, createOfficer, keyIdOf, messageOf, publicKeysOf, signToken, verifyToken, ML_DSA_CONTEXT_BYTES } from "./keys.mjs";
 import { assertIdentity } from "./registry.mjs";
 
 export const STANDARD = "qvitrn-token-1";
 export const VERSION = 1;
+
+const AMOUNT = /^(0|[1-9][0-9]{0,77})$/;
+
+function addU(left, right) {
+  return (BigInt(left) + BigInt(right)).toString();
+}
+
+function subU(left, right) {
+  return (BigInt(left) - BigInt(right)).toString();
+}
+
+function ltU(left, right) {
+  return BigInt(left) < BigInt(right);
+}
 
 const INTENTS = new Set(["issue", "transfer", "approve", "draw", "burn"]);
 
@@ -47,6 +61,7 @@ export function openAsset({ chainId, contract, assetId, name, ticker, decimals, 
   rejectPhrase(assetId);
   rejectPhrase(commitment);
   assertIdentity({ name, ticker, decimals });
+  if (typeof commitment !== "string" || !/^[\x20-\x7e]{1,64}$/.test(commitment)) throw new Error("commitment");
   if (!Array.isArray(officerKeyIds) || officerKeyIds.length < threshold || threshold < 1) throw new Error("threshold");
   const officers = [...officerKeyIds].sort();
   if (new Set(officers).size !== officers.length) throw new Error("duplicate officer");
@@ -65,7 +80,7 @@ export function openAsset({ chainId, contract, assetId, name, ticker, decimals, 
     treasury,
     threshold,
     officers,
-    supply: 0,
+    supply: "0",
     balances: {},
     nonces: { [treasury]: 0 },
     allowances: {},
@@ -89,12 +104,12 @@ function fail(reason) {
 }
 
 function balanceOf(state, keyId) {
-  return state.balances[keyId] || 0;
+  return state.balances[keyId] || "0";
 }
 
 function setBalance(balances, keyId, amount) {
   const next = { ...balances };
-  if (amount === 0) delete next[keyId];
+  if (amount === "0") delete next[keyId];
   else next[keyId] = amount;
   return next;
 }
@@ -109,7 +124,14 @@ function authorized(intent, approvals, allowed, need) {
   for (const approval of approvals) {
     if (!(approval.publicKeys?.mlDsa instanceof Uint8Array)) return "signer";
     if (!allowed.includes(approval.keyId) || used.has(approval.keyId)) return used.has(approval.keyId) ? "duplicate" : "officer";
-    if (keyIdOf(approval.publicKeys.mlDsa) !== approval.keyId) return "signer";
+    if (!(approval.publicKeys?.ed25519 instanceof Uint8Array)) return "signer";
+    let bound = "";
+    try {
+      bound = keyIdOf(approval.publicKeys.mlDsa, approval.publicKeys.ed25519);
+    } catch {
+      return "signer";
+    }
+    if (bound !== approval.keyId) return "signer";
     if (!verifyToken(intent, approval.signatures, approval.publicKeys)) return "hybrid_signature";
     used.add(approval.keyId);
   }
@@ -127,7 +149,7 @@ export function applyAsset(state, intent, approvals, now) {
   if (!intent || intent.standard !== STANDARD || intent.version !== VERSION) return fail("standard");
   if (!INTENTS.has(intent.intent)) return fail("intent");
   if (missingField(intent)) return fail("field");
-  if (!Number.isSafeInteger(intent.amount) || intent.amount < 1) return fail("amount");
+  if (typeof intent.amount !== "string" || !AMOUNT.test(intent.amount) || intent.amount === "0") return fail("amount");
   if (!Number.isSafeInteger(intent.nonce) || intent.nonce < 0) return fail("nonce");
   if (!Number.isSafeInteger(intent.created_at) || !Number.isSafeInteger(intent.expires_at) || !Number.isSafeInteger(now)) return fail("expired");
   if (now > intent.expires_at || intent.created_at > intent.expires_at) return fail("expired");
@@ -154,29 +176,29 @@ export function applyAsset(state, intent, approvals, now) {
 
   if (intent.intent === "issue") {
     if (!desk) return fail("owner");
-    next.supply += intent.amount;
-    next.balances = setBalance(next.balances, state.treasury, balanceOf(state, state.treasury) + intent.amount);
+    next.supply = addU(state.supply, intent.amount);
+    next.balances = setBalance(next.balances, state.treasury, addU(balanceOf(state, state.treasury), intent.amount));
   } else if (intent.intent === "transfer" || intent.intent === "burn") {
-    if (balanceOf(state, from) < intent.amount) return fail("balance");
+    if (ltU(balanceOf(state, from), intent.amount)) return fail("balance");
     if (intent.intent === "transfer" && intent.to_key_id === from) return fail("recipient");
-    next.balances = setBalance(next.balances, from, balanceOf(state, from) - intent.amount);
+    next.balances = setBalance(next.balances, from, subU(balanceOf(state, from), intent.amount));
     if (intent.intent === "transfer") {
-      next.balances = setBalance(next.balances, intent.to_key_id, balanceOf(next, intent.to_key_id) + intent.amount);
+      next.balances = setBalance(next.balances, intent.to_key_id, addU(balanceOf(next, intent.to_key_id), intent.amount));
       if (next.nonces[intent.to_key_id] === undefined) next.nonces[intent.to_key_id] = 0;
     } else {
-      next.supply -= intent.amount;
+      next.supply = subU(next.supply, intent.amount);
     }
   } else if (intent.intent === "approve") {
     const book = { ...(next.allowances[from] || {}) };
     book[intent.to_key_id] = intent.amount;
     next.allowances = { ...next.allowances, [from]: book };
   } else if (intent.intent === "draw") {
-    const allowedAmount = state.allowances[from]?.[spender] || 0;
-    if (allowedAmount < intent.amount || balanceOf(state, from) < intent.amount) return fail("allowance");
-    next.balances = setBalance(next.balances, from, balanceOf(state, from) - intent.amount);
-    next.balances = setBalance(next.balances, intent.to_key_id, balanceOf(next, intent.to_key_id) + intent.amount);
+    const allowedAmount = state.allowances[from]?.[spender] || "0";
+    if (ltU(allowedAmount, intent.amount) || ltU(balanceOf(state, from), intent.amount)) return fail("allowance");
+    next.balances = setBalance(next.balances, from, subU(balanceOf(state, from), intent.amount));
+    next.balances = setBalance(next.balances, intent.to_key_id, addU(balanceOf(next, intent.to_key_id), intent.amount));
     const book = { ...(state.allowances[from] || {}) };
-    const left = allowedAmount - intent.amount;
+    const left = subU(allowedAmount, intent.amount);
     if (left === 0) delete book[spender];
     else book[spender] = left;
     next.allowances = { ...state.allowances, [from]: book };
@@ -246,7 +268,7 @@ export function hybridBalanceGate() {
     previous_state_hash: asset.stateHash,
     from_key_id: asset.treasury,
     to_key_id: asset.treasury,
-    amount: 1,
+    amount: "1",
   };
   const signatures = signToken(move, officer);
   const publicKeys = publicKeysOf(officer);
@@ -264,23 +286,33 @@ export function hybridBalanceGate() {
   brokenMl[0] ^= 1;
   const edOnly = decide({ mlDsa: new Uint8Array(3309), ed25519: signatures.ed25519 });
   const edFlip = decide({ mlDsa: brokenMl, ed25519: signatures.ed25519 });
+  const foreign = applyAsset(asset, move, [{
+    keyId: officer.keyId,
+    signatures,
+    publicKeys: { mlDsa: publicKeys.mlDsa, ed25519: new Uint8Array(32) },
+  }], now);
   return {
     requiresBoth: ["ML-DSA-65", "Ed25519"],
-    bothAccepted: both.ok === true && both.state?.supply === 1 && both.state.balances[asset.treasury] === 1,
+    bothAccepted: both.ok === true && both.state?.supply === "1" && both.state.balances[asset.treasury] === "1",
     mlDsaOnlyAccepted: mlOnly.ok === true || mlFlip.ok === true,
     ed25519OnlyAccepted: edOnly.ok === true || edFlip.ok === true,
+    foreignEd25519Accepted: foreign.ok === true,
+    foreignEd25519Reason: foreign.reason,
     mlDsaOnlyReason: mlOnly.reason,
     ed25519OnlyReason: edOnly.reason,
-    supplyAfterBoth: both.ok ? both.state.supply : 0,
+    supplyAfterBoth: both.ok ? both.state.supply : "0",
   };
 }
 
 /**
  * Public conformance vector. Seeds are labels, not wallets.
- * A second implementation checks these bytes without this module's verdict.
+ * A second implementation rebuilds the opening hash and checks these bytes
+ * without trusting bothAccepted.
  */
 export function conformanceVector() {
   const officer = conformanceOfficer();
+  const second = conformanceOfficer2();
+  const now = 1_764_540_000;
   const asset = openAsset({
     chainId: "midnight:preview",
     contract: "conformance",
@@ -290,8 +322,27 @@ export function conformanceVector() {
     decimals: 0,
     officerKeyIds: [officer.keyId],
     threshold: 1,
+    commitment: "00",
   });
-  const now = 1_764_540_000;
+  const opening = {
+    standard: asset.standard,
+    version: asset.version,
+    kind: asset.kind,
+    chainId: asset.chainId,
+    contract: asset.contract,
+    assetId: asset.assetId,
+    name: asset.name,
+    ticker: asset.ticker,
+    decimals: asset.decimals,
+    commitment: asset.commitment,
+    treasury: asset.treasury,
+    threshold: asset.threshold,
+    officers: asset.officers,
+    supply: asset.supply,
+    balances: asset.balances,
+    nonces: asset.nonces,
+    allowances: asset.allowances,
+  };
   const intent = {
     standard: STANDARD,
     version: VERSION,
@@ -304,49 +355,221 @@ export function conformanceVector() {
     expires_at: now + 3600,
     previous_state_hash: asset.stateHash,
     from_key_id: asset.treasury,
-    amount: 1,
+    amount: "1",
   };
   const signatures = signToken(intent, officer);
   const publicKeys = publicKeysOf(officer);
-  const approval = (next) => [{ keyId: officer.keyId, signatures: next, publicKeys }];
+  const row = (who, signed, keys = publicKeysOf(who)) => ({
+    keyId: who.keyId,
+    signatures: signed,
+    publicKeys: keys,
+  });
+  const approval = (next) => [row(officer, next)];
   const both = applyAsset(asset, intent, approval(signatures), now);
   const mlOnly = applyAsset(asset, intent, approval({ mlDsa: signatures.mlDsa, ed25519: new Uint8Array(64) }), now);
   const edOnly = applyAsset(asset, intent, approval({ mlDsa: new Uint8Array(3309), ed25519: signatures.ed25519 }), now);
   const missing = { ...intent, intent: "transfer" };
   delete missing.to_key_id;
-  const field = applyAsset(asset, missing, [], now);
+  const foreignKeys = { mlDsa: publicKeys.mlDsa, ed25519: new Uint8Array(32) };
+  const nonceIntent = { ...intent, nonce: 1 };
+  const nonceSig = signToken(nonceIntent, officer);
+  const desk = openAsset({
+    chainId: "midnight:preview",
+    contract: "conformance",
+    assetId: "QV-DESK",
+    name: "Desk",
+    ticker: "QDESK",
+    decimals: 18,
+    officerKeyIds: [officer.keyId, second.keyId],
+    threshold: 2,
+    commitment: "00",
+  });
+  const wide = {
+    standard: STANDARD,
+    version: VERSION,
+    intent: "issue",
+    chain_id: desk.chainId,
+    contract: desk.contract,
+    asset_id: desk.assetId,
+    nonce: 0,
+    created_at: now,
+    expires_at: now + 3600,
+    previous_state_hash: desk.stateHash,
+    from_key_id: desk.treasury,
+    amount: "1000000000000000000",
+  };
+  const wideA = signToken(wide, officer);
+  const wideB = signToken(wide, second);
+  const deskBoth = applyAsset(desk, wide, [row(officer, wideA), row(second, wideB)], now);
+  const deskOne = applyAsset(desk, wide, [row(officer, wideA)], now);
+  const deskBad = applyAsset(desk, wide, [
+    row(officer, { mlDsa: wideA.mlDsa, ed25519: new Uint8Array(64) }),
+    row(second, wideB),
+  ], now);
+  const issued = both.state;
+  const transfer = {
+    ...intent,
+    intent: "transfer",
+    nonce: issued.nonces[issued.treasury],
+    previous_state_hash: issued.stateHash,
+    to_key_id: second.keyId,
+    amount: "1",
+  };
+  const transferSig = signToken(transfer, officer);
+  const transferred = applyAsset(issued, transfer, [row(officer, transferSig)], now);
+  const held = transferred.state;
+  const approve = {
+    ...intent,
+    intent: "approve",
+    chain_id: held.chainId,
+    contract: held.contract,
+    asset_id: held.assetId,
+    nonce: held.nonces[second.keyId],
+    previous_state_hash: held.stateHash,
+    from_key_id: second.keyId,
+    to_key_id: officer.keyId,
+    amount: "1",
+  };
+  const approveSig = signToken(approve, second);
+  const approved = applyAsset(held, approve, [row(second, approveSig)], now);
+  const draw = {
+    ...approve,
+    intent: "draw",
+    nonce: approved.state.nonces[officer.keyId] || 0,
+    previous_state_hash: approved.state.stateHash,
+    from_key_id: second.keyId,
+    spender_key_id: officer.keyId,
+    to_key_id: officer.keyId,
+    amount: "1",
+  };
+  const drawSig = signToken(draw, officer);
+  const drawn = applyAsset(approved.state, draw, [row(officer, drawSig)], now);
+  const burnFrom = transferred.state;
+  const burn = {
+    ...transfer,
+    intent: "burn",
+    nonce: burnFrom.nonces[second.keyId],
+    previous_state_hash: burnFrom.stateHash,
+    from_key_id: second.keyId,
+    amount: "1",
+  };
+  delete burn.to_key_id;
+  const burnSig = signToken(burn, second);
+  const burned = applyAsset(burnFrom, burn, [row(second, burnSig)], now);
+  const ownerIntent = { ...intent, from_key_id: second.keyId };
+  const ownerSig = signToken(ownerIntent, second);
+  const balanceIntent = { ...intent, intent: "transfer", to_key_id: second.keyId };
+  const balanceSig = signToken(balanceIntent, officer);
+  const selfIntent = { ...transfer, to_key_id: asset.treasury };
+  const selfSig = signToken(selfIntent, officer);
+  const drawEmpty = {
+    ...intent,
+    intent: "draw",
+    to_key_id: second.keyId,
+    spender_key_id: second.keyId,
+    amount: "1",
+  };
+  const drawEmptySig = signToken(drawEmpty, second);
+  const spendSelf = {
+    ...intent,
+    intent: "draw",
+    nonce: issued.nonces[issued.treasury],
+    previous_state_hash: issued.stateHash,
+    from_key_id: issued.treasury,
+    to_key_id: issued.treasury,
+    spender_key_id: issued.treasury,
+    amount: "1",
+  };
+  const spendSelfSig = signToken(spendSelf, officer);
+  const reject = (name, state, body, approvals, clock = now) => ({
+    id: name,
+    reason: applyAsset(state, body, approvals, clock).reason,
+  });
+  const rejections = [
+    reject("standard", asset, { ...intent, version: 2 }, []),
+    reject("intent", asset, { ...intent, intent: "mint" }, []),
+    reject("field", asset, missing, []),
+    reject("amount-number", asset, { ...intent, amount: 1 }, []),
+    reject("amount-zero", asset, { ...intent, amount: "0" }, []),
+    reject("amount-leading-zero", asset, { ...intent, amount: "01" }, []),
+    reject("amount-79-digits", asset, { ...intent, amount: `1${"0".repeat(78)}` }, []),
+    reject("nonce-negative", asset, { ...intent, nonce: -1 }, []),
+    reject("expired", asset, intent, [], now + 3601),
+    reject("binding", asset, { ...intent, chain_id: "other" }, []),
+    reject("state", asset, { ...intent, previous_state_hash: "00" }, []),
+    reject("nonce-current", asset, nonceIntent, [row(officer, nonceSig)]),
+    reject("signer", asset, intent, [row(officer, signatures, foreignKeys)]),
+    reject("officer", asset, intent, [{
+      keyId: `qvitrn:key:${"11".repeat(32)}`,
+      signatures,
+      publicKeys: { mlDsa: publicKeys.mlDsa, ed25519: publicKeys.ed25519 },
+    }]),
+    reject("duplicate", asset, intent, [row(officer, signatures), row(officer, signatures)]),
+    reject("threshold", asset, intent, []),
+    reject("hybrid_signature", asset, intent, approval({ mlDsa: signatures.mlDsa, ed25519: new Uint8Array(64) })),
+    reject("owner", asset, ownerIntent, [row(second, ownerSig)]),
+    reject("balance", asset, balanceIntent, [row(officer, balanceSig)]),
+    reject("recipient", issued, selfIntent, [row(officer, selfSig)]),
+    reject("allowance", asset, drawEmpty, [row(second, drawEmptySig)]),
+    reject("spender", issued, spendSelf, [row(officer, spendSelfSig)]),
+  ];
+  const hexKeys = (keys) => ({ mlDsa: bytesToHex(keys.mlDsa), ed25519: bytesToHex(keys.ed25519) });
+  const hexSigs = (sigs) => ({ mlDsa: bytesToHex(sigs.mlDsa), ed25519: bytesToHex(sigs.ed25519) });
   return {
     standard: STANDARD,
     version: VERSION,
     domain: "QVITRN-TOKEN-1\\0",
+    canonicalProfile: "RFC8785",
     mlDsaContext: "qvitrn-token-1",
+    mlDsaContextBytes: ML_DSA_CONTEXT_BYTES,
     ed25519Context: "",
+    amount: "canonical decimal string, 1 to 78 digits, no leading zero",
+    keyIdRule: "qvitrn:key: + hex SHA-256(UTF-8 qvitrn/key@1 || 0x00 || mlDsaPublicKey || ed25519PublicKey)",
+    commitment: "issuer label, 1 to 64 visible ASCII characters, not a 12-word phrase. Not a key and not a signature. This vector uses 00.",
     seeds: {
       mlDsa65: "SHA-256(UTF-8 qvitrn-token-1/conformance-pq)",
       ed25519: "SHA-256(UTF-8 qvitrn-token-1/conformance-ed25519)",
+      mlDsa65Officer2: "SHA-256(UTF-8 qvitrn-token-1/conformance-pq-2)",
+      ed25519Officer2: "SHA-256(UTF-8 qvitrn-token-1/conformance-ed25519-2)",
     },
+    opening,
+    openingCanonical: canonicalBody(opening),
+    openingStateHash: asset.stateHash,
     keyId: officer.keyId,
     deskId: asset.treasury,
-    openingStateHash: asset.stateHash,
     intent,
     canonical: canonicalBody(intent),
     messageHex: bytesToHex(messageOf(intent)),
-    publicKeys: {
-      mlDsa: bytesToHex(publicKeys.mlDsa),
-      ed25519: bytesToHex(publicKeys.ed25519),
-    },
-    signatures: {
-      mlDsa: bytesToHex(signatures.mlDsa),
-      ed25519: bytesToHex(signatures.ed25519),
-    },
-    bothAccepted: both.ok === true && both.state.supply === 1 && both.state.balances[asset.treasury] === 1,
-    supplyAfterBoth: both.ok ? both.state.supply : 0,
+    publicKeys: hexKeys(publicKeys),
+    signatures: hexSigs(signatures),
+    bothAccepted: both.ok === true && both.state.supply === "1" && both.state.balances[asset.treasury] === "1",
+    supplyAfterBoth: both.ok ? both.state.supply : "0",
     stateHashAfterBoth: both.ok ? both.state.stateHash : "",
     mlDsaOnlyAccepted: mlOnly.ok === true,
     ed25519OnlyAccepted: edOnly.ok === true,
     mlDsaOnlyReason: mlOnly.reason,
     ed25519OnlyReason: edOnly.reason,
-    missingFieldReason: field.reason,
+    missingFieldReason: applyAsset(asset, missing, [], now).reason,
+    foreignEd25519Reason: applyAsset(asset, intent, [row(officer, signatures, foreignKeys)], now).reason,
     chainVerifiesMlDsa65: false,
+    desk: {
+      threshold: 2,
+      decimals: 18,
+      openingStateHash: desk.stateHash,
+      amount: wide.amount,
+      oneOfficerReason: deskOne.reason,
+      badSignatureReason: deskBad.reason,
+      bothAccepted: deskBoth.ok === true && deskBoth.state.supply === wide.amount,
+      officer2KeyId: second.keyId,
+      officer2PublicKeys: hexKeys(publicKeysOf(second)),
+      signatures: { officer: hexSigs(wideA), officer2: hexSigs(wideB) },
+    },
+    intents: {
+      transfer: { ok: transferred.ok === true, amount: "1" },
+      approve: { ok: approved.ok === true },
+      draw: { ok: drawn.ok === true },
+      burn: { ok: burned.ok === true && burned.state.supply === "0" },
+    },
+    rejections,
   };
 }

@@ -51,7 +51,40 @@ test("registry identity is name, ticker, and decimals", () => {
 test("the public conformance vector fails closed", () => {
   const vector = conformanceVector();
   assert.equal(vector.bothAccepted, true);
-  assert.equal(vector.supplyAfterBoth, 1);
+  assert.equal(vector.supplyAfterBoth, "1");
+  assert.equal(vector.mlDsaContextBytes, 14);
+  assert.equal(vector.foreignEd25519Reason, "signer");
+  assert.equal(vector.desk.oneOfficerReason, "threshold");
+  assert.equal(vector.desk.badSignatureReason, "hybrid_signature");
+  assert.equal(vector.desk.bothAccepted, true);
+  assert.equal(vector.intents.transfer.ok, true);
+  assert.equal(vector.intents.approve.ok, true);
+  assert.equal(vector.intents.draw.ok, true);
+  assert.equal(vector.intents.burn.ok, true);
+  const reasons = Object.fromEntries(vector.rejections.map((row) => [row.id, row.reason]));
+  for (const [id, reason] of [
+    ["standard", "standard"],
+    ["intent", "intent"],
+    ["field", "field"],
+    ["amount-number", "amount"],
+    ["nonce-negative", "nonce"],
+    ["nonce-current", "nonce"],
+    ["expired", "expired"],
+    ["binding", "binding"],
+    ["state", "state"],
+    ["signer", "signer"],
+    ["officer", "officer"],
+    ["duplicate", "duplicate"],
+    ["threshold", "threshold"],
+    ["hybrid_signature", "hybrid_signature"],
+    ["owner", "owner"],
+    ["balance", "balance"],
+    ["recipient", "recipient"],
+    ["allowance", "allowance"],
+    ["spender", "spender"],
+  ]) {
+    assert.equal(reasons[id], reason, id);
+  }
   assert.equal(vector.mlDsaOnlyAccepted, false);
   assert.equal(vector.ed25519OnlyAccepted, false);
   assert.equal(vector.mlDsaOnlyReason, "hybrid_signature");
@@ -67,7 +100,9 @@ test("a balance moves only when both signatures verify", () => {
   const gate = hybridBalanceGate();
   assert.deepEqual(gate.requiresBoth, ["ML-DSA-65", "Ed25519"]);
   assert.equal(gate.bothAccepted, true);
-  assert.equal(gate.supplyAfterBoth, 1);
+  assert.equal(gate.foreignEd25519Accepted, false);
+  assert.equal(gate.foreignEd25519Reason, "signer");
+  assert.equal(gate.supplyAfterBoth, "1");
   assert.equal(gate.mlDsaOnlyAccepted, false);
   assert.equal(gate.ed25519OnlyAccepted, false);
   assert.equal(gate.mlDsaOnlyReason, "hybrid_signature");
@@ -81,7 +116,7 @@ test("bank desk, supplier, and auditor all pass", () => {
   assert.equal(report.standard, "qvitrn-token-1");
   assert.equal(report.chainVerifiesPqSignatures, false);
   assert.equal(report.contract, CONTRACT);
-  assert.equal(report.public.supply, 1_000_000);
+  assert.equal(report.public.supply, "1000000");
   assert.equal(report.public.decimals, 6);
   assert.equal(report.public.ticker, "QVCREDIT");
   const refused = Object.fromEntries(report.cases.map((row) => [row.id, row]));

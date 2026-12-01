@@ -5,6 +5,10 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 
 const DOMAIN = new TextEncoder().encode("QVITRN-TOKEN-1\0");
 const CONTEXT = new TextEncoder().encode("qvitrn-token-1");
+const KEY_LABEL = new TextEncoder().encode("qvitrn/key@1\0");
+
+export const ML_DSA_CONTEXT = CONTEXT;
+export const ML_DSA_CONTEXT_BYTES = CONTEXT.length;
 
 function canonical(value) {
   if (value === null) return "null";
@@ -23,8 +27,15 @@ export function canonicalBody(value) {
   return canonical(value);
 }
 
-export function keyIdOf(publicKey) {
-  return `qvitrn:key:${bytesToHex(sha256(publicKey))}`;
+/** Key id binds both public keys. An Ed25519 key that was not registered does not match. */
+export function keyIdOf(mlDsa, edPublic) {
+  if (!(mlDsa instanceof Uint8Array) || mlDsa.length !== 1952) throw new Error("ml-dsa key");
+  if (!(edPublic instanceof Uint8Array) || edPublic.length !== 32) throw new Error("ed25519 key");
+  const body = new Uint8Array(KEY_LABEL.length + mlDsa.length + edPublic.length);
+  body.set(KEY_LABEL, 0);
+  body.set(mlDsa, KEY_LABEL.length);
+  body.set(edPublic, KEY_LABEL.length + mlDsa.length);
+  return `qvitrn:key:${bytesToHex(sha256(body))}`;
 }
 
 export function messageOf(value) {
@@ -39,20 +50,31 @@ export function messageOf(value) {
 export function conformanceOfficer() {
   const pq = ml_dsa65.keygen(sha256(new TextEncoder().encode("qvitrn-token-1/conformance-pq")));
   const secretKey = sha256(new TextEncoder().encode("qvitrn-token-1/conformance-ed25519"));
+  const publicKey = ed25519.getPublicKey(secretKey);
   return {
-    keyId: keyIdOf(pq.publicKey),
+    keyId: keyIdOf(pq.publicKey, publicKey),
     pq: { publicKey: pq.publicKey, secretKey: pq.secretKey },
-    classic: { publicKey: ed25519.getPublicKey(secretKey), secretKey },
+    classic: { publicKey, secretKey },
   };
 }
 
-/** One officer. Both keys are required. A word phrase is not accepted. */
+/** Second deterministic officer. Seed labels end in `-2`. Not a wallet. */
+export function conformanceOfficer2() {
+  const pq = ml_dsa65.keygen(sha256(new TextEncoder().encode("qvitrn-token-1/conformance-pq-2")));
+  const secretKey = sha256(new TextEncoder().encode("qvitrn-token-1/conformance-ed25519-2"));
+  const publicKey = ed25519.getPublicKey(secretKey);
+  return {
+    keyId: keyIdOf(pq.publicKey, publicKey),
+    pq: { publicKey: pq.publicKey, secretKey: pq.secretKey },
+    classic: { publicKey, secretKey },
+  };
+}
 export function createOfficer() {
   const pq = ml_dsa65.keygen();
   const secretKey = ed25519.utils.randomSecretKey();
   const publicKey = ed25519.getPublicKey(secretKey);
   return {
-    keyId: keyIdOf(pq.publicKey),
+    keyId: keyIdOf(pq.publicKey, publicKey),
     pq: { publicKey: pq.publicKey, secretKey: pq.secretKey },
     classic: { publicKey, secretKey },
   };

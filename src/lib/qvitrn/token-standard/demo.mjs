@@ -30,7 +30,7 @@ function intent(state, fields) {
     created_at: NOW,
     previous_state_hash: state.stateHash,
     to_key_id: from,
-    amount: 1,
+    amount: "1",
     ...fields,
   };
 }
@@ -57,35 +57,35 @@ export function runBusinesses() {
     commitment: "bank-credit-book",
   });
 
-  const one = intent(asset, { intent: "issue", from_key_id: asset.treasury, amount: 1_000_000 });
+  const one = intent(asset, { intent: "issue", from_key_id: asset.treasury, amount: "1000000" });
   const alone = applyAsset(asset, one, [approval(officers[0], one)], NOW);
   expect("bank-01", "bank", "one officer cannot issue", alone.ok === false && alone.reason === "threshold", { reason: alone.reason });
 
   const issued = applyAsset(asset, one, [approval(officers[0], one), approval(officers[1], one)], NOW);
-  expect("bank-02", "bank", "two officers issue the treasury", issued.ok && issued.state.supply === 1_000_000, { supply: issued.state?.supply });
+  expect("bank-02", "bank", "two officers issue the treasury", issued.ok && issued.state.supply === "1000000", { supply: issued.state?.supply });
   asset = issued.state;
   const events = [{ intent: one, approvals: [approval(officers[0], one), approval(officers[1], one)] }];
 
-  const pay = intent(asset, { intent: "transfer", from_key_id: asset.treasury, to_key_id: supplier.keyId, amount: 40_000 });
+  const pay = intent(asset, { intent: "transfer", from_key_id: asset.treasury, to_key_id: supplier.keyId, amount: "40000" });
   const paid = applyAsset(asset, pay, [approval(officers[0], pay), approval(officers[2], pay)], NOW);
-  expect("bank-03", "bank", "two officers pay a supplier", paid.ok && paid.state.balances[supplier.keyId] === 40_000, {
+  expect("bank-03", "bank", "two officers pay a supplier", paid.ok && paid.state.balances[supplier.keyId] === "40000", {
     supplierBalance: paid.state?.balances[supplier.keyId],
   });
   asset = paid.state;
   events.push({ intent: pay, approvals: [approval(officers[0], pay), approval(officers[2], pay)] });
 
   const client = createOfficer();
-  const onward = intent(asset, { intent: "transfer", from_key_id: supplier.keyId, to_key_id: client.keyId, amount: 15_000 });
+  const onward = intent(asset, { intent: "transfer", from_key_id: supplier.keyId, to_key_id: client.keyId, amount: "15000" });
   const moved = applyAsset(asset, onward, [approval(supplier, onward)], NOW);
-  expect("bank-04", "bank", "the supplier spends with one hybrid key", moved.ok && moved.state.balances[client.keyId] === 15_000, {
+  expect("bank-04", "bank", "the supplier spends with one hybrid key", moved.ok && moved.state.balances[client.keyId] === "15000", {
     clientBalance: moved.state?.balances[client.keyId],
   });
   asset = moved.state;
   events.push({ intent: onward, approvals: [approval(supplier, onward)] });
 
-  const probe = intent(asset, { intent: "transfer", from_key_id: supplier.keyId, to_key_id: client.keyId, amount: 1 });
+  const probe = intent(asset, { intent: "transfer", from_key_id: supplier.keyId, to_key_id: client.keyId, amount: "1" });
   const signed = approval(supplier, probe);
-  const held = asset.balances[supplier.keyId] === 25_000 && asset.balances[client.keyId] === 15_000;
+  const held = asset.balances[supplier.keyId] === "25000" && asset.balances[client.keyId] === "15000";
   const mlOnly = applyAsset(asset, probe, [{
     keyId: signed.keyId,
     publicKeys: signed.publicKeys,
@@ -103,7 +103,7 @@ export function runBusinesses() {
     reason: edOnly.reason,
   });
 
-  const grant = intent(asset, { intent: "approve", from_key_id: supplier.keyId, to_key_id: processor.keyId, amount: 5_000 });
+  const grant = intent(asset, { intent: "approve", from_key_id: supplier.keyId, to_key_id: processor.keyId, amount: "5000" });
   const granted = applyAsset(asset, grant, [approval(supplier, grant)], NOW);
   asset = granted.state;
   const draw = intent(asset, {
@@ -111,10 +111,10 @@ export function runBusinesses() {
     from_key_id: supplier.keyId,
     spender_key_id: processor.keyId,
     to_key_id: processor.keyId,
-    amount: 5_000,
+    amount: "5000",
   });
   const drawn = applyAsset(asset, draw, [approval(processor, draw)], NOW);
-  expect("bank-05", "bank", "a processor draws only the approved amount", drawn.ok && drawn.state.balances[processor.keyId] === 5_000, {
+  expect("bank-05", "bank", "a processor draws only the approved amount", drawn.ok && drawn.state.balances[processor.keyId] === "5000", {
     processorBalance: drawn.state?.balances[processor.keyId],
   });
   asset = drawn.state;
@@ -132,16 +132,16 @@ export function runBusinesses() {
     commitment: "bank-credit-book",
   });
   const replay = auditAsset(genesis, events);
-  expect("bank-06", "bank", "another business replays the receipt", replay.ok && replay.state.stateHash === asset.stateHash && replay.state.supply === 1_000_000, {
+  expect("bank-06", "bank", "another business replays the receipt", replay.ok && replay.state.stateHash === asset.stateHash && replay.state.supply === "1000000", {
     supply: replay.state?.supply,
   });
   const tampered = structuredClone(events);
-  tampered[0].intent.amount = 2;
+  tampered[0].intent.amount = "2";
   const broken = auditAsset(genesis, tampered);
   expect("bank-07", "bank", "a changed amount fails the replay", broken.ok === false, { reason: broken.reason });
 
   const view = publicAsset(asset);
-  expect("bank-08", "bank", "the public record has balances and no officer secret", view.supply === 1_000_000 && !JSON.stringify(view).includes("secret"), {
+  expect("bank-08", "bank", "the public record has balances and no officer secret", view.supply === "1000000" && !JSON.stringify(view).includes("secret"), {
     treasuryBalance: view.balances[genesis.treasury],
     commitment: view.commitment,
   });
