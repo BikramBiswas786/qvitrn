@@ -31,7 +31,7 @@ Another business does not need this application. They receive the opening state 
 
 `name`, `ticker`, and `decimals` are required. `registryRecord(state)` returns them. Decimals are an integer from 0 to 18. This matches the identity fields in the open token-registry problem statement, [PR 104](https://github.com/midnightntwrk/midnight-improvement-proposals/pull/104). That pull request is not merged and has no MPS number yet.
 
-A user repository checks this standard by running `node verify-qvitrn.mjs` with `QVITRN_ROOT` pointed here. That repository does not own the standard. Q-VITRN does.
+A user repository does not trust this library's own flag. It verifies each ML-DSA-65 signature and each Ed25519 signature with its own code, as a bank, a supplier, and an auditor. A signature from only one algorithm does not move a balance. It also recomputes the ML-DSA-65 public key committed on Preview and checks that the indexer state contains that commitment. Preview still does not verify the ML-DSA-65 signature. Run `node audit-as-users.mjs` and `node verify-qvitrn.mjs` in that repository, with `QVITRN_ROOT` pointed here.
 
 ## What Preview can verify
 
