@@ -1,8 +1,81 @@
-# Q-VITRN token standard
+# Q-VITRN asset standard
+
+One hybrid rule, four profiles. A state change is accepted only when ML-DSA-65 and Ed25519 both verify the same intent. Either signature alone is `hybrid_signature`. The Midnight account that pays the fee is still classical. Compact does not verify ML-DSA-65. This is not mainnet.
+
+| Who | Profile | What they create | What the ledger stores |
+|---|---|---|---|
+| Bank, treasury, PSU payment desk | `qvitrn-token-1` | A fungible balance | Supply, balances, allowances |
+| Artist, NFT collection | `qvitrn-nft-1` | One unique work | Owner and a metadata commitment. Not the file. |
+| Lab batch, edition, ticket class | `qvitrn-sft-1` | A quantity of one token id | That token id's supply and balances. Another id does not move. |
+| Research lab, biotech, journalist, activist | `qvitrn-data-1` | An evidence or data package | SHA-256, byte length, encryption profile, locator commitment, access and recovery policy. Not the file. Not a claim that the file is true or legally owned. |
+
+A signature from one profile does not authorize another. Pretzel (`qvitrn-token-pretzel-1`) and the proof-wrapped verifier (`qvitrn-token-proof-1`) are named and not implemented. REV is not ML-DSA.
+
+```bash
+node src/lib/qvitrn/token-standard/use.mjs
+node --test src/lib/qvitrn/token-standard/*.test.mjs
+```
+
+```js
+import { bindProfile, conformanceOfficer, openData, applyData, signProfile, publicKeysOf } from "./src/lib/qvitrn/token-standard/index.mjs";
+
+const lab = bindProfile(conformanceOfficer(), "qvitrn-data-1");
+const archive = openData({
+  chainId: "midnight:preview",
+  contract: "qvitrn-asset-family",
+  assetId: "QV-LAB",
+  name: "Lab notebook",
+  officerKeyIds: [lab.keyId],
+  threshold: 1,
+});
+const anchor = {
+  standard: "qvitrn-data-1",
+  version: 1,
+  asset_class: "data",
+  intent: "anchor",
+  enforcement: "application",
+  chain_id: archive.chainId,
+  contract: archive.contract,
+  asset_id: archive.assetId,
+  token_id: "notebook-1",
+  nonce: 0,
+  created_at: 1_700_000_000,
+  expires_at: 1_700_003_600,
+  previous_state_hash: archive.stateHash,
+  from_key_id: archive.treasury,
+  to_key_id: lab.keyId,
+  content_hash: "ef".repeat(32),
+  hash_algorithm: "sha-256",
+  byte_length: "4096",
+  package: "qht-pack-1",
+  encryption: "sealed-v1",
+  locator_commitment: "12".repeat(32),
+  access_policy: "34".repeat(32),
+  recovery_policy: "56".repeat(32),
+  rights: "cd".repeat(32),
+};
+const signatures = signProfile(anchor, lab, "qvitrn-data-1");
+const anchored = applyData(archive, anchor, [{
+  keyId: lab.keyId,
+  publicKeys: publicKeysOf(lab),
+  signatures,
+}], 1_700_000_000);
+```
+
+`anchored.ok` is true. `anchored.state.records["notebook-1"]` has `contentHash` and no file. Adding a `content` field is refused with `content`. Zeroing the Ed25519 signature is `hybrid_signature`.
+
+NFT calls are `openCollection` and `applyNft` (`mint`, `transfer`, `burn`, `approve`, `lock`, `unlock`, `metadata`, `rights`). Semi-fungible calls are `openSemi` and `applySemi` (`issue`, `transfer`, `burn`), and the intent must carry `token_id`. Fungible calls are below and are unchanged.
+
+`receiptOf(state, intent, applied)` says `enforcement: "application"` and `mainnet_eligible: false`. Do not relabel that receipt as a chain-verified ML-DSA check.
+
+The fungible profile below is the reference. Its key id, its 14-byte context, and its vectors are not reused by the other three.
+
+## Fungible profile
 
 This is the token interface in the private Q-VITRN repository. It is not a separate project and it is not an MIP. The repository stays private. A developer you invite uses this folder:
 
 `src/lib/qvitrn/token-standard`
+
 
 ```bash
 node src/lib/qvitrn/token-standard/demo.mjs

@@ -10,6 +10,12 @@ const KEY_LABEL = new TextEncoder().encode("qvitrn/key@1\0");
 export const ML_DSA_CONTEXT = CONTEXT;
 export const ML_DSA_CONTEXT_BYTES = CONTEXT.length;
 
+const PROFILES = {
+  "qvitrn-nft-1": { domain: "QVITRN-NFT-1\0", context: "qvitrn-nft-1" },
+  "qvitrn-sft-1": { domain: "QVITRN-SFT-1\0", context: "qvitrn-sft-1" },
+  "qvitrn-data-1": { domain: "QVITRN-DATA-1\0", context: "qvitrn-data-1" },
+};
+
 function canonical(value) {
   if (value === null) return "null";
   if (typeof value === "boolean") return value ? "true" : "false";
@@ -38,11 +44,49 @@ export function keyIdOf(mlDsa, edPublic) {
   return `qvitrn:key:${bytesToHex(sha256(body))}`;
 }
 
+function profileBytes(profile) {
+  const found = PROFILES[profile];
+  if (!found) throw new Error("profile");
+  return {
+    domain: new TextEncoder().encode(found.domain),
+    context: new TextEncoder().encode(found.context),
+  };
+}
+
+/** Key id for a non-fungible profile. The fungible key id is unchanged. */
+export function profileKeyId(profile, mlDsa, edPublic) {
+  if (!PROFILES[profile]) throw new Error("profile");
+  if (!(mlDsa instanceof Uint8Array) || mlDsa.length !== 1952) throw new Error("ml-dsa key");
+  if (!(edPublic instanceof Uint8Array) || edPublic.length !== 32) throw new Error("ed25519 key");
+  const label = new TextEncoder().encode(`qvitrn/key@1/${profile}\0`);
+  const body = new Uint8Array(label.length + mlDsa.length + edPublic.length);
+  body.set(label, 0);
+  body.set(mlDsa, label.length);
+  body.set(edPublic, label.length + mlDsa.length);
+  return `qvitrn:key:${bytesToHex(sha256(body))}`;
+}
+
+/** Same keys, a different key id. A fungible key id does not authorize an NFT. */
+export function bindProfile(officer, profile) {
+  return {
+    ...officer,
+    keyId: profileKeyId(profile, officer.pq.publicKey, officer.classic.publicKey),
+  };
+}
+
 export function messageOf(value) {
   const body = new TextEncoder().encode(canonical(value));
   const message = new Uint8Array(DOMAIN.length + body.length);
   message.set(DOMAIN, 0);
   message.set(body, DOMAIN.length);
+  return message;
+}
+
+function messageFor(value, domain) {
+  const body = new TextEncoder().encode(canonical(value));
+  const message = new Uint8Array(domain.length + body.length);
+  message.set(domain, 0);
+  message.set(body, domain.length);
   return message;
 }
 
@@ -69,6 +113,7 @@ export function conformanceOfficer2() {
     classic: { publicKey, secretKey },
   };
 }
+
 export function createOfficer() {
   const pq = ml_dsa65.keygen();
   const secretKey = ed25519.utils.randomSecretKey();
@@ -96,6 +141,30 @@ export function verifyToken(intent, signatures, publicKeys) {
   try {
     if (!ml_dsa65.verify(signatures.mlDsa, messageOf(intent), publicKeys.mlDsa, { context: CONTEXT })) return false;
     return ed25519.verify(signatures.ed25519, messageOf(intent), publicKeys.ed25519);
+  } catch {
+    return false;
+  }
+}
+
+export function signProfile(intent, officer, profile) {
+  const { domain, context } = profileBytes(profile);
+  const message = messageFor(intent, domain);
+  return {
+    mlDsa: ml_dsa65.sign(message, officer.pq.secretKey, { context }),
+    ed25519: ed25519.sign(message, officer.classic.secretKey),
+  };
+}
+
+export function verifyProfile(intent, signatures, publicKeys, profile) {
+  if (!(publicKeys?.mlDsa instanceof Uint8Array) || publicKeys.mlDsa.length !== 1952) return false;
+  if (!(publicKeys?.ed25519 instanceof Uint8Array) || publicKeys.ed25519.length !== 32) return false;
+  if (!(signatures?.mlDsa instanceof Uint8Array) || signatures.mlDsa.length !== 3309) return false;
+  if (!(signatures?.ed25519 instanceof Uint8Array) || signatures.ed25519.length !== 64) return false;
+  try {
+    const { domain, context } = profileBytes(profile);
+    const message = messageFor(intent, domain);
+    if (!ml_dsa65.verify(signatures.mlDsa, message, publicKeys.mlDsa, { context })) return false;
+    return ed25519.verify(signatures.ed25519, message, publicKeys.ed25519);
   } catch {
     return false;
   }
