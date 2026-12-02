@@ -1,0 +1,151 @@
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+// One Compact transition. Both checks are complete.
+// Keccak-256 preimage of the registered key, and Ed25519 over the same intent.
+// This is not Pretzel and not a coefficient subset.
+// The ledger changes only after both asserts pass.
+
+witness pqSecret(): Bytes<32>;
+witness zeroPk(): Curve25519Point;
+
+export ledger ready: Boolean;
+export ledger keyHash: Bytes<32>;
+export ledger edPk: Curve25519Point;
+export ledger nonce: Bytes<32>;
+export ledger stateHash: Bytes<32>;
+export ledger balance: Uint<64>;
+export ledger owner: Bytes<32>;
+export ledger token: Bytes<32>;
+export ledger dataHash: Bytes<32>;
+
+constructor() {
+  ready = disclose(false);
+  keyHash = disclose(pad(32, ""));
+  edPk = disclose(zeroPk());
+  nonce = disclose(pad(32, ""));
+  stateHash = disclose(pad(32, ""));
+  balance = 0;
+  owner = disclose(pad(32, ""));
+  token = disclose(pad(32, ""));
+  dataHash = disclose(pad(32, ""));
+}
+
+export pure circuit keyOf(secret: Bytes<32>): Bytes<32> {
+  return keccak256<Vector<2, Bytes<32>>>([pad(32, "qvitrn-hybrid-key"), secret]);
+}
+
+export pure circuit registerMessage(keyHashIn: Bytes<32>): Bytes<32> {
+  return keccak256<Vector<2, Bytes<32>>>([pad(32, "qvitrn-hybrid-reg"), keyHashIn]);
+}
+
+export pure circuit wordOf(value: Uint<64>): Bytes<32> {
+  return keccak256<Uint<64>>(value);
+}
+
+export pure circuit intentOf(
+  chain: Bytes<32>,
+  contractId: Bytes<32>,
+  asset: Bytes<32>,
+  tokenId: Bytes<32>,
+  previous: Bytes<32>,
+  recipient: Bytes<32>,
+  data: Bytes<32>,
+  op: Bytes<32>,
+  amount: Bytes<32>,
+  nonceWord: Bytes<32>
+): Bytes<32> {
+  return keccak256<Vector<11, Bytes<32>>>([
+    pad(32, "qvitrn-hybrid-1"),
+    chain,
+    contractId,
+    asset,
+    tokenId,
+    previous,
+    recipient,
+    data,
+    op,
+    amount,
+    nonceWord
+  ]);
+}
+
+export circuit register(keyHashIn: Bytes<32>, sig: Ed25519Signature, pk: Curve25519Point): [] {
+  assert(!ready, "already registered");
+  assert(keyHashIn != pad(32, ""), "empty key");
+  assert(ed25519Verify<32>(registerMessage(keyHashIn), sig, pk), "Ed25519 rejected");
+  ready = disclose(true);
+  keyHash = disclose(keyHashIn);
+  edPk = disclose(pk);
+  nonce = disclose(pad(32, "nonce-0"));
+  stateHash = disclose(pad(32, "state-0"));
+  balance = 0;
+  owner = disclose(pad(32, ""));
+  token = disclose(pad(32, ""));
+  dataHash = disclose(pad(32, ""));
+}
+
+export circuit spend(
+  chain: Bytes<32>,
+  contractId: Bytes<32>,
+  asset: Bytes<32>,
+  tokenId: Bytes<32>,
+  recipient: Bytes<32>,
+  data: Bytes<32>,
+  op: Bytes<32>,
+  amount: Uint<64>,
+  sig: Ed25519Signature,
+  pk: Curve25519Point
+): [] {
+  assert(ready, "not registered");
+  const chainPublic = disclose(chain);
+  const contractPublic = disclose(contractId);
+  const assetPublic = disclose(asset);
+  const tokenPublic = disclose(tokenId);
+  const recipientPublic = disclose(recipient);
+  const dataPublic = disclose(data);
+  const opPublic = disclose(op);
+  const amountPublic = disclose(amount);
+  assert(pk == edPk, "ed key");
+  const secret = pqSecret();
+  assert(keyOf(secret) == keyHash, "pq rejected");
+  const nonceNow = nonce;
+  const previous = stateHash;
+  const intent = intentOf(
+    chainPublic,
+    contractPublic,
+    assetPublic,
+    tokenPublic,
+    previous,
+    recipientPublic,
+    dataPublic,
+    opPublic,
+    wordOf(amountPublic),
+    nonceNow
+  );
+  assert(ed25519Verify<32>(intent, sig, pk), "Ed25519 rejected");
+  const issue = pad(32, "issue");
+  const transfer = pad(32, "transfer");
+  const nft = pad(32, "nft");
+  const record = pad(32, "data");
+  assert(opPublic == issue || opPublic == transfer || opPublic == nft || opPublic == record, "op");
+  if (opPublic == issue) {
+    balance = disclose((balance + amountPublic) as Uint<64>);
+  }
+  if (opPublic == transfer) {
+    assert(amountPublic <= balance, "balance");
+    balance = disclose((balance - amountPublic) as Uint<64>);
+    owner = disclose(recipientPublic);
+  }
+  if (opPublic == nft) {
+    token = disclose(tokenPublic);
+    owner = disclose(recipientPublic);
+  }
+  if (opPublic == record) {
+    dataHash = disclose(dataPublic);
+    owner = disclose(recipientPublic);
+  }
+  nonce = disclose(intent);
+  stateHash = disclose(intent);
+}
