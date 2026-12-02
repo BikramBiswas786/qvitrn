@@ -53,6 +53,7 @@ test("Pretzel is fail-closed on this host and the circuit is not a lattice verif
   assert.equal(PRETZEL.compact.rows2ProverBytes, 227080668);
   assert.equal(PRETZEL.compact.rows3ProverBytes, 227385564);
   assert.equal(PRETZEL.compact.hybrid32ProverBytes, 226536709);
+  assert.equal(PRETZEL.compact.hybrid64ProverBytes, 226569178);
   assert.equal(PRETZEL.compact.verifiesPretzelSignature, false);
   assert.equal(PRETZEL.compact.rowModulus, 7681);
   assert.equal(PRETZEL.compactVerifies, "Ed25519");

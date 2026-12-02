@@ -4,7 +4,7 @@ import CompactStandardLibrary;
 
 // Target shape: one transition, two checks, both required.
 // Check 1 is Ed25519 over the intent hash. Compact does this.
-// Check 2 is 32 Pretzel-(4,4) coefficients at q = 7681. It is not a 1361-byte signature check.
+// Check 2 is 64 Pretzel-(4,4) coefficients at q = 7681. It is not a 1361-byte signature check.
 // There is no SHAKE and no NTT proof in this circuit.
 // The ledger flag changes only if both asserts pass.
 
@@ -41,9 +41,9 @@ export circuit hybridTransition(
   intentHash: Bytes<32>,
   sig: Ed25519Signature,
   pk: Curve25519Point,
-  a0: Vector<32, Uint<32>>, a1: Vector<32, Uint<32>>, a2: Vector<32, Uint<32>>, a3: Vector<32, Uint<32>>,
-  z0: Vector<32, Uint<32>>, z1: Vector<32, Uint<32>>, z2: Vector<32, Uint<32>>, z3: Vector<32, Uint<32>>,
-  delta: Vector<32, Uint<32>>, label: Vector<32, Uint<32>>, residual: Vector<32, Uint<32>>
+  a0: Vector<64, Uint<32>>, a1: Vector<64, Uint<32>>, a2: Vector<64, Uint<32>>, a3: Vector<64, Uint<32>>,
+  z0: Vector<64, Uint<32>>, z1: Vector<64, Uint<32>>, z2: Vector<64, Uint<32>>, z3: Vector<64, Uint<32>>,
+  delta: Vector<64, Uint<32>>, label: Vector<64, Uint<32>>, residual: Vector<64, Uint<32>>
 ): [] {
   assert(ed25519Verify<32>(intentHash, sig, pk), "Ed25519 rejected");
 
@@ -79,5 +79,37 @@ export circuit hybridTransition(
   coeff(a0[29], a1[29], a2[29], a3[29], z0[29], z1[29], z2[29], z3[29], delta[29], label[29], residual[29]);
   coeff(a0[30], a1[30], a2[30], a3[30], z0[30], z1[30], z2[30], z3[30], delta[30], label[30], residual[30]);
   coeff(a0[31], a1[31], a2[31], a3[31], z0[31], z1[31], z2[31], z3[31], delta[31], label[31], residual[31]);
+  coeff(a0[32], a1[32], a2[32], a3[32], z0[32], z1[32], z2[32], z3[32], delta[32], label[32], residual[32]);
+  coeff(a0[33], a1[33], a2[33], a3[33], z0[33], z1[33], z2[33], z3[33], delta[33], label[33], residual[33]);
+  coeff(a0[34], a1[34], a2[34], a3[34], z0[34], z1[34], z2[34], z3[34], delta[34], label[34], residual[34]);
+  coeff(a0[35], a1[35], a2[35], a3[35], z0[35], z1[35], z2[35], z3[35], delta[35], label[35], residual[35]);
+  coeff(a0[36], a1[36], a2[36], a3[36], z0[36], z1[36], z2[36], z3[36], delta[36], label[36], residual[36]);
+  coeff(a0[37], a1[37], a2[37], a3[37], z0[37], z1[37], z2[37], z3[37], delta[37], label[37], residual[37]);
+  coeff(a0[38], a1[38], a2[38], a3[38], z0[38], z1[38], z2[38], z3[38], delta[38], label[38], residual[38]);
+  coeff(a0[39], a1[39], a2[39], a3[39], z0[39], z1[39], z2[39], z3[39], delta[39], label[39], residual[39]);
+  coeff(a0[40], a1[40], a2[40], a3[40], z0[40], z1[40], z2[40], z3[40], delta[40], label[40], residual[40]);
+  coeff(a0[41], a1[41], a2[41], a3[41], z0[41], z1[41], z2[41], z3[41], delta[41], label[41], residual[41]);
+  coeff(a0[42], a1[42], a2[42], a3[42], z0[42], z1[42], z2[42], z3[42], delta[42], label[42], residual[42]);
+  coeff(a0[43], a1[43], a2[43], a3[43], z0[43], z1[43], z2[43], z3[43], delta[43], label[43], residual[43]);
+  coeff(a0[44], a1[44], a2[44], a3[44], z0[44], z1[44], z2[44], z3[44], delta[44], label[44], residual[44]);
+  coeff(a0[45], a1[45], a2[45], a3[45], z0[45], z1[45], z2[45], z3[45], delta[45], label[45], residual[45]);
+  coeff(a0[46], a1[46], a2[46], a3[46], z0[46], z1[46], z2[46], z3[46], delta[46], label[46], residual[46]);
+  coeff(a0[47], a1[47], a2[47], a3[47], z0[47], z1[47], z2[47], z3[47], delta[47], label[47], residual[47]);
+  coeff(a0[48], a1[48], a2[48], a3[48], z0[48], z1[48], z2[48], z3[48], delta[48], label[48], residual[48]);
+  coeff(a0[49], a1[49], a2[49], a3[49], z0[49], z1[49], z2[49], z3[49], delta[49], label[49], residual[49]);
+  coeff(a0[50], a1[50], a2[50], a3[50], z0[50], z1[50], z2[50], z3[50], delta[50], label[50], residual[50]);
+  coeff(a0[51], a1[51], a2[51], a3[51], z0[51], z1[51], z2[51], z3[51], delta[51], label[51], residual[51]);
+  coeff(a0[52], a1[52], a2[52], a3[52], z0[52], z1[52], z2[52], z3[52], delta[52], label[52], residual[52]);
+  coeff(a0[53], a1[53], a2[53], a3[53], z0[53], z1[53], z2[53], z3[53], delta[53], label[53], residual[53]);
+  coeff(a0[54], a1[54], a2[54], a3[54], z0[54], z1[54], z2[54], z3[54], delta[54], label[54], residual[54]);
+  coeff(a0[55], a1[55], a2[55], a3[55], z0[55], z1[55], z2[55], z3[55], delta[55], label[55], residual[55]);
+  coeff(a0[56], a1[56], a2[56], a3[56], z0[56], z1[56], z2[56], z3[56], delta[56], label[56], residual[56]);
+  coeff(a0[57], a1[57], a2[57], a3[57], z0[57], z1[57], z2[57], z3[57], delta[57], label[57], residual[57]);
+  coeff(a0[58], a1[58], a2[58], a3[58], z0[58], z1[58], z2[58], z3[58], delta[58], label[58], residual[58]);
+  coeff(a0[59], a1[59], a2[59], a3[59], z0[59], z1[59], z2[59], z3[59], delta[59], label[59], residual[59]);
+  coeff(a0[60], a1[60], a2[60], a3[60], z0[60], z1[60], z2[60], z3[60], delta[60], label[60], residual[60]);
+  coeff(a0[61], a1[61], a2[61], a3[61], z0[61], z1[61], z2[61], z3[61], delta[61], label[61], residual[61]);
+  coeff(a0[62], a1[62], a2[62], a3[62], z0[62], z1[62], z2[62], z3[62], delta[62], label[62], residual[62]);
+  coeff(a0[63], a1[63], a2[63], a3[63], z0[63], z1[63], z2[63], z3[63], delta[63], label[63], residual[63]);
   checked = disclose(true);
 }
