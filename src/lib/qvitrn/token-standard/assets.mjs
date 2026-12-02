@@ -223,6 +223,13 @@ function bindOk(state, intent) {
   return "";
 }
 
+/** A signed pq-proof or native-circuit intent cannot be replayed as application. */
+export function refuseDowngrade(signedMode, claimedMode, policyAllows = false) {
+  if (signedMode === claimedMode) return "";
+  if ((signedMode === "pq-proof" || signedMode === "native-circuit") && !policyAllows) return "downgrade";
+  return "enforcement";
+}
+
 function signerOf(intent) {
   return intent.spender_key_id || intent.from_key_id;
 }
@@ -491,25 +498,30 @@ export function applyData(state, intent, approvals, now) {
 
 export function receiptOf(state, intent, applied) {
   const profile = state.standard;
+  const checked = applied.ok === true;
   return {
     profile,
     asset_class: PROFILES[profile]?.assetClass || state.kind,
     pq_algorithm: "ml-dsa-65",
     enforcement: "application",
-    pq_signature: applied.ok ? "verified-by-application" : "refused",
-    ed25519: applied.ok ? "verified-by-application" : "refused",
+    pq_signature: checked ? "verified-by-application" : "refused",
+    pq_proof: "not-checked",
+    ed25519: checked ? "verified-by-application" : "refused",
+    rev: "not-checked",
     chain_account_authorization: "classical",
     chain_id: state.chainId,
     contract: state.contract,
     asset_id: state.assetId,
+    intent_hash: "",
     previous_state_hash: intent.previous_state_hash || "",
-    new_state_hash: applied.ok ? applied.state.stateHash : state.stateHash,
+    new_state_hash: checked ? applied.state.stateHash : state.stateHash,
     nonce: intent.nonce,
     mainnet_eligible: false,
     limitations: [
       "ML-DSA-65 is checked by the application, not by Compact",
       "The Midnight account that submits the transaction is classical",
       "A data NFT stores a commitment, not the file, and does not prove the file is true or legally owned",
+      "This receipt does not say a post-quantum transaction succeeded",
     ],
   };
 }

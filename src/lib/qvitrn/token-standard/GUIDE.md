@@ -9,7 +9,9 @@ One hybrid rule, four profiles. A state change is accepted only when ML-DSA-65 a
 | Lab batch, edition, ticket class | `qvitrn-sft-1` | A quantity of one token id | That token id's supply and balances. Another id does not move. |
 | Research lab, biotech, journalist, activist | `qvitrn-data-1` | An evidence or data package | SHA-256, byte length, encryption profile, locator commitment, access and recovery policy. Not the file. Not a claim that the file is true or legally owned. |
 
-A signature from one profile does not authorize another. Pretzel (`qvitrn-token-pretzel-1`) and the proof-wrapped verifier (`qvitrn-token-proof-1`) are named and not implemented. REV is not ML-DSA.
+Pretzel (`qvitrn-token-pretzel-1`) and the proof-wrapped verifier (`qvitrn-token-proof-1`) are named and not implemented. Pretzel-(4,4) is a 1,361-byte signature and a 1,742-byte public key in the published research code. That code is not audited. No Compact cost has been measured. REV is not ML-DSA.
+
+A key is `created`, then `registered`, then `active`. Only an active key spends. Rotation, suspension, and revocation are explicit. An AI agent does not get the owner key. `openAgent` binds the assets, operations, amount, expiry, recipients, and emergency key. The agent cannot change that policy.
 
 ```bash
 node src/lib/qvitrn/token-standard/use.mjs
