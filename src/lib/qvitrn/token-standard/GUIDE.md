@@ -29,7 +29,14 @@ const archive = openData({
 });
 ```
 
-`contracts/qvitrn-rev.compact` is the chain form: one `registerRev`, then `hybridSpend`, `nftSpend`, `dataSpend`, or `semiSpend`. Each hash has its own domain. Compact checks the REV preimage with `persistentHash` and checks Ed25519. It still does not check ML-DSA-65. The application commitment is SHA-256 of the same fields. Those two digests are not equal.
+`qvitrn-token-1` is unchanged. `qvitrn-token-2` is a separate standard for a fungible balance, an NFT, a semi-fungible lot, and a data commitment. A move is accepted only when ML-DSA-65 and Ed25519 both verify that intent. The ML-DSA-65 check is `@noble/post-quantum` in this process. Compact does not run it. Pretzel does not build on this machine, so it is not part of token 2. `publicStatement()` is the wording that matches the code. It does not say the standard is first, finished, or on mainnet.
+
+```js
+import { publicStatement, token2Demo } from "./src/lib/qvitrn/token-standard/index.mjs";
+token2Demo();
+publicStatement();
+```
+
 
 ```bash
 node src/lib/qvitrn/token-standard/use.mjs
