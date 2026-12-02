@@ -5,4 +5,5 @@ export { activateKey, canAuthorize, openLifecycle, registerKey, revokeKey, rotat
 export { agentMay, openAgent, revokeAgent, spendAgent } from "./agents.mjs";
 export { PRETZEL, acceptHybrid, hybridPretzel, verifyPretzel } from "./pretzel.mjs";
 export { PROOF, acceptProof, proofBinds } from "./proof.mjs";
+export { applyWithRev, checkRev, openRev, revCommit, revFamily, revReceipt, signRev } from "./rev.mjs";
 export { identityCommits, registryRecord } from "./registry.mjs";

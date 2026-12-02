@@ -1,7 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { assetFamily } from "./assets.mjs";
+import { revFamily } from "./rev.mjs";
 
 const family = assetFamily();
+const rev = revFamily();
 const lines = [
   "Q-VITRN asset family. Enforcement: application. Compact does not verify ML-DSA-65.",
   "",
@@ -26,11 +28,16 @@ const lines = [
   `Fungible signature on an NFT intent: ${family.isolation.fungibleSignatureIsNotNft ? "refused" : "ACCEPTED"}.`,
   "",
   "Pretzel and the proof-wrapped verifier are not implemented. REV is not ML-DSA. This is not mainnet.",
+  "",
+  "REV in front of the same four profiles",
+  `Bank balance issued: ${rev.fungible}. Artist minted: ${rev.nft}. Lab anchored: ${rev.data}. Batch issued: ${rev.semi}.`,
+  `A fungible REV on the lab record: ${rev.crossProfile}. A replaced root: ${rev.badRev}. Receipt: ${rev.receipt}.`,
 ];
 process.stdout.write(`${lines.join("\n")}\n`);
 writeFileSync(new URL("./evidence/asset-family.json", import.meta.url), `${JSON.stringify(family, null, 2)}\n`);
 const ok = family.nft.minted && family.nft.oneSignature === "hybrid_signature" && family.nft.transferred
   && family.data.anchored && family.data.storesContent === false && family.data.rawContent === "content" && family.data.revoked
   && family.sft.paid && family.sft.buyerBalance === "40" && family.sft.otherLot === "balance"
-  && family.isolation.nftSignatureIsNotFungible && family.isolation.fungibleSignatureIsNotNft;
+  && family.isolation.nftSignatureIsNotFungible && family.isolation.fungibleSignatureIsNotNft
+  && rev.fungible && rev.nft && rev.data && rev.semi && rev.crossProfile === "profile" && rev.badRev === "rev";
 process.exit(ok ? 0 : 1);

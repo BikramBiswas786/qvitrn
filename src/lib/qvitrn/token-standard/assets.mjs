@@ -218,7 +218,7 @@ function windowOk(intent, now) {
 function bindOk(state, intent) {
   if (intent.chain_id !== state.chainId || intent.contract !== state.contract || intent.asset_id !== state.assetId) return "binding";
   if (intent.previous_state_hash !== state.stateHash) return "state";
-  if (intent.enforcement !== "application") return "enforcement";
+  if (intent.enforcement !== "application" && intent.enforcement !== "rev-proof") return "enforcement";
   if (intent.asset_class !== state.kind) return "class";
   return "";
 }

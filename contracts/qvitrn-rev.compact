@@ -6,7 +6,9 @@ import CompactStandardLibrary;
 // Compact cannot hash a Curve25519Point, so the binding is the stored point, not a hash of it.
 // revCommit = persistentHash(pad(32, "qvitrn-rev-v1"), REV)
 // intentHash = persistentHash(pad(32, "qvitrn-token-1"), from, to, amount, nonce)
-// This is not FIPS 204. Compact has no mlDsa65Verify.
+// The same REV opens a fungible spend, an NFT spend, a semi-fungible spend, and a data spend.
+// The domain in the hash is different for each, so one signature does not move another asset class.
+// REV is not ML-DSA. Compact does not verify ML-DSA-65.
 
 export ledger pqCommit: Bytes<32>;
 export ledger edPk: Curve25519Point;
@@ -67,5 +69,104 @@ export circuit hybridSpend(
   const secret = rev();
   assert(revCommitment(secret) == pqCommit, "rev rejected");
   const bound = intentBinding(fromId, toId, amountPad, noncePad);
+  assert(ed25519Verify<32>(bound, sig, edPk), "Ed25519 rejected");
+}
+
+export pure circuit nftBinding(
+  tokenId: Bytes<32>,
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  noncePad: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "qvitrn-nft-1"),
+    tokenId,
+    fromId,
+    toId,
+    noncePad
+  ]);
+}
+
+export circuit nftSpend(
+  tokenId: Bytes<32>,
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  noncePad: Bytes<32>,
+  sig: Ed25519Signature
+): [] {
+  assert(checked, "not registered");
+  assert(tokenId != pad(32, ""), "token empty");
+  assert(fromId != toId, "recipient");
+  const secret = rev();
+  assert(revCommitment(secret) == pqCommit, "rev rejected");
+  const bound = nftBinding(tokenId, fromId, toId, noncePad);
+  assert(ed25519Verify<32>(bound, sig, edPk), "Ed25519 rejected");
+}
+
+export pure circuit dataBinding(
+  recordId: Bytes<32>,
+  contentCommit: Bytes<32>,
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  noncePad: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<6, Bytes<32>>>([
+    pad(32, "qvitrn-data-1"),
+    recordId,
+    contentCommit,
+    fromId,
+    toId,
+    noncePad
+  ]);
+}
+
+export circuit dataSpend(
+  recordId: Bytes<32>,
+  contentCommit: Bytes<32>,
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  noncePad: Bytes<32>,
+  sig: Ed25519Signature
+): [] {
+  assert(checked, "not registered");
+  assert(recordId != pad(32, ""), "record empty");
+  assert(contentCommit != pad(32, ""), "content empty");
+  const secret = rev();
+  assert(revCommitment(secret) == pqCommit, "rev rejected");
+  const bound = dataBinding(recordId, contentCommit, fromId, toId, noncePad);
+  assert(ed25519Verify<32>(bound, sig, edPk), "Ed25519 rejected");
+}
+
+export pure circuit semiBinding(
+  tokenId: Bytes<32>,
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  amountPad: Bytes<32>,
+  noncePad: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<6, Bytes<32>>>([
+    pad(32, "qvitrn-sft-1"),
+    tokenId,
+    fromId,
+    toId,
+    amountPad,
+    noncePad
+  ]);
+}
+
+export circuit semiSpend(
+  tokenId: Bytes<32>,
+  fromId: Bytes<32>,
+  toId: Bytes<32>,
+  amountPad: Bytes<32>,
+  noncePad: Bytes<32>,
+  sig: Ed25519Signature
+): [] {
+  assert(checked, "not registered");
+  assert(tokenId != pad(32, ""), "token empty");
+  assert(amountPad != pad(32, ""), "amount empty");
+  const secret = rev();
+  assert(revCommitment(secret) == pqCommit, "rev rejected");
+  const bound = semiBinding(tokenId, fromId, toId, amountPad, noncePad);
   assert(ed25519Verify<32>(bound, sig, edPk), "Ed25519 rejected");
 }

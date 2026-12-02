@@ -13,6 +13,24 @@ Pretzel (`qvitrn-token-pretzel-1`) is the profile for fungible, NFT, semi-fungib
 
 A key is `created`, then `registered`, then `active`. Only an active key spends. Rotation, suspension, and revocation are explicit. An AI agent does not get the owner key. `openAgent` binds the assets, operations, amount, expiry, recipients, and emergency key. The agent cannot change that policy.
 
+REV sits in front of those four profiles. It does not replace them. `openRev` binds a 32-byte root to the same officer. `applyWithRev` refuses the move until that root opens and the old ML-DSA-65 plus Ed25519 signatures still verify. A fungible root does not authorize a data record. The file stays off the ledger.
+
+```js
+import { applyWithRev, openRev, conformanceOfficer, openData } from "./src/lib/qvitrn/token-standard/index.mjs";
+
+const lab = openRev("qvitrn-data-1", conformanceOfficer());
+const archive = openData({
+  chainId: "midnight:preview",
+  contract: "qvitrn-rev-family",
+  assetId: "QV-REV-LAB",
+  name: "Lab notebook",
+  officerKeyIds: [lab.officer.keyId],
+  threshold: 1,
+});
+```
+
+`contracts/qvitrn-rev.compact` is the chain form: one `registerRev`, then `hybridSpend`, `nftSpend`, `dataSpend`, or `semiSpend`. Each hash has its own domain. Compact checks the REV preimage with `persistentHash` and checks Ed25519. It still does not check ML-DSA-65. The application commitment is SHA-256 of the same fields. Those two digests are not equal.
+
 ```bash
 node src/lib/qvitrn/token-standard/use.mjs
 node --test src/lib/qvitrn/token-standard/*.test.mjs
