@@ -1,0 +1,15 @@
+pragma language_version 0.28.0;
+import CompactStandardLibrary;
+export ledger moved: Boolean;
+constructor() { moved = disclose(false); }
+export circuit authorize(
+  intent: Bytes<32>,
+  pretzelPk: Bytes<1742>,
+  pretzelSig: Bytes<1361>,
+  edSig: Ed25519Signature,
+  edPk: Curve25519Point
+): [] {
+  assert(pretzel44Verify(intent, pretzelPk, pretzelSig), "Pretzel rejected");
+  assert(ed25519Verify<32>(intent, edSig, edPk), "Ed25519 rejected");
+  moved = disclose(true);
+}
