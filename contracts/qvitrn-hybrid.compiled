@@ -2,26 +2,31 @@ compiler: 0.36.1
 proofServer: 9.0.2
 k: 17
 registerProverBytes: 276839502
-spendProverBytes: 276844244
+spendProverBytes: 276844480
 verifierBytes: 3225
 registerInstructions: 320
-spendInstructions: 480
+spendInstructions: 491
 assets: fungible,nft,sft,data
 pq: keccak256-preimage
 ed25519: verified-in-circuit
-keyRotation: next key hash is covered by the same Ed25519 intent; an empty next key leaves the commitment
-check: proof server 9.0.2 accepted the rotated issue circuit in 0.010608s
-badEd25519: failed assert: Ed25519 rejected
-prove: proof server 9.0.2 POST /prove returned midnight:proof-versioned
-proofBytes: 10588
-proofSha256: d3e55109ab00bcf242d2032f0d0dc26527aca340a49c40e264095d96c6485074
-provingTime: 107.546
-peakRssBytes: 3828314112
-minAvailableBytes: 33554432
-clientRssBytes: 5824512
-machineMemBytes: 4121083904
-method: streamed the payload; one proving worker; one rayon thread; the client did not keep the prover key
-onChain: false
-onChainReason: proof is bound to the local dummy contract address; it was not submitted
+ed25519Mode: both checks stay; Ed25519 is not optional and is not removed
+keyRotation: every spend requires a fresh non-empty next key hash, covered by the same Ed25519 intent; the current secret is not reused
+mandatoryRotationCompiled: true
+compiledAt: 2026-12-02
+previousSpendProverBytes: 276844244
+previousSpendInstructions: 480
+previousProofBytes: 10588
+previousProofSha256: d3e55109ab00bcf242d2032f0d0dc26527aca340a49c40e264095d96c6485074
+previousProvingTime: 107.546
+previousProofNote: that proof is of the optional-rotation circuit, not this one
+check: not re-run against the 491-instruction circuit
+onChain: deploy-only
+onChainReason: Preview accepted the deploy of this bytecode. Register and spend were not proved. The proof server was killed at about 3.86 GiB RSS on a 4 GiB machine with no swap.
+previewAddress: 7ee02b4c8dc1cd5df5f29e54e876df88c5be576254bcd865ff49f66ad6c23320
+previewDeployTx: 004230590333afd62907fda28a8e0890f0cc3a81e0e77ead9bebf81696c7f42654
+previewRegisterTx: none
+previewSpendTx: none
+previewPreviousAddress: 25fef0599242b650adff4d56f52c02c71a23aad7b3e1128f1d4deba5f01966bc
+previewPreviousNote: that address is the optional-rotation circuit; it is not this bytecode
 pretzel: false
 mlDsa: false

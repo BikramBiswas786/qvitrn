@@ -133,6 +133,8 @@ export function userAudit() {
     'lots.insert',
     'records.insert',
     'keyHash = disclose(nextKeyPublic)',
+    'assert(nextKeyPublic != pad(32, ""), "next key")',
+    'assert(nextKeyPublic != keyHash, "reused key")',
   ].every((part) => source.includes(part));
   const effectsOk = issued.ok && issued.state.balance === 100
     && paid.ok && paid.state.balance === 60

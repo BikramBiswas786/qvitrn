@@ -2,8 +2,13 @@ pragma language_version 0.28.0;
 
 import CompactStandardLibrary;
 
-// One Compact transition. Both checks are complete.
+// One Compact transition. Both checks stay.
 // Keccak-256 preimage of the registered key, and Ed25519 over the same intent.
+// Ed25519 is not optional. A future break of Ed25519 does not move funds:
+// the attacker still lacks the Keccak-256 preimage.
+// Every spend replaces the registered hash with a fresh commitment.
+// The current secret is a witness for this transition only. It is not stored.
+// The next commitment is inside the signed intent, so the holder authorizes it.
 // This is not Pretzel and not a coefficient subset.
 // The ledger changes only after both asserts pass.
 
@@ -127,6 +132,8 @@ export circuit spend(
     nextKeyPublic
   );
   assert(ed25519Verify<32>(intent, sig, pk), "Ed25519 rejected");
+  assert(nextKeyPublic != pad(32, ""), "next key");
+  assert(nextKeyPublic != keyHash, "reused key");
   const issue = pad(32, "issue");
   const transfer = pad(32, "transfer");
   const nft = pad(32, "nft");
@@ -163,7 +170,5 @@ export circuit spend(
   }
   nonce = disclose(intent);
   stateHash = disclose(intent);
-  if (nextKeyPublic != pad(32, "")) {
-    keyHash = disclose(nextKeyPublic);
-  }
+  keyHash = disclose(nextKeyPublic);
 }
