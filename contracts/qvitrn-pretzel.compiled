@@ -9,4 +9,11 @@ nativeBackendRequired: aarch64-apple-darwin
 nativeBackendOnThisHost: false
 deployed: false
 network: none
-mainnet: false
+rowCircuit: pretzelRow256
+rowModulus: 7681
+rowCoefficients: 256
+rowProverBytes: 113510138
+rowChecks: linear relation and residual cap
+rowDoesNotCheck: signature decode, SHAKE, NTT relation
+fourRowsInOneCircuit: zkir killed with signal 9
+

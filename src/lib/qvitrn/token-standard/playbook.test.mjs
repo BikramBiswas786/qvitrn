@@ -49,7 +49,8 @@ test("Pretzel is fail-closed on this host and the circuit is not a lattice verif
   assert.equal(PRETZEL.compact.measured, false);
   assert.equal(PRETZEL.compact.latticeMeasured, false);
   assert.equal(PRETZEL.compact.registerProverBytes, 289422545);
-  assert.equal(PRETZEL.compact.spendProverBytes, 226506134);
+  assert.equal(PRETZEL.compact.rowProverBytes, 113510138);
+  assert.equal(PRETZEL.compact.rowModulus, 7681);
   assert.equal(PRETZEL.compactVerifies, "Ed25519");
   assert.equal(PRETZEL.compactDoesNotVerify, "Pretzel-(4,4)");
   assert.deepEqual(PRETZEL.assetClasses, ["fungible", "nft", "sft", "data"]);
