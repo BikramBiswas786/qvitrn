@@ -512,7 +512,7 @@ export function receiptOf(state, intent, applied) {
     chain_id: state.chainId,
     contract: state.contract,
     asset_id: state.assetId,
-    intent_hash: "",
+    intent_hash: bytesToHex(sha256(new TextEncoder().encode(canonicalBody(intent)))),
     previous_state_hash: intent.previous_state_hash || "",
     new_state_hash: checked ? applied.state.stateHash : state.stateHash,
     nonce: intent.nonce,

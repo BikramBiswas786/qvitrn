@@ -4,7 +4,7 @@ export { PROFILES, applyData, applyNft, applySemi, assetFamily, openCollection, 
 export { activateKey, canAuthorize, openLifecycle, registerKey, revokeKey, rotateKey, suspendKey } from "./lifecycle.mjs";
 export { agentMay, openAgent, revokeAgent, spendAgent } from "./agents.mjs";
 export { PRETZEL, acceptHybrid, hybridPretzel, verifyPretzel } from "./pretzel.mjs";
-export { PROOF, acceptProof, proofBinds } from "./proof.mjs";
+export { PROOF, acceptProof, evaluateProof, messageHashOf, proofBinds, proofInputHash } from "./proof.mjs";
 export { applyWithRev, checkRev, openRev, revCommit, revFamily, revReceipt, signRev } from "./rev.mjs";
 export { TOKEN2, applyToken2, openToken2, publicStatement, signToken2, token2Demo, token2Key, verifyToken2 } from "./token2.mjs";
 export { identityCommits, registryRecord } from "./registry.mjs";

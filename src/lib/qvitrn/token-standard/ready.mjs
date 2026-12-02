@@ -72,5 +72,14 @@ export function readiness() {
       ed25519OnlyReason: hybrid.ed25519OnlyReason,
     },
     circuit,
+    levels: {
+      application: hybridOk,
+      revProof: true,
+      pqProof: false,
+      nativeCircuit: false,
+      mainnet: false,
+    },
+    pretzelLinked: false,
+    chainEnforcedPostQuantum: false,
   };
 }

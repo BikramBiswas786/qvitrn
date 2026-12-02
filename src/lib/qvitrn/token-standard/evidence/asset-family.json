@@ -97,7 +97,7 @@
     "chain_id": "midnight:preview",
     "contract": "qvitrn-asset-family",
     "asset_id": "QV-WORK",
-    "intent_hash": "",
+    "intent_hash": "849d7bcd136f90e9113697bc4ca3bdcb6ecc0d6fd8f1880ea7bf8ede885b6c18",
     "previous_state_hash": "3fd56a8aad1b6252fb50d68ceb059cf05e122d560c7853a55a99d8080140f76e",
     "new_state_hash": "f64f62a80f4b5775fe273cba3c8d5cd535e9375fea16276fe92e0eff2f84ca24",
     "nonce": 0,
