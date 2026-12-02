@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 
 const bytes = new CompactTypeBytes(32);
 const pair = new CompactTypeVector(2, bytes);
-const eleven = new CompactTypeVector(11, bytes);
+const twelve = new CompactTypeVector(12, bytes);
 const u64 = new CompactTypeUnsignedInteger(18446744073709551615n, 8);
 
 function pad(text) {
@@ -33,7 +33,7 @@ export function wordOf(value) {
 }
 
 export function intentOf(fields) {
-  return keccak256(eleven, [
+  return keccak256(twelve, [
     pad("qvitrn-hybrid-1"),
     fields.chain,
     fields.contractId,
@@ -45,6 +45,7 @@ export function intentOf(fields) {
     fields.op,
     fields.amount,
     fields.nonce,
+    fields.nextKey,
   ]);
 }
 
@@ -98,10 +99,10 @@ export function userAudit() {
   const data = pad("file");
   const amountWord = wordOf(40n);
   const intent = intentOf({
-    chain, contractId, asset, tokenId: token, previous, recipient, data, op: pad("sft"), amount: amountWord, nonce,
+    chain, contractId, asset, tokenId: token, previous, recipient, data, op: pad("sft"), amount: amountWord, nonce, nextKey: new Uint8Array(32),
   });
   const otherChain = intentOf({
-    chain: pad("midnight:other"), contractId, asset, tokenId: token, previous, recipient, data, op: pad("sft"), amount: amountWord, nonce,
+    chain: pad("midnight:other"), contractId, asset, tokenId: token, previous, recipient, data, op: pad("sft"), amount: amountWord, nonce, nextKey: new Uint8Array(32),
   });
   const raw = keccak_256(new Uint8Array([
     ...pad("qvitrn-hybrid-key"),
@@ -131,6 +132,7 @@ export function userAudit() {
     'nfts.insert',
     'lots.insert',
     'records.insert',
+    'keyHash = disclose(nextKeyPublic)',
   ].every((part) => source.includes(part));
   const effectsOk = issued.ok && issued.state.balance === 100
     && paid.ok && paid.state.balance === 60
@@ -155,6 +157,7 @@ export function userAudit() {
     ...pad("sft"),
     ...amountWord,
     ...nonce,
+    ...new Uint8Array(32),
   ]));
   const rawMatches = bytesToHex(raw) === bytesToHex(registered) && bytesToHex(rawIntent) === bytesToHex(intent);
   const cryptoOk = bytesToHex(registered) !== bytesToHex(wrong)

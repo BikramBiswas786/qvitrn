@@ -1,14 +1,21 @@
 compiler: 0.36.1
+proofServer: 9.0.2
 registerProverBytes: 276839502
-spendProverBytes: 276843927
+spendProverBytes: 276844244
 verifierBytes: 3225
 registerInstructions: 320
-spendInstructions: 471
+spendInstructions: 480
 assets: fungible,nft,sft,data
 pq: keccak256-preimage
 ed25519: verified-in-circuit
-pretzel: false
-proofExecuted: false
+keyRotation: next key hash is covered by the same Ed25519 intent; an empty next key leaves the commitment
+check: proof server 9.0.2 accepted the rotated issue circuit in 0.010608s
+badEd25519: failed assert: Ed25519 rejected
+prove: killed
+proveSignal: 137
+machineMemBytes: 4121083904
+proofBytes: null
 provingTime: null
-proverMemory: null
-proofSize: null
+onChain: false
+pretzel: false
+mlDsa: false

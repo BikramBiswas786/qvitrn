@@ -53,9 +53,10 @@ export pure circuit intentOf(
   data: Bytes<32>,
   op: Bytes<32>,
   amount: Bytes<32>,
-  nonceWord: Bytes<32>
+  nonceWord: Bytes<32>,
+  nextKey: Bytes<32>
 ): Bytes<32> {
-  return keccak256<Vector<11, Bytes<32>>>([
+  return keccak256<Vector<12, Bytes<32>>>([
     pad(32, "qvitrn-hybrid-1"),
     chain,
     contractId,
@@ -66,7 +67,8 @@ export pure circuit intentOf(
     data,
     op,
     amount,
-    nonceWord
+    nonceWord,
+    nextKey
   ]);
 }
 
@@ -92,6 +94,7 @@ export circuit spend(
   data: Bytes<32>,
   op: Bytes<32>,
   amount: Uint<64>,
+  nextKey: Bytes<32>,
   sig: Ed25519Signature,
   pk: Curve25519Point
 ): [] {
@@ -104,6 +107,7 @@ export circuit spend(
   const dataPublic = disclose(data);
   const opPublic = disclose(op);
   const amountPublic = disclose(amount);
+  const nextKeyPublic = disclose(nextKey);
   assert(pk == edPk, "ed key");
   const secret = pqSecret();
   assert(keyOf(secret) == keyHash, "pq rejected");
@@ -119,7 +123,8 @@ export circuit spend(
     dataPublic,
     opPublic,
     wordOf(amountPublic),
-    nonceNow
+    nonceNow,
+    nextKeyPublic
   );
   assert(ed25519Verify<32>(intent, sig, pk), "Ed25519 rejected");
   const issue = pad(32, "issue");
@@ -158,4 +163,7 @@ export circuit spend(
   }
   nonce = disclose(intent);
   stateHash = disclose(intent);
+  if (nextKeyPublic != pad(32, "")) {
+    keyHash = disclose(nextKeyPublic);
+  }
 }
