@@ -25,6 +25,21 @@ export const PRETZEL = {
   audited: false,
   standardized: false,
   equalToMlDsa: false,
+  parameterTag: "PZRU1-R4-N0001",
+  linkError: "unsupported target: PRETZEL (4,4) requires little-endian macOS AArch64",
+  kat: {
+    source: "crates/pretzel-4-4/kat/pretzel-kat.txt",
+    vectors: 3,
+    publicKeyBytes: 1742,
+    signatureBytes: 1361,
+    vector0: {
+      messageBytes: 0,
+      contextBytes: 0,
+      publicKeySha256: "3d68b0bb0c1404eb6b018e869161d2780d6cb7c1dbcd322b37589d102ee4384e",
+      signatureSha256: "c66951d1408923ec5089ab9bf1213ce1186e3dc9dc8bf44aa190b7206e5118de",
+      verified: false,
+    },
+  },
   parameterSets: {
     "Pretzel-(3,3)": { signatureBytes: 1160, publicKeyBytes: 1326, claimedCategory: 2 },
     "Pretzel-(4,4)": { signatureBytes: 1361, publicKeyBytes: 1742, claimedCategory: 3 },
@@ -51,8 +66,20 @@ export const PRETZEL = {
   },
 };
 
+const TAG = new TextEncoder().encode("PZRU1-R4-N0001");
+
+/** Structural check of the published encoding. This is not signature verification. */
+export function encodingOf(publicKey, signature) {
+  if (!(publicKey instanceof Uint8Array) || publicKey.length !== 1742) return "public-key";
+  for (let i = 0; i < TAG.length; i += 1) if (publicKey[i] !== TAG[i]) return "parameter";
+  if (!(signature instanceof Uint8Array) || signature.length !== 1361) return "signature";
+  return "";
+}
+
 /** Lattice verify is not linked. The crate asserts aarch64-apple-darwin. */
-export function verifyPretzel() {
+export function verifyPretzel(publicKey, signature) {
+  const encoding = publicKey || signature ? encodingOf(publicKey, signature) : "";
+  if (encoding) return { ok: false, reason: encoding, enforcement: "none", compactVerifies: "Ed25519", compactDoesNotVerify: "Pretzel-(4,4)" };
   return {
     ok: false,
     reason: "native-backend-unavailable",
