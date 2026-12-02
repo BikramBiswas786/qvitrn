@@ -17,8 +17,9 @@ export ledger nonce: Bytes<32>;
 export ledger stateHash: Bytes<32>;
 export ledger balance: Uint<64>;
 export ledger owner: Bytes<32>;
-export ledger token: Bytes<32>;
-export ledger dataHash: Bytes<32>;
+export ledger nfts: Map<Bytes<32>, Bytes<32>>;
+export ledger lots: Map<Bytes<32>, Uint<64>>;
+export ledger records: Map<Bytes<32>, Bytes<32>>;
 
 constructor() {
   ready = disclose(false);
@@ -28,8 +29,6 @@ constructor() {
   stateHash = disclose(pad(32, ""));
   balance = 0;
   owner = disclose(pad(32, ""));
-  token = disclose(pad(32, ""));
-  dataHash = disclose(pad(32, ""));
 }
 
 export pure circuit keyOf(secret: Bytes<32>): Bytes<32> {
@@ -82,8 +81,6 @@ export circuit register(keyHashIn: Bytes<32>, sig: Ed25519Signature, pk: Curve25
   stateHash = disclose(pad(32, "state-0"));
   balance = 0;
   owner = disclose(pad(32, ""));
-  token = disclose(pad(32, ""));
-  dataHash = disclose(pad(32, ""));
 }
 
 export circuit spend(
@@ -129,7 +126,8 @@ export circuit spend(
   const transfer = pad(32, "transfer");
   const nft = pad(32, "nft");
   const record = pad(32, "data");
-  assert(opPublic == issue || opPublic == transfer || opPublic == nft || opPublic == record, "op");
+  const semi = pad(32, "sft");
+  assert(opPublic == issue || opPublic == transfer || opPublic == nft || opPublic == record || opPublic == semi, "op");
   if (opPublic == issue) {
     balance = disclose((balance + amountPublic) as Uint<64>);
   }
@@ -139,12 +137,24 @@ export circuit spend(
     owner = disclose(recipientPublic);
   }
   if (opPublic == nft) {
-    token = disclose(tokenPublic);
-    owner = disclose(recipientPublic);
+    assert(tokenPublic != pad(32, ""), "token");
+    nfts.insert(tokenPublic, recipientPublic);
   }
   if (opPublic == record) {
-    dataHash = disclose(dataPublic);
-    owner = disclose(recipientPublic);
+    assert(tokenPublic != pad(32, ""), "token");
+    assert(dataPublic != pad(32, ""), "data");
+    records.insert(tokenPublic, dataPublic);
+  }
+  if (opPublic == semi) {
+    assert(tokenPublic != pad(32, ""), "token");
+    const held = lots.member(tokenPublic) ? lots.lookup(tokenPublic) : 0;
+    if (recipientPublic == pad(32, "")) {
+      lots.insert(tokenPublic, disclose((held + amountPublic) as Uint<64>));
+    } else {
+      assert(amountPublic <= held, "lot");
+      lots.insert(tokenPublic, disclose((held - amountPublic) as Uint<64>));
+      owner = disclose(recipientPublic);
+    }
   }
   nonce = disclose(intent);
   stateHash = disclose(intent);
