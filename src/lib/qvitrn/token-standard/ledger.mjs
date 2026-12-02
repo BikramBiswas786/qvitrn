@@ -194,14 +194,18 @@ export function applyAsset(state, intent, approvals, now) {
     next.allowances = { ...next.allowances, [from]: book };
   } else if (intent.intent === "draw") {
     const allowedAmount = state.allowances[from]?.[spender] || "0";
-    if (ltU(allowedAmount, intent.amount) || ltU(balanceOf(state, from), intent.amount)) return fail("allowance");
+    if (ltU(allowedAmount, intent.amount)) return fail("allowance");
+    if (ltU(balanceOf(state, from), intent.amount)) return fail("balance");
     next.balances = setBalance(next.balances, from, subU(balanceOf(state, from), intent.amount));
     next.balances = setBalance(next.balances, intent.to_key_id, addU(balanceOf(next, intent.to_key_id), intent.amount));
     const book = { ...(state.allowances[from] || {}) };
     const left = subU(allowedAmount, intent.amount);
-    if (left === 0) delete book[spender];
+    if (left === "0") delete book[spender];
     else book[spender] = left;
-    next.allowances = { ...state.allowances, [from]: book };
+    const books = { ...state.allowances };
+    if (Object.keys(book).length === 0) delete books[from];
+    else books[from] = book;
+    next.allowances = books;
     if (next.nonces[intent.to_key_id] === undefined) next.nonces[intent.to_key_id] = 0;
   } else {
     return fail("intent");
@@ -462,25 +466,39 @@ export function conformanceVector() {
   const balanceSig = signToken(balanceIntent, officer);
   const selfIntent = { ...transfer, to_key_id: asset.treasury };
   const selfSig = signToken(selfIntent, officer);
-  const drawEmpty = {
+  const allowanceIntent = {
     ...intent,
     intent: "draw",
+    nonce: issued.nonces[second.keyId] || 0,
+    previous_state_hash: issued.stateHash,
+    from_key_id: issued.treasury,
     to_key_id: second.keyId,
     spender_key_id: second.keyId,
     amount: "1",
   };
-  const drawEmptySig = signToken(drawEmpty, second);
-  const spendSelf = {
+  const allowanceSig = signToken(allowanceIntent, second);
+  const selfApprove = {
     ...intent,
-    intent: "draw",
+    intent: "approve",
     nonce: issued.nonces[issued.treasury],
     previous_state_hash: issued.stateHash,
     from_key_id: issued.treasury,
     to_key_id: issued.treasury,
+    amount: "1",
+  };
+  const selfApproveSig = signToken(selfApprove, officer);
+  const selfApproved = applyAsset(issued, selfApprove, [row(officer, selfApproveSig)], now);
+  const spendSelf = {
+    ...selfApprove,
+    intent: "draw",
+    nonce: selfApproved.state.nonces[issued.treasury],
+    previous_state_hash: selfApproved.state.stateHash,
     spender_key_id: issued.treasury,
+    to_key_id: second.keyId,
     amount: "1",
   };
   const spendSelfSig = signToken(spendSelf, officer);
+  const outsiderSig = signToken(intent, second);
   const hexKeys = (keys) => ({ mlDsa: bytesToHex(keys.mlDsa), ed25519: bytesToHex(keys.ed25519) });
   const hexSigs = (sigs) => ({ mlDsa: bytesToHex(sigs.mlDsa), ed25519: bytesToHex(sigs.ed25519) });
   const hexApproval = (approval) => ({
@@ -518,11 +536,7 @@ export function conformanceVector() {
     reject("state", asset, { ...intent, previous_state_hash: "00" }, []),
     reject("nonce-current", asset, nonceIntent, [row(officer, nonceSig)]),
     reject("signer", asset, intent, [row(officer, signatures, foreignKeys)]),
-    reject("officer", asset, intent, [{
-      keyId: `qvitrn:key:${"11".repeat(32)}`,
-      signatures,
-      publicKeys: { mlDsa: publicKeys.mlDsa, ed25519: publicKeys.ed25519 },
-    }]),
+    reject("officer", asset, intent, [row(second, outsiderSig)]),
     reject("duplicate", asset, intent, [row(officer, signatures), row(officer, signatures)]),
     reject("duplicate-bad-second", asset, repeatedBad, [row(officer, signatures), row(officer, repeatedBadSig)]),
     reject("threshold", asset, intent, []),
@@ -530,8 +544,8 @@ export function conformanceVector() {
     reject("owner", asset, ownerIntent, [row(second, ownerSig)]),
     reject("balance", asset, balanceIntent, [row(officer, balanceSig)]),
     reject("recipient", issued, selfIntent, [row(officer, selfSig)]),
-    reject("allowance", asset, drawEmpty, [row(second, drawEmptySig)]),
-    reject("spender", issued, spendSelf, [row(officer, spendSelfSig)]),
+    reject("allowance", issued, allowanceIntent, [row(second, allowanceSig)]),
+    reject("spender", selfApproved.state, spendSelf, [row(officer, spendSelfSig)]),
   ];
   const caseOf = (state, body, approvals, applied) => ({
     ok: applied.ok === true,
@@ -580,6 +594,13 @@ export function conformanceVector() {
     missingFieldReason: applyAsset(asset, missing, [], now).reason,
     foreignEd25519Reason: applyAsset(asset, intent, [row(officer, signatures, foreignKeys)], now).reason,
     chainVerifiesMlDsa65: false,
+    effectOrder: {
+      issue: ["owner"],
+      transfer: ["balance", "recipient"],
+      burn: ["balance"],
+      approve: [],
+      draw: ["spender", "allowance", "balance"],
+    },
     desk: {
       threshold: 2,
       decimals: 18,
