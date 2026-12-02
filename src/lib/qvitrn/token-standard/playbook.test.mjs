@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { agentMay, openAgent, revokeAgent } from "./agents.mjs";
 import { activateKey, canAuthorize, openLifecycle, registerKey, revokeKey, rotateKey, suspendKey } from "./lifecycle.mjs";
-import { PRETZEL, hybridPretzel, verifyPretzel } from "./pretzel.mjs";
+import { PRETZEL, acceptHybrid, hybridPretzel, verifyPretzel } from "./pretzel.mjs";
 import { PROOF, acceptProof, proofBinds } from "./proof.mjs";
 import { refuseDowngrade } from "./assets.mjs";
 
@@ -41,14 +41,26 @@ test("an agent cannot spend outside its scope or rewrite its policy", () => {
   assert.equal(revokeAgent(policy, "qvitrn:key:emergency").ok, true);
 });
 
-test("Pretzel and the proof wrapper are recorded and not implemented", () => {
+test("Pretzel is fail-closed on this host and the circuit is not a lattice verifier", () => {
   assert.equal(PRETZEL.parameterSets["Pretzel-(4,4)"].signatureBytes, 1361);
   assert.equal(PRETZEL.parameterSets["Pretzel-(4,4)"].publicKeyBytes, 1742);
   assert.equal(PRETZEL.audited, false);
   assert.equal(PRETZEL.equalToMlDsa, false);
   assert.equal(PRETZEL.compact.measured, false);
-  assert.equal(verifyPretzel().reason, "not-implemented");
-  assert.equal(hybridPretzel()["valid Pretzel + valid Ed25519"], "not-tested");
+  assert.equal(PRETZEL.compact.latticeMeasured, false);
+  assert.equal(PRETZEL.compact.registerProverBytes, 289422545);
+  assert.equal(PRETZEL.compact.spendProverBytes, 226506134);
+  assert.equal(PRETZEL.compactVerifies, "Ed25519");
+  assert.equal(PRETZEL.compactDoesNotVerify, "Pretzel-(4,4)");
+  assert.deepEqual(PRETZEL.assetClasses, ["fungible", "nft", "sft", "data"]);
+  assert.equal(verifyPretzel().reason, "native-backend-unavailable");
+  const rows = hybridPretzel();
+  assert.equal(rows["valid Pretzel + valid Ed25519"], "native-backend-unavailable");
+  assert.equal(rows["invalid Pretzel + valid Ed25519"], "pretzel");
+  assert.equal(rows["valid Pretzel + invalid Ed25519"], "ed25519");
+  for (const assetClass of PRETZEL.assetClasses) {
+    assert.equal(acceptHybrid({ assetClass, pretzelSignature: new Uint8Array(0), ed25519Signature: new Uint8Array(64) }).reason, "pretzel");
+  }
   assert.equal(PROOF.status, "not-implemented");
   assert.equal(PROOF.compactCost, null);
   assert.equal(acceptProof().ok, false);

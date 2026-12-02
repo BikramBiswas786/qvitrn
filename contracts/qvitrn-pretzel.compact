@@ -1,0 +1,62 @@
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+// Pretzel-(4,4) lattice verification is not in this circuit.
+// The research crate refuses to build except on aarch64-apple-darwin.
+// Compact 0.36.1 has Ed25519 and persistentHash. It has no lattice verifier.
+// registerPretzel stores the asset class and a 32-byte commitment of the
+// Pretzel public key, and checks one Ed25519 signature over that binding.
+// spendPretzel checks the same stored class and commitment, and one Ed25519
+// signature over the intent hash. The application must still refuse the
+// spend unless Pretzel verify succeeded. This file does not do that verify.
+
+export ledger assetClass: Bytes<32>;
+export ledger pretzelCommit: Bytes<32>;
+export ledger binding: Bytes<32>;
+export ledger checked: Boolean;
+
+constructor() {
+  assetClass = disclose(pad(32, ""));
+  pretzelCommit = disclose(pad(32, ""));
+  binding = disclose(pad(32, ""));
+  checked = disclose(false);
+}
+
+export pure circuit pretzelBinding(classIn: Bytes<32>, commitIn: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([
+    pad(32, "qvitrn-pretzel-4-4"),
+    classIn,
+    commitIn
+  ]);
+}
+
+export circuit registerPretzel(
+  classIn: Bytes<32>,
+  commitIn: Bytes<32>,
+  sig: Ed25519Signature,
+  pk: Curve25519Point
+): [] {
+  assert(!checked, "already registered");
+  assert(classIn != pad(32, ""), "class empty");
+  assert(commitIn != pad(32, ""), "pretzel key empty");
+  const bound = pretzelBinding(classIn, commitIn);
+  assert(ed25519Verify<32>(bound, sig, pk), "Ed25519 rejected");
+  assetClass = disclose(classIn);
+  pretzelCommit = disclose(commitIn);
+  binding = disclose(bound);
+  checked = disclose(true);
+}
+
+export circuit spendPretzel(
+  classIn: Bytes<32>,
+  commitIn: Bytes<32>,
+  intentHash: Bytes<32>,
+  sig: Ed25519Signature,
+  pk: Curve25519Point
+): [] {
+  assert(checked, "not registered");
+  assert(assetClass == classIn, "class");
+  assert(pretzelCommit == commitIn, "pretzel key");
+  assert(ed25519Verify<32>(intentHash, sig, pk), "Ed25519 rejected");
+}

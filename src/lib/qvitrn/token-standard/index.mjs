@@ -3,6 +3,6 @@ export { STANDARD, VERSION, applyAsset, auditAsset, conformanceVector, deskId, h
 export { PROFILES, applyData, applyNft, applySemi, assetFamily, openCollection, openData, openSemi, receiptOf, refuseDowngrade } from "./assets.mjs";
 export { activateKey, canAuthorize, openLifecycle, registerKey, revokeKey, rotateKey, suspendKey } from "./lifecycle.mjs";
 export { agentMay, openAgent, revokeAgent, spendAgent } from "./agents.mjs";
-export { PRETZEL, hybridPretzel, verifyPretzel } from "./pretzel.mjs";
+export { PRETZEL, acceptHybrid, hybridPretzel, verifyPretzel } from "./pretzel.mjs";
 export { PROOF, acceptProof, proofBinds } from "./proof.mjs";
 export { identityCommits, registryRecord } from "./registry.mjs";

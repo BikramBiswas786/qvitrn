@@ -1,0 +1,12 @@
+compiler: compact 0.36.1
+language: 0.28.0
+circuits: registerPretzel, spendPretzel
+verifies: Ed25519
+doesNotVerify: Pretzel-(4,4)
+registerProverBytes: 289422545
+spendProverBytes: 226506134
+nativeBackendRequired: aarch64-apple-darwin
+nativeBackendOnThisHost: false
+deployed: false
+network: none
+mainnet: false

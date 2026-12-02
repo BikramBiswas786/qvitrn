@@ -8,7 +8,14 @@
 
 export const PRETZEL = {
   profile: "qvitrn-token-pretzel-1",
-  status: "not-implemented",
+  status: "compact-ed25519-only",
+  nativeBackend: "aarch64-apple-darwin",
+  nativeBackendOnThisHost: false,
+  assetClasses: ["fungible", "nft", "sft", "data"],
+  compactContract: "contracts/qvitrn-pretzel.compact",
+  compactCircuits: ["registerPretzel", "spendPretzel"],
+  compactVerifies: "Ed25519",
+  compactDoesNotVerify: "Pretzel-(4,4)",
   paper: "https://eprint.iacr.org/2026/2970",
   code: "https://github.com/a16z/pretzel",
   authors: ["Alberto Centelles Hidalgo", "Justin Thaler", "Markos Georghiades"],
@@ -26,6 +33,10 @@ export const PRETZEL = {
   firstCandidate: "Pretzel-(4,4)",
   mlDsa65: { signatureBytes: 3309, publicKeyBytes: 1952 },
   compact: {
+    registerProverBytes: 289422545,
+    spendProverBytes: 226506134,
+    whatWasMeasured: "Ed25519 registerPretzel and spendPretzel on Compact 0.36.1",
+    latticeMeasured: false,
     constraints: null,
     proverMemory: null,
     provingTime: null,
@@ -35,17 +46,55 @@ export const PRETZEL = {
   },
 };
 
-/** A Pretzel signature is not accepted here. There is no verifier in this repository. */
+/** Lattice verify is not linked. The crate asserts aarch64-apple-darwin. */
 export function verifyPretzel() {
-  return { ok: false, reason: "not-implemented", enforcement: "none" };
+  return {
+    ok: false,
+    reason: "native-backend-unavailable",
+    enforcement: "none",
+    compactVerifies: "Ed25519",
+    compactDoesNotVerify: "Pretzel-(4,4)",
+  };
+}
+
+const CLASSES = new Set(PRETZEL.assetClasses);
+
+/**
+ * Fail closed for every asset class.
+ * Ed25519 alone is refused. A Pretzel signature of the wrong length is refused.
+ * Both lengths present is still refused on this host, because the lattice
+ * verifier does not build here. Compact does not supply that check.
+ */
+export function acceptHybrid({ assetClass, pretzelSignature, ed25519Signature }) {
+  if (!CLASSES.has(assetClass)) return { ok: false, reason: "class", enforcement: "none" };
+  if (!(ed25519Signature instanceof Uint8Array) || ed25519Signature.length !== 64) {
+    return { ok: false, reason: "ed25519", enforcement: "application" };
+  }
+  if (!(pretzelSignature instanceof Uint8Array) || pretzelSignature.length !== 1361) {
+    return { ok: false, reason: "pretzel", enforcement: "application" };
+  }
+  return verifyPretzel();
 }
 
 export function hybridPretzel() {
+  const row = acceptHybrid({
+    assetClass: "fungible",
+    pretzelSignature: new Uint8Array(1361),
+    ed25519Signature: new Uint8Array(64),
+  });
   return {
-    "valid Pretzel + valid Ed25519": "not-tested",
-    "invalid Pretzel + valid Ed25519": "not-tested",
-    "valid Pretzel + invalid Ed25519": "not-tested",
-    enforcement: "none",
-    note: "No Pretzel verifier is linked. These rows are not results.",
+    "valid Pretzel + valid Ed25519": row.reason,
+    "invalid Pretzel + valid Ed25519": acceptHybrid({
+      assetClass: "nft",
+      pretzelSignature: new Uint8Array(1360),
+      ed25519Signature: new Uint8Array(64),
+    }).reason,
+    "valid Pretzel + invalid Ed25519": acceptHybrid({
+      assetClass: "data",
+      pretzelSignature: new Uint8Array(1361),
+      ed25519Signature: new Uint8Array(63),
+    }).reason,
+    enforcement: "application",
+    note: "These rows are refusals. They are not a completed Pretzel verification.",
   };
 }
