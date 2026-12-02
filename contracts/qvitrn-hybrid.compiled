@@ -1,5 +1,6 @@
 compiler: 0.36.1
 proofServer: 9.0.2
+k: 17
 registerProverBytes: 276839502
 spendProverBytes: 276844244
 verifierBytes: 3225
@@ -11,11 +12,16 @@ ed25519: verified-in-circuit
 keyRotation: next key hash is covered by the same Ed25519 intent; an empty next key leaves the commitment
 check: proof server 9.0.2 accepted the rotated issue circuit in 0.010608s
 badEd25519: failed assert: Ed25519 rejected
-prove: killed
-proveSignal: 137
+prove: proof server 9.0.2 POST /prove returned midnight:proof-versioned
+proofBytes: 10588
+proofSha256: d3e55109ab00bcf242d2032f0d0dc26527aca340a49c40e264095d96c6485074
+provingTime: 107.546
+peakRssBytes: 3828314112
+minAvailableBytes: 33554432
+clientRssBytes: 5824512
 machineMemBytes: 4121083904
-proofBytes: null
-provingTime: null
+method: streamed the payload; one proving worker; one rayon thread; the client did not keep the prover key
 onChain: false
+onChainReason: proof is bound to the local dummy contract address; it was not submitted
 pretzel: false
 mlDsa: false

@@ -14,7 +14,8 @@ test("the Compact transition verifies a Keccak-256 preimage and Ed25519", () => 
   assert.equal(source.includes("lots.insert"), true);
   assert.match(stamp, /spendProverBytes: 276844244/);
   assert.match(stamp, /spendInstructions: 480/);
-  assert.match(stamp, /proveSignal: 137/);
+  assert.match(stamp, /proofBytes: 10588/);
+  assert.match(stamp, /provingTime: 107.546/);
   assert.match(stamp, /pretzel: false/);
-  assert.match(stamp, /provingTime: null/);
+  assert.match(stamp, /onChain: false/);
 });
