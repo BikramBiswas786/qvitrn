@@ -3,7 +3,8 @@ import { chmod, mkdir, open, readFile, rename, rm, stat } from "node:fs/promises
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawn } from "node:child_process";
-import { openBackup, sealBackup } from "./backup.ts";
+import { openAccount, sealAccount } from "./backup.ts";
+import { cutSuccessor, packSuccessor, successorId, unpackSuccessor, type Successor } from "./successor.ts";
 
 export type CustodyWhere = "keychain" | "file";
 
@@ -36,9 +37,10 @@ function same(left: Uint8Array, right: Uint8Array): boolean {
   return timingSafeEqual(left, right);
 }
 
-export function accountFile(dir: string, account: string, kind: "secret" | "backup" | "receipt"): string {
+export function accountFile(dir: string, account: string, kind: "secret" | "backup" | "receipt" | "successor"): string {
   if (!ACCOUNT.test(account)) throw new Error("bad account");
-  const suffix = kind === "secret" ? "secret" : kind === "backup" ? "backup.json" : "receipt.json";
+  const suffix =
+    kind === "secret" ? "secret" : kind === "backup" ? "backup.json" : kind === "successor" ? "successor" : "receipt.json";
   return join(dir, `${account}.${suffix}`);
 }
 
@@ -123,8 +125,9 @@ export async function prepareSpendCustody(input: {
   account: string;
   passphrase: string;
   next?: Uint8Array;
+  successor?: Successor;
   dir?: string;
-}): Promise<CustodyGate & { backup?: string }> {
+}): Promise<CustodyGate & { backup?: string; successorPublicSha256?: string }> {
   if (!ACCOUNT.test(input.account)) {
     return { ok: false, reason: "The account name was refused. Nothing was stored." };
   }
@@ -135,6 +138,14 @@ export async function prepareSpendCustody(input: {
   if (next.length !== 32 || next.every((byte) => byte === 0)) {
     return { ok: false, reason: "The next secret was empty. Nothing was stored." };
   }
+  const successor = input.successor ?? cutSuccessor();
+  let successorBytes: Uint8Array;
+  try {
+    successorBytes = packSuccessor(successor);
+  } catch {
+    return { ok: false, reason: "The lattice key was not ML-DSA-65. Nothing was stored." };
+  }
+  const publicSha = successorId(successor.publicKey);
   const dir = input.dir ?? custodyDir();
   const secretHex = hex(next);
   let where: CustodyWhere = "file";
@@ -153,14 +164,27 @@ export async function prepareSpendCustody(input: {
         return { ok: false, reason: "The next secret did not stay in the private file. Nothing will be proved." };
       }
     }
-    const sealed = await sealBackup(secretHex, input.passphrase);
-    const roundTrip = await openBackup(sealed, input.passphrase);
-    if (roundTrip !== secretHex || sealed.includes(secretHex)) {
+    const sealed = await sealAccount({ next: secretHex, successor }, input.passphrase);
+    const roundTrip = await openAccount(sealed, input.passphrase);
+    const successorHex = Buffer.from(successor.secretKey).toString("hex");
+    if (
+      roundTrip.next !== secretHex ||
+      roundTrip.successor === null ||
+      successorId(roundTrip.successor.publicKey) !== publicSha ||
+      sealed.includes(secretHex) ||
+      sealed.includes(successorHex.slice(0, 64))
+    ) {
       return { ok: false, reason: "The backup did not seal. Nothing will be proved." };
     }
     await writePrivate(accountFile(dir, input.account, "backup"), Buffer.from(sealed, "utf8"));
+    await writePrivate(accountFile(dir, input.account, "successor"), successorBytes);
     const backupBytes = new Uint8Array(await readFile(accountFile(dir, input.account, "backup")));
-    if (!same(backupBytes, Buffer.from(sealed)) || !(await modeIsPrivate(accountFile(dir, input.account, "backup")))) {
+    const storedSuccessor = unpackSuccessor(new Uint8Array(await readFile(accountFile(dir, input.account, "successor"))));
+    if (
+      !same(backupBytes, Buffer.from(sealed)) ||
+      !(await modeIsPrivate(accountFile(dir, input.account, "backup"))) ||
+      successorId(storedSuccessor.publicKey) !== publicSha
+    ) {
       return { ok: false, reason: "The backup file was not private. Nothing will be proved." };
     }
     const receipt = {
@@ -171,13 +195,14 @@ export async function prepareSpendCustody(input: {
       chainAccepted: false,
       secretSha256: sha256(Buffer.from(secretHex, "utf8")),
       backupSha256: sha256(backupBytes),
+      successorPublicSha256: publicSha,
     };
     await writePrivate(accountFile(dir, input.account, "receipt"), Buffer.from(JSON.stringify(receipt), "utf8"));
     const check = await confirmCustody(input.account, dir);
     if (!check.verified || check.where !== where) {
       return { ok: false, reason: "The store did not verify. Nothing will be proved." };
     }
-    return { ok: true, where, backupSha256: receipt.backupSha256, backup: sealed };
+    return { ok: true, where, backupSha256: receipt.backupSha256, successorPublicSha256: publicSha, backup: sealed };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
     if (message.includes("at least 8")) {
@@ -202,6 +227,7 @@ export async function confirmCustody(account: string, dir = custodyDir()): Promi
       chainAccepted?: boolean;
       secretSha256?: string;
       backupSha256?: string;
+      successorPublicSha256?: string;
     };
     if (receipt.v !== 1 || receipt.account !== account || (receipt.where !== "keychain" && receipt.where !== "file")) {
       return { verified: false, reason: "The desktop gate is not sealed." };
@@ -227,10 +253,16 @@ export async function confirmCustody(account: string, dir = custodyDir()): Promi
       return { verified: false, reason: "The next secret did not match the sealed backup." };
     }
     if (secretHex === "00".repeat(32)) return { verified: false, reason: "The next secret was empty." };
+    const successorPath = accountFile(dir, account, "successor");
+    if (!(await modeIsPrivate(successorPath))) return { verified: false, reason: "The lattice key is not private." };
+    const stored = unpackSuccessor(new Uint8Array(await readFile(successorPath)));
+    if (successorId(stored.publicKey) !== receipt.successorPublicSha256) {
+      return { verified: false, reason: "The lattice key did not match the sealed backup." };
+    }
     return {
       verified: true,
       where: receipt.where === "keychain" && (await keychainRead(account)) ? "keychain" : "file",
-      reason: "The next secret is stored and the backup is sealed. A lost copy still freezes the account. There is no recovery.",
+      reason: "The next secret and the lattice key are stored. A crash before the chain accepts does not freeze the account. There is no recovery if both copies are lost.",
     };
   } catch {
     return { verified: false, reason: "The desktop gate is not sealed." };
@@ -266,7 +298,7 @@ export function phoneCanProve(): false {
 export function automaticProfileMove(): { allowed: false; reason: string } {
   return {
     allowed: false,
-    reason: "Hash-locked assets do not move themselves onto a lattice contract. The holder spends them out with the current preimage. An automatic move would be an upgrade key.",
+    reason: "Hash-locked assets do not move by themselves. The holder spends them to the lattice key sealed with the account. An automatic move would be an upgrade key.",
   };
 }
 
