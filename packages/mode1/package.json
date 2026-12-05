@@ -4,7 +4,7 @@
   "description": "Mode 1 desktop sender. The next secret is written to the OS keychain before any proof.",
   "type": "module",
   "bin": {
-    "qvitrn-desk": "./bin/qvitrn-desk.mjs"
+    "qvitrn-desk": "bin/qvitrn-desk.mjs"
   },
   "exports": {
     ".": "./src/custody.ts"
