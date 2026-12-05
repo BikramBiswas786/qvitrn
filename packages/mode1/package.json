@@ -1,0 +1,31 @@
+{
+  "name": "@qvitrn/mode1",
+  "version": "1.0.0",
+  "description": "Mode 1 desktop sender. The next secret is written to the OS keychain before any proof.",
+  "type": "module",
+  "bin": {
+    "qvitrn-desk": "./bin/qvitrn-desk.mjs"
+  },
+  "exports": {
+    ".": "./src/custody.ts"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "^0.7.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BikramBiswas786/qvitrn.git",
+    "directory": "packages/mode1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

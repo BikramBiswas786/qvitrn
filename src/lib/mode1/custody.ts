@@ -77,7 +77,12 @@ async function modeIsPrivate(path: string): Promise<boolean> {
   }
 }
 
-function runSecretTool(args: string[], stdin: string): Promise<{ code: number; stdout: string } | null> {
+function runCommand(
+  command: string,
+  args: string[],
+  stdin: string,
+  env?: NodeJS.ProcessEnv,
+): Promise<{ code: number; stdout: string } | null> {
   return new Promise((resolve) => {
     let settled = false;
     const done = (value: { code: number; stdout: string } | null) => {
@@ -85,12 +90,12 @@ function runSecretTool(args: string[], stdin: string): Promise<{ code: number; s
       settled = true;
       resolve(value);
     };
-    const child = spawn("secret-tool", args, { stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(command, args, { stdio: ["pipe", "pipe", "ignore"], env });
     let stdout = "";
     const timer = setTimeout(() => {
       child.kill();
       done(null);
-    }, 2000);
+    }, 4000);
     child.stdout?.on("data", (chunk: Buffer) => {
       stdout += chunk.toString("utf8");
     });
@@ -106,16 +111,47 @@ function runSecretTool(args: string[], stdin: string): Promise<{ code: number; s
   });
 }
 
+const SERVICE = "qvitrn-mode1";
+
+function keychainCall(op: "store" | "lookup", account: string, secretHex: string): {
+  command: string;
+  args: string[];
+  stdin: string;
+} {
+  const hook = process.env.QVITRN_KEYCHAIN;
+  if (hook) return { command: hook, args: [op, account], stdin: op === "store" ? secretHex : "" };
+  if (process.platform === "darwin") {
+    if (op === "store") {
+      return { command: "security", args: ["add-generic-password", "-U", "-s", SERVICE, "-a", account, "-w", secretHex], stdin: "" };
+    }
+    return { command: "security", args: ["find-generic-password", "-s", SERVICE, "-a", account, "-w"], stdin: "" };
+  }
+  if (process.platform === "win32") {
+    const script =
+      op === "store"
+        ? "$s=[Console]::In.ReadToEnd().Trim(); $v=New-Object Windows.Security.Credentials.PasswordVault; try { $v.Remove(($v.Retrieve('qvitrn-mode1',$env:QVITRN_ACCOUNT))) } catch {}; $v.Add((New-Object Windows.Security.Credentials.PasswordCredential('qvitrn-mode1',$env:QVITRN_ACCOUNT,$s)))"
+        : "$v=New-Object Windows.Security.Credentials.PasswordVault; $c=$v.Retrieve('qvitrn-mode1',$env:QVITRN_ACCOUNT); $c.RetrievePassword(); [Console]::Out.Write($c.Password)";
+    return {
+      command: "powershell.exe",
+      args: ["-NoProfile", "-NonInteractive", "-Command", script],
+      stdin: op === "store" ? secretHex : "",
+    };
+  }
+  if (op === "store") {
+    return { command: "secret-tool", args: ["store", "--label", "qvitrn mode1 next", "service", SERVICE, "account", account], stdin: secretHex };
+  }
+  return { command: "secret-tool", args: ["lookup", "service", SERVICE, "account", account], stdin: "" };
+}
+
 async function keychainWrite(account: string, secretHex: string): Promise<boolean> {
-  const result = await runSecretTool(
-    ["store", "--label", "qvitrn mode1 next", "service", "qvitrn-mode1", "account", account],
-    secretHex,
-  );
+  const call = keychainCall("store", account, secretHex);
+  const result = await runCommand(call.command, call.args, call.stdin, { ...process.env, QVITRN_ACCOUNT: account });
   return result !== null && result.code === 0;
 }
 
 async function keychainRead(account: string): Promise<string | null> {
-  const result = await runSecretTool(["lookup", "service", "qvitrn-mode1", "account", account], "");
+  const call = keychainCall("lookup", account, "");
+  const result = await runCommand(call.command, call.args, call.stdin, { ...process.env, QVITRN_ACCOUNT: account });
   if (!result || result.code !== 0) return null;
   const value = result.stdout.trim();
   return /^[0-9a-f]{64}$/.test(value) ? value : null;
