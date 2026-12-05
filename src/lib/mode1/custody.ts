@@ -58,6 +58,12 @@ async function writePrivate(path: string, data: Uint8Array): Promise<void> {
   await chmod(path, 0o600);
   const info = await stat(path);
   if ((info.mode & 0o077) !== 0) throw new Error("mode");
+  const dir = await open(dirname(path), "r");
+  try {
+    await dir.sync();
+  } finally {
+    await dir.close();
+  }
 }
 
 async function modeIsPrivate(path: string): Promise<boolean> {
@@ -161,6 +167,8 @@ export async function prepareSpendCustody(input: {
       v: 1,
       account: input.account,
       where,
+      phase: "armed",
+      chainAccepted: false,
       secretSha256: sha256(Buffer.from(secretHex, "utf8")),
       backupSha256: sha256(backupBytes),
     };
@@ -190,10 +198,15 @@ export async function confirmCustody(account: string, dir = custodyDir()): Promi
       v?: number;
       account?: string;
       where?: CustodyWhere;
+      phase?: string;
+      chainAccepted?: boolean;
       secretSha256?: string;
       backupSha256?: string;
     };
     if (receipt.v !== 1 || receipt.account !== account || (receipt.where !== "keychain" && receipt.where !== "file")) {
+      return { verified: false, reason: "The desktop gate is not sealed." };
+    }
+    if (receipt.phase !== "armed" || receipt.chainAccepted !== false) {
       return { verified: false, reason: "The desktop gate is not sealed." };
     }
     if (!(await modeIsPrivate(accountFile(dir, account, "receipt")))) {
@@ -224,9 +237,49 @@ export async function confirmCustody(account: string, dir = custodyDir()): Promi
   }
 }
 
-export function mayBroadcast(gate: { ok: boolean } | { verified: boolean }): boolean {
-  if ("verified" in gate) return gate.verified === true;
-  return gate.ok === true;
+export function accountAfterCrash(input: { nextSecretDurable: boolean; chainAccepted: boolean }): {
+  frozen: boolean;
+  reason: string;
+} {
+  if (!input.chainAccepted) {
+    return {
+      frozen: false,
+      reason: "The chain still opens with the current secret. A crash before the transaction is accepted does not freeze the account.",
+    };
+  }
+  if (input.nextSecretDurable) {
+    return {
+      frozen: false,
+      reason: "The chain rotated after the next secret was stored. The account is not frozen.",
+    };
+  }
+  return {
+    frozen: true,
+    reason: "The chain rotated and the next secret was not stored. The account is frozen. There is no recovery.",
+  };
+}
+
+export function phoneCanProve(): false {
+  return false;
+}
+
+export function automaticProfileMove(): { allowed: false; reason: string } {
+  return {
+    allowed: false,
+    reason: "Hash-locked assets do not move themselves onto a lattice contract. The holder spends them out with the current preimage. An automatic move would be an upgrade key.",
+  };
+}
+
+export function mayBroadcast(gate: {
+  ok?: boolean;
+  verified?: boolean;
+  chainAccepted?: boolean;
+  phone?: boolean;
+}): boolean {
+  if (gate.phone || gate.chainAccepted) return false;
+  const armed = gate.verified !== undefined ? gate.verified === true : gate.ok === true;
+  if (!armed) return false;
+  return accountAfterCrash({ nextSecretDurable: true, chainAccepted: false }).frozen === false;
 }
 
 export async function runCustodyCli(argv: string[]): Promise<{ code: number; line: string }> {
