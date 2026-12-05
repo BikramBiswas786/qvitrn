@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -94,6 +94,54 @@ test("the cli status line does not contain the secret", async () => {
     assert.equal(checked.code, 0);
     assert.equal(checked.line.includes("secret"), false);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the OS keychain is used when the laptop provides one", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "qvitrn-keychain-"));
+  const store = join(dir, "chain");
+  const hook = join(dir, "keychain.mjs");
+  await writeFile(
+    hook,
+    `#!/usr/bin/env node
+import { readFileSync, writeFileSync } from "node:fs";
+const [op, account] = process.argv.slice(2);
+const file = process.env.QVITRN_FAKE_KEYCHAIN_FILE;
+if (op === "store") {
+  writeFileSync(file, account + "\\n" + readFileSync(0, "utf8"));
+  process.exit(0);
+}
+const [saved, secret] = readFileSync(file, "utf8").split("\\n");
+if (saved !== account) process.exit(1);
+process.stdout.write(secret ?? "");
+`,
+    { mode: 0o700 },
+  );
+  const { chmod } = await import("node:fs/promises");
+  await chmod(hook, 0o700);
+  const previous = process.env.QVITRN_KEYCHAIN;
+  const previousFile = process.env.QVITRN_FAKE_KEYCHAIN_FILE;
+  process.env.QVITRN_KEYCHAIN = hook;
+  process.env.QVITRN_FAKE_KEYCHAIN_FILE = store;
+  try {
+    const gate = await prepareSpendCustody({
+      account: "account-user",
+      passphrase: "desktop-user",
+      dir,
+      next: generateNextSecret(),
+    });
+    assert.equal(gate.ok, true);
+    if (gate.ok) assert.equal(gate.where, "keychain");
+    const files = await readdir(dir);
+    assert.equal(files.includes("account-user.secret"), false);
+    assert.equal(files.includes("account-user.backup.json"), true);
+    assert.equal((await confirmCustody("account-user", dir)).where, "keychain");
+  } finally {
+    if (previous === undefined) delete process.env.QVITRN_KEYCHAIN;
+    else process.env.QVITRN_KEYCHAIN = previous;
+    if (previousFile === undefined) delete process.env.QVITRN_FAKE_KEYCHAIN_FILE;
+    else process.env.QVITRN_FAKE_KEYCHAIN_FILE = previousFile;
     await rm(dir, { recursive: true, force: true });
   }
 });
