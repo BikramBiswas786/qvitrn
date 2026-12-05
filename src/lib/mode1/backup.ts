@@ -1,3 +1,5 @@
+import { packSuccessor, unpackSuccessor, type Successor } from "./successor.ts";
+
 const text = new TextEncoder();
 
 function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
@@ -54,6 +56,44 @@ export async function openBackup(file: string, passphrase: string): Promise<stri
     if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error("bad");
     return hex;
   } catch {
+    throw new Error("The passphrase did not open the backup. The issuer cannot open it either.");
+  }
+}
+
+const ACCOUNT_BYTES = 32 + 1952 + 4032;
+
+export async function sealAccount(
+  pack: { next: string; successor: Successor },
+  passphrase: string,
+): Promise<string> {
+  if (!/^[0-9a-f]{64}$/.test(pack.next)) throw new Error("The secret is not 32 bytes.");
+  if (passphrase.trim().length < 8) throw new Error("Use at least 8 characters. The issuer cannot reset this.");
+  const plain = new Uint8Array(ACCOUNT_BYTES);
+  plain.set(hexToBytes(pack.next), 0);
+  plain.set(packSuccessor(pack.successor), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await keyFrom(passphrase, salt);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
+  return JSON.stringify({ v: 2, salt: b64(salt), iv: b64(iv), ct: b64(sealed) });
+}
+
+export async function openAccount(
+  file: string,
+  passphrase: string,
+): Promise<{ next: string; successor: Successor | null }> {
+  const parsed = JSON.parse(file) as { v?: number; salt?: string; iv?: string; ct?: string };
+  if (parsed.v === 1) return { next: await openBackup(file, passphrase), successor: null };
+  if (parsed.v !== 2 || !parsed.salt || !parsed.iv || !parsed.ct) throw new Error("This is not a backup file.");
+  const key = await keyFrom(passphrase, unb64(parsed.salt));
+  try {
+    const opened = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(parsed.iv) }, key, unb64(parsed.ct)));
+    if (opened.length !== ACCOUNT_BYTES) throw new Error("bad");
+    const next = bytesToHex(opened.slice(0, 32));
+    if (!/^[0-9a-f]{64}$/.test(next)) throw new Error("bad");
+    return { next, successor: unpackSuccessor(opened.slice(32)) };
+  } catch (cause) {
+    if (cause instanceof Error && cause.message === "This is not a backup file.") throw cause;
     throw new Error("The passphrase did not open the backup. The issuer cannot open it either.");
   }
 }
