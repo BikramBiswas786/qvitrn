@@ -8,6 +8,7 @@ import { readRecentTxs } from "@/lib/midnight/preview-balance.mjs";
 import { fileKeyCsv, keyFromPaper, paperWords, restoreFileKeyCsv, saveFileKey } from "@/lib/midnight/qzip.mjs";
 import { findFreshReceipt, startReceiptTransfer, finishShieldedTransfer, rememberHold, rememberPending, pendingFor, holdsFor, clearPending } from "@/lib/midnight/wallet-pay.mjs";
 import { MODES, planHold } from "@/lib/midnight/data-nft-mode.mjs";
+import { colorOutcome } from "@/lib/midnight/data-nft-call.mjs";
 
 const MAX_BYTES = 60_000;
 const WALLET_KEYS = "qv-wallet-desk-v1";
@@ -362,6 +363,9 @@ export function DataNftPage() {
       payTx: pay,
       manifestUrl: String(body.manifestUrl || (pay ? `https://www.midnightexplorer.com/preview/tx/${pay}` : "")),
       detail: String(body.detail || "") + cellNote,
+      walletVisible: colorOutcome(storageMode, { cellPosted: Boolean(postCells && storageMode === 1) }).walletVisible,
+      plaintextOnLedger: false,
+      ciphertextOnLedger: Boolean(postCells && storageMode === 1),
     };
     if (!body.ok) {
       if (String(body.detail || "").includes("already held")) {
@@ -379,7 +383,8 @@ export function DataNftPage() {
     setPending(null);
     clearPending();
     setReceipt(chain);
-    setNote("Held. Write the 32 words on paper. The server received the document hash and the receipt. It did not receive the file or the opening key.");
+    const outcome = colorOutcome(storageMode, { cellPosted: Boolean(postCells && storageMode === 1) });
+    setNote(`Held. Write the 32 words on paper. The server received the document hash and the receipt. It did not receive the file or the opening key. ${outcome.sentence}`);
   }
 
   async function mint() {
