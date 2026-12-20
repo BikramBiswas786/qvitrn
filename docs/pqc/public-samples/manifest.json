@@ -1,0 +1,17 @@
+{
+  "ml-dsa-65": {
+    "encoding": "base64",
+    "publicKeyBytes": 1952,
+    "sha256": "dadb82712d1bff1525929e24351093d52824ef68547e098dec5fa2be087c7ada"
+  },
+  "falcon-512": {
+    "encoding": "base64",
+    "publicKeyBytes": 897,
+    "sha256": "4a1514ba5b172eacdcf3c34f9cd08468cbe83880f1c89e0bc066907925bbef59"
+  },
+  "falcon-1024": {
+    "encoding": "base64",
+    "publicKeyBytes": 1793,
+    "sha256": "e34308325e3c4d327de049796e8daf61725ca6ad93bf4e7a3bb054d6fdd380a4"
+  }
+}
