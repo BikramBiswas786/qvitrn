@@ -1,5 +1,7 @@
 # Q-VITRN: seal every byte, prove it from the public ledger
 
+> **Midnight MIP #462 reviewers:** this is the multi-chain Q-VITRN desk repository. The standalone Midnight post-quantum hybrid token standard, Compact contracts, test vectors, and Preview evidence for MIP #462 live in [BikramBiswas786/qvitrn-mode1](https://github.com/BikramBiswas786/qvitrn-mode1).
+
 **Every byte of every file is sealed with ML-DSA-65 (NIST FIPS 204), and anyone can check it against the public Hedera mirror, even with this site offline.** (Hedera testnet today.)
 
 - **4,096 files, one signature:** a 4,096-file batch sealed in 26.8 s; 5 files go from Seal to receipt in about 4.3 s (recorded testnet runs).
@@ -11,7 +13,7 @@
 
 **Status, plainly:** live on Hedera testnet, open for pilot partners. No independent audit yet, no named users yet, no mainnet topic. QVUSD is test credit, not a dollar.
 
-The live desk is [qvitrn.vercel.app](https://qvitrn.vercel.app). The same build is also at [qvitrn-desk.vercel.app](https://qvitrn-desk.vercel.app). Source is available on request. The long manuals are under **Papers** in the left sidebar: the **Guidebook** (how to use every page) and the **Whitepaper** (the scientific explanation).
+The earlier hosted Vercel desks (`qvitrn.vercel.app` and `qvitrn-desk.vercel.app`) are currently offline (HTTP 402); run the desk locally with `npm run dev` (see Developer setup below). The long manuals are in [`public/papers/`](public/papers/) and under **Papers** in the left sidebar: the **Guidebook** (how to use every page) and the **Whitepaper** (the scientific explanation).
 
 **Try it free:** open **Start** (`/start`), not the long sidebar. Connect the testnet account, sign a lattice claim in the browser, take 10,000 QVUSD from the no-withdraw contract, then open one of the 24 services. The contract does not make Hedera post-quantum. The page says so.
 
@@ -193,13 +195,12 @@ A stage becomes live when the testnet mirror shows the end-to-end fact, without 
 - Operator: [0.0.10015230](https://hashscan.io/testnet/account/0.0.10015230)
 - Escrow cage (waiting for co-sign): [0.0.11357853](https://hashscan.io/testnet/account/0.0.11357853)
 - Bond vault: [0.0.11354662](https://hashscan.io/testnet/account/0.0.11354662)
-- Guidebook: [qvitrn.vercel.app/papers/guidebook.pdf](https://qvitrn.vercel.app/papers/guidebook.pdf)
-- Whitepaper: [qvitrn.vercel.app/papers/whitepaper.pdf](https://qvitrn.vercel.app/papers/whitepaper.pdf)
-- Stage 3 binding: [qvitrn.vercel.app/papers/stage3-binding.json](https://qvitrn.vercel.app/papers/stage3-binding.json)
-- Stage 5 beacon: [qvitrn.vercel.app/papers/stage5-beacon.json](https://qvitrn.vercel.app/papers/stage5-beacon.json)
-- Stage 8 sim-vs-hw: [qvitrn.vercel.app/papers/stage8-binding.json](https://qvitrn.vercel.app/papers/stage8-binding.json)
-- Stage board: [qvitrn.vercel.app/stages](https://qvitrn.vercel.app/stages)
-- Source code: available on request
+- Guidebook: [`public/papers/guidebook.pdf`](public/papers/guidebook.pdf)
+- Whitepaper: [`public/papers/whitepaper.pdf`](public/papers/whitepaper.pdf)
+- Stage 3 binding: [`public/papers/stage3-binding.json`](public/papers/stage3-binding.json)
+- Stage 5 beacon: [`public/papers/stage5-beacon.json`](public/papers/stage5-beacon.json)
+- Stage 8 sim-vs-hw: [`public/papers/stage8-binding.json`](public/papers/stage8-binding.json)
+- Stage board: `/stages` when running locally (`npm run dev`; hosted `qvitrn.vercel.app/stages` is currently offline, HTTP 402)
 - Research notes: [`docs/qvitrn/RESEARCH.md`](docs/qvitrn/RESEARCH.md)
 - Stage 8 bit order: [`docs/qvitrn/BIT-ORDER.md`](docs/qvitrn/BIT-ORDER.md)
 - Stage 10 referee design (not deployed): [`docs/qvitrn/STAGE10-REFEREE-DESIGN.md`](docs/qvitrn/STAGE10-REFEREE-DESIGN.md)
